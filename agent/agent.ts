@@ -62,7 +62,7 @@ export default defineAgent({
   model: endpoint === null ? hqOnGateway : hqOnEndpoint,
   ...reasoningFor(process.env.BOT_HQ_REASONING, "low"),
   compaction: {
-    thresholdPercent: 0.8,
+    threshold: 0.8,
   },
   // A shared Workflow world (a Postgres one, say) lets a run outlive the process
   // that started it on a self-hosted server. Off unless named; see

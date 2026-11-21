@@ -17,6 +17,7 @@ git clone --quiet --no-local "$repo" "$dir"
 git -C "$dir" checkout --quiet --detach "$(git -C "$repo" rev-parse HEAD)"
 
 node_bin="$(dirname "$(command -v node)")"
+bun_bin="$(dirname "$(command -v bun)")"
 if [[ "$(node --version)" != v24.* ]]; then
   echo "ci-local: Node 24 is required (found $(node --version)); try: nvm use 24" >&2
   exit 1
@@ -27,7 +28,7 @@ run() {
   echo "::: $*"
   (cd "$dir" && env -i \
     HOME="$HOME" \
-    PATH="$node_bin:/usr/local/bin:/usr/bin:/bin" \
+    PATH="$node_bin:$bun_bin:/usr/local/bin:/usr/bin:/bin" \
     CI=true \
     GITHUB_ACTIONS=true \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -35,8 +36,8 @@ run() {
 }
 
 echo "ci-local: $(git -C "$dir" log --oneline -1) in $dir"
-run npm ci
-run npm test
-run npm run typecheck
-run npm run build
+run bun install --frozen-lockfile
+run bun run test
+run bun run typecheck
+run bun run build
 echo "ci-local: all steps passed"

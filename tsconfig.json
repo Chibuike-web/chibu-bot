@@ -9,8 +9,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "types": [
-      "node",
-      "eve/workflow-modules"
+      "node"
     ],
     "jsx": "react-jsx",
     "strict": true,

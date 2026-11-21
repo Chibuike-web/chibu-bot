@@ -10,10 +10,11 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+COPY --from=oven/bun:1.3.13 /usr/local/bin/bun /usr/local/bin/bun
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 COPY . .
-RUN npx next build
+RUN bunx next build
 
 FROM node:24-bookworm-slim
 RUN apt-get update \

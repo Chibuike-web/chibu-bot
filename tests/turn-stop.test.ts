@@ -38,8 +38,8 @@ function session() {
 }
 
 async function teammateModel(): Promise<(ctx: unknown) => Promise<unknown>> {
-  const teammate = ((await import("../agent/subagents/teammate/agent")) as unknown as { default: { model: { evaluate: (ctx: unknown) => Promise<unknown> } } }).default;
-  return (ctx) => teammate.model.evaluate(ctx);
+  const { model } = (await import("../agent/subagents/teammate/agent")).default as unknown as { model: Record<symbol, (ctx: unknown) => Promise<unknown>> };
+  return model[Symbol.for("eve.dynamic")]!;
 }
 
 describe("a stopped teammate turn", () => {

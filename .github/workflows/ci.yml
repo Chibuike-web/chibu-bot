@@ -1,6 +1,6 @@
 # Tests, types, and a full build on every pull request and every branch push.
 #
-# The build is the same `npm run build` a standalone server runs: `eve build`
+# The build is the same `bun run build` a standalone server runs: `eve build`
 # for the agent, then `next build` for the console. It needs no secrets: model
 # keys and storage are read when the app runs. Since eve 0.79, `eve build` also
 # prepares the computer's sandbox snapshot, which needs Vercel credentials, so
@@ -37,17 +37,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
 
-      - run: npm ci
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
 
       - name: Test
-        run: npm test
+        run: bun run test
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Build
-        run: npm run build
+        run: bun run build
         env:
           BOT_SKIP_SANDBOX_PREWARM: "1"

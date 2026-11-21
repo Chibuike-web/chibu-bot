@@ -28,8 +28,8 @@ const catalog = {
 };
 
 const auth = (workspaceId: string) => ({ current: { principalId: "op", principalType: "user", authenticator: "test", attributes: { workspaceId, room: "desk" } }, initiator: null });
-/** An agent's dynamic model (eve 0.84): evaluated before every model call, with what it kept for the session. */
-type Handlers = { model: { evaluate: (ctx: unknown) => unknown } };
+/** An agent's dynamic model, as eve calls it before every model call. eve 1.x does not export it, so it is read by the symbol `defineDynamic` keeps it under. */
+const modelOf = (agent: unknown) => (agent as { model: Record<symbol, (ctx: unknown) => unknown> }).model[Symbol.for("eve.dynamic")]!;
 
 /** One session as the model sees it: its memo, kept across calls, and the turn the call is in. */
 function sessionOf(id: string, workspaceId: string, messages: readonly unknown[] = []) {
@@ -69,26 +69,26 @@ describe("HQ", () => {
   });
 
   it("runs on the deployment's default until the workspace picks a model, then on that from the next turn", async () => {
-    const hq = ((await import("../agent/agent")) as { default: Handlers }).default;
+    const hq = modelOf((await import("../agent/agent")).default);
     const s1 = sessionOf("s1", "ws1");
-    expect(await hq.model.evaluate(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
+    expect(await hq(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
     const { saveModelSettings } = await import("../agent/lib/model-settings");
     await saveModelSettings("ws1", { roles: { hq: "free/eyes" } }, "op", catalog);
     // A turn keeps the model it started with; the pick applies from the next one.
-    expect(await hq.model.evaluate(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
+    expect(await hq(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
     // A model Gateway lists is left for eve to look up, so its output limit comes with it rather than a 4,096-token default.
-    expect(await hq.model.evaluate(s1("turn_1"))).toEqual({ model: "free/eyes", reasoning: "provider-default" });
+    expect(await hq(s1("turn_1"))).toEqual({ model: "free/eyes", reasoning: "provider-default" });
     // One it doesn't list gets a context window, since eve could not look one up.
     await saveModelSettings("ws1", { roles: { hq: "acme/unlisted" } }, "op", catalog);
-    expect(await hq.model.evaluate(s1("turn_2"))).toMatchObject({ model: "acme/unlisted", modelContextWindowTokens: 128_000 });
+    expect(await hq(s1("turn_2"))).toMatchObject({ model: "acme/unlisted", modelContextWindowTokens: 128_000 });
     // Another workspace keeps its own.
-    expect(await hq.model.evaluate(sessionOf("s2", "ws2")())).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
+    expect(await hq(sessionOf("s2", "ws2")())).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
   });
 
   it("keeps Zero Data Retention on whatever model is picked", async () => {
     vi.stubEnv("BOT_ZDR", "1");
-    const hq = ((await import("../agent/agent")) as { default: Handlers }).default;
-    expect(await hq.model.evaluate(sessionOf("s1", "ws1")())).toEqual({
+    const hq = modelOf((await import("../agent/agent")).default);
+    expect(await hq(sessionOf("s1", "ws1")())).toEqual({
       model: "deepseek/deepseek-v4.1-flash-fast",
       modelOptions: { providerOptions: { gateway: { zeroDataRetention: true } } },
     });
@@ -97,8 +97,8 @@ describe("HQ", () => {
 
 describe("a Bot's job", () => {
   it("runs on the model its brief names, and by its effort when the brief names none", async () => {
-    const teammate = ((await import("../agent/subagents/teammate/agent")) as { default: Handlers }).default;
-    const turn = (_event: unknown, ctx: { session: { id: string; auth?: unknown }; messages: readonly unknown[] }) => teammate.model.evaluate(sessionOf(ctx.session.id, "ws1", ctx.messages)());
+    const teammate = modelOf((await import("../agent/subagents/teammate/agent")).default);
+    const turn = (_event: unknown, ctx: { session: { id: string; auth?: unknown }; messages: readonly unknown[] }) => teammate(sessionOf(ctx.session.id, "ws1", ctx.messages)());
     const brief = (lines: string) => [{ role: "user", content: `## Job\nid: job_1\n${lines}\n\nDo the thing.` }];
     expect(await turn({}, { session: { id: "run_a", auth: auth("ws1") }, messages: brief("effort: quick\nmodel: free/eyes context=1000000 reasoning=no") })).toEqual({
       model: "free/eyes",
@@ -119,8 +119,8 @@ describe("a model picked in the console", () => {
   it("is asked for its own output limit at each step, not the provider's 4,096-token default", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(listing))));
     try {
-      const teammate = ((await import("../agent/subagents/teammate/agent")) as { default: Handlers }).default;
-      const step = (_event: unknown, ctx: { session: { id: string; auth?: unknown }; messages: readonly unknown[] }) => teammate.model.evaluate(sessionOf(ctx.session.id, "ws1", ctx.messages)());
+      const teammate = modelOf((await import("../agent/subagents/teammate/agent")).default);
+      const step = (_event: unknown, ctx: { session: { id: string; auth?: unknown }; messages: readonly unknown[] }) => teammate(sessionOf(ctx.session.id, "ws1", ctx.messages)());
       const brief = (lines: string) => [{ role: "user", content: `## Job\nid: job_1\n${lines}\n\nDo the thing.` }];
       const picked = (await step({}, { session: { id: "run_p", auth: auth("ws1") }, messages: brief("effort: quick\nmodel: free/eyes") })) as { model: unknown; modelContextWindowTokens: number };
       // A live model rather than an id, told the listed context window too.

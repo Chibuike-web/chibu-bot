@@ -1,5 +1,5 @@
 import { defineWorkflowTool, type WorkflowServeContext } from "eve/tools";
-import { sleep } from "workflow";
+import { sleep } from "eve/workflow";
 import { z } from "zod";
 
 import { record, recentActivity } from "../lib/activity";

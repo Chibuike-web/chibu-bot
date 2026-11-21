@@ -83,7 +83,7 @@ export default defineAgent({
   }),
   ...reasoningFor(process.env.BOT_TEAMMATE_REASONING, "medium"),
   compaction: {
-    thresholdPercent: 0.75,
+    threshold: 0.75,
   },
   // A job's run keeps its transcript too, as HQ's does (see agent/agent.ts).
   experimental: { workflow: { retention: "default" } },

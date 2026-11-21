@@ -795,8 +795,8 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
       // every task still working; a routine waiting for its next cycle is an idle
       // task and keeps its schedule (see run_job).
       for (const id of old) await quietly(within(attachSession(id).cancel()));
-      // eve's own reset of the old address is left to finish, or not, on its own.
-      void quietly(from(address).reset({ reason: `Started over from the console by ${user}` }));
+      // eve's own end of the old address is left to finish, or not, on its own.
+      void quietly(from(address).end({ reason: `Started over from the console by ${user}` }));
       const reset = { status: `generation ${generation}` };
 
       const botId = botIdForRoom(room);

@@ -50,7 +50,7 @@ function described(id: string, question: Question): string {
     for (const [option, meaning] of Object.entries(question.criteria)) lines.push(`  - ${option}${meaning === null ? "" : `: ${words(meaning)}`}`);
   } else if (question.type === "score") {
     question.criteria.forEach((level, index) => lines.push(`  - ${index}${level === null ? "" : `: ${words(level)}`}`));
-  } else {
+  } else if (question.type === "boolean") {
     if (question.criteria?.true) lines.push(`  - true: ${words(question.criteria.true)}`);
     if (question.criteria?.false) lines.push(`  - false: ${words(question.criteria.false)}`);
   }

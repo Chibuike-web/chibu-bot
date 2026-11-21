@@ -85,7 +85,7 @@ async function running() {
 }
 
 /** A stand-in for eve's `attachSession`, recording what was asked of which session. */
-function fakeSessions(fail?: { cancel?: Error; reset?: Error; hang?: boolean }) {
+function fakeSessions(fail?: { cancel?: Error; end?: Error; hang?: boolean }) {
   const calls: string[] = [];
   const attachSession = vi.fn((id: string) => ({
     cancel: async (_options?: { turnId?: string }) => {
@@ -94,9 +94,9 @@ function fakeSessions(fail?: { cancel?: Error; reset?: Error; hang?: boolean }) 
       if (fail?.cancel) throw fail.cancel;
       return { status: "accepted" };
     },
-    reset: async (options: { reason?: string }) => {
-      calls.push(`reset ${id} ${options.reason ?? ""}`.trim());
-      if (fail?.reset) throw fail.reset;
+    end: async (options: { reason?: string }) => {
+      calls.push(`end ${id} ${options.reason ?? ""}`.trim());
+      if (fail?.end) throw fail.end;
       return { status: "accepted" };
     },
   }));
@@ -118,7 +118,7 @@ describe("cancelJobRun", () => {
     });
 
     expect(outcome).toMatchObject({ ok: true, wasRunning: true, alreadyCancelled: false, session: "sess_A", interruption: "interrupted" });
-    expect(calls).toEqual(["cancel sess_A", "reset sess_A Cancelled from the console"]);
+    expect(calls).toEqual(["cancel sess_A", "end sess_A Cancelled from the console"]);
     const after = await read();
     expect(after.status).toBe("cancelled");
     expect(after.lease).toBeNull();
@@ -127,7 +127,7 @@ describe("cancelJobRun", () => {
 
   it("keeps the job cancelled and fenced when interrupting fails", async () => {
     const { cancel, jobs, tool, job, read } = await running();
-    const { attachSession } = fakeSessions({ cancel: new Error("session busy"), reset: new Error("no answer") });
+    const { attachSession } = fakeSessions({ cancel: new Error("session busy"), end: new Error("no answer") });
 
     const outcome = await cancel.cancelJobRun(WORKSPACE, job.id, { interrupt: cancel.interruptVia(attachSession, "x") });
     expect(outcome.ok && outcome.interruption).toBe("failed");
@@ -181,7 +181,7 @@ describe("cancelJobRun", () => {
 
     const outcome = await cancel.cancelJobRun(WORKSPACE, job.id, { interrupt: cancel.interruptVia(attachSession, "x") });
     expect(outcome).toMatchObject({ ok: true, session: null, sessions: ["sess_legacy"], interruption: "interrupted" });
-    expect(calls).toEqual(["cancel sess_legacy", "reset sess_legacy x"]);
+    expect(calls).toEqual(["cancel sess_legacy", "end sess_legacy x"]);
   });
 
   it("stops the run's bound session and the job's recorded one, each once", async () => {
@@ -361,12 +361,12 @@ describe("the cancel_job tool and the console's DELETE route", () => {
       attachSession,
       params: { room: "desk" },
       resolveSession: async () => undefined,
-      from: () => ({ reset: async () => undefined }),
+      from: () => ({ end: async () => undefined }),
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ cancelledJobs: [job.id] });
     expect(calls).toContain("cancel sess_unbound");
-    expect(calls).toContain("reset sess_unbound Room reset");
+    expect(calls).toContain("end sess_unbound Room reset");
     expect((await jobs.getJob(WORKSPACE, job.id))?.status).toBe("cancelled");
   });
 
@@ -379,7 +379,7 @@ describe("the cancel_job tool and the console's DELETE route", () => {
       params: { jobId: job.id },
     });
     expect(await response.json()).toMatchObject({ cancelled: true, interruption: "interrupted" });
-    expect(calls).toEqual(["cancel sess_unbound", expect.stringMatching(/^reset sess_unbound /)]);
+    expect(calls).toEqual(["cancel sess_unbound", expect.stringMatching(/^end sess_unbound /)]);
   });
 
   it("DELETE /bot/v1/jobs/:jobId cancels and stops the bound session", async () => {

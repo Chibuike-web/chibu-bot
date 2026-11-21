@@ -128,7 +128,7 @@ export function sessionsToInterrupt(leaseSession: string | null, job: Pick<Job, 
 export interface SessionControl {
   /** Cancels the turn and every task working in the session (eve 0.79 has no narrower cancel). */
   cancel(options?: { turnId?: string }): Promise<unknown>;
-  reset(options: { reason?: string }): Promise<unknown>;
+  end(options: { reason?: string }): Promise<unknown>;
 }
 
 const INTERRUPT_TIMEOUT_MS = 8_000;
@@ -165,8 +165,8 @@ export function interruptVia(
     await within(session.cancel(), timeoutMs).catch((error: unknown) => {
       problems.push(`cancel: ${error instanceof Error ? error.message : String(error)}`);
     });
-    await within(session.reset({ reason }), timeoutMs).catch((error: unknown) => {
-      problems.push(`reset: ${error instanceof Error ? error.message : String(error)}`);
+    await within(session.end({ reason }), timeoutMs).catch((error: unknown) => {
+      problems.push(`end: ${error instanceof Error ? error.message : String(error)}`);
     });
     if (problems.length > 0) throw new Error(problems.join("; "));
   };
