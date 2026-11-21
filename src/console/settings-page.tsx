@@ -56,7 +56,7 @@ interface Report {
   readonly canRebuild?: boolean;
 }
 
-const AREAS = ["Spend", "Models", "Team computer", "Browser", "Web search", "Memory & decisions", "Email", "Background work", "Team", "Server", "Data controls", "Engines", "Updates", "Notifications", "Telegram"] as const;
+const AREAS = ["Spend", "Models", "Team computer", "Browser", "Web search", "Memory & decisions", "Email", "Background work", "Team", "Server", "Data controls", "Updates", "Notifications", "Telegram"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 

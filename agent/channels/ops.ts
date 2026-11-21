@@ -7,7 +7,6 @@ import type { SessionAuthContext } from "eve/context";
 
 import { authenticate, hasSignedInCookie, sessionCookie, setStoredName, signedInCookie, tokensConfigured, type Access, type Gate, workspaceForToken } from "../lib/access";
 import { record } from "../lib/activity";
-import { ENGINE_LABELS, ENGINES, engineOf, engineRefusal, isEngine } from "../lib/engines";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
 import { findBot, getBot, hireBot, isHq, isReservedName, listBots, patchBot, RESERVED_NAME_REFUSAL, retireBot } from "../lib/bots";
@@ -204,11 +203,6 @@ async function hireFromForm(
   if (isReservedName(name)) return { error: RESERVED_NAME_REFUSAL, status: 409 };
   const clash = await findBot(access.workspaceId, name);
   if (clash !== null) return { error: `${clash.name} is already on the team.`, status: 409 };
-  // What runs its jobs: eve unless the person picked an engine the owner turned on (see lib/engines).
-  const engine = body?.engine === undefined || body.engine === "eve" ? "eve" : isEngine(body.engine) ? body.engine : null;
-  if (engine === null) return { error: `engine must be one of ${ENGINES.join(", ")}.`, status: 400 };
-  const engineRefused = engineRefusal(engine, { workspaceId: access.workspaceId, env: await effectiveEnv(access.workspaceId) });
-  if (engineRefused !== null) return { error: engineRefused, status: 400 };
   const template = templateById(body?.template);
   const skills = Array.isArray(body?.skills)
     ? body.skills.filter((skill): skill is string => typeof skill === "string" && /^[a-z][a-z -]{0,19}$/.test(skill)).slice(0, 8)
@@ -219,7 +213,6 @@ async function hireFromForm(
     name,
     role,
     persona,
-    engine,
     ...(template === null
       ? skills.length > 0
         ? { skills }
@@ -495,48 +488,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
      * The background worker's pass (see lib/worker.ts): the watchdog's work, asked
      * for every 30 seconds by this project's own Vercel Daemon, or by the server.
      */
-    /**
-     * The tools of a Claude Code or Codex run on the owner's plan (see
-     * lib/engines/local.ts), as an MCP server the CLI reaches from the team's
-     * computer: JSON-RPC over HTTP, one answer per request. Only a running
-     * run's secret gets in, and each tool still checks the job's run itself.
-     */
-    POST("/bot/v1/engine/mcp", async (request) => {
-      const secret = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
-      const { runForSecret } = await import("../lib/engines/local-run");
-      const run = await runForSecret(secret);
-      if (run === null) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "This run has stopped, or never was." } }, 401);
-      const message = (await readJson(request)) as { id?: unknown; method?: unknown; params?: Record<string, unknown> } | null;
-      const id = message?.id ?? null;
-      const reply = (result: unknown) => json({ jsonrpc: "2.0", id, result });
-      const method = typeof message?.method === "string" ? message.method : "";
-      // Notifications get no answer.
-      if (message?.id === undefined || method.startsWith("notifications/")) return new Response(null, { status: 202 });
-      const { HOST_TOOLS } = await import("../lib/engines/host-tools");
-      if (method === "initialize") {
-        const asked = typeof message.params?.protocolVersion === "string" ? message.params.protocolVersion : "2025-06-18";
-        return reply({ protocolVersion: asked, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "eve-bot", version: appVersion } });
-      }
-      if (method === "ping") return reply({});
-      if (method === "tools/list") return reply({ tools: HOST_TOOLS.map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })) });
-      if (method === "tools/call") {
-        const name = typeof message.params?.name === "string" ? message.params.name : "";
-        const tool = HOST_TOOLS.find((candidate) => candidate.name === name);
-        if (tool === undefined) return json({ jsonrpc: "2.0", id, error: { code: -32602, message: `No tool ${name}.` } });
-        const text = await tool
-          .execute(message.params?.arguments ?? {}, { ctx: { runId: run.runId, config: { workspaceId: run.workspaceId, jobId: run.jobId } } })
-          .catch((error: unknown) => JSON.stringify({ ok: false, message: error instanceof Error ? error.message : String(error) }));
-        let failed = false;
-        try {
-          failed = (JSON.parse(text) as { ok?: unknown }).ok === false;
-        } catch {
-          // Not JSON: a plain answer.
-        }
-        return reply({ content: [{ type: "text", text }], isError: failed });
-      }
-      return json({ jsonrpc: "2.0", id, error: { code: -32601, message: `${method} is not offered here.` } });
-    }),
-
     POST("/bot/v1/internal/tick", async (request, { attachSession, from, to }) => {
       if (!(await isProjectWorker(request)) && !(await isInternal(request))) return json({ error: "not found" }, 404);
       // The daemon takes its pace from the answer, so Settings change it without a redeploy.
@@ -581,7 +532,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
     /**
      * Rebuild now: asks Vercel, through the deployment's deploy hook, for a
-     * fresh build, so settings that wait for one (the spend caps, the engines)
+     * fresh build, so settings that wait for one (the spend caps)
      * apply without a trip to the dashboard. Owner only; the hook is saved
      * sealed in Settings, and only a Vercel deploy hook address is called.
      */
@@ -1078,14 +1029,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
         return json({ error: "A section name is 1–40 characters." }, 400);
       }
       const placement = pinned !== undefined || hidden !== undefined || section !== undefined;
-      // What runs its jobs from the next one on, checked as at hiring (see lib/engines).
-      const engine = body?.engine === undefined ? undefined : isEngine(body.engine) ? body.engine : null;
-      if (engine === null) return json({ error: `engine must be one of ${ENGINES.join(", ")}.` }, 400);
-      if (engine !== undefined) {
-        const refused = engineRefusal(engine, { workspaceId, env: await effectiveEnv(workspaceId) });
-        if (refused !== null) return json({ error: refused }, 400);
-      }
-      if (status === undefined && name === undefined && role === undefined && persona === undefined && engine === undefined && !placement) {
+      if (status === undefined && name === undefined && role === undefined && persona === undefined && !placement) {
         return json({ error: "nothing to change" }, 400);
       }
       const before = botId === undefined || isHq(botId) ? null : await getBot(workspaceId, botId);
@@ -1106,11 +1050,9 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
         ...(pinned === undefined ? {} : { pinned }),
         ...(hidden === undefined ? {} : { hidden }),
         ...(section === undefined ? {} : { section }),
-        ...(engine === undefined ? {} : { engine }),
       }));
       if (bot === null) return json({ error: "no such bot" }, 404);
       const changes = [
-        engine === undefined || engineOf(before) === engine ? null : `${bot.name} now runs on ${ENGINE_LABELS[engine]}.`,
         before.name === bot.name ? null : `${before.name} is now called ${bot.name}.`,
         before.role === bot.role && before.persona === bot.persona ? null : `${bot.name}'s profile was updated.`,
         before.status === bot.status ? null : `${bot.name} was ${bot.status === "paused" ? "paused" : "resumed"}.`,
@@ -1189,41 +1131,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
       // Whether "Update now" can run the update from here: a copy, its owner, and a GitHub token in Settings.
       const token = (await effectiveEnv()).BOT_UPDATE_TOKEN?.trim();
       return json({ ...report, canUpdate: report.runsItself && gate.access.owner && Boolean(token) });
-    }),
-
-    /** An email, or a connector call, a Claude Code or Codex Bot asked a person for (see lib/engines/proposals.ts), for its card. */
-    GET("/bot/v1/proposals/:actionId", async (request, { params }) => {
-      const gate = await authenticate(request);
-      if (!gate.ok) return denied(gate);
-      const { getProposal } = await import("../lib/engines/proposals");
-      const proposal = await getProposal(gate.access.workspaceId, params.actionId ?? "");
-      if (proposal === null) return json({ error: "No such request." }, 404);
-      const base = { actionId: proposal.actionId, jobId: proposal.jobId, botId: proposal.botId, at: proposal.at, decided: proposal.decided };
-      return json({
-        proposal:
-          proposal.kind === "connector"
-            ? { ...base, kind: "connector", call: { label: proposal.payload.label, tool: proposal.payload.tool, arguments: proposal.payload.arguments }, result: proposal.result ?? null }
-            : { ...base, kind: "email", email: proposal.payload },
-      });
-    }),
-
-    /** A person's answer to such a request: { approve: true } does it exactly as proposed, once; false declines it. */
-    POST("/bot/v1/proposals/:actionId", async (request, { params }) => {
-      const gate = await authenticate(request);
-      if (!gate.ok) return denied(gate);
-      const body = await readJson(request);
-      if (typeof body?.approve !== "boolean") return json({ error: "Send { approve: true } or { approve: false }." }, 400);
-      const [{ decideProposal }, { tellHarnessSession }] = await Promise.all([import("../lib/engines/proposals"), import("../lib/engines/sessions")]);
-      const decision = await decideProposal({
-        workspaceId: gate.access.workspaceId,
-        actionId: params.actionId ?? "",
-        by: gate.access.user,
-        approve: body.approve,
-        settings: await effectiveEnv(),
-        signal: request.signal,
-        tell: tellHarnessSession,
-      });
-      return decision.ok ? json(decision) : json({ error: decision.error }, decision.status);
     }),
 
     /**

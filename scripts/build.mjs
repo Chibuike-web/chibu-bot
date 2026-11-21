@@ -19,7 +19,7 @@ import { overlaySettings, savedSettings } from "./settings.mjs";
 // must see the same environment the server will. Next.js loads .env itself.
 if (!process.env.VERCEL) nextEnv.loadEnvConfig(process.cwd(), false);
 
-// Caps, the computer's backend and the engines saved in Settings win over the
+// Caps and the computer's backend saved in Settings win over the
 // environment's, as they do everywhere else; eve fixes them in what it builds.
 const overlay = savedSettings("plan")?.overlay ?? {};
 overlaySettings(overlay);

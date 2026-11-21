@@ -5,9 +5,8 @@ import { allowedTools, type Connector, permissionVersion } from "./connectors";
 
 /**
  * Whether one connector call may go ahead, needs a person, or is refused,
- * from the live connector record. Pure, and free of eve's connection code, so
- * the eve Bots' connections (`connector-connection.ts`) and the Claude Code
- * and Codex Bots' connector tools (`engines/connector-calls.ts`) decide alike.
+ * from the live connector record. Pure, and free of eve's connection code
+ * (`connector-connection.ts`).
  */
 export type Audience = "hq" | "bot";
 

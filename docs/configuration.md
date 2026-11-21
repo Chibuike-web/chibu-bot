@@ -6,7 +6,7 @@ environment variables below are the defaults until it is, and `.env.example` doc
 ## Settings
 
 The gear in the console's sidebar opens Settings, by area: Spend, Models, Team computer, Browser, Web search, Memory &
-decisions, Email, Background work, Team, Server, Data controls, Engines and Updates. Each area shows only what applies
+decisions, Email, Background work, Team, Server, Data controls and Updates. Each area shows only what applies
 where this copy runs: AI Gateway's controls with Gateway models, your provider's with yours, Vercel's computer's on
 Vercel. Each setting says where its value comes from (changed here, from
 `.env`, or the default), and Reset goes back to the environment's.
@@ -24,8 +24,8 @@ Vercel. Each setting says where its value comes from (changed here, from
   - The computer's settings apply when a session next gets the computer. On Vercel the allowed sites and timeout are
     pushed to the running machine; CPUs and a drive apply from its next session. On Docker they apply from the
     container's next start.
-  - Cost and token caps, where the computer runs, your model provider, the search service, the schedules, the
-    engines and where conversations are kept are fixed when the agent is built. `npm run build` and
+  - Cost and token caps, where the computer runs, your model provider, the search service, the schedules and
+    where conversations are kept are fixed when the agent is built. `npm run build` and
     `npm start` lay the saved values over the environment and record what they used, `npm start` rebuilds when they
     changed, and on Vercel they apply with the next deploy. Until then the page marks the change as waiting.
 - **Secrets** (the email webhook's token, your provider's and search's API keys, the Postgres address) are sealed with
@@ -142,7 +142,7 @@ paid option: $30 buys $80 of usage on the models it covers.
 | `BOT_EXPORT` | `on` lets the console download the signed-in workspace as an export file (`GET /bot/v1/export`; add `?secrets=1` for connectors) |
 | `BOT_UPDATE_CHECK` | `off` stops the console asking GitHub whether a newer version is out |
 | `BOT_UPDATE_TOKEN` | a fine-grained GitHub token for a Deploy-button copy (Actions, Contents and Workflows, read and write), so **Update now** updates it from the console; best saved in Settings (Updates), sealed. See [updating.md](updating.md) |
-| `BOT_DEPLOY_HOOK` | a Vercel deploy hook URL (Settings, Git, Deploy Hooks in Vercel), so **Rebuild now** applies a saved setting that waits for a build (the spend caps, where the computer runs, the engines) from the console; best saved in Settings (Updates), sealed. Only an `api.vercel.com` deploy hook is ever called |
+| `BOT_DEPLOY_HOOK` | a Vercel deploy hook URL (Settings, Git, Deploy Hooks in Vercel), so **Rebuild now** applies a saved setting that waits for a build (the spend caps, where the computer runs) from the console; best saved in Settings (Updates), sealed. Only an `api.vercel.com` deploy hook is ever called |
 | `BOT_VERSION` | the version shown and compared when `package.json` is not shipped with the build |
 | `BOT_TICK_CRON` | the watchdog's schedule; daily by default |
 | `BOT_WORKER` / `BOT_WORKER_EVERY_SECONDS` | standalone: on unless `off` (`npm start` runs it). Vercel Pro, production, once the worker is declared (see [The background worker](#the-background-worker)): `on` makes it ask the app for the watchdog's work every `30` seconds, so due work, teammates' notes and idle browsers move with no console open. The Usage page shows its last pass. Settings can pause it or change its pace without a redeploy |
@@ -152,115 +152,6 @@ paid option: $30 buys $80 of usage on the models it covers.
 | `BOT_SKIP_SANDBOX_PREWARM` | `1` makes `npm run build` skip preparing the computer's sandbox snapshot, for a build that only checks the code (CI without Vercel credentials); a build you deploy needs it, since a production server will not prepare a missing snapshot |
 | `BOT_QA` | `1` opens the QA suite's fault routes (crash a job's run, replace the computer) on this deployment; leave unset in production |
 | `BOT_STANDUP_CRON` / `BOT_STANDUP_ROOM` | when the daily standup runs (`0 13 * * 1-5`, in UTC) and where it posts: HQ's `desk` by default, or a Bot's room (`bot-<id>`) |
-
-## Bots on Claude Code or Codex (experimental, off)
-
-A Bot can run its jobs on Claude Code or Codex instead of eve, through Vercel's
-[`durable-harness`](https://vercel.com/blog/making-every-harness-durable). Every
-Bot runs on eve unless you choose otherwise: when the owner turns an engine on,
-the hire dialog asks what a new Bot runs on (eve preselected), and a Bot's
-profile can move it. HQ can do the same when asked.
-
-Turn them on in the console: **Settings → Engines**, owner only. Those
-settings apply with the next build, as the variables below do: on Vercel,
-press **Rebuild now** beside the saved setting once a deploy hook is saved
-(**Settings → Updates**; make the hook in Vercel under Settings, Git, Deploy
-Hooks), or redeploy; locally, the next `npm start` rebuilds. The variables
-still work, and a saved setting wins over them. It is an experiment, and
-the library is still `0.0.x`: see `docs/plan/harness-engines.md` for what is
-built, what is not, and what the live checks showed.
-
-| Variable | Does |
-| --- | --- |
-| `BOT_ENGINES` | `claude-code`, `codex`, or both (`claude-code,codex`) turns those engines on for this deployment (or Settings → Engines). Read at build: unset (the default), the build is exactly as without the feature |
-| `BOT_CLAUDE_CODE_MODEL` | the AI Gateway model a Claude Code Bot runs on (an `anthropic/…` model); the library's default when unset |
-| `BOT_CODEX_MODEL` | the AI Gateway model a Codex Bot runs on (one that speaks OpenAI's Responses API); `openai/gpt-5.4-mini` when unset |
-| `BOT_ENGINE_BUILTINS` | `1` gives these Bots the CLI's own tools: a shell and file editing (Claude Code's Bash, Read, Edit and Write, never WebFetch; Codex's shell and `apply_patch`), in the job's Sandbox on its own scratch Drive. Off when unset |
-| `BOT_ENGINE_NETWORK` | the Sandbox's outbound network: unset is none at all, `allow-all` is everything, a comma list of domains (`registry.npmjs.org,*.github.com`) is only those. Model calls never need it |
-
-**Billing.** Both engines make their model calls through AI Gateway, with the
-same `AI_GATEWAY_API_KEY` (or OIDC token) eve uses, so they are billed as
-Gateway credits, like every other Bot. A Claude Pro/Max or ChatGPT
-subscription is not used, and cannot be: the library has no way to sign in
-with one. On a standalone server, the plan engines below can. Each job also uses a Vercel Sandbox and a Drive of its own, billed
-by Vercel as Sandbox time and storage.
-
-What such a Bot gets, and does not:
-
-- Its own Vercel Sandbox for each job, with no network unless
-  `BOT_ENGINE_NETWORK` opens it, deleted when the job ends. Not the team's
-  computer: no browser, no shared files.
-- Its tools: read the job, log a step, record the result, and propose an
-  email, which a person approves or declines in the Bot's thread before
-  eve-bot sends it, once.
-- The team's connectors, under each connector's gate as for any Bot, read
-  live on every call: reads run at once, and whatever the gate would ask
-  about appears as a card in the Bot's thread, which eve-bot carries out,
-  exactly as shown and once, when a person approves. Under the "all" gate
-  every call asks (such a Bot has no eve session for a first-use approval to
-  last in), and an approval given before the connector's settings changed
-  runs nothing. A shell and file editing only with
-  `BOT_ENGINE_BUILTINS=1`; each such call is logged before it runs and never
-  re-run after a crash, and Claude Code runs its commands under bubblewrap in
-  the VM (a turn fails if that cannot start).
-- The job's spend limit (`BOT_JOB_COST_LIMIT_USD`) as a cap the session itself
-  enforces, and the workspace budget checked at every look at the job (about
-  every 20 seconds): its spend is read from the session's log, charged to the
-  job and the Usage page as it goes, and the job stops when the budget runs out.
-- Owner's workspace only, and refused where it would drop a data control: with
-  `BOT_ZDR` or `BOT_INFERENCE_REGION` set, or on your own model endpoint
-  (`BOT_MODEL_BASE_URL`).
-
-**Not on Hobby.** Hobby's Sandbox quota is small, and once it is used up every
-new Sandbox waits until the next cycle, the team's computer included. Nothing
-in a deployment can tell which plan it is on, so this is on you: leave
-`BOT_ENGINES` unset on Hobby.
-
-On a Vercel deployment, each such job's session is in **Agent Runs** too
-(the same tracing rule turns it on): its turns, model and tool calls, timing
-and spend. Metadata only: no brief, reply or tool input or output is recorded.
-A Bot's profile links there; Vercel has no link to one session yet, so open it
-from the list.
-
-Locally, sessions run on the local Workflow World (`.workflow-data`), but each
-job's Sandbox is still on Vercel, so a local server needs the project's
-credentials (`vercel env pull` for a `VERCEL_OIDC_TOKEN`, or `VERCEL_TOKEN`,
-`VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID`).
-
-## Bots on Claude Code or Codex with your own plan (standalone, experimental)
-
-On a standalone server whose team computer is local (`BOT_COMPUTER=local`), a
-Bot can also run on **Claude Code (your plan)** or **Codex (your plan)**: the
-CLI itself, on the team's computer, in the Bot's own folder there, signed in
-with your own Claude Pro/Max or ChatGPT plan. No Vercel Sandbox, durable-harness
-or AI Gateway is involved, and nothing needs a rebuild: an engine is offered in
-the hire dialog as soon as its sign-in is saved in **Settings → Engines**
-(owner only, stored sealed).
-
-| Setting | Does |
-| --- | --- |
-| `BOT_LOCAL_CLAUDE_TOKEN` | Claude Code's sign-in: the token `claude setup-token` prints (your plan), or an Anthropic API key (`sk-ant-api…`, billed per token), or with the address below, that service's key |
-| `BOT_LOCAL_CLAUDE_MODEL` / `BOT_LOCAL_CLAUDE_BASE_URL` | the model (`sonnet`, `opus`, or a full name) and, only to send its calls elsewhere (AI Gateway, a proxy), the API address |
-| `BOT_LOCAL_CODEX_AUTH` | Codex's sign-in: the contents of `~/.codex/auth.json` after `codex login --device-auth` (your ChatGPT plan). Codex refreshes it while it runs, and the saved copy follows |
-| `BOT_LOCAL_CODEX_API_KEY` / `BOT_LOCAL_CODEX_BASE_URL` / `BOT_LOCAL_CODEX_MODEL` | instead of a plan, a key billed per token, for OpenAI or another address that speaks the Responses API; and the model |
-| `BOT_ENGINE_TOOLS_URL` | where the computer's container reaches this server's tools. Docker Desktop, OrbStack and Colima reach it as `host.docker.internal` on its own port, the default; on Docker on Linux set it (`http://172.17.0.1:3000/bot/v1/engine/mcp`) |
-
-How it runs: the first job installs the pinned CLI once into
-`/workspace/.engines` (left out of the computer's backups). Each job starts the
-CLI in the background as the computer's `bot` user, under the same network
-fence as a Bot's own shell, and eve-bot reads its event stream about every 20
-seconds: its words appear in the Bot's thread and the job ends with its turn.
-Its tools are eve-bot's (read the job, log a step, record the result, propose
-an email, the team's connectors under their gates), reached over MCP with a
-secret that is good for that run only and forgotten when it stops. The CLI's
-own shell and file tools only with `BOT_ENGINE_BUILTINS=1`.
-
-What it costs: a plan's turns use your plan's limits and are charged $0 here
-(they still count as the job's turns). With a key, Claude Code's own report of
-what the turn cost is charged to the job and the Usage page; Codex reports
-tokens but no cost, so a Codex turn on a key is not charged here, and the
-spend caps do not see it: watch that key's own usage page. Owner's workspace only. Use your own plan
-for your own Bots: a plan's terms may not allow sharing it with others.
 
 ## Observability: Vercel Agent Runs
 

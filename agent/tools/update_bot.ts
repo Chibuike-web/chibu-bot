@@ -3,25 +3,7 @@ import { z } from "zod";
 
 import { record } from "../lib/activity";
 import { findBot, isReservedName, patchBot, RESERVED_NAME_REFUSAL, teachBot } from "../lib/bots";
-import { ENGINE_LABELS, ENGINES, engineRefusal, engineChoiceOffered, type Engine } from "../lib/engines";
 import { operator } from "../lib/session";
-import { effectiveEnv } from "../lib/settings/store";
-
-/**
- * Offered only where another engine can run (`BOT_ENGINES`, or a standalone
- * server's own computer for the owner's plan), so HQ's
- * tools read exactly as before everywhere else.
- */
-const engineField = engineChoiceOffered()
-  ? {
-      engine: z
-        .enum(ENGINES)
-        .optional()
-        .describe(
-          `What runs its jobs from the next one on: ${ENGINES.map((engine) => `"${engine}" for ${ENGINE_LABELS[engine]}`).join(", ")}. Only when the person asks for it.`,
-        ),
-    }
-  : {};
 
 export default defineTool({
   description:
@@ -39,7 +21,6 @@ export default defineTool({
       .max(400)
       .optional()
       .describe("A durable lesson to add to the bot's playbook, in one sentence."),
-    ...engineField,
   }),
   label: {
     start: ({ bot }) => `Update ${bot}`,
@@ -57,12 +38,6 @@ export default defineTool({
       }
     }
 
-    const engine = (input as { engine?: Engine }).engine;
-    if (engine !== undefined) {
-      const refused = engineRefusal(engine, { workspaceId: who.workspaceId, env: await effectiveEnv(who.workspaceId) });
-      if (refused !== null) return { updated: false as const, reason: refused };
-    }
-
     const updated = await patchBot(who.workspaceId, found.id, (bot) => ({
       ...bot,
       name: input.name ?? bot.name,
@@ -71,7 +46,6 @@ export default defineTool({
       emoji: input.emoji ?? bot.emoji,
       skills: input.skills ?? bot.skills,
       status: input.status ?? bot.status,
-      ...(engine === undefined ? {} : { engine }),
     }));
 
     const taught =
@@ -82,11 +56,9 @@ export default defineTool({
       kind: "bot.updated",
       botId: found.id,
       text:
-        input.lesson !== undefined
-          ? `${found.name} learned: ${input.lesson}`
-          : engine !== undefined
-            ? `${found.name} now runs on ${ENGINE_LABELS[engine]}.`
-            : `${found.name} was updated.`,
+        input.lesson === undefined
+          ? `${found.name} was updated.`
+          : `${found.name} learned: ${input.lesson}`,
     });
 
     return { updated: true as const, bot: taught };

@@ -56,7 +56,7 @@ if (needed || templateMissing) {
       : "[bot] Building the agent with the team computer's template...",
   );
   // A due build is the whole one (scripts/build.mjs: the agent, and the console, whose build
-  // carries the engines' route and the saved settings); a missing template only needs the agent's.
+  // carries the saved settings); a missing template only needs the agent's.
   // Both run their tools' own entries with this Node (`.bin/*` are `.cmd` files on Windows).
   const built = needed
     ? spawnSync(process.execPath, [join(process.cwd(), "scripts", "build.mjs")], { stdio: "inherit" })

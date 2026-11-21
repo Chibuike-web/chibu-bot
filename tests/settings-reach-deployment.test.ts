@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Settings that wait for a build (the spend caps, the engines) reach a
+ * Settings that wait for a build (the spend caps) reach a
  * deployment's running server: `scripts/build.mjs` writes them into
  * `agent/lib/settings/built.ts`, which lays them over the environment when it
  * loads. And the owner can ask Vercel for that build from the console.
@@ -19,41 +19,21 @@ describe("the build's Settings values", () => {
     // The exact line scripts/build.mjs fills in.
     const line = "const BUILT: Readonly<Record<string, string>> = {};";
     expect(source).toContain(line);
-    writeFileSync(filled, source.replace(line, `const BUILT: Readonly<Record<string, string>> = ${JSON.stringify({ BOT_ENGINES: "codex", BOT_JOB_COST_LIMIT_USD: "2" })};`));
+    writeFileSync(filled, source.replace(line, `const BUILT: Readonly<Record<string, string>> = ${JSON.stringify({ BOT_HQ_COST_LIMIT_USD: "3", BOT_JOB_COST_LIMIT_USD: "2" })};`));
     vi.stubEnv("BOT_JOB_COST_LIMIT_USD", "5");
     vi.stubEnv("BOT_SETTINGS_OVERLAY", undefined as unknown as string);
     delete process.env.BOT_SETTINGS_OVERLAY;
     await import(filled);
-    expect(process.env.BOT_ENGINES).toBe("codex");
+    expect(process.env.BOT_HQ_COST_LIMIT_USD).toBe("3");
     expect(process.env.BOT_JOB_COST_LIMIT_USD).toBe("2");
-    expect(JSON.parse(process.env.BOT_SETTINGS_OVERLAY ?? "{}")).toEqual({ BOT_ENGINES: null, BOT_JOB_COST_LIMIT_USD: "5" });
-    delete process.env.BOT_ENGINES;
+    expect(JSON.parse(process.env.BOT_SETTINGS_OVERLAY ?? "{}")).toEqual({ BOT_HQ_COST_LIMIT_USD: null, BOT_JOB_COST_LIMIT_USD: "5" });
+    delete process.env.BOT_HQ_COST_LIMIT_USD;
     vi.unstubAllEnvs();
   });
 
   it("are empty in git, so a build from the environment alone changes nothing", async () => {
     const { BUILT_SETTINGS } = await import("../agent/lib/settings/built");
     expect(BUILT_SETTINGS).toEqual({});
-  });
-});
-
-describe("the engines on the Settings page", () => {
-  it("are deployment settings that apply with the next build", async () => {
-    const { SETTINGS_BY_ENV, normalizeValue } = await import("../agent/lib/settings/registry");
-    for (const name of ["BOT_ENGINES", "BOT_ENGINE_BUILTINS", "BOT_ENGINE_NETWORK", "BOT_CLAUDE_CODE_MODEL", "BOT_CODEX_MODEL"]) {
-      expect(SETTINGS_BY_ENV.get(name)).toMatchObject({ area: "Engines", scope: "deployment", tier: "rebuild" });
-    }
-    const engines = SETTINGS_BY_ENV.get("BOT_ENGINES")!;
-    expect(normalizeValue(engines, "claude-code,codex")).toEqual({ ok: true, value: "claude-code,codex" });
-    expect(normalizeValue(engines, "gemini")).toMatchObject({ ok: false });
-    expect(SETTINGS_BY_ENV.get("BOT_DEPLOY_HOOK")).toMatchObject({ kind: { type: "secret" }, sensitive: true, where: "vercel" });
-  });
-
-  it("turn the shell and file tools on from the page's switch as from the environment", async () => {
-    const { harnessBuiltins } = await import("../agent/lib/engines/harness-options");
-    expect(harnessBuiltins({ BOT_ENGINE_BUILTINS: "on" })).toBe(true);
-    expect(harnessBuiltins({ BOT_ENGINE_BUILTINS: "1" })).toBe(true);
-    expect(harnessBuiltins({ BOT_ENGINE_BUILTINS: "off" })).toBe(false);
   });
 });
 
@@ -73,6 +53,11 @@ describe("Rebuild now", () => {
     vi.stubEnv("BOT_CONSOLE_TOKENS", "");
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("keeps the deploy hook sealed, and only on Vercel", async () => {
+    const { SETTINGS_BY_ENV } = await import("../agent/lib/settings/registry");
+    expect(SETTINGS_BY_ENV.get("BOT_DEPLOY_HOOK")).toMatchObject({ kind: { type: "secret" }, sensitive: true, where: "vercel" });
+  });
 
   it("asks Vercel's deploy hook for a build, once", async () => {
     const hook = "https://api.vercel.com/v1/integrations/deploy/prj_x/abc123";

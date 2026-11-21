@@ -2,28 +2,9 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { findBot, getBot, hireBot, isReservedName, RESERVED_NAME_REFUSAL } from "../lib/bots";
-import { ENGINE_LABELS, ENGINES, type Engine, engineRefusal, engineChoiceOffered } from "../lib/engines";
 import { operator } from "../lib/session";
-import { effectiveEnv } from "../lib/settings/store";
 import { writeIntro } from "../lib/intro";
 import { within } from "../lib/cancel";
-
-/**
- * Offered only where another engine can run (`BOT_ENGINES`, or a standalone
- * server's own computer for the owner's plan), so HQ's
- * tools read exactly as before everywhere else. Every Bot runs on eve unless
- * the person asks for another.
- */
-const engineField = engineChoiceOffered()
-  ? {
-      engine: z
-        .enum(ENGINES)
-        .optional()
-        .describe(
-          `What runs its jobs: ${ENGINES.map((engine) => `"${engine}" for ${ENGINE_LABELS[engine]}`).join(", ")}. Leave it out for eve; only when the person asks for another.`,
-        ),
-    }
-  : {};
 
 export default defineTool({
   description:
@@ -40,7 +21,6 @@ export default defineTool({
       ),
     emoji: z.string().max(8).optional(),
     skills: z.array(z.string().max(40)).max(12).optional(),
-    ...engineField,
   }),
   label: {
     start: ({ name, role }) => `Hire ${name} — ${role}`,
@@ -56,11 +36,6 @@ export default defineTool({
         bot: existing,
       };
     }
-    const engine = (input as { engine?: Engine }).engine;
-    if (engine !== undefined) {
-      const refused = engineRefusal(engine, { workspaceId: who.workspaceId, env: await effectiveEnv(who.workspaceId) });
-      if (refused !== null) return { hired: false as const, reason: refused };
-    }
     // In a Bot's own thread, the operator is asking that Bot to grow the team.
     const creator = who.botId === null ? null : await getBot(who.workspaceId, who.botId);
     const bot = await hireBot({
@@ -71,7 +46,6 @@ export default defineTool({
       persona: input.persona,
       ...(input.emoji ? { emoji: input.emoji } : {}),
       ...(input.skills ? { skills: input.skills } : {}),
-      ...(engine === undefined ? {} : { engine }),
       ...(creator === null ? {} : { createdBy: { botId: creator.id, name: creator.name } }),
     });
     // Its hello and first jobs for its empty thread; a slow or failed write never holds up the hire.

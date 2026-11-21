@@ -1,6 +1,6 @@
 /**
- * The Settings values `eve build` fixes (spend caps, where the computer runs,
- * the engines), for a deployment's running server. Locally, `scripts/start.mjs`
+ * The Settings values `eve build` fixes (spend caps, where the computer runs),
+ * for a deployment's running server. Locally, `scripts/start.mjs`
  * lays them over the environment the server starts with; a Vercel function has
  * no such start, and its environment never saw what the build was given. So
  * `scripts/build.mjs` writes them here before the build, and this module lays

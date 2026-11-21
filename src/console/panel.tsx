@@ -25,7 +25,6 @@ import {
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -39,8 +38,7 @@ import { posterUrl } from "./computer/browser-app";
 import { bytes, clock, PRESENCE_LABEL, scheduleText, shortWhen, withoutEmoji } from "./format";
 import { RoutineDialog } from "./routine-dialog";
 import type { ActivityEvent, Hover, Member, Routine } from "./types";
-import { modelsOf, tokens, tokensReported, usd } from "../../agent/lib/usage-format";
-import type { Engine } from "../../agent/lib/engines";
+import { modelsOf, tokens, usd } from "../../agent/lib/usage-format";
 
 /**
  * What a member's model steps have cost, all time: which models, how many
@@ -57,16 +55,10 @@ function UsageSection({ member }: { member: Member }) {
         <ListRow icon={DotIcon} title={models.length === 0 ? "Model not reported" : models.length === 1 ? models[0]![0] : `${models.length} models`}>
           {models.length > 1 ? models.map(([model, steps]) => `${model} ×${steps}`).join(" · ") : `${usage.steps} model ${usage.steps === 1 ? "step" : "steps"}`}
         </ListRow>
-        {tokensReported(usage) ? (
-          <ListRow icon={DotIcon} title={`${tokens(usage.inputTokens)} in · ${tokens(usage.outputTokens)} out`}>
-            {usage.cacheReadTokens > 0 ? `${tokens(usage.cacheReadTokens)} read from cache` : "no cache reads"}
-            {(usage.cacheWriteTokens ?? 0) > 0 ? ` · ${tokens(usage.cacheWriteTokens ?? 0)} written` : ""}
-          </ListRow>
-        ) : (
-          <ListRow icon={DotIcon} title="Tokens not reported">
-            Claude Code and Codex report each call&apos;s cost, not its tokens
-          </ListRow>
-        )}
+        <ListRow icon={DotIcon} title={`${tokens(usage.inputTokens)} in · ${tokens(usage.outputTokens)} out`}>
+          {usage.cacheReadTokens > 0 ? `${tokens(usage.cacheReadTokens)} read from cache` : "no cache reads"}
+          {(usage.cacheWriteTokens ?? 0) > 0 ? ` · ${tokens(usage.cacheWriteTokens ?? 0)} written` : ""}
+        </ListRow>
         <ListRow icon={DotIcon} title={usd(usage.costUsd)}>
           {usage.costUsd === 0 && usage.steps > 0 ? "provider reported no cost; set model prices in Settings, Spend, on a custom endpoint" : `as ${modelsOf(usage) ?? "the provider"} priced it`}
         </ListRow>
@@ -213,7 +205,6 @@ export function DetailsPanel({
   onChanged,
   onHover,
   editRequest = 0,
-  engines = ["eve"],
 }: {
   member: Member;
   members: readonly Member[];
@@ -227,8 +218,6 @@ export function DetailsPanel({
   onHover: (hover: Hover | null) => void;
   /** Bumped by the roster menu's "Edit profile"; the profile tab opens its form. */
   editRequest?: number;
-  /** What a Bot here may run on (the board's `engines`). */
-  engines?: readonly Engine[];
 }) {
   const tabs = member.kind === "hq" ? HQ_TABS : BOT_TABS;
   const tab = tabFor(member, view);
@@ -301,7 +290,7 @@ export function DetailsPanel({
           {tab === "routines" ? <RoutinesTab member={member} onChanged={onChanged} /> : null}
           {tab === "library" ? <LibraryTab member={member} /> : null}
           {tab === "computer" ? <ComputerTab member={member} members={members} onTakeover={onTakeover} /> : null}
-          {tab === "profile" ? <SettingsPanel key={member.id} member={member} onChanged={onChanged} editRequest={editRequest} engines={engines} /> : null}
+          {tab === "profile" ? <SettingsPanel key={member.id} member={member} onChanged={onChanged} editRequest={editRequest} /> : null}
         </TabsContent>
       </Tabs>
     </aside>
@@ -693,27 +682,14 @@ function ScreenPreview({
   );
 }
 
-/** The project's Agent Runs, through the dashboard's team and project picker (Vercel documents no link to one session). */
-const AGENT_RUNS = "https://vercel.com/d?to=%2F%5Bteam%5D%2F%5Bproject%5D%2Fobservability%2Fagent-runs&title=Agent+Runs";
-
-const ENGINE_NAME: Readonly<Record<Engine, string>> = {
-  eve: "eve (the team's computer)",
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  "claude-code-local": "Claude Code (your plan)",
-  "codex-local": "Codex (your plan)",
-};
-
 function SettingsPanel({
   member,
   onChanged,
   editRequest,
-  engines,
 }: {
   member: Member;
   onChanged: () => Promise<void>;
   editRequest: number;
-  engines: readonly Engine[];
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -745,21 +721,6 @@ function SettingsPanel({
       }
     } catch (caught) {
       if (!(caught instanceof SignedOutError)) setError("Could not save the profile.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /** Moves the Bot to another engine, from its next job on. */
-  const runOn = async (engine: Engine) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await api(`/bot/v1/bots/${encodeURIComponent(member.id)}`, { method: "PATCH", body: JSON.stringify({ engine }) });
-      if (response.ok) await onChanged();
-      else setError(await errorMessage(response, "Could not change what it runs on."));
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not change what it runs on.");
     } finally {
       setBusy(false);
     }
@@ -885,43 +846,6 @@ function SettingsPanel({
               {profile.createdBy === null ? "" : ` · created by ${profile.createdBy}`}
             </p>
           </Section>
-          {/* What runs its jobs: only worth a line where there is a choice, or it is on something other than eve. */}
-          {engines.length > 1 || profile.engine !== "eve" ? (
-            <Section title="Runs on" quiet>
-              {engines.length > 1 ? (
-                <Select items={engines.map((value) => ({ value, label: ENGINE_NAME[value] }))} value={profile.engine} disabled={busy} onValueChange={(next) => next !== null && next !== profile.engine && void runOn(next as Engine)}>
-                  <SelectTrigger size="sm" className="w-full bg-secondary text-[12.5px] dark:bg-secondary" aria-label="Runs on">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {engines.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {ENGINE_NAME[value]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : null}
-              <p className="m-0 mt-1 text-[11.5px] text-faint">
-                {profile.engine === "eve"
-                  ? "The team's computer: its browser, shell and shared files."
-                  : `${
-                      profile.engine.endsWith("-local")
-                        ? "The team's computer, in the Bot's own folder, signed in with your own plan."
-                        : "A sandbox of its own for each job, deleted when it ends: no browser, none of the team's files."
-                    } From its next job on.${engines.includes(profile.engine) ? "" : " Not available here now, so its jobs will not start."}`}
-              </p>
-              {profile.engine === "eve" || profile.engine.endsWith("-local") ? null : (
-                <p className="m-0 mt-1 text-[11.5px] text-faint">
-                  On Vercel, each job&apos;s session is in{" "}
-                  <a className="underline underline-offset-2 hover:text-foreground" href={AGENT_RUNS} target="_blank" rel="noreferrer">
-                    Agent Runs
-                  </a>
-                  .
-                </p>
-              )}
-            </Section>
-          ) : null}
         </>
       )}
 
