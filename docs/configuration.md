@@ -130,7 +130,7 @@ paid option: $30 buys $80 of usage on the models it covers.
 | Variable | Does |
 | --- | --- |
 | `BOT_MEMORY_FLOOR` | how sure Jev must be before something is remembered (`0`–`1`; defaults to `BOT_JEV_CONFIDENCE`) |
-| `BOT_MEMORY_MODEL` | the model that reads exchanges for memories (`anthropic/claude-haiku-4-5` on Gateway; the quick model on a custom endpoint) |
+| `BOT_MEMORY_MODEL` | the model that reads exchanges for memories (`mistral/ministral-14b` on Gateway; the quick model on a custom endpoint) |
 | `BOT_MEMORY_EMBEDDINGS` / `BOT_MEMORY_EMBEDDING_MODEL` | `off` ranks lessons by words only; the model that embeds them otherwise (`openai/text-embedding-3-small`, on Gateway only) |
 
 ## Console, schedules, and deployment

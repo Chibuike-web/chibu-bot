@@ -258,7 +258,7 @@ function Picker({ report, role, onClose, onPick }: { report: Report; role: Role;
   return (
     <ModelSelector open onOpenChange={(open) => (open ? undefined : onClose())}>
       <ModelSelectorContent title={`Model for ${ROLES[role].label}`} className="sm:max-w-[560px]">
-        <ModelSelectorInput value={query} onValueChange={setQuery} placeholder="Search models, or type one such as anthropic/claude-sonnet-5" />
+        <ModelSelectorInput value={query} onValueChange={setQuery} placeholder="Search models, or type one such as deepseek/deepseek-v4.1-flash-fast" />
         <ModelSelectorList className="max-h-[420px]">
           <ModelSelectorEmpty>{report.freeOnly ? "No free model by that name." : report.endpoint === null ? "No model by that name. Type its full id, provider/model, to use it anyway." : "Your provider doesn't list that name. Type it exactly to use it anyway."}</ModelSelectorEmpty>
           {offerTyped && !report.freeOnly ? (

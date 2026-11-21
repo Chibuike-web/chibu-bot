@@ -54,8 +54,8 @@ const hqOnEndpoint = defineDynamic(async (ctx: DynamicModelContext) => {
  * Bot HQ — the teammate you message.
  *
  * HQ routes, delegates, and reports. The actual work happens in the `teammate`
- * subagent, on a model picked per job (see `lib/models.ts`). Sonnet handles the
- * conversation well and cheaply, and light reasoning is enough to write a
+ * subagent, on a model picked per job (see `lib/models.ts`). The default handles
+ * the conversation well and cheaply, and light reasoning is enough to write a
  * brief; the console's Models page or `BOT_HQ_MODEL` picks another. With
  * `BOT_MODEL_BASE_URL` set, HQ runs on that endpoint's model instead.
  */

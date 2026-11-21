@@ -71,25 +71,25 @@ describe("HQ", () => {
   it("runs on the deployment's default until the workspace picks a model, then on that from the next turn", async () => {
     const hq = ((await import("../agent/agent")) as { default: Handlers }).default;
     const s1 = sessionOf("s1", "ws1");
-    expect(await hq.model.evaluate(s1("turn_0"))).toEqual({ model: "anthropic/claude-sonnet-5" });
+    expect(await hq.model.evaluate(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
     const { saveModelSettings } = await import("../agent/lib/model-settings");
     await saveModelSettings("ws1", { roles: { hq: "free/eyes" } }, "op", catalog);
     // A turn keeps the model it started with; the pick applies from the next one.
-    expect(await hq.model.evaluate(s1("turn_0"))).toEqual({ model: "anthropic/claude-sonnet-5" });
+    expect(await hq.model.evaluate(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
     // A model Gateway lists is left for eve to look up, so its output limit comes with it rather than a 4,096-token default.
     expect(await hq.model.evaluate(s1("turn_1"))).toEqual({ model: "free/eyes", reasoning: "provider-default" });
     // One it doesn't list gets a context window, since eve could not look one up.
     await saveModelSettings("ws1", { roles: { hq: "acme/unlisted" } }, "op", catalog);
     expect(await hq.model.evaluate(s1("turn_2"))).toMatchObject({ model: "acme/unlisted", modelContextWindowTokens: 128_000 });
     // Another workspace keeps its own.
-    expect(await hq.model.evaluate(sessionOf("s2", "ws2")())).toEqual({ model: "anthropic/claude-sonnet-5" });
+    expect(await hq.model.evaluate(sessionOf("s2", "ws2")())).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
   });
 
   it("keeps Zero Data Retention on whatever model is picked", async () => {
     vi.stubEnv("BOT_ZDR", "1");
     const hq = ((await import("../agent/agent")) as { default: Handlers }).default;
     expect(await hq.model.evaluate(sessionOf("s1", "ws1")())).toEqual({
-      model: "anthropic/claude-sonnet-5",
+      model: "deepseek/deepseek-v4.1-flash-fast",
       modelOptions: { providerOptions: { gateway: { zeroDataRetention: true } } },
     });
   });
@@ -105,11 +105,11 @@ describe("a Bot's job", () => {
       modelContextWindowTokens: 1_000_000,
       reasoning: "provider-default",
     });
-    expect(await turn({}, { session: { id: "run_b", auth: auth("ws1") }, messages: brief("effort: deep") })).toEqual({ model: "anthropic/claude-opus-5" });
+    expect(await turn({}, { session: { id: "run_b", auth: auth("ws1") }, messages: brief("effort: deep") })).toEqual({ model: "alibaba/qwen4-max" });
     // eve puts memory and other instructions ahead of the brief as user messages; the brief is still found.
     const memory = { role: "user", content: "# How to do your work: what the team remembers\n\neffort: quick" };
     expect(await turn({}, { session: { id: "run_c", auth: auth("ws1") }, messages: [memory, ...brief("effort: deep\nmodel: free/eyes")] })).toMatchObject({ model: "free/eyes" });
-    expect(await turn({}, { session: { id: "run_d", auth: auth("ws1") }, messages: [memory, ...brief("effort: deep")] })).toEqual({ model: "anthropic/claude-opus-5" });
+    expect(await turn({}, { session: { id: "run_d", auth: auth("ws1") }, messages: [memory, ...brief("effort: deep")] })).toEqual({ model: "alibaba/qwen4-max" });
   });
 });
 
@@ -127,7 +127,7 @@ describe("a model picked in the console", () => {
       expect(typeof picked.model).toBe("object");
       expect(picked.modelContextWindowTokens).toBe(1_000_000);
       // A job on the default models runs on them as before.
-      expect(await step({}, { session: { id: "run_q", auth: auth("ws1") }, messages: brief("effort: deep") })).toEqual({ model: "anthropic/claude-opus-5" });
+      expect(await step({}, { session: { id: "run_q", auth: auth("ws1") }, messages: brief("effort: deep") })).toEqual({ model: "alibaba/qwen4-max" });
     } finally {
       vi.unstubAllGlobals();
     }

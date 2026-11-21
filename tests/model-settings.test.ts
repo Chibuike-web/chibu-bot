@@ -46,7 +46,7 @@ const load = () => import("../agent/lib/model-settings");
 describe("resolving a role's model", () => {
   it("is the deployment's default until someone picks one", async () => {
     const { resolveModel } = await load();
-    expect(await resolveModel("ws", "hq")).toMatchObject({ id: "anthropic/claude-sonnet-5", source: "default" });
+    expect(await resolveModel("ws", "hq")).toMatchObject({ id: "deepseek/deepseek-v4.1-flash-fast", source: "default" });
     vi.stubEnv("BOT_HQ_MODEL", "acme/env-pick");
     expect(await resolveModel("ws", "hq")).toMatchObject({ id: "acme/env-pick", source: "default" });
   });

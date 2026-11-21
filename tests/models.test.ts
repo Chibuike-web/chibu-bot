@@ -24,8 +24,8 @@ describe("models", () => {
 
   it("uses Gateway defaults per effort, with overrides per level or for every job", async () => {
     const { modelForEffort } = await import("../agent/lib/models");
-    expect(modelForEffort("quick")).toBe("alibaba/qwen3.8-flash");
-    expect(modelForEffort("deep")).toBe("anthropic/claude-opus-5");
+    expect(modelForEffort("quick")).toBe("mistral/ministral-14b");
+    expect(modelForEffort("deep")).toBe("alibaba/qwen4-max");
     vi.stubEnv("BOT_MODEL_DEEP", "anthropic/claude-opus-5-1");
     expect(modelForEffort("deep")).toBe("anthropic/claude-opus-5-1");
     vi.stubEnv("BOT_TEAMMATE_MODEL", "one/model");
