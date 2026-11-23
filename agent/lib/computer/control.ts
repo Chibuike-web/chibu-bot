@@ -311,7 +311,7 @@ interface DockerResult {
 /** Runs the Docker CLI, feeding `input` on stdin and killing it after `timeoutMs`. */
 function docker(cli: string, args: readonly string[], options: { input?: Uint8Array; timeoutMs?: number } = {}): Promise<DockerResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cli, args, { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(cli, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     const out: Buffer[] = [];
     let err = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), options.timeoutMs ?? 120_000);
