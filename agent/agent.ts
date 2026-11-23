@@ -21,8 +21,9 @@ async function hqChoice(ctx: DynamicModelContext): Promise<HqChoice> {
   const [resolved, env] = await Promise.all([resolveModel(workspaceId, "hq").catch(() => null), effectiveEnv(workspaceId).catch(() => process.env)]);
   // How hard HQ reasons, from Settings; the agent's own setting when none is chosen.
   const level = levelOf(env.BOT_HQ_REASONING);
-  if (resolved === null || resolved.source === "default") return { selection: gatewaySelection({ id: defaultModelFor("hq"), level }), picked: null };
-  return { selection: gatewaySelection({ id: resolved.id, context: contextToSend(resolved.context), reasoning: resolved.reasoning, level }), picked: resolved.id };
+  const off = env.BOT_HQ_REASONING?.trim() === "off";
+  if (resolved === null || resolved.source === "default") return { selection: gatewaySelection({ id: defaultModelFor("hq"), reasoning: off ? false : null, level }), picked: null };
+  return { selection: gatewaySelection({ id: resolved.id, context: contextToSend(resolved.context), reasoning: off ? false : resolved.reasoning, level }), picked: resolved.id };
 }
 
 /**

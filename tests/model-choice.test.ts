@@ -85,6 +85,12 @@ describe("HQ", () => {
     expect(await hq(sessionOf("s2", "ws2")())).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
   });
 
+  it("sends no reasoning setting when Settings turn HQ's reasoning off", async () => {
+    vi.stubEnv("BOT_HQ_REASONING", "off");
+    const hq = modelOf((await import("../agent/agent")).default);
+    expect(await hq(sessionOf("s1", "ws1")())).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast", reasoning: "provider-default" });
+  });
+
   it("keeps Zero Data Retention on whatever model is picked", async () => {
     vi.stubEnv("BOT_ZDR", "1");
     const hq = modelOf((await import("../agent/agent")).default);

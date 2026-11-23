@@ -340,8 +340,9 @@ export async function runModel(
   if (customEndpoint() !== null) return resolved.source === "setting" ? { id: resolved.id, context: null, reasoning: null, level: null, free: false } : null;
   // How hard a Bot reasons, from Settings; written into the brief with the model, so the run keeps both.
   const level = levelOf(env.BOT_TEAMMATE_REASONING);
-  if (resolved.source === "default") return { id: resolved.id, context: null, reasoning: null, level, free: false };
-  return { id: resolved.id, context: contextToSend(resolved.context), reasoning: resolved.reasoning, level, free: resolved.free };
+  const off = env.BOT_TEAMMATE_REASONING?.trim() === "off";
+  if (resolved.source === "default") return { id: resolved.id, context: null, reasoning: off ? false : null, level, free: false };
+  return { id: resolved.id, context: contextToSend(resolved.context), reasoning: off ? false : resolved.reasoning, level, free: resolved.free };
 }
 
 /** Whether the next effort up would run on the model this one already does (a retry would gain nothing). */

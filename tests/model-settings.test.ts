@@ -59,6 +59,14 @@ describe("resolving a role's model", () => {
     expect(await resolveModel("other", "hq")).toMatchObject({ source: "default" });
   });
 
+  it("turns a picked reasoning model's reasoning off for jobs when Settings say Off", async () => {
+    const { runModel, saveModelSettings } = await load();
+    expect((await saveModelSettings("ws", { roles: { standard: "paid/smart" } }, "op", catalog)).ok).toBe(true);
+    expect(await runModel("ws", "standard")).toMatchObject({ id: "paid/smart", reasoning: true });
+    vi.stubEnv("BOT_TEAMMATE_REASONING", "off");
+    expect(await runModel("ws", "standard")).toMatchObject({ id: "paid/smart", reasoning: false, level: null });
+  });
+
   it("puts every role on a free model while free-only is on, keeping roles already free", async () => {
     const { resolveModel, saveModelSettings } = await load();
     await saveModelSettings("ws", { roles: { quick: "free/text" } }, "op", catalog);

@@ -70,6 +70,7 @@ const SWITCH = { type: "switch" } as const;
 const REASONING = {
   type: "choice",
   options: [
+    { value: "off", label: "Off" },
     { value: "low", label: "Low" },
     { value: "medium", label: "Medium" },
     { value: "high", label: "High" },
@@ -99,8 +100,8 @@ export const SETTINGS: readonly SettingDef[] = [
   { env: "BOT_MODEL_STANDARD", area: "Models", label: "Standard jobs' model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "deepseek/deepseek-v4.1-flash-fast", page: "models" },
   { env: "BOT_MODEL_DEEP", area: "Models", label: "Deep jobs' model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "alibaba/qwen4-max", page: "models" },
   { env: "BOT_MEMORY_MODEL", area: "Models", label: "Helper's model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "mistral/ministral-14b", page: "models" },
-  { env: "BOT_HQ_REASONING", area: "Models", label: "HQ's reasoning", help: "How hard HQ thinks before it answers. On your own endpoint, BOT_HQ_REASONING in the environment sets it.", scope: "workspace", tier: "live", kind: REASONING, fallback: "Low", where: "gateway" },
-  { env: "BOT_TEAMMATE_REASONING", area: "Models", label: "Bots' reasoning", help: "How hard a Bot thinks at each step of a job. On your own endpoint, BOT_TEAMMATE_REASONING in the environment sets it.", scope: "workspace", tier: "live", kind: REASONING, fallback: "Medium", where: "gateway" },
+  { env: "BOT_HQ_REASONING", area: "Models", label: "HQ's reasoning", help: "How hard HQ thinks before it answers. Off sends a reasoning model no reasoning setting, for one that fumbles tool calls while it thinks. On your own endpoint, BOT_HQ_REASONING in the environment sets it.", scope: "workspace", tier: "live", kind: REASONING, fallback: "Low", where: "gateway" },
+  { env: "BOT_TEAMMATE_REASONING", area: "Models", label: "Bots' reasoning", help: "How hard a Bot thinks at each step of a job. Off sends a reasoning model no reasoning setting, for one that fumbles tool calls while it thinks. On your own endpoint, BOT_TEAMMATE_REASONING in the environment sets it.", scope: "workspace", tier: "live", kind: REASONING, fallback: "Medium", where: "gateway" },
 
   // ─── Models: your own provider ───────────────────────────────────────────
   {
