@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { api, errorMessage, SignedOutError } from "./api";
+import { api, errorMessage } from "./api";
 import type { Routine } from "./types";
 
 const DAYS = [
@@ -108,8 +108,8 @@ export function RoutineDialog({ routine, onClose, onChanged }: { routine: Routin
       }
       await onChanged();
       onClose();
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError(fallback);
+    } catch {
+      setError(fallback);
     } finally {
       setBusy(false);
     }

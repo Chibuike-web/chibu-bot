@@ -32,9 +32,6 @@ beforeEach(() => {
   vi.stubEnv("BOT_STORE", "memory");
   vi.stubEnv("BOT_COMPUTER_KEY", "k".repeat(40));
   vi.stubEnv("VERCEL", "");
-  vi.stubEnv("BOT_CONSOLE_TOKEN", "");
-  vi.stubEnv("BOT_CONSOLE_TOKENS", "");
-  vi.stubEnv("BOT_CONSOLE_OPEN", "");
   vi.stubEnv("NODE_ENV", "test");
   vi.stubEnv("BOT_MODEL_BASE_URL", "");
   vi.stubEnv("BOT_HQ_MODEL", "");

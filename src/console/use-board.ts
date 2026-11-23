@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, SignedOutError } from "./api";
+import { api } from "./api";
 import type { ActivityEvent, BoardResponse, Member, Profile } from "./types";
 
 export interface BoardState {
@@ -57,8 +57,8 @@ export function useBoard(): { board: BoardState | null; online: boolean; refresh
         swept.current = true;
         void api("/bot/v1/jobs/sweep", { method: "POST" }).catch(() => undefined);
       }
-    } catch (error) {
-      if (!(error instanceof SignedOutError)) setOnline(false);
+    } catch {
+      setOnline(false);
     }
   }, []);
 

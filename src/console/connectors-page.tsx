@@ -30,7 +30,7 @@ import { BrandMark } from "./brands";
 
 import { guessedReads, toolEffect, type CatalogEntry, type ConnectorGate, type ConnectorKeyKind } from "../../agent/lib/catalog";
 
-import { api, errorMessage, isRecord, SignedOutError } from "./api";
+import { api, errorMessage, isRecord } from "./api";
 import { Faint, PageBody, PageError, PageFrame, PageLoading, PageNote, PageSection } from "./usage-page";
 
 interface ConnectorRow {
@@ -250,8 +250,8 @@ export function ConnectorsPage({ selectedId, onSelect, onClose }: { selectedId: 
         setConnectAvailable(body.connectAvailable === true);
         setError(null);
       } else setError("Could not load connectors.");
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not load connectors.");
+    } catch {
+      setError("Could not load connectors.");
     }
   }, []);
 
@@ -281,8 +281,8 @@ export function ConnectorsPage({ selectedId, onSelect, onClose }: { selectedId: 
       }
       await load();
       return true;
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError(fallback);
+    } catch {
+      setError(fallback);
       return false;
     } finally {
       setBusy(null);
@@ -415,8 +415,8 @@ export function ConnectorsPage({ selectedId, onSelect, onClose }: { selectedId: 
                                 setError(failed);
                                 await load();
                               }
-                            } catch (caught) {
-                              if (!(caught instanceof SignedOutError)) setError(`Could not connect ${entry.label}.`);
+                            } catch {
+                              setError(`Could not connect ${entry.label}.`);
                             } finally {
                               setBusy(null);
                             }

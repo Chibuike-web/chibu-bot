@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage, SignedOutError } from "./api";
+import { api, errorMessage } from "./api";
 import { ModelsSection } from "./models-page";
 import { NotificationsSection } from "./notifications-section";
 import { TelegramSection } from "./telegram-section";
@@ -73,8 +73,8 @@ export function SettingsPage({ area, onArea, onClose }: { area: string | null; o
         setReport(body as unknown as Report);
         setError(null);
       } else setError(await errorMessage(response, "Could not load settings."));
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not load settings.");
+    } catch {
+      setError("Could not load settings.");
     }
   }, []);
 
@@ -94,8 +94,8 @@ export function SettingsPage({ area, onArea, onClose }: { area: string | null; o
       }
       setError(isRecord(body) && typeof body.error === "string" ? body.error : "Could not save.");
       return false;
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not save.");
+    } catch {
+      setError("Could not save.");
       return false;
     } finally {
       setBusy(null);
@@ -111,8 +111,8 @@ export function SettingsPage({ area, onArea, onClose }: { area: string | null; o
         setRebuilt("Vercel is building it now. The change applies when that build is live, in a few minutes.");
         setError(null);
       } else setError(await errorMessage(response, "Could not ask for a rebuild."));
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not ask for a rebuild.");
+    } catch {
+      setError("Could not ask for a rebuild.");
     } finally {
       setBusy(null);
     }

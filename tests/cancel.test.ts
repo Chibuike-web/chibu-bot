@@ -316,8 +316,6 @@ describe("the cancel_job tool and the console's DELETE route", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.stubEnv("BOT_STORE", "memory");
-    vi.stubEnv("BOT_CONSOLE_TOKEN", "");
-    vi.stubEnv("BOT_CONSOLE_TOKENS", "");
   });
 
   it("cancel_job cancels through the shared path and promises only what holds", async () => {

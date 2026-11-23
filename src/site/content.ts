@@ -24,9 +24,6 @@ export const DEPLOY_URL =
     "repository-url": SITE.repo,
     "project-name": SITE.shortName,
     "repository-name": SITE.shortName,
-    env: "BOT_CONSOLE_TOKEN",
-    envDescription: "A long random password you sign in to the console with",
-    envLink: `${SITE.repo}#vercel`,
   }).toString();
 
 /** The public pages, for the sitemap and for the Markdown the proxy serves. */
@@ -44,7 +41,6 @@ ${SITE.tagline} Each teammate works inside the apps you already use, on a real b
 One click. Vercel runs the computer (Vercel Sandbox), the models (AI Gateway), the storage (Blob), and the schedules (Cron), and bills your account.
 
 - Deploy: ${DEPLOY_URL}
-- It asks for one value, BOT_CONSOLE_TOKEN, the password you sign in with.
 - Then, in the project's Storage tab, create a Blob store and connect it; redeploy once.
 - Open /bot on your deployment; its setup page checks each step off.
 
@@ -128,7 +124,7 @@ Do not use it for work that must never touch a third-party model provider unless
 
 ## How an agent helps a person set it up
 
-- Vercel: send them to the deploy link, ${DEPLOY_URL}. It asks for one value, BOT_CONSOLE_TOKEN. Afterwards they create a Blob store in the project's Storage tab, connect it, redeploy once, and open /bot.
+- Vercel: send them to the deploy link, ${DEPLOY_URL}. Afterwards they create a Blob store in the project's Storage tab, connect it, redeploy once, and open /bot.
 - Standalone: Node 24, Docker, a model endpoint. Then \`npm install && npm run setup && npm run build && npm start\`. Guide: ${SITE.repo}#standalone
 - Configuration reference: ${SITE.repo}#configuration
 - HTTP API of a deployment (requires that deployment's console token): ${SITE.repo}#http

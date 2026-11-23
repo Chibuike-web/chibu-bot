@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 
-import { api, errorMessage, isRecord, SignedOutError } from "../api";
+import { api, errorMessage, isRecord } from "../api";
 import { Avatar } from "../avatar";
 import { PRESENCE_LABEL } from "../format";
 import { roomStore, type RoomSnapshot } from "../room-store";
@@ -102,8 +102,8 @@ export function ComputerView({
       const response = await post("computer/control", request === null ? {} : { requestId: request.requestId });
       if (response.ok) setControlling(true);
       else setError(await errorMessage(response, "Could not take control."));
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not take control.");
+    } catch {
+      setError("Could not take control.");
     } finally {
       setBusy(false);
     }
@@ -133,8 +133,8 @@ export function ComputerView({
         await store.answer(target.requestId, "approve", "");
         onClose();
       }
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not return control.");
+    } catch {
+      setError("Could not return control.");
     } finally {
       setBusy(false);
     }

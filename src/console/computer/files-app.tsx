@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 
-import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "../api";
+import { api, errorMessage, isRecord } from "../api";
 import { bytes, shortWhen } from "../format";
 
 interface Entry {
@@ -75,8 +75,8 @@ export function FilesApp() {
         }
         setListing((await response.json()) as Listing);
         setStatus(null);
-      } catch (caught) {
-        if (!(caught instanceof SignedOutError) && !cancelled) setStatus("Could not reach the computer.");
+      } catch {
+        if (!cancelled) setStatus("Could not reach the computer.");
       }
     };
     setSelected(null);
@@ -109,8 +109,8 @@ export function FilesApp() {
         const response = await api(contentUrl(selected.path));
         const text = response.ok ? await response.text() : await errorMessage(response, "Could not open this file.");
         if (!cancelled) setPreview(response.ok ? { kind: "text", text } : { kind: "none", reason: text });
-      } catch (caught) {
-        if (!(caught instanceof SignedOutError) && !cancelled) setPreview({ kind: "none", reason: "Could not open this file." });
+      } catch {
+        if (!cancelled) setPreview({ kind: "none", reason: "Could not open this file." });
       }
     })();
     return () => {
@@ -128,10 +128,6 @@ export function FilesApp() {
         credentials: "same-origin",
         headers: { "content-type": "application/octet-stream" },
       });
-      if (response.status === 401) {
-        redirectToLogin();
-        return;
-      }
       if (response.ok) setReload((count) => count + 1);
       else setStatus(await errorMessage(response, "Upload failed."));
     } catch {
@@ -150,8 +146,8 @@ export function FilesApp() {
       });
       if (response.ok) setReload((count) => count + 1);
       else setStatus(await errorMessage(response, "Could not delete that."));
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setStatus("Could not delete that.");
+    } catch {
+      setStatus("Could not delete that.");
     } finally {
       setBusy(false);
     }

@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowUpIcon, BrainIcon, ChartColumnIcon, CopyIcon, EllipsisIcon, EraserIcon, EyeOffIcon, FolderIcon, FolderMinusIcon, FolderPlusIcon, LogOutIcon, MailIcon, MailOpenIcon, MoonIcon, PencilIcon, PinIcon, PlusIcon, SearchIcon, SettingsIcon, SunIcon, Trash2Icon, TriangleAlertIcon, UserIcon } from "lucide-react";
-import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import { ArrowUpIcon, BrainIcon, ChartColumnIcon, CopyIcon, EllipsisIcon, EraserIcon, EyeOffIcon, FolderIcon, FolderMinusIcon, FolderPlusIcon, MailIcon, MailOpenIcon, MoonIcon, PencilIcon, PinIcon, PlusIcon, SearchIcon, SettingsIcon, SunIcon, Trash2Icon, TriangleAlertIcon, UserIcon } from "lucide-react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 
 import { BrandMark } from "./brands";
 
-import { api, errorMessage, SignedOutError } from "./api";
+import { api, errorMessage } from "./api";
 import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
@@ -149,7 +149,6 @@ export function Sidebar({
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const signOut = useRef<HTMLFormElement>(null);
   // The row or tile under the pointer, whose face is alive.
   const [hovered, setHovered] = useState<string | null>(null);
   const apps = useConnectedApps();
@@ -178,8 +177,8 @@ export function Sidebar({
       if (!response.ok) return await errorMessage(response, failing);
       await onChanged();
       return null;
-    } catch (caught) {
-      return caught instanceof SignedOutError ? null : failing;
+    } catch {
+      return failing;
     }
   };
 
@@ -231,8 +230,8 @@ export function Sidebar({
               // The copy opens with its profile in edit, since a copy is made to be changed.
               onEditProfile(created.bot.id);
               return null;
-            } catch (caught) {
-              return caught instanceof SignedOutError ? null : "Could not duplicate the Bot.";
+            } catch {
+              return "Could not duplicate the Bot.";
             }
           })(),
         )
@@ -255,8 +254,8 @@ export function Sidebar({
               onUnread(target.id, false);
               await onChanged();
               return null;
-            } catch (caught) {
-              return caught instanceof SignedOutError ? null : "Could not clear the chat.";
+            } catch {
+              return "Could not clear the chat.";
             }
           },
         })
@@ -286,8 +285,8 @@ export function Sidebar({
               await onChanged();
               if (target.id === selectedId) onSelect("hq");
               return null;
-            } catch (caught) {
-              return caught instanceof SignedOutError ? null : "Could not delete the Bot.";
+            } catch {
+              return "Could not delete the Bot.";
             }
           },
         })
@@ -529,8 +528,8 @@ export function Sidebar({
                   {workspaceId === "default" ? "" : ` · ${workspaceId}`}
                 </DropdownMenuLabel>
                 <DropdownMenuItem
-                  disabled={profile?.source === "vercel" || profile?.source === "header"}
-                  title={profile?.source === "vercel" ? "Signed in with Vercel" : profile?.source === "header" ? "Named by the caller" : undefined}
+                  disabled={profile?.source === "header"}
+                  title={profile?.source === "header" ? "Named by the caller" : undefined}
                   onClick={() => setEditingName(profile?.source === "workspace" ? (profile.name ?? "") : "")}
                 >
                   <PencilIcon />
@@ -541,14 +540,8 @@ export function Sidebar({
                   {theme === "dark" ? "Light theme" : "Dark theme"}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => signOut.current?.requestSubmit()}>
-                <LogOutIcon />
-                Sign out
-              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <form ref={signOut} method="post" action="/bot/v1/session/end" hidden />
           <Button
             variant="outline"
             className="@container h-[34px] min-w-0 flex-1 gap-1.5 rounded-full bg-card px-2 text-[12.5px] font-medium shadow-xs transition-[box-shadow,transform] hover:bg-card hover:shadow-md active:scale-[0.98] dark:bg-card dark:hover:bg-card"
@@ -841,8 +834,8 @@ function UpdateNote() {
       const response = await api("/bot/v1/update", { method: "POST" });
       const body = (await response.json().catch(() => null)) as { error?: string } | null;
       setStage(response.ok ? { step: "syncing", since: Date.now() } : { step: "failed", error: body?.error ?? "Could not start the update.", url: null });
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setStage({ step: "failed", error: "Could not start the update.", url: null });
+    } catch {
+      setStage({ step: "failed", error: "Could not start the update.", url: null });
     }
   }
 

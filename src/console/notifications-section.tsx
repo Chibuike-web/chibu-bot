@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
-import { api, errorMessage, isRecord, SignedOutError } from "./api";
+import { api, errorMessage, isRecord } from "./api";
 import { shortWhen } from "./format";
 import { Faint, PageBody, PageNote } from "./usage-page";
 
@@ -112,8 +112,8 @@ export function NotificationsSection() {
         }
         setThisDevice(subscription ? await idOf(subscription.endpoint) : null);
       }
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not load notifications.");
+    } catch {
+      setError("Could not load notifications.");
     }
   }, [supported]);
 
@@ -164,7 +164,7 @@ export function NotificationsSection() {
       setNote("Notifications are on for this device.");
       await load();
     } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError(caught instanceof Error ? `Could not turn notifications on: ${caught.message}` : "Could not turn notifications on.");
+      setError(caught instanceof Error ? `Could not turn notifications on: ${caught.message}` : "Could not turn notifications on.");
     } finally {
       setBusy(false);
     }
@@ -177,8 +177,8 @@ export function NotificationsSection() {
       if (id === thisDevice) await (await (await worker())?.pushManager.getSubscription())?.unsubscribe();
       await api(`/bot/v1/push/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
       await load();
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not remove that device.");
+    } catch {
+      setError("Could not remove that device.");
     } finally {
       setBusy(false);
     }
@@ -201,8 +201,8 @@ export function NotificationsSection() {
       else if ((body.queued ?? 0) > 0) setNote("The push service is busy; it will be tried again in a minute.");
       else setError("No device took it. Turn notifications on again on this device.");
       if ((body?.gone ?? 0) > 0) await load();
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not send a test.");
+    } catch {
+      setError("Could not send a test.");
     } finally {
       setBusy(false);
     }
@@ -233,8 +233,8 @@ export function NotificationsSection() {
       const body: unknown = await response.json().catch(() => null);
       if (response.ok && isRecord(body) && isRecord(body.prefs)) setPrefs(body.prefs as unknown as Prefs);
       else setError(await errorMessage(response, "Could not save that."));
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not save that.");
+    } catch {
+      setError("Could not save that.");
     }
   };
 

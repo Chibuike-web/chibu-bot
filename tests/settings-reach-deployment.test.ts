@@ -49,8 +49,6 @@ describe("Rebuild now", () => {
     vi.resetModules();
     vi.unstubAllGlobals();
     vi.stubEnv("BOT_STORE", "memory");
-    vi.stubEnv("BOT_CONSOLE_TOKEN", "");
-    vi.stubEnv("BOT_CONSOLE_TOKENS", "");
   });
   afterEach(() => vi.unstubAllEnvs());
 

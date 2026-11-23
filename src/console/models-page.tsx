@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage, SignedOutError } from "./api";
+import { api, errorMessage } from "./api";
 import { BrandMark } from "./brands";
 import { Faint, PageBody, PageError, PageFrame, PageLoading, PageNote, PageSection } from "./usage-page";
 
@@ -112,8 +112,8 @@ export function ModelsSection() {
         setReport(body as unknown as Report);
         setError(null);
       } else setError(await errorMessage(response, "Could not load models."));
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not load models.");
+    } catch {
+      setError("Could not load models.");
     }
   }, []);
 
@@ -133,8 +133,8 @@ export function ModelsSection() {
       }
       setError(isRecord(body) && typeof body.error === "string" ? body.error : "Could not save.");
       return false;
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not save.");
+    } catch {
+      setError("Could not save.");
       return false;
     } finally {
       setBusy(false);

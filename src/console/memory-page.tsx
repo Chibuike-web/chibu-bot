@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage, isRecord, SignedOutError } from "./api";
+import { api, errorMessage, isRecord } from "./api";
 import { Faint, PageBody, PageError, PageFrame, PageLoading, PageNote, PageSection } from "./usage-page";
 
 type Slot = "profile" | "team" | "craft";
@@ -142,8 +142,8 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
       const saved = await api("/bot/v1/recipes");
       const list: unknown = await saved.json().catch(() => null);
       if (saved.ok && isRecord(list) && Array.isArray(list.recipes)) setRecipes(list.recipes as RecipeRow[]);
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError("Could not load memory.");
+    } catch {
+      setError("Could not load memory.");
     }
   }, []);
 
@@ -173,8 +173,8 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
       }
       await load();
       return true;
-    } catch (caught) {
-      if (!(caught instanceof SignedOutError)) setError(fallback);
+    } catch {
+      setError(fallback);
       return false;
     } finally {
       setBusy(null);

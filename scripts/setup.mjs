@@ -10,7 +10,6 @@
  * development) so `npm run build && npm start` or `npm run dev` just works.
  */
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { existsSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -82,8 +81,6 @@ function dockerRunning() {
   });
   return result.status === 0;
 }
-
-const token = () => randomBytes(32).toString("base64url");
 
 say("Bot setup");
 say("=========");
@@ -181,13 +178,6 @@ if (customEndpoint !== null) {
   }
 }
 
-// ── Console access ─────────────────────────────────────────────────────────
-say();
-const typed = await ask("Console token to sign in with (blank to generate one):", "");
-const consoleToken = typed === "" ? token() : typed;
-note("The password you sign in to the console with.");
-set("BOT_CONSOLE_TOKEN", consoleToken);
-
 // ── Telegram ───────────────────────────────────────────────────────────────
 if (platform === "standalone") say();
 let telegramBot = null;
@@ -243,7 +233,6 @@ if (platform === "standalone") {
     say("  docker compose up -d searxng    # the web search you picked, on http://localhost:8888");
   }
   say("  npm run build && npm start      # then open http://localhost:3000/bot");
-  say(`  sign in with: ${consoleToken}`);
   say("  keep .data/, .eve/ and the bot-computer Docker volume on storage that survives restarts");
   say("  npm run dev                     # for hacking on Bot itself, with the same .env");
   if (telegramBot !== null) say(`  Telegram: open the console, Settings → Telegram, and scan the code with your phone to pair ${telegramBot.startsWith("@") || telegramBot === "your bot" ? telegramBot : `@${telegramBot}`}.`);
@@ -253,7 +242,6 @@ if (platform === "standalone") {
   say("  npm run dev                              # then open http://localhost:3000/bot");
   say("To deploy, use the Deploy button in the README, or:");
   say("  npx vercel blob create-store bot-store --access private --yes");
-  say(`  npx vercel env add BOT_CONSOLE_TOKEN production   # ${consoleToken}`);
   say("  npx vercel deploy --prod");
   say("To text HQ from Telegram: on the deployment, Settings → Telegram, paste a token from @BotFather, and scan the code.");
 }
