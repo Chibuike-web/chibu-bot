@@ -1,7 +1,8 @@
 "use client";
 
 import { XIcon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState, type CSSProperties } from "react";
+import { type ReactNode, use, useCallback, useEffect, useState, type CSSProperties } from "react";
+import { browser } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -94,6 +95,7 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 const hashFor = (page: Page, item: string | null) => (item === null ? `#${page}` : `#${page}/${encodeURIComponent(item)}`);
 
 export function Console() {
+  use(browser("The console reads saved choices from localStorage and the window's size, holds live streams open, and shows times in the viewer's timezone."));
   const { board, online, refresh } = useBoard();
   // A notification opens a thread by `?thread=<id>` (see agent/lib/notify.ts); otherwise the last one open.
   const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get("thread") ?? read("bot.selected") ?? HQ_ID);

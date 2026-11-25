@@ -1,5 +1,11 @@
-import { ConsoleLoader } from "./console-loader";
+import { Suspense } from "react";
+
+import { Console } from "@/console/console";
 
 export default function BotPage() {
-  return <ConsoleLoader />;
+  return (
+    <Suspense fallback={<div className="h-dvh bg-background" aria-busy="true" />}>
+      <Console />
+    </Suspense>
+  );
 }
