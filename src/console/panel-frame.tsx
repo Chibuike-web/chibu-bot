@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 
 /** How long the details panel takes to slide open or closed; matches the panel slot's transition in console.tsx. */
 export const PANEL_SLIDE_MS = 240;
@@ -31,31 +31,28 @@ function write(width: number): void {
   }
 }
 
-const maxWidth = () =>
-  Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, window.innerWidth - SIDEBAR_WIDTH - CHAT_MIN_WIDTH));
-const clamp = (width: number) => Math.round(Math.min(maxWidth(), Math.max(PANEL_MIN_WIDTH, width)));
+function subscribeToResize(onResize: () => void): () => void {
+  window.addEventListener("resize", onResize);
+  return () => window.removeEventListener("resize", onResize);
+}
 
 /**
  * The details panel's width: what the operator dragged it to, remembered in this
  * browser, and narrowed while the window is too small to fit it beside the chat.
+ * `max` is the widest it can be in the window as it is now.
  */
-export function usePanelWidth(): readonly [number, (width: number) => void] {
+export function usePanelWidth() {
   const [preferred, setPreferred] = useState(() => read() ?? PANEL_DEFAULT_WIDTH);
-  const [, setViewport] = useState(() => window.innerWidth);
-
-  useEffect(() => {
-    const onResize = () => setViewport(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const viewport = useSyncExternalStore(subscribeToResize, () => window.innerWidth);
+  const max = Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH));
+  const clamp = (width: number) => Math.round(Math.min(max, Math.max(PANEL_MIN_WIDTH, width)));
 
   useEffect(() => {
     const timer = window.setTimeout(() => write(preferred), 250);
     return () => window.clearTimeout(timer);
   }, [preferred]);
 
-  const update = useCallback((width: number) => setPreferred(clamp(width)), []);
-  return [clamp(preferred), update] as const;
+  return { width: clamp(preferred), max, setWidth: (width: number) => setPreferred(clamp(width)) };
 }
 
 /**
@@ -64,10 +61,12 @@ export function usePanelWidth(): readonly [number, (width: number) => void] {
  */
 export function PanelResizer({
   width,
+  max,
   onWidth,
   onResizing,
 }: {
   width: number;
+  max: number;
   onWidth: (width: number) => void;
   onResizing: (resizing: boolean) => void;
 }) {
@@ -106,7 +105,7 @@ export function PanelResizer({
       aria-orientation="vertical"
       aria-label="Resize the panel"
       aria-valuemin={PANEL_MIN_WIDTH}
-      aria-valuemax={maxWidth()}
+      aria-valuemax={max}
       aria-valuenow={width}
       tabIndex={0}
       title="Drag to resize"

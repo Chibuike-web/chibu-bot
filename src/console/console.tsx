@@ -121,7 +121,7 @@ export function Console() {
   // Usage, Memory and Connectors are their own screens; the address bar's hash reopens one.
   const [page, setPage] = useState<{ readonly page: Page; readonly item: string | null } | null>(() => pageInHash());
   const [hover, setHover] = useState<Hover | null>(null);
-  const [panelWidth, setPanelWidth] = usePanelWidth();
+  const panel = usePanelWidth();
   const [resizing, setResizing] = useState(false);
   // The panel slides closed, so what it shows stays until the slide has finished.
   const [panelMounted, setPanelMounted] = useState(panelOpen);
@@ -226,7 +226,7 @@ export function Console() {
         data-panel={panelOpen ? "open" : "closed"}
         data-view={view}
         data-resizing={resizing ? "" : undefined}
-        style={{ "--panel-w": `${panelWidth}px` } as CSSProperties}
+        style={{ "--panel-w": `${panel.width}px` } as CSSProperties}
       >
         <div className="sidebar-slot contents">
         <Sidebar
@@ -285,7 +285,7 @@ export function Console() {
         >
           {panelOpen || panelMounted ? (
             <>
-              <PanelResizer width={panelWidth} onWidth={setPanelWidth} onResizing={setResizing} />
+              <PanelResizer width={panel.width} max={panel.max} onWidth={panel.setWidth} onResizing={setResizing} />
               <div className="absolute inset-y-0 right-0 flex w-(--panel-w) flex-col *:min-h-0 *:flex-1 max-[1080px]:w-full max-[1080px]:shadow-float">
               <DetailsPanel
                 member={member}
