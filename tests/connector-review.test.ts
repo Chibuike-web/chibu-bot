@@ -42,6 +42,10 @@ describe("confirming guessed reads", () => {
 		vi.unstubAllEnvs();
 		vi.stubEnv("BOT_STORE", "memory");
 		vi.stubEnv("BOT_COMPUTER_KEY", "k".repeat(40));
+		vi.stubEnv("VERCEL", "");
+		vi.stubEnv("BOT_CONSOLE_TOKEN", "");
+		vi.stubEnv("BOT_CONSOLE_TOKENS", "");
+		vi.stubEnv("BOT_CONSOLE_OPEN", "");
 		vi.stubEnv("NODE_ENV", "test");
 		vi.stubGlobal(
 			"fetch",
@@ -157,21 +161,33 @@ describe("confirming guessed reads", () => {
 		expect(connectors.allowedTools(done!.connector, { readsOnly: true })).toEqual([]);
 	});
 
-	it("POST /bot/v1/connectors/:id/reviewed-reads confirms the reads it was sent", async () => {
+	it("POST /bot/v1/connectors/:id/reviewed-reads wants the console login, then confirms", async () => {
+		vi.stubEnv("BOT_CONSOLE_TOKEN", "top-secret");
 		const { connectors, connector } = await legacy();
 		const route = await routeOf("POST", "/bot/v1/connectors/:connectorId/reviewed-reads");
-		const call = (body: unknown) =>
+		const call = (headers: Record<string, string>, body: unknown) =>
 			route.handler(
 				new Request(`http://localhost/bot/v1/connectors/${connector.id}/reviewed-reads`, {
 					method: "POST",
-					headers: { "content-type": "application/json" },
+					headers: { "content-type": "application/json", ...headers },
 					body: JSON.stringify(body),
 				}),
 				{ params: { connectorId: connector.id } },
 			);
 
-		expect((await call({ tools: "get_issue" })).status).toBe(400);
-		const ok = await call({ tools: ["get_issue", "create_issue"] });
+		const anonymous = await call({}, { tools: ["get_issue"] });
+		expect(anonymous.status).toBe(401);
+		const wrong = await call({ authorization: "Bearer guess" }, { tools: ["get_issue"] });
+		expect(wrong.status).toBe(401);
+		expect((await connectors.getConnector(WORKSPACE, connector.id))?.reviewed ?? []).toEqual([]);
+
+		expect(
+			(await call({ authorization: "Bearer top-secret" }, { tools: "get_issue" })).status,
+		).toBe(400);
+		const ok = await call(
+			{ authorization: "Bearer top-secret" },
+			{ tools: ["get_issue", "create_issue"] },
+		);
 		expect(ok.status).toBe(200);
 		expect(await ok.json()).toMatchObject({
 			confirmed: ["get_issue"],
@@ -179,7 +195,10 @@ describe("confirming guessed reads", () => {
 			connector: { reviewed: ["get_issue"] },
 		});
 		const missing = await route.handler(
-			new Request("http://localhost/bot/v1/connectors/conn_x/reviewed-reads", { method: "POST" }),
+			new Request("http://localhost/bot/v1/connectors/conn_x/reviewed-reads", {
+				method: "POST",
+				headers: { authorization: "Bearer top-secret" },
+			}),
 			{ params: { connectorId: "conn_x" } },
 		);
 		expect(missing.status).toBe(404);

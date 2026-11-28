@@ -13,6 +13,7 @@ import {
 	FolderIcon,
 	FolderMinusIcon,
 	FolderPlusIcon,
+	LogOutIcon,
 	MailIcon,
 	MailOpenIcon,
 	MonitorIcon,
@@ -28,7 +29,7 @@ import {
 	TriangleAlertIcon,
 	UserIcon,
 } from "lucide-react";
-import { type ComponentType, type ReactNode, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage } from "./api";
+import { api, errorMessage, SignedOutError } from "./api";
 import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
@@ -170,6 +171,7 @@ export function Sidebar({
 	const [notice, setNotice] = useState<string | null>(null);
 	// The row or tile under the pointer, whose face is alive.
 	const [hovered, setHovered] = useState<string | null>(null);
+	const signOut = useRef<HTMLFormElement>(null);
 	const connected = useAppsConnected();
 
 	const needle = query.trim().toLowerCase();
@@ -205,8 +207,8 @@ export function Sidebar({
 			if (!response.ok) return await errorMessage(response, failing);
 			await onChanged();
 			return null;
-		} catch {
-			return failing;
+		} catch (caught) {
+			return caught instanceof SignedOutError ? null : failing;
 		}
 	};
 
@@ -266,8 +268,8 @@ export function Sidebar({
 							// The copy opens with its profile in edit, since a copy is made to be changed.
 							onEditProfile(created.bot.id);
 							return null;
-						} catch {
-							return "Could not duplicate the Bot.";
+						} catch (caught) {
+							return caught instanceof SignedOutError ? null : "Could not duplicate the Bot.";
 						}
 					})(),
 				)
@@ -292,8 +294,8 @@ export function Sidebar({
 							onUnread(target.id, false);
 							await onChanged();
 							return null;
-						} catch {
-							return "Could not clear the chat.";
+						} catch (caught) {
+							return caught instanceof SignedOutError ? null : "Could not clear the chat.";
 						}
 					},
 				})
@@ -327,8 +329,8 @@ export function Sidebar({
 							await onChanged();
 							if (target.id === selectedId) onSelect("hq");
 							return null;
-						} catch {
-							return "Could not delete the Bot.";
+						} catch (caught) {
+							return caught instanceof SignedOutError ? null : "Could not delete the Bot.";
 						}
 					},
 				})
@@ -487,8 +489,8 @@ export function Sidebar({
 			if (!response.ok) return await errorMessage(response, "Could not set your name.");
 			await onChanged();
 			return null;
-		} catch {
-			return "Could not set your name.";
+		} catch (caught) {
+			return caught instanceof SignedOutError ? null : "Could not set your name.";
 		}
 	};
 
@@ -648,8 +650,14 @@ export function Sidebar({
 						<DropdownMenuSeparator />
 						<DropdownMenuGroup>
 							<DropdownMenuItem
-								disabled={profile?.source === "header"}
-								title={profile?.source === "header" ? "Named by the caller" : undefined}
+								disabled={profile?.source === "vercel" || profile?.source === "header"}
+								title={
+									profile?.source === "vercel"
+										? "Signed in with Vercel"
+										: profile?.source === "header"
+											? "Named by the caller"
+											: undefined
+								}
 								onClick={changeName}
 							>
 								<PencilIcon />
@@ -681,8 +689,14 @@ export function Sidebar({
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
 						</DropdownMenuGroup>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem onClick={() => signOut.current?.requestSubmit()}>
+							<LogOutIcon />
+							Sign out
+						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>
+				<form ref={signOut} method="post" action="/bot/v1/session/end" hidden />
 			</div>
 
 			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
@@ -1007,8 +1021,9 @@ function UpdateNote() {
 					? { step: "syncing", since: Date.now() }
 					: { step: "failed", error: body?.error ?? "Could not start the update.", url: null },
 			);
-		} catch {
-			setStage({ step: "failed", error: "Could not start the update.", url: null });
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError))
+				setStage({ step: "failed", error: "Could not start the update.", url: null });
 		}
 	}
 

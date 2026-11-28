@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { tokens, usd, type UsageLike } from "../../agent/lib/usage-format";
-import { api, isRecord } from "./api";
+import { api, isRecord, SignedOutError } from "./api";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Bar, BarChart, XAxis } from "recharts";
@@ -275,8 +275,8 @@ export function UsagePage({
 				setReport(body as unknown as Report);
 				setError(null);
 			} else setError("Could not load usage.");
-		} catch {
-			setError("Could not load usage.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not load usage.");
 		}
 	}, []);
 

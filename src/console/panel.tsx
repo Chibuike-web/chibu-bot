@@ -31,7 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage } from "./api";
+import { api, errorMessage, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
 import { Mascot } from "./mascot";
 import { posterUrl } from "./computer/browser-app";
@@ -767,8 +767,8 @@ function ComputerTab({
 				{ method: "POST" },
 			);
 			if (!response.ok) setError(await errorMessage(response, "Could not wake the computer."));
-		} catch {
-			setError("Could not wake the computer.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not wake the computer.");
 		} finally {
 			setWaking(false);
 		}
@@ -942,8 +942,8 @@ function SettingsPanel({
 			} else {
 				setError(await errorMessage(response, "Could not save the profile."));
 			}
-		} catch {
-			setError("Could not save the profile.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not save the profile.");
 		} finally {
 			setBusy(false);
 		}
@@ -959,8 +959,8 @@ function SettingsPanel({
 			});
 			if (response.ok) await onChanged();
 			else setError(await errorMessage(response, "Could not change the Bot."));
-		} catch {
-			setError("Could not change the Bot.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not change the Bot.");
 		} finally {
 			setBusy(false);
 		}

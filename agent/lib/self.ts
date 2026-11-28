@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 
-import { requestHost } from "./request-host";
+import { requestHost } from "./protection";
 import { readDoc, writeDoc } from "./store";
 
 /**

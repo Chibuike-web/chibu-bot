@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { api, errorMessage, isRecord } from "./api";
+import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { shortWhen } from "./format";
 import { Faint, PageBody, PageHeading } from "./usage-page";
 
@@ -64,8 +64,8 @@ export function TelegramSection() {
 					return null;
 				}
 				return answer;
-			} catch {
-				setError(fallback);
+			} catch (caught) {
+				if (!(caught instanceof SignedOutError)) setError(fallback);
 				return null;
 			} finally {
 				setBusy(false);

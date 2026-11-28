@@ -14,7 +14,17 @@ import {
 import { parseAnswers } from "eve/client";
 import type { SessionAuthContext } from "eve/context";
 
-import { authenticate, setStoredName, type Access, type Gate } from "../lib/access";
+import {
+	authenticate,
+	hasSignedInCookie,
+	sessionCookie,
+	setStoredName,
+	signedInCookie,
+	tokensConfigured,
+	type Access,
+	type Gate,
+	workspaceForToken,
+} from "../lib/access";
 import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
@@ -29,7 +39,7 @@ import {
 	RESERVED_NAME_REFUSAL,
 	retireBot,
 } from "../lib/bots";
-import { computerMode, localComputer } from "../lib/computer-config";
+import { computerMode, localComputer, vercelCredentialsError } from "../lib/computer-config";
 import * as computer from "../lib/computer/http";
 import {
 	clearHandovers,
@@ -79,7 +89,7 @@ import {
 	startOAuth,
 	updateConnector,
 } from "../lib/connectors";
-import { requestHost } from "../lib/request-host";
+import { hostIsProtected, PROBE_MARKER, PROBE_PATH, requestHost } from "../lib/protection";
 import {
 	botIdForRoom,
 	HQ_ROOM,
@@ -120,6 +130,7 @@ import telegram from "./telegram";
 import { ensureTelegramPolling } from "../lib/telegram-poll";
 import { gatewayCatalog } from "../lib/gateway-models";
 import { customEndpoint } from "../lib/models";
+import { dockerReady, modelsReady } from "../lib/setup-probe";
 import {
 	endpointCatalog,
 	modelsEditable,
@@ -224,6 +235,13 @@ function policyPatch(value: unknown): Record<string, "read" | "write"> | null {
 	}
 	return Object.keys(patch).length === 0 ? null : patch;
 }
+
+/** The console is the Next.js app; sign-in outcomes send the browser back to its pages. */
+const seeOther = (location: string, cookies: readonly string[] = []) => {
+	const headers = new Headers({ location });
+	for (const cookie of cookies) headers.append("set-cookie", cookie);
+	return new Response(null, { status: 303, headers });
+};
 
 /**
  * Moves a wedged room to a fresh session and lets go of the old one, bounded,
@@ -584,6 +602,66 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 	turnPolicy: "queue",
 
 	routes: [
+		/** Signs the browser console in. The token goes into an HttpOnly cookie. */
+		POST("/bot/v1/session", async (request) => {
+			if (!tokensConfigured()) return seeOther("/bot");
+			let token = "";
+			try {
+				const value = (await request.formData()).get("token");
+				token = typeof value === "string" ? value.trim() : "";
+			} catch {
+				token = "";
+			}
+			if (token === "" || workspaceForToken(token) === null)
+				return seeOther("/bot/login?error=invalid");
+			return seeOther("/bot", [sessionCookie(token, request), signedInCookie(true, request)]);
+		}),
+
+		POST("/bot/v1/session/end", async (request) =>
+			seeOther("/bot/login", [sessionCookie(null, request), signedInCookie(false, request)]),
+		),
+
+		/** Reaches the app only when nothing stands in front of it; see `lib/protection.ts`. */
+		GET(
+			PROBE_PATH,
+			async () =>
+				new Response(PROBE_MARKER, {
+					headers: {
+						"content-type": "text/plain; charset=utf-8",
+						"cache-control": "no-store",
+						...SECURITY_HEADERS,
+					},
+				}),
+		),
+
+		/** What a new deployment still needs, for the setup page. Yes-or-no answers only. */
+		GET("/bot/v1/setup", async (request) => {
+			const onVercel = process.env.VERCEL === "1";
+			const host = requestHost(request);
+			const backend = computerMode();
+			const driver = store().name;
+			return json({
+				platform: onVercel ? "vercel" : "local",
+				protected: onVercel && host !== null ? await hostIsProtected(host) : null,
+				tokens: tokensConfigured(),
+				storage: {
+					driver,
+					ready:
+						driver !== "vercel-blob" ||
+						Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN),
+				},
+				// A local computer is ready when Docker answers (a microsandbox VM needs no daemon); see lib/setup-probe.ts.
+				computer: {
+					backend,
+					ready:
+						backend === "vercel"
+							? vercelCredentialsError() === null
+							: localComputer() !== "docker" || (await dockerReady()),
+				},
+				models: await modelsReady(),
+			});
+		}),
+
 		/** Everything the console needs: the roster with presence, and the feed. */
 		GET("/bot/v1/state", async (request, { attachSession, from, waitUntil, to }) => {
 			const gate = await authenticate(request);
@@ -602,7 +680,11 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const board = await buildBoard(gate.access.workspaceId, {
 				...(after !== null && !Number.isNaN(Date.parse(after)) ? { after } : {}),
 			});
-			return json({ ...board, user: gate.access.user, profile: gate.access.profile });
+			const response = json({ ...board, user: gate.access.user, profile: gate.access.profile });
+			// Someone signed in before the home page knew to send them here gets the marker now (see signedInCookie).
+			if (!hasSignedInCookie(request))
+				response.headers.append("set-cookie", signedInCookie(true, request));
+			return response;
 		}),
 
 		/**
@@ -1661,12 +1743,12 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			}
 		}),
 
-		/** What the console calls the person in this workspace, when no header names them. */
+		/** What the console calls the person in this workspace, when nothing signs them in by name. */
 		PATCH("/bot/v1/profile", async (request) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
-			if (gate.access.profile.source === "header") {
-				return json({ error: "Your name comes from the caller's x-bot-user header." }, 409);
+			if (gate.access.profile.source === "vercel" || gate.access.profile.source === "header") {
+				return json({ error: "Your name comes from your sign-in here." }, 409);
 			}
 			const body = await readJson(request);
 			const name = await setStoredName(

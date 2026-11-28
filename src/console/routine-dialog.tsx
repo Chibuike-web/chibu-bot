@@ -22,7 +22,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 
-import { api, errorMessage } from "./api";
+import { api, errorMessage, SignedOutError } from "./api";
 import type { Routine } from "./types";
 
 const DAYS = [
@@ -141,8 +141,8 @@ export function RoutineDialog({
 			}
 			await onChanged();
 			onClose();
-		} catch {
-			setError(fallback);
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError(fallback);
 		} finally {
 			setBusy(false);
 		}

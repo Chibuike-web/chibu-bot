@@ -1,6 +1,6 @@
 import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
 
-import { api, errorMessage, isRecord } from "./api";
+import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
 import {
 	askOf,
 	type InputRequest,
@@ -353,7 +353,8 @@ export class RoomStore {
 		} catch (error) {
 			const pending = this.optimistic.indexOf(message);
 			if (pending >= 0) this.optimistic.splice(pending, 1);
-			this.pushError("Not sent", error instanceof Error ? error.message : undefined);
+			if (error instanceof SignedOutError) this.emit();
+			else this.pushError("Not sent", error instanceof Error ? error.message : undefined);
 			return false;
 		}
 	}
@@ -400,8 +401,8 @@ export class RoomStore {
 				return;
 			}
 			if (!response.ok) throw new Error(await errorMessage(response, "The server refused."));
-		} catch {
-			this.giveUp(message);
+		} catch (error) {
+			if (!(error instanceof SignedOutError)) this.giveUp(message);
 			return;
 		}
 		// Same thread, new session: drop the old follower and read the new one from its first event.
@@ -474,7 +475,8 @@ export class RoomStore {
 			return true;
 		} catch (error) {
 			this.answering.delete(requestId);
-			this.pushError("Answer not sent", error instanceof Error ? error.message : undefined);
+			if (error instanceof SignedOutError) this.emit();
+			else this.pushError("Answer not sent", error instanceof Error ? error.message : undefined);
 			return false;
 		}
 	}
@@ -502,6 +504,7 @@ export class RoomStore {
 				return false;
 			}
 		} catch (error) {
+			if (error instanceof SignedOutError) return false;
 			this.pushError(
 				"Could not start over",
 				error instanceof Error ? error.message : String(error),
@@ -531,6 +534,7 @@ export class RoomStore {
 				return false;
 			}
 		} catch (error) {
+			if (error instanceof SignedOutError) return false;
 			this.pushError(
 				"Could not go back to that message",
 				error instanceof Error ? error.message : String(error),
@@ -849,6 +853,10 @@ export class RoomStore {
 					continue;
 				}
 
+				if (response.status === 401 || response.status === 503) {
+					redirectToLogin(response.status === 503 ? "unconfigured" : undefined);
+					break;
+				}
 				if (response.status === 204) {
 					this.loaded = true;
 					this.emit();

@@ -41,7 +41,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
-import { api, errorMessage } from "./api";
+import { api, errorMessage, SignedOutError } from "./api";
 import { ModelsSection } from "./models-page";
 import { NotificationsSection } from "./notifications-section";
 import { TelegramSection } from "./telegram-section";
@@ -145,8 +145,8 @@ export function SettingsPage({
 				setReport(body as unknown as Report);
 				setError(null);
 			} else setError(await errorMessage(response, "Could not load settings."));
-		} catch {
-			setError("Could not load settings.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not load settings.");
 		}
 	}, []);
 
@@ -168,8 +168,8 @@ export function SettingsPage({
 			}
 			setError(isRecord(body) && typeof body.error === "string" ? body.error : "Could not save.");
 			return false;
-		} catch {
-			setError("Could not save.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not save.");
 			return false;
 		}
 	}, []);
@@ -185,8 +185,8 @@ export function SettingsPage({
 				);
 				setError(null);
 			} else setError(await errorMessage(response, "Could not ask for a rebuild."));
-		} catch {
-			setError("Could not ask for a rebuild.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not ask for a rebuild.");
 		} finally {
 			setRebuilding(false);
 		}

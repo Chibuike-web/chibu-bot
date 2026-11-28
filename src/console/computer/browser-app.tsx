@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
+import { SignedOutError } from "../api";
 import type { Member } from "../types";
 import { backoff, botPath, requestConnection, type RelayConnection } from "./connection";
 import { adopt, park, type Parked } from "./parked";
@@ -176,8 +177,8 @@ export function BrowserApp({
 						access: "view",
 					});
 				}
-			} catch {
-				if (disposed) return;
+			} catch (error) {
+				if (error instanceof SignedOutError || disposed) return;
 				failures += 1;
 				setStatus({ kind: "connecting" });
 				retry(backoff(failures));

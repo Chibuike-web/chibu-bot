@@ -32,6 +32,8 @@ describe("POST /bot/v1/rooms/:room/prewarm", () => {
 	beforeEach(() => {
 		vi.resetModules();
 		vi.stubEnv("BOT_STORE", "memory");
+		vi.stubEnv("BOT_CONSOLE_TOKEN", "");
+		vi.stubEnv("BOT_CONSOLE_TOKENS", "");
 	});
 
 	it("creates the room's session at the room's address, as the person who will send, without a turn", async () => {

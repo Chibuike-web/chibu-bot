@@ -10,7 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage, isRecord } from "./api";
+import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { PageBody, PageError, PageFrame } from "./usage-page";
 
 type Slot = "profile" | "team" | "craft";
@@ -183,8 +183,8 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 			const list: unknown = await saved.json().catch(() => null);
 			if (saved.ok && isRecord(list) && Array.isArray(list.recipes))
 				setRecipes(list.recipes as RecipeRow[]);
-		} catch {
-			setError("Could not load memory.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not load memory.");
 		}
 	}, []);
 
@@ -218,8 +218,8 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 			}
 			await load();
 			return true;
-		} catch {
-			setError(fallback);
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError(fallback);
 			return false;
 		} finally {
 			setBusy(null);

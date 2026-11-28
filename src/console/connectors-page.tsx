@@ -47,7 +47,7 @@ import {
 	type ConnectorKeyKind,
 } from "../../agent/lib/catalog";
 
-import { api, errorMessage, isRecord } from "./api";
+import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { Faint, PageBody, PageError, PageFrame, PageSection } from "./usage-page";
 
 interface ConnectorRow {
@@ -377,8 +377,8 @@ export function ConnectorsPage({
 				setConnectAvailable(body.connectAvailable === true);
 				setError(null);
 			} else setError("Could not load connectors.");
-		} catch {
-			setError("Could not load connectors.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not load connectors.");
 		}
 	}, []);
 
@@ -421,8 +421,8 @@ export function ConnectorsPage({
 			}
 			await load();
 			return true;
-		} catch {
-			setError(fallback);
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError(fallback);
 			return false;
 		} finally {
 			setBusy(null);
@@ -635,8 +635,9 @@ export function ConnectorsPage({
 															setError(failed);
 															await load();
 														}
-													} catch {
-														setError(`Could not connect ${entry.label}.`);
+													} catch (caught) {
+														if (!(caught instanceof SignedOutError))
+															setError(`Could not connect ${entry.label}.`);
 													} finally {
 														setBusy(null);
 													}

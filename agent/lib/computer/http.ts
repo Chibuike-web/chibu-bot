@@ -4,7 +4,7 @@ import type { Access } from "../access";
 import { record } from "../activity";
 import { getBot } from "../bots";
 import { getJob } from "../jobs";
-import { requestHost } from "../request-host";
+import { requestHost } from "../protection";
 import { posterKey, readScreen } from "../screens";
 import { computerControl } from "./control";
 import { computerKey } from "./keys";

@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import type { ProposedBot } from "../../agent/lib/roster";
 import { type BotTemplate, suggestName, TEMPLATES } from "../../agent/lib/templates";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, SignedOutError } from "./api";
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
 	researcher: SearchIcon,
@@ -107,8 +107,8 @@ export function HireDialog({
 			setProposed(bots);
 			setKeep(new Set(bots.map((_, index) => index)));
 			setStep("team");
-		} catch {
-			setError("Could not propose a team.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not propose a team.");
 		} finally {
 			setBusy(false);
 		}
@@ -136,8 +136,8 @@ export function HireDialog({
 			}
 			onClose();
 			await onHired(first.id);
-		} catch {
-			setError("Could not hire the team.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError("Could not hire the team.");
 		} finally {
 			setBusy(false);
 		}
@@ -311,8 +311,8 @@ export function HireDialog({
 								const created = (await response.json()) as { bot: { id: string } };
 								onClose();
 								await onHired(created.bot.id);
-							} catch {
-								setError("Could not create the Bot.");
+							} catch (caught) {
+								if (!(caught instanceof SignedOutError)) setError("Could not create the Bot.");
 							} finally {
 								setBusy(false);
 							}
