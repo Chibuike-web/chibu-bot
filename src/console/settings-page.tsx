@@ -29,6 +29,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import {
 	Select,
 	SelectContent,
@@ -436,7 +437,13 @@ function TextControl({
 	useEffect(() => setDraft(setting.value ?? ""), [setting.value]);
 	const kind = setting.kind;
 	const dirty = draft.trim() !== (setting.value ?? "");
-	const placeholder = kind.type === "text" || kind.type === "list" ? kind.placeholder : undefined;
+	const unit = kind.type === "number" ? kind.unit : undefined;
+	const placeholder =
+		kind.type === "text" || kind.type === "list"
+			? (kind.placeholder ?? setting.fallback)
+			: unit
+				? setting.fallback.replace(` ${unit}`, "")
+				: setting.fallback;
 	return (
 		<form
 			className="flex w-full items-center gap-2"
@@ -446,18 +453,21 @@ function TextControl({
 					void onSave(draft.trim() === "" ? null : kind.type === "number" ? Number(draft) : draft);
 			}}
 		>
-			<Input
-				className="min-w-0 flex-1"
-				value={draft}
-				disabled={disabled}
-				aria-label={setting.label}
-				inputMode={kind.type === "number" ? "decimal" : undefined}
-				placeholder={placeholder ?? setting.fallback}
-				onChange={(event) => setDraft(event.target.value)}
-			/>
-			{kind.type === "number" && kind.unit ? (
-				<span className="flex-none text-xs text-faint">{kind.unit}</span>
-			) : null}
+			<InputGroup className="min-w-0 flex-1">
+				<InputGroupInput
+					value={draft}
+					disabled={disabled}
+					aria-label={setting.label}
+					inputMode={kind.type === "number" ? "decimal" : undefined}
+					placeholder={placeholder}
+					onChange={(event) => setDraft(event.target.value)}
+				/>
+				{unit ? (
+					<InputGroupAddon align="inline-end" className="text-xs font-normal text-faint">
+						{unit}
+					</InputGroupAddon>
+				) : null}
+			</InputGroup>
 			{dirty ? (
 				<Button type="submit" disabled={disabled}>
 					Save
