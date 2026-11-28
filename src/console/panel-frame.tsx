@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
 /** How long the details panel takes to slide open or closed; matches the panel slot's transition in console.tsx. */
 export const PANEL_SLIDE_MS = 240;
@@ -70,24 +70,6 @@ export function PanelResizer({
   onWidth: (width: number) => void;
   onResizing: (resizing: boolean) => void;
 }) {
-  const drag = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
-    onResizing(true);
-    const move = (moved: globalThis.PointerEvent) => onWidth(window.innerWidth - moved.clientX);
-    const end = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", end);
-      handle.removeEventListener("pointercancel", end);
-      onResizing(false);
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", end);
-    handle.addEventListener("pointercancel", end);
-  };
-
   const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft") onWidth(width + KEY_STEP);
     else if (event.key === "ArrowRight") onWidth(width - KEY_STEP);
@@ -109,7 +91,16 @@ export function PanelResizer({
       aria-valuenow={width}
       tabIndex={0}
       title="Drag to resize"
-      onPointerDown={drag}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        onResizing(true);
+      }}
+      onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) onWidth(window.innerWidth - event.clientX);
+      }}
+      onLostPointerCapture={() => onResizing(false)}
       onKeyDown={nudge}
       onDoubleClick={() => onWidth(PANEL_DEFAULT_WIDTH)}
     />
