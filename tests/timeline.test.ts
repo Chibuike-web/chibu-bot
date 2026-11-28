@@ -54,6 +54,13 @@ describe("a failed turn", () => {
     const unmarked = { ...failed, data: { room: "desk" } };
     expect(buildTimeline(hq, [], [unmarked], [hq])).toEqual([]);
   });
+
+  it("clears once a new message is sent, while an error after it stays", () => {
+    const said = (key: string, at: string) => ({ kind: "you" as const, key, at, text: "hi" });
+    const failed = (key: string, at: string) => ({ kind: "notice" as const, key, at, icon: "alert" as const, ...failureNotice("403 Free tier users do not have access to this model") });
+    const items = [said("m1", "2026-10-14T10:00:00.000Z"), failed("e1", "2026-10-14T10:00:05.000Z"), said("m2", "2026-10-14T10:01:00.000Z"), failed("e2", "2026-10-14T10:01:05.000Z")];
+    expect(buildTimeline(hq, items, [], [hq]).map((item) => item.key)).toEqual(["m1", "m2", "e2"]);
+  });
 });
 
 describe("failureNotice", () => {

@@ -953,7 +953,9 @@ export function buildTimeline(
       out.push({ kind: "steps", key: `steps:${event.id}`, at: event.at, jobId: event.jobId, events: [event] });
     }
   }
-  return withBranches(out, member.branches ?? []);
+  const lastSaid = out.findLastIndex((item) => item.kind === "you");
+  const current = out.filter((item, index) => index > lastSaid || item.kind !== "notice" || item.tone !== "error");
+  return withBranches(current, member.branches ?? []);
 }
 
 /**
