@@ -74,7 +74,7 @@ function PageDialog({ label, open, onClose, children }: { label: string; open: b
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[min(1080px,calc(100dvh-2rem))] w-[min(1280px,calc(100%-2rem))] flex-col gap-0 overflow-hidden bg-background p-0 text-foreground shadow-[0_2rem_2rem_-1.25rem_rgb(0_0_0/25%)] sm:max-w-none"
+        className="h-[min(1080px,calc(100dvh-2rem))] w-[min(1280px,calc(100%-2rem))] bg-background text-foreground shadow-[0_2rem_2rem_-1.25rem_rgb(0_0_0/25%)] sm:max-w-none"
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>
         {children}

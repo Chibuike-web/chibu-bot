@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
@@ -41,7 +41,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
         {shown === null ? null : (
           <form
             key={shown.title + (shown.defaultValue ?? "")}
-            className="flex flex-col gap-4"
+            className="flex min-h-0 flex-col"
             onSubmit={async (event) => {
               event.preventDefault();
               const value = String(new FormData(event.currentTarget).get("value") ?? "").trim();
@@ -60,24 +60,26 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
             <DialogHeader>
               <DialogTitle className="truncate">{shown.title}</DialogTitle>
             </DialogHeader>
-            {shown.description === undefined ? null : <DialogDescription>{shown.description}</DialogDescription>}
-            {shown.label === undefined ? null : (
-              <Field>
-                <FieldLabel htmlFor="prompt-value">{shown.label}</FieldLabel>
-                <Input
-                  id="prompt-value"
-                  name="value"
-                  defaultValue={shown.defaultValue ?? ""}
-                  placeholder={shown.placeholder}
-                  maxLength={shown.maxLength ?? 120}
-                  required
-                  autoComplete="off"
-                  autoFocus
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-              </Field>
-            )}
-            {error === null ? null : <FieldError>{error}</FieldError>}
+            <DialogBody>
+              {shown.description === undefined ? null : <DialogDescription>{shown.description}</DialogDescription>}
+              {shown.label === undefined ? null : (
+                <Field>
+                  <FieldLabel htmlFor="prompt-value">{shown.label}</FieldLabel>
+                  <Input
+                    id="prompt-value"
+                    name="value"
+                    defaultValue={shown.defaultValue ?? ""}
+                    placeholder={shown.placeholder}
+                    maxLength={shown.maxLength ?? 120}
+                    required
+                    autoComplete="off"
+                    autoFocus
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </Field>
+              )}
+              {error === null ? null : <FieldError>{error}</FieldError>}
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
                 Cancel

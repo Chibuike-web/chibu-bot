@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +22,6 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   ops: ActivityIcon,
 };
 
-const BODY = "flex max-h-[min(560px,calc(100dvh-10rem))] flex-col gap-4 overflow-y-auto";
 const CHOICE = "flex min-h-14 w-full cursor-pointer items-center gap-3 border-t border-border py-2 pr-3 pl-4 text-left first:border-t-0 hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none";
 
 /**
@@ -130,14 +129,14 @@ export function HireDialog({
       <DialogContent className="sm:max-w-[480px]">
         {step === "pick" ? (
           <form
-            className="flex flex-col gap-4"
+            className="flex min-h-0 flex-col"
             onSubmit={(event) => {
               event.preventDefault();
               if (need.trim().length >= 10) void propose();
             }}
           >
             {header("New Bot", false)}
-            <div className={BODY}>
+            <DialogBody>
               <Field>
                 <FieldLabel htmlFor="hire-need">Describe your team</FieldLabel>
                 <Textarea
@@ -183,7 +182,7 @@ export function HireDialog({
                   </button>
                 </div>
               </section>
-            </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel
@@ -194,9 +193,9 @@ export function HireDialog({
             </DialogFooter>
           </form>
         ) : step === "team" ? (
-          <div className="flex flex-col gap-4">
+          <div className="flex min-h-0 flex-col">
             {header("Your proposed team", true)}
-            <div className={BODY}>
+            <DialogBody>
               <div className="overflow-hidden rounded-2xl border border-border bg-card">
                 {proposed.map((bot, index) => (
                   <label key={bot.name} className={CHOICE}>
@@ -221,7 +220,7 @@ export function HireDialog({
                 ))}
               </div>
               {error === null ? null : <FieldError>{error}</FieldError>}
-            </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel
@@ -233,7 +232,7 @@ export function HireDialog({
           </div>
         ) : (
           <form
-            className="flex flex-col gap-4"
+            className="flex min-h-0 flex-col"
             onSubmit={async (event) => {
               event.preventDefault();
               if (clash) return;
@@ -259,7 +258,7 @@ export function HireDialog({
             }}
           >
             {header(template === null ? "New Bot" : `New ${template.title.toLowerCase()}`, true)}
-            <div className={BODY}>
+            <DialogBody>
               <FieldGroup className="gap-4">
                 <Field>
                   <FieldLabel htmlFor="hire-name">Name</FieldLabel>
@@ -310,7 +309,7 @@ export function HireDialog({
                 </Field>
                 {error === null ? null : <FieldError>{error}</FieldError>}
               </FieldGroup>
-            </div>
+            </DialogBody>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel

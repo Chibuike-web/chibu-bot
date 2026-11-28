@@ -327,11 +327,11 @@ function SecretControl({ setting, disabled, onSave }: { setting: Setting; disabl
       }}
     >
       <Input className="h-8 min-w-0 flex-1 bg-secondary text-sm dark:bg-secondary" type="password" autoComplete="off" autoFocus value={draft} aria-label={setting.label} placeholder="Stored sealed; never shown again" onChange={(event) => setDraft(event.target.value)} />
-      <Button type="submit" disabled={disabled || draft.trim() === ""}>
-        Save
-      </Button>
       <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
         Cancel
+      </Button>
+      <Button type="submit" disabled={disabled || draft.trim() === ""}>
+        Save
       </Button>
     </form>
   );

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -126,7 +126,7 @@ export function RoutineDialog({ routine, onClose, onChanged }: { routine: Routin
     >
       <DialogContent className="sm:max-w-[440px]">
         <form
-          className="flex flex-col gap-4"
+          className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
             const body =
@@ -139,60 +139,62 @@ export function RoutineDialog({ routine, onClose, onChanged }: { routine: Routin
           <DialogHeader>
             <DialogTitle>Routine</DialogTitle>
           </DialogHeader>
-          <FieldRow label="Name" htmlFor={`${fieldId}-name`}>
-            <Input id={`${fieldId}-name`} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required />
-          </FieldRow>
-          <FieldRow label="Runs">
-            <Select items={MODES} value={mode} onValueChange={(value) => setMode(value === "clock" ? "clock" : "interval")}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MODES.map((entry) => (
-                  <SelectItem key={entry.value} value={entry.value}>
-                    {entry.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldRow>
-          {mode === "interval" ? (
-            <FieldRow label="Every (minutes)" htmlFor={`${fieldId}-every`}>
-              <Input
-                id={`${fieldId}-every`}
-                type="number"
-                min={5}
-                max={525_600}
-                value={every}
-                onChange={(event) => setEvery(Number(event.target.value))}
-                required
-              />
+          <DialogBody>
+            <FieldRow label="Name" htmlFor={`${fieldId}-name`}>
+              <Input id={`${fieldId}-name`} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required />
             </FieldRow>
-          ) : (
-            <>
-              <FieldRow label="At" htmlFor={`${fieldId}-at`}>
-                <Input id={`${fieldId}-at`} type="time" value={time} onChange={(event) => setTime(event.target.value)} required />
+            <FieldRow label="Runs">
+              <Select items={MODES} value={mode} onValueChange={(value) => setMode(value === "clock" ? "clock" : "interval")}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MODES.map((entry) => (
+                    <SelectItem key={entry.value} value={entry.value}>
+                      {entry.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldRow>
+            {mode === "interval" ? (
+              <FieldRow label="Every (minutes)" htmlFor={`${fieldId}-every`}>
+                <Input
+                  id={`${fieldId}-every`}
+                  type="number"
+                  min={5}
+                  max={525_600}
+                  value={every}
+                  onChange={(event) => setEvery(Number(event.target.value))}
+                  required
+                />
               </FieldRow>
-              <div className="flex flex-wrap gap-x-2.5 gap-y-1.5" role="group" aria-label="Days">
-                {DAYS.map(([key, label]) => (
-                  <Label key={key} className="gap-1 text-sm font-normal">
-                    <Checkbox
-                      checked={days.includes(key)}
-                      onCheckedChange={(checked) =>
-                        setDays((current) => (checked ? [...current, key] : current.filter((day) => day !== key)))
-                      }
-                    />
-                    {label}
-                  </Label>
-                ))}
-              </div>
-              <p className="m-0 text-xs text-faint">No days ticked means every day.</p>
-              <FieldRow label="Timezone" htmlFor={`${fieldId}-tz`}>
-                <Input id={`${fieldId}-tz`} value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="America/New_York" required />
-              </FieldRow>
-            </>
-          )}
-          {error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
+            ) : (
+              <>
+                <FieldRow label="At" htmlFor={`${fieldId}-at`}>
+                  <Input id={`${fieldId}-at`} type="time" value={time} onChange={(event) => setTime(event.target.value)} required />
+                </FieldRow>
+                <div className="flex flex-wrap gap-x-2.5 gap-y-1.5" role="group" aria-label="Days">
+                  {DAYS.map(([key, label]) => (
+                    <Label key={key} className="gap-1 text-sm font-normal">
+                      <Checkbox
+                        checked={days.includes(key)}
+                        onCheckedChange={(checked) =>
+                          setDays((current) => (checked ? [...current, key] : current.filter((day) => day !== key)))
+                        }
+                      />
+                      {label}
+                    </Label>
+                  ))}
+                </div>
+                <p className="m-0 text-xs text-faint">No days ticked means every day.</p>
+                <FieldRow label="Timezone" htmlFor={`${fieldId}-tz`}>
+                  <Input id={`${fieldId}-tz`} value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="America/New_York" required />
+                </FieldRow>
+              </>
+            )}
+            {error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
+          </DialogBody>
           <DialogFooter>
             <Button
               type="button"

@@ -58,7 +58,6 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
@@ -164,7 +163,6 @@ export function Sidebar({
 	/** Overdue work and dead runs; absent from a server that does not report them. */
 	health?: Board["health"];
 }) {
-	const [editingName, setEditingName] = useState<string | null>(null);
 	const [query, setQuery] = useState("");
 	const [theme, setTheme] = useTheme();
 	const [prompt, setPrompt] = useState<Prompt | null>(null);
@@ -571,38 +569,6 @@ export function Sidebar({
 				<HealthNote health={health} members={members} />
 				<UpdateNote />
 				<InstallNote />
-				{editingName !== null ? (
-					<form
-						className="mb-1"
-						onSubmit={async (event) => {
-							event.preventDefault();
-							try {
-								await api("/bot/v1/profile", {
-									method: "PATCH",
-									body: JSON.stringify({ name: editingName }),
-								});
-								await onChanged();
-							} catch {
-								// The sidebar keeps its old name; the next refresh tells the truth.
-							}
-							setEditingName(null);
-						}}
-					>
-						<Input
-							className="h-7 text-sm"
-							value={editingName}
-							onChange={(event) => setEditingName(event.target.value)}
-							onBlur={() => setEditingName(null)}
-							onKeyDown={(event) => {
-								if (event.key === "Escape") setEditingName(null);
-							}}
-							placeholder="Your name"
-							maxLength={80}
-							aria-label="Your name"
-							autoFocus
-						/>
-					</form>
-				) : null}
 			</div>
 			<div className="flex flex-none items-center px-2.5 pt-1 pb-2.5">
 				<DropdownMenu>
@@ -656,7 +622,24 @@ export function Sidebar({
 								disabled={profile?.source === "header"}
 								title={profile?.source === "header" ? "Named by the caller" : undefined}
 								onClick={() =>
-									setEditingName(profile?.source === "workspace" ? (profile.name ?? "") : "")
+									setPrompt({
+										title: meName === "You" ? "Set your name" : "Change your name",
+										label: "Name",
+										defaultValue: profile?.source === "workspace" ? profile.name : "",
+										placeholder: "Your name",
+										maxLength: 80,
+										confirm: "Update",
+										onConfirm: async (value) => {
+											try {
+												const response = await api("/bot/v1/profile", { method: "PATCH", body: JSON.stringify({ name: value }) });
+												if (!response.ok) return await errorMessage(response, "Could not set your name.");
+												await onChanged();
+												return null;
+											} catch {
+												return "Could not set your name.";
+											}
+										},
+									})
 								}
 							>
 								<PencilIcon />

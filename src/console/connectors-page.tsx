@@ -585,11 +585,11 @@ function ConnectorDetail({
               }}
             >
               <Input className="min-w-0 flex-1" type="password" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder="Paste the new key" autoComplete="off" autoFocus required />
-              <Button type="submit" disabled={busy || secret.trim() === ""}>
-                {busy ? "Checking…" : "Replace"}
-              </Button>
               <Button type="button" variant="secondary" onClick={() => setReplacing(false)}>
                 Cancel
+              </Button>
+              <Button type="submit" disabled={busy || secret.trim() === ""}>
+                {busy ? "Checking…" : "Replace"}
               </Button>
             </form>
           ) : (

@@ -101,7 +101,7 @@ const PLACEHOLDER: Readonly<Record<Slot, string>> = {
   craft: "Export reports from the CRM as CSV; the PDF drops rows",
 };
 
-const ROW = "flex min-h-14 items-center gap-4 border-t border-border py-2 pr-2 pl-4 first:border-t-0";
+const ROW = "flex items-center gap-4 border-t border-border py-2 pr-2 pl-4 first:border-t-0";
 
 const when = (at: string) => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -202,9 +202,8 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
         )
       ) : (
         <PageBody className="max-w-[760px]">
-          <div className="flex flex-col gap-4 px-1.5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="m-0 text-sm text-muted-foreground">What HQ and every Bot remember. It keeps itself up to date; you can correct it.</p>
-            <div className="flex h-8 w-full flex-none items-center gap-2 rounded-full bg-secondary px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring sm:w-60">
+          <div className="flex flex-col gap-2">
+            <div className="flex h-8 items-center gap-2 rounded-full bg-secondary px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
               <SearchIcon className="size-4 flex-none" />
               <input
                 type="search"
@@ -215,6 +214,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
                 className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-faint"
               />
             </div>
+            <p className="m-0 px-1.5 text-sm text-muted-foreground">What HQ and every Bot remember. It keeps itself up to date; you can correct it.</p>
           </div>
           {error === null ? null : <p className="m-0 px-1.5 text-sm text-destructive">{error}</p>}
 
@@ -259,11 +259,11 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
                             aria-label={field.label}
                             autoFocus
                           />
-                          <Button type="submit" disabled={busy !== null}>
-                            Save
-                          </Button>
                           <Button type="button" variant="ghost" onClick={() => setEditingField(null)}>
                             Cancel
+                          </Button>
+                          <Button type="submit" disabled={busy !== null}>
+                            Save
                           </Button>
                         </form>
                       ) : (
@@ -310,11 +310,11 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
                           aria-label="Edit memory"
                           autoFocus
                         />
-                        <Button type="submit" disabled={busy !== null || editing.text.trim() === ""}>
-                          Save
-                        </Button>
                         <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
                           Cancel
+                        </Button>
+                        <Button type="submit" disabled={busy !== null || editing.text.trim() === ""}>
+                          Save
                         </Button>
                       </form>
                     </li>
@@ -532,7 +532,7 @@ function Group({ title, count, hint, children }: { title: string; count?: string
         <h3 className="m-0 text-sm font-medium">{title}</h3>
         {count === undefined ? null : <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
       </div>
-      <ul className="m-0 list-none overflow-hidden rounded-2xl border border-border bg-card p-0">{children}</ul>
+      <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">{children}</ul>
       <p className="m-0 px-1.5 text-xs text-muted-foreground">{hint}</p>
     </section>
   );

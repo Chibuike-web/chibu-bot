@@ -361,7 +361,7 @@ export function ComputerView({
               You&apos;re in control
             </span>
             <input
-              className="w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 py-2 text-sm text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
+              className="h-8 w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 text-sm text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
               value={note}
               placeholder={waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"}
               aria-label={`Note for ${member.name}`}
