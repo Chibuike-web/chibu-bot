@@ -58,9 +58,9 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
             }}
           >
             <DialogHeader>
-              <DialogTitle>{shown.title}</DialogTitle>
-              {shown.description === undefined ? null : <DialogDescription>{shown.description}</DialogDescription>}
+              <DialogTitle className="truncate">{shown.title}</DialogTitle>
             </DialogHeader>
+            {shown.description === undefined ? null : <DialogDescription>{shown.description}</DialogDescription>}
             {shown.label === undefined ? null : (
               <Field>
                 <FieldLabel htmlFor="prompt-value">{shown.label}</FieldLabel>
@@ -79,7 +79,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
             )}
             {error === null ? null : <FieldError>{error}</FieldError>}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+              <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
                 Cancel
               </Button>
               <Button

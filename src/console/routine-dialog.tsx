@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -126,7 +126,7 @@ export function RoutineDialog({ routine, onClose, onChanged }: { routine: Routin
     >
       <DialogContent className="sm:max-w-[440px]">
         <form
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             const body =
@@ -193,23 +193,23 @@ export function RoutineDialog({ routine, onClose, onChanged }: { routine: Routin
             </>
           )}
           {error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
-          <div className="flex items-center gap-2 pt-1">
+          <DialogFooter>
             <Button
               type="button"
               variant="destructive"
+              className="sm:mr-auto"
               disabled={busy}
               onClick={() => void run(() => api(`/bot/v1/jobs/${id}`, { method: "DELETE" }), "Could not stop the routine.")}
             >
               Stop routine
             </Button>
-            <span className="flex-1" />
-            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
               Save
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
