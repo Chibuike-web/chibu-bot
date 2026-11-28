@@ -307,15 +307,16 @@ export function Transcript({
 								<Avatar member={face} size={16} />
 							)}
 							<span>{item.label}</span>
-							{item.detail ? (
-								<b
-									className={cn(
-										"font-medium",
-										error ? "text-destructive" : "text-muted-foreground",
-									)}
+							{item.detail && error ? (
+								<span
+									className="line-clamp-2 max-w-[560px] basis-full text-muted-foreground [overflow-wrap:anywhere]"
+									title={item.detail}
 								>
 									{item.detail}
-								</b>
+								</span>
+							) : null}
+							{item.detail && !error ? (
+								<b className="font-medium text-muted-foreground">{item.detail}</b>
 							) : null}
 							{item.action === "start-over" ? (
 								<span className="mt-1 flex basis-full justify-center">
