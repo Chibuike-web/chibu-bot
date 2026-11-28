@@ -28,8 +28,8 @@ export const DEFAULT_EFFORT: JobEffort = "standard";
 const DEFAULT_MODELS: Readonly<Record<JobEffort, string>> = {
   // $0.20 / $0.20 per million tokens: lookups, status checks, routine monitors.
   quick: "mistral/ministral-14b",
-  // $0.60 / $2.40: most work, from browsing apps to reading and drafting.
-  standard: "deepseek/deepseek-v4.1-flash-fast",
+  // $0.30 / $1.20: most work, from browsing apps to reading and drafting.
+  standard: "deepseek/deepseek-v4.1-flash",
   // $1.50 / $4.50: hard multi-step research, analysis, coding, anything high-stakes.
   deep: "alibaba/qwen4-max",
 };
@@ -65,7 +65,7 @@ export function modelForEffort(effort: JobEffort): string {
 
 /** The model that reads exchanges for memories, writes intros and proposes rosters, unless `BOT_MEMORY_MODEL` names one. */
 export const DEFAULT_MEMORY_MODEL = "mistral/ministral-14b";
-const DEFAULT_HQ_MODEL = "deepseek/deepseek-v4.1-flash-fast";
+const DEFAULT_HQ_MODEL = "deepseek/deepseek-v4.1-flash";
 
 /**
  * The jobs a model can be chosen for, in the console (see `model-settings.ts`):

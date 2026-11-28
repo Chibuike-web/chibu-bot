@@ -196,7 +196,7 @@ export async function saveModelSettings(
     }
     const id = value.trim();
     if (onEndpoint ? !isEndpointModelId(id) : !isModelId(id)) {
-      return { ok: false, error: onEndpoint ? `"${id.slice(0, 60)}" is not a model id your provider could serve.` : `"${id.slice(0, 60)}" is not a model id. They look like provider/model, such as deepseek/deepseek-v4.1-flash-fast.` };
+      return { ok: false, error: onEndpoint ? `"${id.slice(0, 60)}" is not a model id your provider could serve.` : `"${id.slice(0, 60)}" is not a model id. They look like provider/model, such as deepseek/deepseek-v4.1-flash.` };
     }
     roles[role] = chosen(id, byId.get(id));
   }

@@ -71,31 +71,31 @@ describe("HQ", () => {
   it("runs on the deployment's default until the workspace picks a model, then on that from the next turn", async () => {
     const hq = modelOf((await import("../agent/agent")).default);
     const s1 = sessionOf("s1", "ws1");
-    expect(await hq(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
+    expect(await hq(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash" });
     const { saveModelSettings } = await import("../agent/lib/model-settings");
     await saveModelSettings("ws1", { roles: { hq: "free/eyes" } }, "op", catalog);
     // A turn keeps the model it started with; the pick applies from the next one.
-    expect(await hq(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
+    expect(await hq(s1("turn_0"))).toEqual({ model: "deepseek/deepseek-v4.1-flash" });
     // A model Gateway lists is left for eve to look up, so its output limit comes with it rather than a 4,096-token default.
     expect(await hq(s1("turn_1"))).toEqual({ model: "free/eyes", reasoning: "provider-default" });
     // One it doesn't list gets a context window, since eve could not look one up.
     await saveModelSettings("ws1", { roles: { hq: "acme/unlisted" } }, "op", catalog);
     expect(await hq(s1("turn_2"))).toMatchObject({ model: "acme/unlisted", modelContextWindowTokens: 128_000 });
     // Another workspace keeps its own.
-    expect(await hq(sessionOf("s2", "ws2")())).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast" });
+    expect(await hq(sessionOf("s2", "ws2")())).toEqual({ model: "deepseek/deepseek-v4.1-flash" });
   });
 
   it("sends no reasoning setting when Settings turn HQ's reasoning off", async () => {
     vi.stubEnv("BOT_HQ_REASONING", "off");
     const hq = modelOf((await import("../agent/agent")).default);
-    expect(await hq(sessionOf("s1", "ws1")())).toEqual({ model: "deepseek/deepseek-v4.1-flash-fast", reasoning: "provider-default" });
+    expect(await hq(sessionOf("s1", "ws1")())).toEqual({ model: "deepseek/deepseek-v4.1-flash", reasoning: "provider-default" });
   });
 
   it("keeps Zero Data Retention on whatever model is picked", async () => {
     vi.stubEnv("BOT_ZDR", "1");
     const hq = modelOf((await import("../agent/agent")).default);
     expect(await hq(sessionOf("s1", "ws1")())).toEqual({
-      model: "deepseek/deepseek-v4.1-flash-fast",
+      model: "deepseek/deepseek-v4.1-flash",
       modelOptions: { providerOptions: { gateway: { zeroDataRetention: true } } },
     });
   });

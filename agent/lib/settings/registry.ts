@@ -94,10 +94,10 @@ export const SETTINGS: readonly SettingDef[] = [
   { env: "BOT_MODEL_PRICES", area: "Spend", label: "Model prices off AI Gateway", help: "model=input/output USD per million tokens, comma separated, so spend caps hold on your own endpoint.", scope: "deployment", tier: "live", kind: { type: "text", placeholder: "my/model=0.5/1.5" }, fallback: "Read from OpenRouter, else unknown", where: "endpoint" },
 
   // ─── Models (edited on the Models page) ──────────────────────────────────
-  { env: "BOT_HQ_MODEL", area: "Models", label: "HQ's model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "deepseek/deepseek-v4.1-flash-fast", page: "models" },
+  { env: "BOT_HQ_MODEL", area: "Models", label: "HQ's model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "deepseek/deepseek-v4.1-flash", page: "models" },
   { env: "BOT_TEAMMATE_MODEL", area: "Models", label: "Every job's model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "By effort", page: "models" },
   { env: "BOT_MODEL_QUICK", area: "Models", label: "Quick jobs' model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "mistral/ministral-14b", page: "models" },
-  { env: "BOT_MODEL_STANDARD", area: "Models", label: "Standard jobs' model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "deepseek/deepseek-v4.1-flash-fast", page: "models" },
+  { env: "BOT_MODEL_STANDARD", area: "Models", label: "Standard jobs' model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "deepseek/deepseek-v4.1-flash", page: "models" },
   { env: "BOT_MODEL_DEEP", area: "Models", label: "Deep jobs' model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "alibaba/qwen4-max", page: "models" },
   { env: "BOT_MEMORY_MODEL", area: "Models", label: "Helper's model", help: "", scope: "workspace", tier: "live", kind: { type: "text" }, fallback: "mistral/ministral-14b", page: "models" },
   { env: "BOT_HQ_REASONING", area: "Models", label: "HQ's reasoning", help: "How hard HQ thinks before it answers. Off sends a reasoning model no reasoning setting, for one that fumbles tool calls while it thinks. On your own endpoint, BOT_HQ_REASONING in the environment sets it.", scope: "workspace", tier: "live", kind: REASONING, fallback: "Low", where: "gateway" },

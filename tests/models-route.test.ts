@@ -56,7 +56,7 @@ describe("GET /bot/v1/models", () => {
     expect(status).toBe(200);
     expect(body.editable).toBe(true);
     expect(body.roles.map((role: { role: string }) => role.role)).toEqual(["hq", "standard", "quick", "deep", "helper"]);
-    expect(body.roles[0]).toMatchObject({ setting: null, default: "deepseek/deepseek-v4.1-flash-fast", resolved: { source: "default" } });
+    expect(body.roles[0]).toMatchObject({ setting: null, default: "deepseek/deepseek-v4.1-flash", resolved: { source: "default" } });
     expect(body.catalog.models.map((model: { id: string }) => model.id)).toEqual(["free/eyes", "free/text", "paid/smart"]);
   });
 });
