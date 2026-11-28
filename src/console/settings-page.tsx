@@ -361,21 +361,21 @@ function SwitchControl({
 	disabled: boolean;
 	onSave: (value: unknown) => Promise<boolean>;
 }) {
-	const on =
+	const savedChecked =
 		/^(1|true|on|yes)$/i.test(setting.value ?? "") ||
 		(setting.value === null && /^on$/i.test(setting.fallback));
-	const [shown, show] = useOptimistic(on);
-	const toggle = (next: boolean) =>
+	const [checked, setOptimisticChecked] = useOptimistic(savedChecked);
+	const handleCheckedChange = (nextChecked: boolean) =>
 		startTransition(async () => {
-			show(next);
-			await onSave(next);
+			setOptimisticChecked(nextChecked);
+			await onSave(nextChecked);
 		});
 	return (
 		<Switch
-			checked={shown}
+			checked={checked}
 			disabled={disabled}
 			aria-label={setting.label}
-			onCheckedChange={toggle}
+			onCheckedChange={handleCheckedChange}
 		/>
 	);
 }
