@@ -107,9 +107,6 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 	return { page, item: rest.length === 0 ? null : decodeURIComponent(rest.join("/")) };
 }
 
-const hashFor = (page: Page, item: string | null) =>
-	item === null ? `#${page}` : `#${page}/${encodeURIComponent(item)}`;
-
 export function Console() {
 	use(
 		browser(
@@ -205,10 +202,9 @@ export function Console() {
 
 	const closeComputer = useCallback(() => setComputer(null), []);
 
-	const openPage = useCallback((next: Page, item: string | null = null) => {
-		setPage({ page: next, item });
-		if (window.location.hash !== hashFor(next, item))
-			window.history.pushState(null, "", hashFor(next, item));
+	const openPage = useCallback((next: Page) => {
+		setPage({ page: next, item: null });
+		if (window.location.hash !== `#${next}`) window.history.pushState(null, "", `#${next}`);
 	}, []);
 	const closePage = useCallback(() => {
 		setPage(null);
@@ -375,11 +371,11 @@ export function Console() {
 							<Avatar member={bot} size={20} />
 							<span className="flex min-w-0 flex-1 flex-col">
 								<b className="font-medium">{`${bot.name} needs you`}</b>
-								{bot.computer.handover === null ? null : (
+								{bot.computer.handover ? (
 									<span className="truncate text-xs text-faint">
 										{bot.computer.handover.reason}
 									</span>
-								)}
+								) : null}
 							</span>
 							<Button size="sm" onClick={() => setComputer({ botId: bot.id, requestId: null })}>
 								Open computer
@@ -431,18 +427,10 @@ export function Console() {
 				{page?.page === "memory" ? <MemoryPage onClose={closePage} /> : null}
 				{page?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
 				{page?.page === "settings" ? (
-					<SettingsPage
-						area={page.item}
-						onArea={(area) => openPage("settings", area)}
-						onClose={closePage}
-					/>
+					<SettingsPage initialArea={page.item} onClose={closePage} />
 				) : null}
 				{page?.page === "connectors" ? (
-					<ConnectorsPage
-						selectedId={page.item}
-						onSelect={(id) => openPage("connectors", id)}
-						onClose={closePage}
-					/>
+					<ConnectorsPage initialId={page.item} onClose={closePage} />
 				) : null}
 			</PageDialog>
 
@@ -456,7 +444,7 @@ export function Console() {
 				}}
 			/>
 
-			{hover === null ? null : <HoverCard hover={hover} />}
+			{hover ? <HoverCard hover={hover} /> : null}
 			{online ? null : (
 				<div className="fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-float">
 					Reconnecting…

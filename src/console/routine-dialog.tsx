@@ -253,7 +253,7 @@ export function RoutineDialog({
 								</FieldRow>
 							</>
 						)}
-						{error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
+						{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
 					</DialogBody>
 					<DialogFooter>
 						<Button

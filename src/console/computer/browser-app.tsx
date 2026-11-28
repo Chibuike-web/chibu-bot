@@ -351,7 +351,7 @@ export function BrowserApp({
 				hidden={status.kind === "relay"}
 			/>
 			{status.kind === "relay" ? <RelayFrame connection={status.connection} /> : null}
-			{text === null ? null : (
+			{text ? (
 				<div
 					className={cn(
 						"absolute top-1/2 left-1/2 flex max-w-[min(90%,460px)] -translate-1/2 items-center gap-2 rounded-lg border border-white/8 bg-[rgba(20,20,22,0.9)] px-3.5 py-2 text-sm text-[#d6d6db]",
@@ -363,7 +363,7 @@ export function BrowserApp({
 					)}
 					{text}
 				</div>
-			)}
+			) : null}
 		</div>
 	);
 }

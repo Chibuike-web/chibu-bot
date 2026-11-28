@@ -121,21 +121,26 @@ export function PageFrame({
 			role="region"
 			aria-label={label}
 		>
-			<header className="flex h-14 flex-none items-center gap-2.5 border-b pr-2.5 pl-4">
-				{onBack === undefined ? null : (
+			<header
+				className={cn(
+					"flex h-12 flex-none items-center gap-1 border-b pr-2",
+					onBack === undefined ? "pl-4" : "pl-2",
+				)}
+			>
+				{onBack ? (
 					<Button
 						variant="ghost"
 						size="icon"
-						className="-ml-1.5 text-muted-foreground"
+						className="text-muted-foreground"
 						aria-label={backLabel}
 						title="Back"
 						onClick={onBack}
 					>
 						<ArrowLeftIcon />
 					</Button>
-				)}
-				<h1 className="m-0 truncate text-base font-medium">{title}</h1>
-				<div className="flex min-w-0 flex-1 items-center gap-2.5">{actions}</div>
+				) : null}
+				<h1 className="m-0 truncate text-sm leading-6 font-medium">{title}</h1>
+				<div className="flex min-w-0 flex-1 items-center gap-2">{actions}</div>
 				<Button
 					variant="ghost"
 					size="icon"
@@ -183,7 +188,20 @@ export function PageSection({
 	);
 }
 
-/** A boxed explanation under a page's header. */
+export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
+	return (
+		<header className="flex flex-col gap-1 px-1.5">
+			<h2 className="m-0 text-base font-medium">{title}</h2>
+			{children ? (
+				<p className="m-0 text-sm text-muted-foreground [&_code]:font-mono [&_code]:text-xs">
+					{children}
+				</p>
+			) : null}
+		</header>
+	);
+}
+
+/** A boxed notice on a page. */
 export function PageNote({ className, children }: { className?: string; children: ReactNode }) {
 	return (
 		<p
@@ -204,10 +222,6 @@ export function Faint({ className, children }: { className?: string; children: R
 
 export function PageError({ children }: { children: ReactNode }) {
 	return <p className="m-0 px-4 py-6 text-xs text-destructive">{children}</p>;
-}
-
-export function PageLoading() {
-	return <p className="m-0 px-4 py-6 text-xs text-faint">Loading…</p>;
 }
 
 function Stat({
@@ -313,11 +327,9 @@ export function UsagePage({
 				</span>
 			}
 		>
-			{error !== null ? <PageError>{error}</PageError> : null}
+			{error ? <PageError>{error}</PageError> : null}
 
-			{report === null ? (
-				<PageLoading />
-			) : (
+			{report ? (
 				<PageBody>
 					<section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
 						<Stat
@@ -348,7 +360,7 @@ export function UsagePage({
 							value={tokens(report.total.cacheReadTokens)}
 							detail={`read · ${tokens(report.total.cacheWriteTokens ?? 0)} written`}
 						/>
-						{report.budget === undefined ? null : (
+						{report.budget ? (
 							<Stat
 								label={`Budget · ${report.budget.period}`}
 								value={`${usd(report.budget.spentUsd)}${report.budget.limitUsd === null ? "" : ` of ${usd(report.budget.limitUsd)}`}`}
@@ -366,15 +378,15 @@ export function UsagePage({
 									.filter((part) => part !== null)
 									.join(" · ")}
 							/>
-						)}
-						{report.account === null ? null : (
+						) : null}
+						{report.account ? (
 							<Stat
 								className="col-span-full ring-brand"
 								label="Gateway account · every project on this key"
 								value={usd(report.account.totalUsedUsd)}
 								detail={`${usd(report.account.balanceUsd)} credit left · this workspace is ${share(report.total.costUsd, report.account.totalUsedUsd)} of it`}
 							/>
-						)}
+						) : null}
 					</section>
 
 					{unpriced ? (
@@ -593,7 +605,7 @@ export function UsagePage({
 						</Faint>
 					) : null}
 				</PageBody>
-			)}
+			) : null}
 		</PageFrame>
 	);
 }
@@ -613,7 +625,7 @@ function WhoRow({
 		<TableRow className="hover:bg-transparent">
 			<TableCell className={nameCell}>
 				{name}
-				{note === null ? null : <small className={quiet}> {note}</small>}
+				{note ? <small className={quiet}> {note}</small> : null}
 			</TableCell>
 			<TableCell>{usage.steps}</TableCell>
 			<TableCell>{tokens(usage.inputTokens + usage.outputTokens)}</TableCell>

@@ -46,7 +46,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 	return (
 		<Dialog open={prompt !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
 			<DialogContent className="sm:max-w-[400px]">
-				{shown === null ? null : (
+				{shown ? (
 					<form
 						key={shown.title + (shown.defaultValue ?? "")}
 						className="flex min-h-0 flex-col"
@@ -69,10 +69,10 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 							<DialogTitle className="truncate">{shown.title}</DialogTitle>
 						</DialogHeader>
 						<DialogBody>
-							{shown.description === undefined ? null : (
+							{shown.description ? (
 								<DialogDescription>{shown.description}</DialogDescription>
-							)}
-							{shown.label === undefined ? null : (
+							) : null}
+							{shown.label ? (
 								<Field>
 									<FieldLabel htmlFor="prompt-value">{shown.label}</FieldLabel>
 									<Input
@@ -87,8 +87,8 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 										onFocus={(event) => event.currentTarget.select()}
 									/>
 								</Field>
-							)}
-							{error === null ? null : <FieldError>{error}</FieldError>}
+							) : null}
+							{error ? <FieldError>{error}</FieldError> : null}
 						</DialogBody>
 						<DialogFooter>
 							<Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
@@ -106,7 +106,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 							</Button>
 						</DialogFooter>
 					</form>
-				)}
+				) : null}
 			</DialogContent>
 		</Dialog>
 	);

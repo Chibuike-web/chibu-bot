@@ -336,7 +336,7 @@ export function Mascot({
 			alpha: true,
 			antialias: false,
 		});
-		const program = gl === null ? null : compile(gl);
+		const program = gl ? compile(gl) : null;
 		if (gl === null || program === null) {
 			element.remove();
 			setFailed(true);
@@ -666,7 +666,7 @@ export function Mascot({
 			element.remove();
 		};
 		// The face is fixed for a member; the mood is read live from a ref.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 	}, [member.id, size, turn, interactive]);
 
 	if (failed) return <Avatar member={member} size={size} />;

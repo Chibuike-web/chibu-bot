@@ -477,6 +477,31 @@ export function Sidebar({
 	const meName =
 		profile === undefined || profile === null || profile.source === "none" ? "You" : profile.name;
 	const workspaceName = workspaceId === "default" ? "Personal workspace" : workspaceId;
+
+	const saveName = async (name: string): Promise<string | null> => {
+		try {
+			const response = await api("/bot/v1/profile", {
+				method: "PATCH",
+				body: JSON.stringify({ name }),
+			});
+			if (!response.ok) return await errorMessage(response, "Could not set your name.");
+			await onChanged();
+			return null;
+		} catch {
+			return "Could not set your name.";
+		}
+	};
+
+	const changeName = () =>
+		setPrompt({
+			title: meName === "You" ? "Set your name" : "Change your name",
+			label: "Name",
+			defaultValue: profile?.source === "workspace" ? profile.name : "",
+			placeholder: "Your name",
+			maxLength: 80,
+			confirm: "Update",
+			onConfirm: saveName,
+		});
 	const avatar = (className: string) => (
 		<UserAvatar className={className}>
 			{profile?.avatarUrl ? <AvatarImage src={profile.avatarUrl} alt="" /> : null}
@@ -517,7 +542,7 @@ export function Sidebar({
 			</div>
 			{needle === "" ? (
 				<div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-1 px-2.5 pb-2">
-					{groups.hq === null ? null : tile(groups.hq)}
+					{groups.hq ? tile(groups.hq) : null}
 					{groups.pinned.map(tile)}
 				</div>
 			) : null}
@@ -530,7 +555,7 @@ export function Sidebar({
 						<>
 							{needle === "" ? null : (
 								<>
-									{groups.hq === null ? null : row(groups.hq)}
+									{groups.hq ? row(groups.hq) : null}
 									{groups.pinned.map(row)}
 								</>
 							)}
@@ -560,14 +585,14 @@ export function Sidebar({
 				</nav>
 			</ScrollArea>
 
-			{notice === null ? null : (
+			{notice ? (
 				<p
 					className="mx-2.5 mt-0 mb-1.5 rounded-lg border border-input bg-card px-2 py-1.5 text-xs text-muted-foreground"
 					role="status"
 				>
 					{notice}
 				</p>
-			)}
+			) : null}
 
 			<div className="relative flex flex-col gap-1 px-2.5 pt-1.5">
 				<HealthNote health={health} members={members} />
@@ -625,30 +650,7 @@ export function Sidebar({
 							<DropdownMenuItem
 								disabled={profile?.source === "header"}
 								title={profile?.source === "header" ? "Named by the caller" : undefined}
-								onClick={() =>
-									setPrompt({
-										title: meName === "You" ? "Set your name" : "Change your name",
-										label: "Name",
-										defaultValue: profile?.source === "workspace" ? profile.name : "",
-										placeholder: "Your name",
-										maxLength: 80,
-										confirm: "Update",
-										onConfirm: async (value) => {
-											try {
-												const response = await api("/bot/v1/profile", {
-													method: "PATCH",
-													body: JSON.stringify({ name: value }),
-												});
-												if (!response.ok)
-													return await errorMessage(response, "Could not set your name.");
-												await onChanged();
-												return null;
-											} catch {
-												return "Could not set your name.";
-											}
-										},
-									})
-								}
+								onClick={changeName}
 							>
 								<PencilIcon />
 								{meName === "You" ? "Set your name" : "Change your name"}
@@ -793,12 +795,12 @@ function RowMenuItems({
 									<FolderPlusIcon />
 									New section…
 								</Item>
-								{member.section === null ? null : (
+								{member.section ? (
 									<Item onClick={() => onSection(member, null)}>
 										<FolderMinusIcon />
 										{`Remove from ${member.section}`}
 									</Item>
-								)}
+								) : null}
 							</Group>
 						</SubContent>
 					</Sub>
@@ -1048,7 +1050,7 @@ function UpdateNote() {
 						<TriangleAlertIcon className="size-4 flex-none" />
 						<span className="min-w-0 truncate">Update failed · Try again</span>
 					</button>
-					{stage.url === null ? null : (
+					{stage.url ? (
 						<a
 							className="flex-none px-1 text-xs text-faint hover:text-foreground"
 							href={stage.url}
@@ -1058,7 +1060,7 @@ function UpdateNote() {
 						>
 							Why?
 						</a>
-					)}
+					) : null}
 				</div>
 				<p className="m-0 px-2 pb-1 text-xs leading-snug text-faint">{stage.error}</p>
 			</div>

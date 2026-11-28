@@ -193,7 +193,7 @@ export function HireDialog({
 											void propose();
 									}}
 								/>
-								{error === null ? null : <FieldError>{error}</FieldError>}
+								{error ? <FieldError>{error}</FieldError> : null}
 							</Field>
 							<section className="flex flex-col gap-2">
 								<h3 className="m-0 text-sm font-medium">Or start from one</h3>
@@ -271,7 +271,7 @@ export function HireDialog({
 									</label>
 								))}
 							</div>
-							{error === null ? null : <FieldError>{error}</FieldError>}
+							{error ? <FieldError>{error}</FieldError> : null}
 						</DialogBody>
 						<DialogFooter>
 							<Button type="button" variant="ghost" onClick={onClose}>
@@ -334,7 +334,7 @@ export function HireDialog({
 											aria-invalid={clash}
 											autoFocus
 										/>
-										{template === null ? null : (
+										{template ? (
 											<Button
 												type="button"
 												variant="secondary"
@@ -350,7 +350,7 @@ export function HireDialog({
 											>
 												<ShuffleIcon />
 											</Button>
-										)}
+										) : null}
 									</div>
 									{clash ? <FieldError>{name.trim()} is already on the team.</FieldError> : null}
 								</Field>
@@ -388,7 +388,7 @@ export function HireDialog({
 										</p>
 									) : null}
 								</Field>
-								{error === null ? null : <FieldError>{error}</FieldError>}
+								{error ? <FieldError>{error}</FieldError> : null}
 							</FieldGroup>
 						</DialogBody>
 						<DialogFooter>

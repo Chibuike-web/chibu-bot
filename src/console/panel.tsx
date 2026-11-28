@@ -104,7 +104,7 @@ function Section({
 }) {
 	return (
 		<section className={cn("mb-4", className)}>
-			{title === undefined ? null : (
+			{title ? (
 				<h3
 					className={
 						quiet
@@ -114,7 +114,7 @@ function Section({
 				>
 					{title}
 				</h3>
-			)}
+			) : null}
 			{children}
 		</section>
 	);
@@ -135,9 +135,7 @@ function ListRow({
 			<RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 			<div className="min-w-0">
 				<b className="block text-sm font-medium [overflow-wrap:anywhere]">{title}</b>
-				{children === undefined ? null : (
-					<span className="block text-xs text-muted-foreground">{children}</span>
-				)}
+				{children ? <span className="block text-xs text-muted-foreground">{children}</span> : null}
 			</div>
 		</li>
 	);
@@ -169,11 +167,11 @@ function RowText({ title, children }: { title: ReactNode; children?: ReactNode }
 			<b className="block truncate text-sm font-medium group-hover/row:underline group-hover/row:underline-offset-2">
 				{title}
 			</b>
-			{children === undefined ? null : (
+			{children ? (
 				<span className="line-clamp-2 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
 					{children}
 				</span>
-			)}
+			) : null}
 		</span>
 	);
 }
@@ -790,7 +788,7 @@ function ComputerTab({
 					>
 						{waking ? "Waking…" : "Wake"}
 					</Button>
-					{error === null ? null : <span className="text-xs text-destructive">{error}</span>}
+					{error ? <span className="text-xs text-destructive">{error}</span> : null}
 				</div>
 			) : (
 				<ScreenPreview member={member} members={members} onTakeover={onTakeover} />
@@ -874,7 +872,7 @@ function ScreenPreview({
 				onClick={onTakeover}
 			>
 				<Wallpaper />
-				{screen === null ? null : (
+				{screen ? (
 					// A live, authenticated, uncached frame: next/image would only get in the way. The frame
 					// is the page at its own shape: fit the whole of it, top-aligned, never cropped.
 					<img
@@ -882,7 +880,7 @@ function ScreenPreview({
 						alt=""
 						className="absolute inset-0 size-full object-contain object-top"
 					/>
-				)}
+				) : null}
 				{member.computer.control !== null || working !== null ? (
 					<span className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] text-white before:size-1.5 before:rounded-full before:bg-brand before:content-['']">
 						{member.computer.control !== null
@@ -1014,7 +1012,7 @@ function SettingsPanel({
 					Applies from the next message and the next job. A job already running keeps what it
 					started with.
 				</p>
-				{error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
+				{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
@@ -1037,7 +1035,7 @@ function SettingsPanel({
 
 	return (
 		<>
-			{profile === null ? null : (
+			{profile ? (
 				<div className="mb-4 flex flex-col gap-2.5 rounded-xl bg-secondary p-3">
 					<b className="text-sm font-medium">{member.name}</b>
 					<Button
@@ -1048,9 +1046,9 @@ function SettingsPanel({
 						<PencilIcon data-icon="inline-start" /> Edit
 					</Button>
 				</div>
-			)}
+			) : null}
 
-			{profile === null ? null : (
+			{profile ? (
 				<>
 					<div className="mb-4 grid grid-cols-2 gap-2.5">
 						<SoulCard
@@ -1103,13 +1101,13 @@ function SettingsPanel({
 						</p>
 					</Section>
 				</>
-			)}
+			) : null}
 
 			<Section>
 				<Button variant="secondary" disabled={busy} onClick={() => void toggle()}>
 					{paused ? `Resume ${member.name}` : `Pause ${member.name}`}
 				</Button>
-				{error === null ? null : <p className="m-0 mt-1.5 text-xs text-destructive">{error}</p>}
+				{error ? <p className="m-0 mt-1.5 text-xs text-destructive">{error}</p> : null}
 			</Section>
 			<UsageSection member={member} />
 			<p className="m-0 text-xs text-faint">{`To retire ${member.name}, ask HQ. It will ask for your approval first.`}</p>

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage, isRecord } from "./api";
-import { PageBody, PageError, PageFrame, PageLoading } from "./usage-page";
+import { PageBody, PageError, PageFrame } from "./usage-page";
 
 type Slot = "profile" | "team" | "craft";
 type Kind = "preference" | "fact" | "rule" | "lesson";
@@ -235,11 +235,9 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 	return (
 		<PageFrame title="Memory" label="Memory" onClose={onClose}>
 			{view === null ? (
-				error === null ? (
-					<PageLoading />
-				) : (
+				error ? (
 					<PageError>{error}</PageError>
-				)
+				) : null
 			) : (
 				<PageBody className="max-w-[760px]">
 					<div className="flex flex-col gap-2">
@@ -258,7 +256,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 							What HQ and every Bot remember. It keeps itself up to date; you can correct it.
 						</p>
 					</div>
-					{error === null ? null : <p className="m-0 px-1.5 text-sm text-destructive">{error}</p>}
+					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
 
 					{view.slots.map((slot) => {
 						const kept = slot.entries.filter((entry) => !entry.retired).length;
@@ -721,9 +719,7 @@ function Group({
 		<section className="flex flex-col gap-2">
 			<div className="flex min-h-6 items-center justify-between gap-2 px-1.5">
 				<h3 className="m-0 text-sm font-medium">{title}</h3>
-				{count === undefined ? null : (
-					<span className="text-xs text-muted-foreground tabular-nums">{count}</span>
-				)}
+				{count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}
 			</div>
 			<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
 				{children}

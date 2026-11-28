@@ -487,7 +487,7 @@ export function treeIndex(tree: string): Map<string, TreeFacts> {
 		const depth = indent.length;
 		while (ancestors.length > 0 && ancestors[ancestors.length - 1]!.depth >= depth) ancestors.pop();
 		const name = (rawName ?? "").replace(/\\(.)/g, "$1").trim();
-		const ref = /(?:^|[\[,\s])ref=(e\d+)(?=[\],\s]|$)/.exec(rest)?.[1];
+		const ref = /(?:^|[[,\s])ref=(e\d+)(?=[\],\s]|$)/.exec(rest)?.[1];
 		if (ref !== undefined) {
 			const named = [...ancestors]
 				.reverse()

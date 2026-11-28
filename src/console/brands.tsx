@@ -141,7 +141,7 @@ export function BrandMark({
 				style={{ width: size, height: size, borderRadius: radius }}
 				aria-hidden="true"
 			>
-				{/* eslint-disable-next-line @next/next/no-img-element */}
+				{/* oxlint-disable-next-line nextjs/no-img-element */}
 				<img
 					className="object-contain"
 					src={`${site}/favicon.ico`}

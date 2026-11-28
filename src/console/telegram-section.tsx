@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 
 import { api, errorMessage, isRecord } from "./api";
 import { shortWhen } from "./format";
-import { Faint, PageBody, PageNote } from "./usage-page";
+import { Faint, PageBody, PageHeading } from "./usage-page";
 
 /**
  * Settings → Telegram (docs/plan/telegram.md): paste a token from @BotFather,
@@ -144,12 +144,12 @@ export function TelegramSection() {
 
 	return (
 		<PageBody className="max-w-[760px]">
-			<PageNote>
+			<PageHeading title="Telegram">
 				Text HQ from your phone. It answers as it does here, starts jobs, and sends you approvals
 				and alerts as they happen.
-			</PageNote>
-			{error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
-			{note === null ? null : <p className="m-0 text-xs text-brand">{note}</p>}
+			</PageHeading>
+			{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
+			{note ? <p className="m-0 text-xs text-brand">{note}</p> : null}
 
 			{status === null ? null : !status.connected ? (
 				<div className="flex flex-col gap-3 rounded-2xl border border-input bg-card px-4 py-3 text-sm">
@@ -212,11 +212,11 @@ export function TelegramSection() {
 								</span>
 							</div>
 							<div className="flex flex-none items-center gap-2">
-								{status.chat === null ? null : (
+								{status.chat ? (
 									<Button variant="secondary" disabled={busy} onClick={() => void test()}>
 										<SendIcon /> Send a test
 									</Button>
-								)}
+								) : null}
 								<Button variant="ghost" disabled={busy} onClick={() => void disconnect()}>
 									<Unlink2Icon /> Disconnect
 								</Button>
@@ -224,13 +224,13 @@ export function TelegramSection() {
 						</div>
 						{status.chat === null ? (
 							<div className="flex flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-5">
-								{qr === null ? null : (
+								{qr ? (
 									<div
 										className="flex-none overflow-hidden rounded-md bg-white p-1"
 										aria-label="Pairing QR code"
 										dangerouslySetInnerHTML={{ __html: qr }}
 									/>
-								)}
+								) : null}
 								<div className="flex min-w-0 flex-col gap-1">
 									<b className="font-medium">Pair your phone</b>
 									<span className="text-xs text-muted-foreground">

@@ -15,7 +15,7 @@ import { Switch } from "@/components/ui/switch";
 
 import { api, errorMessage, isRecord } from "./api";
 import { shortWhen } from "./format";
-import { Faint, PageBody, PageNote } from "./usage-page";
+import { Faint, PageBody, PageHeading, PageNote } from "./usage-page";
 
 /**
  * Settings → Notifications (docs/plan/notifications.md, N2): turn push
@@ -325,10 +325,10 @@ export function NotificationsSection() {
 
 	return (
 		<PageBody className="max-w-[760px]">
-			<PageNote>
+			<PageHeading title="Notifications">
 				A Bot reaches you here when it needs you: an approval, a question, a job that finished or
 				failed. Pressing one opens what it is about; nothing is approved from a notification.
-			</PageNote>
+			</PageHeading>
 			{supported === "install-first" ? (
 				<PageNote>
 					On iPhone and iPad, install the app first: Share, then Add to Home Screen. Then open it
@@ -337,9 +337,9 @@ export function NotificationsSection() {
 			) : supported === "no" ? (
 				<PageNote>This browser cannot receive push notifications.</PageNote>
 			) : null}
-			{error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
-			{note === null ? null : <p className="m-0 text-xs text-brand">{note}</p>}
-			{heard === null ? null : <p className="m-0 text-xs text-muted-foreground">{heard}</p>}
+			{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
+			{note ? <p className="m-0 text-xs text-brand">{note}</p> : null}
+			{heard ? <p className="m-0 text-xs text-muted-foreground">{heard}</p> : null}
 
 			<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
 				<div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
@@ -403,7 +403,7 @@ export function NotificationsSection() {
 				Each device is turned on from itself. Removing one here stops notifications to it.
 			</Faint>
 
-			{prefs === null ? null : (
+			{prefs ? (
 				<>
 					<h3 className="m-0 mt-2 text-sm font-medium">What reaches you</h3>
 					<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
@@ -465,7 +465,7 @@ export function NotificationsSection() {
 					</div>
 					<Faint>Set the same start and end hour to have no quiet hours.</Faint>
 				</>
-			)}
+			) : null}
 		</PageBody>
 	);
 }
@@ -497,7 +497,7 @@ function HourSelect({
 			value={String(value)}
 			onValueChange={(next) => next !== null && onChange(Number(next))}
 		>
-			<SelectTrigger className="w-[84px] bg-secondary text-sm dark:bg-secondary" aria-label={label}>
+			<SelectTrigger className="w-[84px]" aria-label={label}>
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>

@@ -257,7 +257,7 @@ export function Transcript({
 								item.old && OLD,
 							)}
 						>
-							{sender === undefined ? null : <Avatar member={sender} size={24} />}
+							{sender ? <Avatar member={sender} size={24} /> : null}
 							<div className={cn(BUBBLE, PEERS)}>
 								<span className="mb-0.5 block text-xs font-medium text-muted-foreground">
 									{item.from}
@@ -410,11 +410,11 @@ export function Transcript({
 							{own ? `Working on ${job.title}` : `${bot.name} is working on ${job.title}`}
 						</TraceTitle>
 					</TraceLine>
-					{bot.action === null ? null : (
+					{bot.action ? (
 						<TraceLine className="pl-8 text-xs text-muted-foreground">
 							<TraceTitle>{bot.action}</TraceTitle>
 						</TraceLine>
-					)}
+					) : null}
 				</Trace>,
 			);
 		});
@@ -659,9 +659,7 @@ function StepsBlock({
 												: null
 										}
 										undoes={journal.lines.length - (index + 1)}
-										onRewind={
-											block.jobId === null ? null : () => rewindTo(block.jobId as string, index + 1)
-										}
+										onRewind={block.jobId ? () => rewindTo(block.jobId as string, index + 1) : null}
 									/>
 								))
 							: block.events
@@ -743,7 +741,7 @@ function JournalRow({
 	const shown = line.kind === "progress" ? text : `${word} ${text}`;
 	return (
 		<>
-			{resumedHere !== null ? (
+			{resumedHere ? (
 				<TraceLine role="separator">
 					<TraceIcon>
 						<HistoryIcon />
@@ -796,14 +794,14 @@ function JournalRow({
 					</Button>
 				</div>
 			) : null}
-			{note === null ? null : (
+			{note ? (
 				<TraceLine>
 					<TraceIcon>
 						<HistoryIcon />
 					</TraceIcon>
 					<TraceTitle>{note}</TraceTitle>
 				</TraceLine>
-			)}
+			) : null}
 		</>
 	);
 }
@@ -833,7 +831,7 @@ function EmptyChat({
 					<p className="mt-0.5 mb-0 text-sm text-muted-foreground">{member.title}</p>
 				</div>
 			</div>
-			{intro === null ? null : <div className={cn(BUBBLE, THEIRS, "mb-4")}>{intro.hello}</div>}
+			{intro ? <div className={cn(BUBBLE, THEIRS, "mb-4")}>{intro.hello}</div> : null}
 			<div className="flex flex-col">
 				<div className="mb-1.5 flex items-center gap-2 text-sm text-foreground">
 					<FolderIcon className="size-4 text-muted-foreground" />

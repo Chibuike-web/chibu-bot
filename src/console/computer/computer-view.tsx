@@ -182,7 +182,7 @@ export function ComputerView({
 		}, HEARTBEAT_MS);
 		return () => window.clearInterval(timer);
 		// `post` only closes over the Bot id.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 	}, [controlling, member.id]);
 
 	// Watching counts as use: the screen is not stopped for being idle while it is open here.
@@ -191,7 +191,7 @@ export function ComputerView({
 		beat();
 		const timer = window.setInterval(beat, HEARTBEAT_MS);
 		return () => window.clearInterval(timer);
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		// oxlint-disable-next-line react/exhaustive-deps
 	}, [member.id]);
 
 	const close = () => {
@@ -217,8 +217,7 @@ export function ComputerView({
 			? `${control.by} has control`
 			: `${state}${member.action ? ` · ${member.action}` : ""}`;
 	const reason =
-		handover?.reason ??
-		(request === null ? null : String(request.action?.input?.reason ?? request.prompt));
+		handover?.reason ?? (request ? String(request.action?.input?.reason ?? request.prompt) : null);
 	const returnLabel = member.kind === "hq" ? "Return control" : `Return control to ${member.name}`;
 	// Whoever is on the computer right now: the Bot whose thread this is, when it is mid-job.
 	const working = member.kind === "bot" && member.computer.active ? member.name : null;
@@ -260,9 +259,9 @@ export function ComputerView({
 					Team computer
 				</b>
 				<span className="max-w-[60%] min-w-0 flex-1 truncate text-sm text-[#9b9ba2]">{status}</span>
-				{error === null ? null : (
+				{error ? (
 					<span className="max-w-[32%] truncate text-xs text-destructive">{error}</span>
-				)}
+				) : null}
 				<Button
 					variant="ghost"
 					size="sm"
@@ -341,9 +340,9 @@ export function ComputerView({
 					{waiting && !controlling ? (
 						<HandoverCard className="top-[18px]" role="alert">
 							<HandoverHead member={member}>{`${member.name} needs you`}</HandoverHead>
-							{reason === null ? null : (
+							{reason ? (
 								<p className="mt-2 mb-0 [overflow-wrap:anywhere] text-[#e4e4e7]">{reason}</p>
-							)}
+							) : null}
 							<p className="mt-2 mb-0 text-xs text-[#8a8a92]">
 								Take control, do this step on the screen, then return control. What you type goes
 								straight to the page, never into the chat.
@@ -352,11 +351,11 @@ export function ComputerView({
 								<Button size="sm" disabled={busy || heldByOther} onClick={() => void take()}>
 									Take control
 								</Button>
-								{request === null ? null : (
+								{request ? (
 									<Button variant="secondary" size="sm" disabled={busy} onClick={() => void skip()}>
 										Skip
 									</Button>
-								)}
+								) : null}
 							</div>
 						</HandoverCard>
 					) : null}

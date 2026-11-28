@@ -1,7 +1,6 @@
 "use client";
 
 import {
-	ArrowLeftIcon,
 	BrainIcon,
 	ChevronDownIcon,
 	ClockIcon,
@@ -14,13 +13,20 @@ import {
 	TerminalIcon,
 	TriangleAlertIcon,
 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldLabel } from "@/components/ui/field";
+import {
+	Dialog,
+	DialogBody,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Item, ItemActions, ItemContent, ItemMedia } from "@/components/ui/item";
 import {
 	Select,
 	SelectContent,
@@ -42,15 +48,7 @@ import {
 } from "../../agent/lib/catalog";
 
 import { api, errorMessage, isRecord } from "./api";
-import {
-	Faint,
-	PageBody,
-	PageError,
-	PageFrame,
-	PageLoading,
-	PageNote,
-	PageSection,
-} from "./usage-page";
+import { Faint, PageBody, PageError, PageFrame, PageSection } from "./usage-page";
 
 interface ConnectorRow {
 	readonly id: string;
@@ -194,7 +192,7 @@ function GateSelect({
 			disabled={disabled}
 			onValueChange={(next) => next !== null && onChange(next as ConnectorGate)}
 		>
-			<SelectTrigger className={cn("min-w-0 bg-secondary text-sm dark:bg-secondary", className)}>
+			<SelectTrigger className={cn("min-w-0", className)}>
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
@@ -254,10 +252,10 @@ function Row({ className, children }: { className?: string; children: ReactNode 
 function RowMain({ title, children }: { title?: ReactNode; children?: ReactNode }) {
 	return (
 		<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-			{title === undefined ? null : <b className="font-medium">{title}</b>}
-			{children === undefined ? null : (
+			{title ? <b className="font-medium">{title}</b> : null}
+			{children ? (
 				<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
-			)}
+			) : null}
 		</span>
 	);
 }
@@ -268,8 +266,8 @@ function Code({ children }: { children: ReactNode }) {
 
 const linkCls = "text-xs text-muted-foreground no-underline hover:text-foreground";
 
-/** A connector as a card: its icon, name, a line about it, a quiet detail, and what to do. */
-function ConnectorCard({
+/** A connector as a row: its icon, name, a line about it, a quiet detail, and what to do. */
+function ConnectorRow({
 	mark,
 	title,
 	line,
@@ -281,38 +279,40 @@ function ConnectorCard({
 	mark: ReactNode;
 	title: string;
 	line: ReactNode;
-	detail: ReactNode;
+	detail?: ReactNode;
 	aside: ReactNode;
 	onClick?: () => void;
 	off?: boolean;
 }) {
 	const body = (
 		<>
-			<ItemMedia>{mark}</ItemMedia>
-			<ItemContent className="min-w-0 gap-0.5">
+			{mark}
+			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<b className="text-sm font-medium">{title}</b>
-				<span className="truncate text-xs text-muted-foreground">{line}</span>
-				<small className="text-xs text-faint">{detail}</small>
-			</ItemContent>
-			<ItemActions className="flex-none">{aside}</ItemActions>
+				<span className="text-xs text-muted-foreground">{line}</span>
+				{detail ? <span className="text-xs text-faint">{detail}</span> : null}
+			</span>
+			<span className="flex-none">{aside}</span>
 		</>
 	);
 	const look = cn(
-		"min-w-0 flex-nowrap gap-3 rounded-xl border-input bg-card px-3.5 py-3 text-left",
+		"flex w-full items-center gap-4 py-3 pr-3 pl-4 text-left text-sm",
 		off && "opacity-60",
 	);
-	return onClick === undefined ? (
-		<Item variant="outline" className={look}>
-			{body}
-		</Item>
-	) : (
-		<Item
-			variant="outline"
-			className={cn(look, "cursor-pointer hover:border-brand")}
-			render={<button type="button" onClick={onClick} />}
-		>
-			{body}
-		</Item>
+	return (
+		<li className="border-t border-border first:border-t-0">
+			{onClick === undefined ? (
+				<div className={look}>{body}</div>
+			) : (
+				<button
+					type="button"
+					className={cn(look, "cursor-pointer hover:bg-accent")}
+					onClick={onClick}
+				>
+					{body}
+				</button>
+			)}
+		</li>
 	);
 }
 
@@ -353,14 +353,13 @@ type Adding = { kind: "catalog"; entry: CatalogEntry } | { kind: "custom" } | nu
  * and the facts about it. Connect a service once and every Bot can use it.
  */
 export function ConnectorsPage({
-	selectedId,
-	onSelect,
+	initialId,
 	onClose,
 }: {
-	selectedId: string | null;
-	onSelect: (id: string | null) => void;
+	initialId: string | null;
 	onClose: () => void;
 }) {
+	const [selectedId, setSelectedId] = useState(initialId);
 	const [connectors, setConnectors] = useState<readonly ConnectorRow[] | null>(null);
 	const [catalog, setCatalog] = useState<readonly CatalogEntry[]>([]);
 	const [connectAvailable, setConnectAvailable] = useState(false);
@@ -387,15 +386,24 @@ export function ConnectorsPage({
 		void load();
 	}, [load]);
 
+	const select = useCallback((id: string | null) => {
+		setSelectedId(id);
+		window.history.replaceState(
+			null,
+			"",
+			id === null ? "#connectors" : `#connectors/${encodeURIComponent(id)}`,
+		);
+	}, []);
+
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			if (selectedId !== null) onSelect(null);
+			if (event.key !== "Escape" || adding !== null) return;
+			if (selectedId !== null) select(null);
 			else onClose();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose, onSelect, selectedId]);
+	}, [adding, onClose, select, selectedId]);
 
 	/** Runs one change, shows its error if any, and refreshes. */
 	const act = async (
@@ -432,6 +440,16 @@ export function ConnectorsPage({
 			"Could not change the connector.",
 		);
 
+	const closeAdding = () => setAdding(null);
+	const addConnector = async (body: Record<string, unknown>) => {
+		const added = await act(
+			"add",
+			() => api("/bot/v1/connectors", { method: "POST", body: JSON.stringify(body) }),
+			"Could not connect it.",
+		);
+		if (added) closeAdding();
+	};
+
 	const selected = connectors?.find((connector) => connector.id === selectedId) ?? null;
 	const available = catalog.filter(
 		(entry) => !connectors?.some((connector) => connector.catalog === entry.id),
@@ -442,14 +460,12 @@ export function ConnectorsPage({
 			title={selected === null ? "Connectors" : selected.label}
 			label="Connectors"
 			onClose={onClose}
-			onBack={selected === null ? undefined : () => onSelect(null)}
+			onBack={selected === null ? undefined : () => select(null)}
 			backLabel="Back to connectors"
 		>
-			{error !== null ? <PageError>{error}</PageError> : null}
+			{error ? <PageError>{error}</PageError> : null}
 
-			{connectors === null ? (
-				<PageLoading />
-			) : selected !== null ? (
+			{connectors === null ? null : selected !== null ? (
 				<ConnectorDetail
 					connector={selected}
 					catalog={catalog.find((entry) => entry.id === selected.catalog) ?? null}
@@ -512,30 +528,30 @@ export function ConnectorsPage({
 								api(`/bot/v1/connectors/${encodeURIComponent(selected.id)}`, { method: "DELETE" }),
 							"Could not remove it.",
 						);
-						if (removed) onSelect(null);
+						if (removed) select(null);
 					}}
 				/>
 			) : (
 				<PageBody>
-					<PageNote>
+					<p className="m-0 px-1.5 text-sm text-muted-foreground">
 						Connect a service once and every Bot can use it. A Bot reaches for a connector before
 						clicking through a website; HQ can answer from the ones that only read. Keys are stored
 						encrypted and never shown to a Bot.
-					</PageNote>
+					</p>
 
 					<PageSection title="Connected">
 						{connectors.length === 0 ? (
 							<Faint>Nothing connected yet. Add one below.</Faint>
 						) : (
-							<div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-2.5">
+							<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
 								{connectors.map((connector) => {
 									const status = statusOf(connector);
 									const on = connector.check.tools.length - (connector.disabledTools?.length ?? 0);
 									return (
-										<ConnectorCard
+										<ConnectorRow
 											key={connector.id}
 											off={!connector.enabled}
-											onClick={() => onSelect(connector.id)}
+											onClick={() => select(connector.id)}
 											mark={
 												<Mark
 													label={connector.label}
@@ -568,119 +584,92 @@ export function ConnectorsPage({
 										/>
 									);
 								})}
-							</div>
+							</ul>
 						)}
 					</PageSection>
 
-					{available.length > 0 || adding === null ? (
-						<PageSection title="Available">
-							<div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-2.5">
-								{available.map((entry) => (
-									<ConnectorCard
-										key={entry.id}
-										mark={<Mark label={entry.label} brand={entry.id} />}
-										title={entry.label}
-										line={entry.detail}
-										detail={
-											entry.key.kind === "none"
-												? "No key needed"
-												: entry.key.kind === "oauth"
-													? "Sign in with your account"
-													: "Needs a key"
-										}
-										aside={
-											<Button
-												disabled={busy === entry.id}
-												onClick={async () => {
-													if (entry.key.kind === "none") {
-														void act(
-															entry.id,
-															() =>
-																api("/bot/v1/connectors", {
-																	method: "POST",
-																	body: JSON.stringify({ catalog: entry.id }),
-																}),
-															`Could not connect ${entry.label}.`,
-														);
-													} else if (entry.key.kind === "oauth") {
-														setBusy(entry.id);
-														setError(null);
-														try {
-															const response = await api("/bot/v1/connectors", {
+					<PageSection title="Available">
+						<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+							{available.map((entry) => (
+								<ConnectorRow
+									key={entry.id}
+									mark={<Mark label={entry.label} brand={entry.id} />}
+									title={entry.label}
+									line={entry.detail}
+									aside={
+										<Button
+											disabled={busy === entry.id}
+											onClick={async () => {
+												if (entry.key.kind === "none") {
+													void act(
+														entry.id,
+														() =>
+															api("/bot/v1/connectors", {
 																method: "POST",
 																body: JSON.stringify({ catalog: entry.id }),
-															});
-															const body: unknown = await response.json().catch(() => null);
-															const id =
-																response.ok &&
-																isRecord(body) &&
-																isRecord(body.connector) &&
-																typeof body.connector.id === "string"
-																	? body.connector.id
-																	: null;
-															if (id === null) {
-																setError(
-																	await errorMessage(response, `Could not add ${entry.label}.`),
-																);
-																return;
-															}
-															const failed = await signIn(id);
-															if (failed !== null) {
-																setError(failed);
-																await load();
-															}
-														} catch {
-															setError(`Could not connect ${entry.label}.`);
-														} finally {
-															setBusy(null);
+															}),
+														`Could not connect ${entry.label}.`,
+													);
+												} else if (entry.key.kind === "oauth") {
+													setBusy(entry.id);
+													setError(null);
+													try {
+														const response = await api("/bot/v1/connectors", {
+															method: "POST",
+															body: JSON.stringify({ catalog: entry.id }),
+														});
+														const body: unknown = await response.json().catch(() => null);
+														const id =
+															response.ok &&
+															isRecord(body) &&
+															isRecord(body.connector) &&
+															typeof body.connector.id === "string"
+																? body.connector.id
+																: null;
+														if (id === null) {
+															setError(
+																await errorMessage(response, `Could not add ${entry.label}.`),
+															);
+															return;
 														}
-													} else setAdding({ kind: "catalog", entry });
-												}}
-											>
-												{busy === entry.id
-													? "Connecting…"
-													: entry.key.kind === "oauth"
-														? "Connect"
-														: "Add"}
-											</Button>
-										}
-									/>
-								))}
-								<ConnectorCard
-									mark={
-										<span className="flex size-11 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-											<PlugIcon className="size-5" />
-										</span>
-									}
-									title="Custom MCP server"
-									line="Any server that speaks MCP over https"
-									detail="Address, optional key, and what it is for"
-									aside={
-										<Button variant="secondary" onClick={() => setAdding({ kind: "custom" })}>
-											Add
+														const failed = await signIn(id);
+														if (failed !== null) {
+															setError(failed);
+															await load();
+														}
+													} catch {
+														setError(`Could not connect ${entry.label}.`);
+													} finally {
+														setBusy(null);
+													}
+												} else setAdding({ kind: "catalog", entry });
+											}}
+										>
+											{busy === entry.id
+												? "Connecting…"
+												: entry.key.kind === "oauth"
+													? "Connect"
+													: "Add"}
 										</Button>
 									}
 								/>
-							</div>
-						</PageSection>
-					) : null}
-
-					{adding === null ? null : (
-						<AddForm
-							adding={adding}
-							connectAvailable={connectAvailable}
-							busy={busy === "add"}
-							onCancel={() => setAdding(null)}
-							onSubmit={async (body) => {
-								const added = await act(
-									"add",
-									() => api("/bot/v1/connectors", { method: "POST", body: JSON.stringify(body) }),
-									"Could not connect it.",
-								);
-								if (added) setAdding(null);
-							}}
-						/>
-					)}
+							))}
+							<ConnectorRow
+								mark={
+									<span className="flex size-11 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+										<PlugIcon className="size-5" />
+									</span>
+								}
+								title="Custom MCP server"
+								line="Any server that speaks MCP over https"
+								aside={
+									<Button variant="secondary" onClick={() => setAdding({ kind: "custom" })}>
+										Add
+									</Button>
+								}
+							/>
+						</ul>
+					</PageSection>
 
 					<PageSection title="Built in">
 						<List>
@@ -695,6 +684,21 @@ export function ConnectorsPage({
 					</PageSection>
 				</PageBody>
 			)}
+
+			<Dialog open={adding !== null} onOpenChange={(open) => (open ? undefined : closeAdding())}>
+				<DialogContent className="sm:max-w-[480px]">
+					{adding ? (
+						<AddForm
+							adding={adding}
+							connectAvailable={connectAvailable}
+							busy={busy === "add"}
+							error={error}
+							onCancel={closeAdding}
+							onSubmit={addConnector}
+						/>
+					) : null}
+				</DialogContent>
+			</Dialog>
 		</PageFrame>
 	);
 }
@@ -924,7 +928,7 @@ function ConnectorDetail({
 								</Button>
 							) : null}
 						</Row>
-						{picked !== null ? (
+						{picked ? (
 							<>
 								{guessed.map((tool) => (
 									<label key={tool} className={cn(rowCls, "cursor-pointer")}>
@@ -1103,6 +1107,7 @@ function AddForm({
 	adding,
 	connectAvailable,
 	busy,
+	error,
 	onCancel,
 	onSubmit,
 }: {
@@ -1110,6 +1115,7 @@ function AddForm({
 	/** This is a Vercel deployment, where Vercel Connect can sign connectors in. */
 	connectAvailable: boolean;
 	busy: boolean;
+	error: string | null;
 	onCancel: () => void;
 	onSubmit: (body: Record<string, unknown>) => Promise<void>;
 }) {
@@ -1129,175 +1135,180 @@ function AddForm({
 
 	const id = useId();
 	const field = (name: string) => `${id}-${name}`;
+
+	const submit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		void onSubmit(
+			adding.kind === "catalog"
+				? { catalog: adding.entry.id, key: { secret }, gate }
+				: kind === "connect"
+					? { label, url, description, gate, connect: via.trim() }
+					: {
+							label,
+							url,
+							description,
+							gate,
+							key: {
+								kind,
+								...(kind === "header" ? { header } : {}),
+								...(kind === "none" ? {} : { secret }),
+							},
+						},
+		);
+	};
+
 	return (
-		<form
-			className="flex flex-col gap-2.5 rounded-xl border border-brand bg-card p-4"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void onSubmit(
-					adding.kind === "catalog"
-						? { catalog: adding.entry.id, key: { secret }, gate }
-						: kind === "connect"
-							? { label, url, description, gate, connect: via.trim() }
-							: {
-									label,
-									url,
-									description,
-									gate,
-									key: {
-										kind,
-										...(kind === "header" ? { header } : {}),
-										...(kind === "none" ? {} : { secret }),
-									},
-								},
-				);
-			}}
-		>
-			<h3 className="m-0 text-sm font-medium">
-				{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}
-			</h3>
-			{adding.kind === "catalog" ? (
-				<>
-					{adding.entry.keyHelp === undefined ? null : (
-						<Faint>
-							{adding.entry.keyHelp}{" "}
-							{adding.entry.keyUrl === undefined ? null : (
-								<a
-									className={cn(linkCls, "text-xs underline")}
-									href={adding.entry.keyUrl}
-									target="_blank"
-									rel="noopener noreferrer"
-								>
-									Get one ↗
-								</a>
-							)}
-						</Faint>
-					)}
-					<FormField label={`${adding.entry.label} key`} id={field("secret")}>
-						<Input
-							id={field("secret")}
-							type="password"
-							value={secret}
-							onChange={(event) => setSecret(event.target.value)}
-							required
-							autoComplete="off"
-							placeholder="Stored encrypted; Bots never see it"
-							autoFocus
-						/>
-					</FormField>
-				</>
-			) : (
-				<>
-					<FormField label="Name" id={field("label")}>
-						<Input
-							id={field("label")}
-							value={label}
-							onChange={(event) => setLabel(event.target.value)}
-							maxLength={60}
-							required
-							placeholder="Linear"
-							autoFocus
-						/>
-					</FormField>
-					<FormField label="Server address" id={field("url")}>
-						<Input
-							id={field("url")}
-							value={url}
-							onChange={(event) => setUrl(event.target.value)}
-							required
-							inputMode="url"
-							placeholder="https://mcp.example.com/mcp"
-						/>
-					</FormField>
-					<FormField label="Key" id={field("kind")}>
-						<Select
-							items={kinds}
-							value={kind}
-							onValueChange={(next) => next !== null && setKind(next as ConnectorKeyKind)}
-						>
-							<SelectTrigger id={field("kind")} className="w-full bg-secondary dark:bg-secondary">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{kinds.map((item) => (
-									<SelectItem key={item.value} value={item.value}>
-										{item.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</FormField>
-					{kind === "none" ? (
-						<Faint>
-							A server that runs its own sign-in is detected when it is added; you then connect from
-							its page.
-						</Faint>
-					) : null}
-					{kind === "header" ? (
-						<FormField label="Header name" id={field("header")}>
-							<Input
-								id={field("header")}
-								value={header}
-								onChange={(event) => setHeader(event.target.value)}
-								required
-								placeholder="X-Api-Key"
-							/>
-						</FormField>
-					) : null}
-					{kind === "connect" ? (
-						<>
-							<FormField label="Vercel Connect connector" id={field("via")}>
-								<Input
-									id={field("via")}
-									value={via}
-									onChange={(event) => setVia(event.target.value)}
-									required
-									placeholder="linear/acme-linear"
-									autoComplete="off"
-								/>
-							</FormField>
+		<form className="flex min-h-0 flex-col" onSubmit={submit}>
+			<DialogHeader>
+				<DialogTitle>
+					{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}
+				</DialogTitle>
+			</DialogHeader>
+			<DialogBody>
+				{adding.kind === "catalog" ? (
+					<>
+						{adding.entry.keyHelp ? (
 							<Faint>
-								Made with <Code>vercel connect create</Code> and attached to this project (
-								<Code>vercel connect list</Code> shows its UID). One sign-in serves the whole
-								workspace, and Vercel keeps the token; on a Vercel deployment only.
+								{adding.entry.keyHelp}{" "}
+								{adding.entry.keyUrl ? (
+									<a
+										className={cn(linkCls, "text-xs underline")}
+										href={adding.entry.keyUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										Get one ↗
+									</a>
+								) : null}
 							</Faint>
-						</>
-					) : null}
-					{kind === "none" || kind === "connect" ? null : (
-						<FormField label="Key value" id={field("value")}>
+						) : null}
+						<FormField label={`${adding.entry.label} key`} id={field("secret")}>
 							<Input
-								id={field("value")}
+								id={field("secret")}
 								type="password"
 								value={secret}
 								onChange={(event) => setSecret(event.target.value)}
 								required
 								autoComplete="off"
 								placeholder="Stored encrypted; Bots never see it"
+								autoFocus
 							/>
 						</FormField>
-					)}
-					<FormField label="What it is for (optional)" id={field("about")}>
-						<Input
-							id={field("about")}
-							value={description}
-							onChange={(event) => setDescription(event.target.value)}
-							maxLength={400}
-							placeholder="Issues and projects for the product team"
-						/>
-					</FormField>
-				</>
-			)}
-			<FormField label="Ask me first" id={field("gate")}>
-				<GateSelect className="w-full" value={gate} onChange={setGate} />
-			</FormField>
-			<div className="flex justify-end gap-2">
-				<Button type="button" variant="secondary" onClick={onCancel}>
+					</>
+				) : (
+					<>
+						<FormField label="Name" id={field("label")}>
+							<Input
+								id={field("label")}
+								value={label}
+								onChange={(event) => setLabel(event.target.value)}
+								maxLength={60}
+								required
+								placeholder="Linear"
+								autoFocus
+							/>
+						</FormField>
+						<FormField label="Server address" id={field("url")}>
+							<Input
+								id={field("url")}
+								value={url}
+								onChange={(event) => setUrl(event.target.value)}
+								required
+								inputMode="url"
+								placeholder="https://mcp.example.com/mcp"
+							/>
+						</FormField>
+						<FormField label="Key" id={field("kind")}>
+							<Select
+								items={kinds}
+								value={kind}
+								onValueChange={(next) => next !== null && setKind(next as ConnectorKeyKind)}
+							>
+								<SelectTrigger id={field("kind")} className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{kinds.map((item) => (
+										<SelectItem key={item.value} value={item.value}>
+											{item.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</FormField>
+						{kind === "none" ? (
+							<Faint>
+								A server that runs its own sign-in is detected when it is added; you then connect
+								from its page.
+							</Faint>
+						) : null}
+						{kind === "header" ? (
+							<FormField label="Header name" id={field("header")}>
+								<Input
+									id={field("header")}
+									value={header}
+									onChange={(event) => setHeader(event.target.value)}
+									required
+									placeholder="X-Api-Key"
+								/>
+							</FormField>
+						) : null}
+						{kind === "connect" ? (
+							<>
+								<FormField label="Vercel Connect connector" id={field("via")}>
+									<Input
+										id={field("via")}
+										value={via}
+										onChange={(event) => setVia(event.target.value)}
+										required
+										placeholder="linear/acme-linear"
+										autoComplete="off"
+									/>
+								</FormField>
+								<Faint>
+									Made with <Code>vercel connect create</Code> and attached to this project (
+									<Code>vercel connect list</Code> shows its UID). One sign-in serves the whole
+									workspace, and Vercel keeps the token; on a Vercel deployment only.
+								</Faint>
+							</>
+						) : null}
+						{kind === "none" || kind === "connect" ? null : (
+							<FormField label="Key value" id={field("value")}>
+								<Input
+									id={field("value")}
+									type="password"
+									value={secret}
+									onChange={(event) => setSecret(event.target.value)}
+									required
+									autoComplete="off"
+									placeholder="Stored encrypted; Bots never see it"
+								/>
+							</FormField>
+						)}
+						<FormField label="What it is for (optional)" id={field("about")}>
+							<Input
+								id={field("about")}
+								value={description}
+								onChange={(event) => setDescription(event.target.value)}
+								maxLength={400}
+								placeholder="Issues and projects for the product team"
+							/>
+						</FormField>
+					</>
+				)}
+				<FormField label="Ask me first" id={field("gate")}>
+					<GateSelect className="w-full" value={gate} onChange={setGate} />
+				</FormField>
+				{error ? <FieldError>{error}</FieldError> : null}
+			</DialogBody>
+			<DialogFooter>
+				<Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>
 					Cancel
 				</Button>
 				<Button type="submit" disabled={busy}>
 					{busy ? "Connecting…" : "Connect"}
 				</Button>
-			</div>
+			</DialogFooter>
 		</form>
 	);
 }

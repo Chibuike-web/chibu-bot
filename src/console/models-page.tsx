@@ -13,21 +13,12 @@ import {
 	ModelSelectorList,
 	ModelSelectorSeparator,
 } from "@/components/ai-elements/model-selector";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage } from "./api";
 import { BrandMark } from "./brands";
-import {
-	Faint,
-	PageBody,
-	PageError,
-	PageFrame,
-	PageLoading,
-	PageNote,
-	PageSection,
-} from "./usage-page";
+import { Faint, PageBody, PageError, PageFrame, PageHeading, PageSection } from "./usage-page";
 
 /**
  * The Models page: which Vercel AI Gateway model each role runs on, picked
@@ -188,14 +179,12 @@ export function ModelsSection() {
 	return (
 		<>
 			{report === null ? (
-				error === null ? (
-					<PageLoading />
-				) : (
+				error ? (
 					<PageError>{error}</PageError>
-				)
+				) : null
 			) : (
 				<PageBody className="max-w-[760px]">
-					<PageNote>
+					<PageHeading title="Models">
 						{report.endpoint === null ? (
 							"From Vercel AI Gateway."
 						) : (
@@ -209,17 +198,17 @@ export function ModelsSection() {
 						{report.editable
 							? null
 							: " This deployment sets its models itself (BOT_MODELS_EDITABLE=off), so they are shown here, not changed."}
-					</PageNote>
-					{error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
-					{report.catalog.error === null ? null : (
+					</PageHeading>
+					{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
+					{report.catalog.error ? (
 						<Faint>
 							{report.endpoint === null ? "AI Gateway's" : "Your provider's"} list could not be read
 							({report.catalog.error}){report.catalog.at === null ? "" : "; showing the last one"}.
 							You can still name a model.
 						</Faint>
-					)}
+					) : null}
 
-					{report.endpoint !== null ? null : (
+					{report.endpoint === null ? (
 						<PageSection title="Cost">
 							<List>
 								<Row>
@@ -244,7 +233,7 @@ export function ModelsSection() {
 								</Faint>
 							) : null}
 						</PageSection>
-					)}
+					) : null}
 
 					<PageSection title="Roles">
 						<List>
@@ -290,12 +279,12 @@ export function ModelsSection() {
 								);
 							})}
 						</List>
-						{report.at === null ? null : (
+						{report.at ? (
 							<Faint>
 								Last changed {new Date(report.at).toLocaleString()}
 								{report.by ? ` by ${report.by}` : ""}.
 							</Faint>
-						)}
+						) : null}
 					</PageSection>
 				</PageBody>
 			)}
@@ -468,9 +457,9 @@ function RowMain({ title, children }: { title: ReactNode; children?: ReactNode }
 	return (
 		<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 			<b className="font-medium">{title}</b>
-			{children === undefined ? null : (
+			{children ? (
 				<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
-			)}
+			) : null}
 		</span>
 	);
 }

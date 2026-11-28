@@ -255,7 +255,7 @@ export function FilesApp() {
 					) : null}
 				</ul>
 
-				{selected === null ? null : (
+				{selected ? (
 					<aside
 						className="flex max-h-[55%] min-h-0 flex-none flex-col border-t border-white/6"
 						aria-label="Preview"
@@ -306,14 +306,14 @@ export function FilesApp() {
 							</Button>
 						</div>
 					</aside>
-				)}
+				) : null}
 			</div>
 
-			{status === null ? null : (
+			{status ? (
 				<div className="absolute top-1/2 left-1/2 flex max-w-[min(90%,460px)] -translate-1/2 items-center gap-2 rounded-lg border border-white/8 bg-[rgba(20,20,22,0.9)] px-3.5 py-2 text-sm text-[#d6d6db]">
 					{status}
 				</div>
-			)}
+			) : null}
 		</div>
 	);
 }

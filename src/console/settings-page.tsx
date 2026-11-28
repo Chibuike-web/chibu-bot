@@ -1,7 +1,31 @@
 "use client";
 
-import { RotateCcwIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+	BellIcon,
+	BrainIcon,
+	ClockIcon,
+	CpuIcon,
+	GlobeIcon,
+	type LucideIcon,
+	MailIcon,
+	MonitorIcon,
+	RefreshCwIcon,
+	SearchIcon,
+	SendIcon,
+	ServerIcon,
+	ShieldIcon,
+	UsersIcon,
+	WalletIcon,
+} from "lucide-react";
+import {
+	startTransition,
+	useCallback,
+	useEffect,
+	useMemo,
+	useOptimistic,
+	useState,
+	type ReactNode,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,13 +39,12 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { cn } from "@/lib/utils";
 
 import { api, errorMessage } from "./api";
 import { ModelsSection } from "./models-page";
 import { NotificationsSection } from "./notifications-section";
 import { TelegramSection } from "./telegram-section";
-import { Faint, PageBody, PageError, PageFrame, PageLoading, PageNote } from "./usage-page";
+import { PageBody, PageError, PageFrame, PageHeading } from "./usage-page";
 
 /**
  * Settings: everything the console can change, by area, drawn from the
@@ -80,21 +103,38 @@ const AREAS = [
 	"Telegram",
 ] as const;
 
+const slug = (area: string) => area.toLowerCase().replace(/[^a-z]+/g, "-");
+
+const AREA_ICONS: Readonly<Record<(typeof AREAS)[number], LucideIcon>> = {
+	Spend: WalletIcon,
+	Models: CpuIcon,
+	"Team computer": MonitorIcon,
+	Browser: GlobeIcon,
+	"Web search": SearchIcon,
+	"Memory & decisions": BrainIcon,
+	Email: MailIcon,
+	"Background work": ClockIcon,
+	Team: UsersIcon,
+	Server: ServerIcon,
+	"Data controls": ShieldIcon,
+	Updates: RefreshCwIcon,
+	Notifications: BellIcon,
+	Telegram: SendIcon,
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
 
 export function SettingsPage({
-	area,
-	onArea,
+	initialArea,
 	onClose,
 }: {
-	area: string | null;
-	onArea: (area: string) => void;
+	initialArea: string | null;
 	onClose: () => void;
 }) {
 	const [report, setReport] = useState<Report | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState<string | null>(null);
+	const [rebuilding, setRebuilding] = useState(false);
 
 	const load = useCallback(async () => {
 		try {
@@ -114,7 +154,6 @@ export function SettingsPage({
 	}, [load]);
 
 	const save = useCallback(async (env: string, value: unknown) => {
-		setBusy(env);
 		try {
 			const response = await api("/bot/v1/settings", {
 				method: "PUT",
@@ -131,14 +170,12 @@ export function SettingsPage({
 		} catch {
 			setError("Could not save.");
 			return false;
-		} finally {
-			setBusy(null);
 		}
 	}, []);
 
 	const [rebuilt, setRebuilt] = useState<string | null>(null);
 	const rebuild = useCallback(async () => {
-		setBusy("rebuild");
+		setRebuilding(true);
 		try {
 			const response = await api("/bot/v1/settings/rebuild", { method: "POST" });
 			if (response.ok) {
@@ -150,7 +187,7 @@ export function SettingsPage({
 		} catch {
 			setError("Could not ask for a rebuild.");
 		} finally {
-			setBusy(null);
+			setRebuilding(false);
 		}
 	}, []);
 
@@ -165,41 +202,49 @@ export function SettingsPage({
 			),
 		[report],
 	);
-	const current =
-		area !== null && (areas as readonly string[]).includes(area) ? area : (areas[0] ?? "Models");
+	const current = areas.find((name) => slug(name) === initialArea) ?? areas[0] ?? "Models";
 	const wide = useMediaQuery("(width >= 48rem)");
+
+	const showArea = (next: string) => window.history.replaceState(null, "", `#settings/${next}`);
 
 	return (
 		<PageFrame title="Settings" label="Settings" onClose={onClose}>
 			{report === null ? (
-				error === null ? (
-					<PageLoading />
-				) : (
+				error ? (
 					<PageError>{error}</PageError>
-				)
+				) : null
 			) : (
 				<Tabs
 					orientation={wide ? "vertical" : "horizontal"}
-					value={current}
-					onValueChange={(next) => typeof next === "string" && onArea(next)}
+					defaultValue={slug(current)}
+					onValueChange={showArea}
 					className="h-full gap-0"
 				>
 					<TabsList
 						aria-label="Settings areas"
 						className="h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto rounded-none border-b bg-transparent p-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto md:w-[200px] md:overflow-y-auto md:border-r md:border-b-0 group-data-vertical/tabs:h-full"
 					>
-						{areas.map((name) => (
-							<TabsTrigger
-								key={name}
-								value={name}
-								className="h-8 flex-none rounded-lg border-0 px-2.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-selected data-active:font-medium data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-selected"
-							>
-								{name}
-							</TabsTrigger>
-						))}
+						{areas.map((name) => {
+							const Icon = AREA_ICONS[name];
+							return (
+								<TabsTrigger
+									key={name}
+									value={slug(name)}
+									className="h-8 flex-none gap-2 rounded-lg border-0 px-2.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-selected data-active:font-medium data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-selected"
+								>
+									<Icon />
+									{name}
+								</TabsTrigger>
+							);
+						})}
 					</TabsList>
 					{areas.map((name) => (
-						<TabsContent key={name} value={name} className="min-h-0 min-w-0 overflow-y-auto">
+						<TabsContent
+							key={name}
+							value={slug(name)}
+							keepMounted
+							className="min-h-0 min-w-0 overflow-y-auto"
+						>
 							{name === "Models" ? <ModelsSection /> : null}
 							{name === "Notifications" ? <NotificationsSection /> : null}
 							{name === "Telegram" ? <TelegramSection /> : null}
@@ -207,41 +252,36 @@ export function SettingsPage({
 							name === "Telegram" ||
 							(name === "Models" &&
 								!report.settings.some((setting) => setting.area === name)) ? null : (
-								<PageBody className="max-w-[760px]">
-									{report.owner || name === "Models" ? null : (
-										<PageNote>
-											These are your workspace&apos;s settings. The rest of the deployment&apos;s
-											are set by its owner.
-										</PageNote>
-									)}
-									{report.editable ? null : (
-										<PageNote>
-											This deployment sets everything with its environment
-											(BOT_SETTINGS_EDITABLE=off), so settings are shown here, not changed.
-										</PageNote>
-									)}
-									{error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
-									<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card">
-										{report.settings
-											.filter((setting) => setting.area === name)
-											.map((setting) => (
-												<Field
-													key={setting.env}
-													setting={setting}
-													busy={busy === setting.env}
-													onSave={(value) => save(setting.env, value)}
-													rebuild={
-														report.canRebuild === true
-															? { busy: busy === "rebuild", done: rebuilt, run: rebuild }
-															: null
-													}
-												/>
-											))}
-									</div>
-									<Faint>
-										A change applies within about 30 seconds unless it says otherwise. Reset goes
-										back to the environment&apos;s value.
-									</Faint>
+								<PageBody className="max-w-[760px] gap-4">
+									{name === "Models" ? null : <PageHeading title={name} />}
+									{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
+									<section className="flex flex-col gap-2">
+										<ul className="@container m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+											{report.settings
+												.filter((setting) => setting.area === name)
+												.map((setting) => (
+													<Field
+														key={setting.env}
+														setting={setting}
+														onSave={(value) => save(setting.env, value)}
+														rebuild={
+															report.canRebuild === true
+																? { busy: rebuilding, done: rebuilt, run: rebuild }
+																: null
+														}
+													/>
+												))}
+										</ul>
+										<p className="m-0 px-1.5 text-xs text-muted-foreground">
+											A change applies within about 30 seconds unless it says otherwise.
+											{report.owner || name === "Models"
+												? null
+												: " These are your workspace’s settings; the rest of the deployment’s are set by its owner."}
+											{report.editable
+												? null
+												: " This deployment sets everything with its environment (BOT_SETTINGS_EDITABLE=off), so settings are shown here, not changed."}
+										</p>
+									</section>
 								</PageBody>
 							)}
 						</TabsContent>
@@ -254,35 +294,16 @@ export function SettingsPage({
 
 const TIER_NOTE: Readonly<Record<Setting["tier"], string | null>> = {
 	live: null,
-	"next-start": "Applies from the computer's or browser's next start.",
-	rebuild: "Applies with the next deploy (or the next rebuild of a local server).",
+	"next-start": "Applies on the next start",
+	rebuild: "Applies on the next deploy or rebuild",
 };
-
-/** Where the value in force comes from, in a word. */
-function Source({ setting }: { setting: Setting }) {
-	const text =
-		setting.source === "setting"
-			? setting.overridesEnv
-				? "Changed here, over .env"
-				: "Changed here"
-			: setting.source === "env"
-				? "From .env"
-				: `Default: ${setting.fallback}`;
-	return (
-		<span className={cn("text-xs", setting.source === "setting" ? "text-brand" : "text-faint")}>
-			{text}
-		</span>
-	);
-}
 
 function Field({
 	setting,
-	busy,
 	onSave,
 	rebuild,
 }: {
 	setting: Setting;
-	busy: boolean;
 	onSave: (value: unknown) => Promise<boolean>;
 	/** Rebuild now, where the owner saved a deploy hook; null otherwise. */
 	rebuild: {
@@ -291,16 +312,16 @@ function Field({
 		readonly run: () => Promise<void>;
 	} | null;
 }) {
-	const disabled = !setting.editable || busy;
+	const disabled = !setting.editable;
 	return (
-		<div className="flex flex-col gap-2 px-4 py-3 text-sm sm:flex-row sm:items-start sm:gap-4">
+		<li className="flex flex-col gap-3 border-t border-border py-3 pr-2 pl-4 text-sm first:border-t-0 @xl:flex-row @xl:items-center @xl:gap-4">
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-				<b className="font-medium">{setting.label}</b>
-				{setting.help === "" ? null : (
+				<span>{setting.label}</span>
+				{setting.help ? (
 					<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
 						{setting.help}
 					</span>
-				)}
+				) : null}
 				{setting.pending ? (
 					<span className="text-xs text-warning">
 						{rebuild?.done ??
@@ -316,27 +337,46 @@ function Field({
 							</button>
 						) : null}
 					</span>
-				) : TIER_NOTE[setting.tier] === null ? null : (
-					<span className="text-xs text-faint">{TIER_NOTE[setting.tier]}</span>
-				)}
-				<span className="flex items-center gap-2">
-					<Source setting={setting} />
-					{setting.source === "setting" && setting.editable ? (
-						<button
-							type="button"
-							className="inline-flex cursor-pointer items-center gap-1 text-xs text-faint hover:text-foreground"
-							disabled={busy}
-							onClick={() => void onSave(null)}
-						>
-							<RotateCcwIcon className="size-3" /> Reset
-						</button>
+				) : null}
+				<span className="flex flex-wrap items-center gap-x-2">
+					<span className="text-xs text-faint">Default: {setting.fallback}</span>
+					{!setting.pending && TIER_NOTE[setting.tier] ? (
+						<span className="text-xs text-faint">· {TIER_NOTE[setting.tier]}</span>
 					) : null}
 				</span>
 			</div>
-			<div className="flex flex-none items-center sm:w-[260px] sm:justify-end">
+			<div className="flex flex-none items-center @xl:w-[260px] @xl:justify-end">
 				<Control setting={setting} disabled={disabled} onSave={onSave} />
 			</div>
-		</div>
+		</li>
+	);
+}
+
+function SwitchControl({
+	setting,
+	disabled,
+	onSave,
+}: {
+	setting: Setting;
+	disabled: boolean;
+	onSave: (value: unknown) => Promise<boolean>;
+}) {
+	const on =
+		/^(1|true|on|yes)$/i.test(setting.value ?? "") ||
+		(setting.value === null && /^on$/i.test(setting.fallback));
+	const [shown, show] = useOptimistic(on);
+	const toggle = (next: boolean) =>
+		startTransition(async () => {
+			show(next);
+			await onSave(next);
+		});
+	return (
+		<Switch
+			checked={shown}
+			disabled={disabled}
+			aria-label={setting.label}
+			onCheckedChange={toggle}
+		/>
 	);
 }
 
@@ -350,35 +390,25 @@ function Control({
 	onSave: (value: unknown) => Promise<boolean>;
 }): ReactNode {
 	const kind = setting.kind;
-	if (kind.type === "switch") {
-		const on =
-			/^(1|true|on|yes)$/i.test(setting.value ?? "") ||
-			(setting.value === null && /^on$/i.test(setting.fallback));
-		return (
-			<Switch
-				checked={on}
-				disabled={disabled}
-				aria-label={setting.label}
-				onCheckedChange={(next) => void onSave(next)}
-			/>
-		);
-	}
+	if (kind.type === "switch")
+		return <SwitchControl setting={setting} disabled={disabled} onSave={onSave} />;
 	if (kind.type === "choice") {
+		const options = kind.options.some((option) => option.label === setting.fallback)
+			? kind.options
+			: [{ value: "", label: setting.fallback }, ...kind.options];
+		const choose = (next: string | null) => void onSave(next === "" ? null : next);
 		return (
 			<Select
-				items={kind.options}
+				items={options}
 				value={setting.value ?? ""}
 				disabled={disabled}
-				onValueChange={(next) => next !== null && void onSave(next)}
+				onValueChange={choose}
 			>
-				<SelectTrigger
-					className="w-full bg-secondary text-sm dark:bg-secondary sm:w-[200px]"
-					aria-label={setting.label}
-				>
+				<SelectTrigger className="w-full @xl:w-[200px]" aria-label={setting.label}>
 					<SelectValue placeholder={setting.fallback} />
 				</SelectTrigger>
 				<SelectContent>
-					{kind.options.map((option) => (
+					{options.map((option) => (
 						<SelectItem key={option.value} value={option.value}>
 							{option.label}
 						</SelectItem>
@@ -417,7 +447,7 @@ function TextControl({
 			}}
 		>
 			<Input
-				className="h-8 min-w-0 flex-1 bg-secondary text-sm dark:bg-secondary"
+				className="min-w-0 flex-1"
 				value={draft}
 				disabled={disabled}
 				aria-label={setting.label}
@@ -479,7 +509,7 @@ function SecretControl({
 			}}
 		>
 			<Input
-				className="h-8 min-w-0 flex-1 bg-secondary text-sm dark:bg-secondary"
+				className="min-w-0 flex-1"
 				type="password"
 				autoComplete="off"
 				autoFocus
