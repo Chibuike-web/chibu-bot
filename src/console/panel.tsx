@@ -50,7 +50,7 @@ function UsageSection({ member }: { member: Member }) {
 	if (usage === undefined || usage.steps === 0) return null;
 	const models = Object.entries(usage.models).sort((left, right) => right[1] - left[1]);
 	return (
-		<Section title="Usage" quiet>
+		<Section title="Usage">
 			<ul className="m-0 list-none p-0">
 				<ListRow
 					icon={DotIcon}
@@ -87,40 +87,25 @@ function UsageSection({ member }: { member: Member }) {
 	);
 }
 
-/**
- * A titled block of the panel body. `quiet` is the small grey label used for
- * reference sections (Usage, Record); otherwise the title reads as a heading.
- */
+/** A titled block of the panel body. */
 function Section({
 	title,
-	quiet = false,
 	className,
 	children,
 }: {
 	title?: string;
-	quiet?: boolean;
 	className?: string;
 	children: ReactNode;
 }) {
 	return (
 		<section className={cn("mb-4", className)}>
-			{title ? (
-				<h3
-					className={
-						quiet
-							? "m-0 mb-1.5 text-xs font-medium text-faint"
-							: "m-0 mb-2 text-sm font-medium text-foreground"
-					}
-				>
-					{title}
-				</h3>
-			) : null}
+			{title ? <h3 className="m-0 mb-2 text-xs font-medium text-faint">{title}</h3> : null}
 			{children}
 		</section>
 	);
 }
 
-/** A line of a plain list: an icon, a bold line, and a quieter one under it. */
+/** A line of a plain list: an icon, a line, and a quieter one under it. */
 function ListRow({
 	icon: RowIcon,
 	title,
@@ -134,7 +119,7 @@ function ListRow({
 		<li className="flex items-start gap-2 py-1.5">
 			<RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 			<div className="min-w-0">
-				<b className="block text-sm font-medium [overflow-wrap:anywhere]">{title}</b>
+				<span className="block text-sm [overflow-wrap:anywhere]">{title}</span>
 				{children ? <span className="block text-xs text-muted-foreground">{children}</span> : null}
 			</div>
 		</li>
@@ -143,7 +128,11 @@ function ListRow({
 
 /** A rounded card of rows: routines, files, the team. */
 function CardList({ children }: { children: ReactNode }) {
-	return <ul className="m-0 list-none rounded-xl border border-border bg-card p-1">{children}</ul>;
+	return (
+		<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+			{children}
+		</ul>
+	);
 }
 
 /** One row of a card list; rows after the first are divided by a hairline. */
@@ -151,7 +140,7 @@ function CardRow({ className, children }: { className?: string; children: ReactN
 	return (
 		<li
 			className={cn(
-				"flex items-center gap-2.5 rounded-lg px-2.5 py-2 [&+&]:rounded-none [&+&]:border-t [&+&]:border-border",
+				"flex items-center gap-3 border-t border-border px-3 py-2.5 first:border-t-0",
 				className,
 			)}
 		>
@@ -328,7 +317,7 @@ export function DetailsPanel({
 						</button>
 					) : null}
 				</div>
-				<h2 className="m-0 mt-1 text-base font-medium tracking-[-0.01em]">{member.name}</h2>
+				<h2 className="m-0 mt-1 text-base font-medium">{member.name}</h2>
 				<p className="m-0 mt-0.5 max-w-full truncate text-xs text-faint">{member.title}</p>
 				<p className="m-0 mt-1.5 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
 					<i
@@ -341,7 +330,9 @@ export function DetailsPanel({
 							(dot === "idle" || dot === "done") && "bg-success opacity-70",
 						)}
 					/>
-					{paused ? "Paused" : PRESENCE_LABEL[member.presence]}
+					<span className="flex-none whitespace-nowrap">
+						{paused ? "Paused" : PRESENCE_LABEL[member.presence]}
+					</span>
 					{member.action && !paused ? <span className="truncate"> · {member.action}</span> : null}
 				</p>
 			</div>
@@ -352,14 +343,14 @@ export function DetailsPanel({
 			>
 				<TabsList
 					aria-label={`${member.name}'s details`}
-					className="mx-3 mb-1 flex w-auto gap-0.5 rounded-xl bg-secondary group-data-horizontal/tabs:h-9"
+					className="mx-3 mb-1 flex w-auto gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
 				>
 					{tabs.map((entry) => (
 						<TabsTrigger
 							key={entry.id}
 							value={entry.id}
 							title={entry.label}
-							className="group/tab h-[30px] min-w-0 rounded-lg text-xs text-muted-foreground transition-[background-color,color,flex-grow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-active:grow-[2.4] data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:data-active:border-transparent dark:data-active:bg-card [&_svg:not([class*='size-'])]:size-4"
+							className="group/tab h-7 min-w-0 rounded-lg text-xs text-muted-foreground transition-[background-color,color,flex-grow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-active:grow-[2.4] data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:data-active:border-transparent dark:data-active:bg-selected [&_svg:not([class*='size-'])]:size-4"
 						>
 							<entry.icon />
 							<span className="hidden whitespace-nowrap group-data-active/tab:inline">
@@ -499,7 +490,7 @@ function ActivityTab({ member, activity }: { member: Member; activity: readonly 
 								<li key={event.id} className="flex items-start gap-3">
 									<span
 										className={cn(
-											"grid size-[30px] flex-none place-items-center rounded-lg bg-secondary text-muted-foreground",
+											"grid size-8 flex-none place-items-center rounded-lg bg-secondary text-muted-foreground",
 											bad && "text-destructive",
 											event.kind === "job.done" && "text-success",
 										)}
@@ -507,7 +498,7 @@ function ActivityTab({ member, activity }: { member: Member; activity: readonly 
 										<EventIcon className="size-3.5" />
 									</span>
 									<div className="flex min-w-0 flex-col">
-										<b className="text-sm font-medium [overflow-wrap:anywhere]">{title}</b>
+										<span className="text-sm [overflow-wrap:anywhere]">{title}</span>
 										{detail === "" ? null : (
 											<span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
 												{detail}
@@ -541,7 +532,7 @@ function EmptyTab({
 }) {
 	return (
 		<div className="flex flex-col items-center gap-1 px-3 py-7 text-center text-muted-foreground">
-			<TabIcon className="mb-1 size-[22px] text-muted-foreground" />
+			<TabIcon className="mb-1 size-6 text-muted-foreground" />
 			<b className="text-sm font-medium text-foreground">{title}</b>
 			<span className="max-w-[240px] text-xs">{text}</span>
 			{children}
@@ -1071,18 +1062,14 @@ function SettingsPanel({
 						/>
 					</div>
 					{open === "soul" ? (
-						<Section
-							title={`How ${member.name} works`}
-							quiet
-							className="motion-safe:animate-panel-in"
-						>
+						<Section title={`How ${member.name} works`} className="motion-safe:animate-panel-in">
 							<p className="m-0 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
 								{profile.persona}
 							</p>
 						</Section>
 					) : null}
 					{open !== "playbook" ? null : (
-						<Section title="Playbook" quiet className="motion-safe:animate-panel-in">
+						<Section title="Playbook" className="motion-safe:animate-panel-in">
 							<ul className="m-0 list-none p-0">
 								{profile.playbook.length === 0 ? (
 									<li className="py-0.5 text-xs text-faint">Nothing learned yet</li>
@@ -1094,7 +1081,7 @@ function SettingsPanel({
 							</ul>
 						</Section>
 					)}
-					<Section title="Record" quiet>
+					<Section title="Record">
 						<p className="m-0 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
 							{`${profile.stats.jobsCompleted} done · ${profile.stats.jobsFailed} failed · joined ${shortWhen(profile.hiredAt)}`}
 							{profile.createdBy === null ? "" : ` · created by ${profile.createdBy}`}
