@@ -258,10 +258,7 @@ export function TelegramSection() {
 							</div>
 						)}
 					</div>
-					<Faint>
-						Alerts follow your choices under Notifications. The chat is its own conversation with
-						HQ; jobs and the feed are shared with the console.
-					</Faint>
+					<Faint>Alerts follow your Notifications choices.</Faint>
 				</>
 			)}
 		</PageBody>

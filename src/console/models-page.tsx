@@ -1,7 +1,15 @@
 "use client";
 
 import { EyeIcon, TriangleAlertIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+	startTransition,
+	useCallback,
+	useEffect,
+	useMemo,
+	useOptimistic,
+	useState,
+	type ReactNode,
+} from "react";
 
 import {
 	ModelSelector,
@@ -76,17 +84,17 @@ interface Report {
 const ROLES: Readonly<Record<Role, { readonly label: string; readonly purpose: string }>> = {
 	hq: {
 		label: "HQ",
-		purpose: "The conversation: understands what you ask, plans, and hands work to Bots.",
+		purpose: "Talks with you and hands work to Bots.",
 	},
 	standard: {
 		label: "Bots, standard",
-		purpose: "Most jobs: working in web apps, reading, and drafting.",
+		purpose: "Most jobs.",
 	},
-	quick: { label: "Bots, quick", purpose: "Lookups, status checks, and routine monitors." },
-	deep: { label: "Bots, deep", purpose: "Hard research, analysis, and coding." },
+	quick: { label: "Bots, quick", purpose: "Lookups and status checks." },
+	deep: { label: "Bots, deep", purpose: "Research and coding." },
 	helper: {
 		label: "Helper",
-		purpose: "Small calls: saving memories, a new Bot's hello, and team suggestions.",
+		purpose: "Memories and small tasks.",
 	},
 };
 
@@ -125,7 +133,6 @@ export function ModelsPage({ onClose }: { onClose: () => void }) {
 export function ModelsSection() {
 	const [report, setReport] = useState<Report | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
 	const [picking, setPicking] = useState<Role | null>(null);
 
 	const load = useCallback(async () => {
@@ -147,7 +154,6 @@ export function ModelsSection() {
 
 	const save = useCallback(
 		async (change: { freeOnly?: boolean; roles?: Partial<Record<Role, string | null>> }) => {
-			setBusy(true);
 			try {
 				const response = await api("/bot/v1/models", {
 					method: "PUT",
@@ -164,12 +170,17 @@ export function ModelsSection() {
 			} catch {
 				setError("Could not save.");
 				return false;
-			} finally {
-				setBusy(false);
 			}
 		},
 		[],
 	);
+
+	const [freeOnly, setOptimisticFreeOnly] = useOptimistic(report?.freeOnly ?? false);
+	const handleFreeOnlyChange = (nextFreeOnly: boolean) =>
+		startTransition(async () => {
+			setOptimisticFreeOnly(nextFreeOnly);
+			await save({ freeOnly: nextFreeOnly });
+		});
 
 	const byId = useMemo(
 		() => new Map((report?.catalog.models ?? []).map((model) => [model.id, model])),
@@ -214,10 +225,10 @@ export function ModelsSection() {
 											: "Every role uses a free model. Search and memory still cost."}
 									</RowMain>
 									<Switch
-										checked={report.freeOnly}
-										disabled={busy || !report.editable || report.zdr}
+										checked={freeOnly}
+										disabled={!report.editable || report.zdr}
 										aria-label="Free models only"
-										onCheckedChange={(next) => void save({ freeOnly: next })}
+										onCheckedChange={handleFreeOnlyChange}
 									/>
 								</Row>
 							</List>
@@ -248,7 +259,7 @@ export function ModelsSection() {
 										<button
 											type="button"
 											className="flex max-w-[52%] flex-none cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-background px-2.5 py-1.5 text-left hover:bg-accent disabled:cursor-default disabled:opacity-70"
-											disabled={!report.editable || busy}
+											disabled={!report.editable}
 											onClick={() => setPicking(row.role)}
 											aria-label={`Model for ${ROLES[row.role].label}: ${model?.name ?? row.resolved.id}. Change`}
 										>

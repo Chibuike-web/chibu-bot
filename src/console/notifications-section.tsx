@@ -398,45 +398,34 @@ export function NotificationsSection() {
 						</div>
 					))}
 			</div>
-			<Faint>
-				Each device is turned on from itself. Removing one here stops notifications to it.
-			</Faint>
+			<Faint>Turn on each device from that device.</Faint>
 
 			{prefs ? (
 				<>
 					<h3 className="m-0 mt-2 text-sm font-medium">What reaches you</h3>
 					<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
-						<PrefRow
-							label="A Bot needs you"
-							help="An approval, a question, or a job waiting on you. Sent at once, even in quiet hours."
-						>
+						<PrefRow label="A Bot needs you" help="Sent at once, even in quiet hours.">
 							<Switch
 								checked={prefs.needsYou}
 								aria-label="A Bot needs you"
 								onCheckedChange={(next) => void change({ needsYou: next })}
 							/>
 						</PrefRow>
-						<PrefRow label="A job ends" help="Finished, or failed for good.">
+						<PrefRow label="A job ends" help="Finished or failed.">
 							<Switch
 								checked={prefs.done}
 								aria-label="A job ends"
 								onCheckedChange={(next) => void change({ done: next })}
 							/>
 						</PrefRow>
-						<PrefRow
-							label="News from Bots"
-							help="Something a Bot or HQ thinks you would want to know, such as what a routine found. At most 3 an hour."
-						>
+						<PrefRow label="News from Bots" help="At most 3 an hour.">
 							<Switch
 								checked={prefs.fromBots}
 								aria-label="News from Bots"
 								onCheckedChange={(next) => void change({ fromBots: next })}
 							/>
 						</PrefRow>
-						<PrefRow
-							label="Quiet hours"
-							help="In the workspace's timezone. Only what needs you comes through; the rest waits, and arrives together in the morning."
-						>
+						<PrefRow label="Quiet hours" help="Only urgent ones come through.">
 							<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
 								<HourSelect
 									value={prefs.quietFrom}
@@ -451,10 +440,7 @@ export function NotificationsSection() {
 								/>
 							</span>
 						</PrefRow>
-						<PrefRow
-							label="Only when I'm away"
-							help="In Chrome, nothing but what needs you while you are looking at the console. Safari and iPhone always show them."
-						>
+						<PrefRow label="Only when I'm away" help="Quiet while the console is open.">
 							<Switch
 								checked={prefs.onlyWhenAway}
 								aria-label="Only when I'm away"
@@ -462,7 +448,7 @@ export function NotificationsSection() {
 							/>
 						</PrefRow>
 					</div>
-					<Faint>Set the same start and end hour to have no quiet hours.</Faint>
+					<Faint>Same start and end means no quiet hours.</Faint>
 				</>
 			) : null}
 		</PageBody>

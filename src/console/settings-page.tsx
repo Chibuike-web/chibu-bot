@@ -274,13 +274,9 @@ export function SettingsPage({
 												))}
 										</ul>
 										<p className="m-0 px-1.5 text-xs text-muted-foreground">
-											A change applies within about 30 seconds unless it says otherwise.
-											{report.owner || name === "Models"
-												? null
-												: " These are your workspace’s settings; the rest of the deployment’s are set by its owner."}
-											{report.editable
-												? null
-												: " This deployment sets everything with its environment (BOT_SETTINGS_EDITABLE=off), so settings are shown here, not changed."}
+											Changes apply within 30 seconds.
+											{report.owner || name === "Models" ? null : " The owner sets the rest."}
+											{report.editable ? null : " Read-only on this deployment."}
 										</p>
 									</section>
 								</PageBody>
@@ -295,8 +291,8 @@ export function SettingsPage({
 
 const TIER_NOTE: Readonly<Record<Setting["tier"], string | null>> = {
 	live: null,
-	"next-start": "Applies on the next start",
-	rebuild: "Applies on the next deploy or rebuild",
+	"next-start": "After a restart",
+	rebuild: "After a rebuild",
 };
 
 function Field({
@@ -325,8 +321,7 @@ function Field({
 				) : null}
 				{setting.pending ? (
 					<span className="text-xs text-warning">
-						{rebuild?.done ??
-							"Saved; the running agent was built before it. Applies with the next deploy, or the next npm start here."}
+						{rebuild?.done ?? "Saved. Applies after a rebuild."}
 						{rebuild !== null && rebuild.done === null ? (
 							<button
 								type="button"
