@@ -72,10 +72,10 @@ export function InstallNote() {
     }
     setWay(null);
   };
-  const row = "flex min-w-0 flex-1 items-center gap-[9px] rounded-lg px-2 py-[7px] text-[12.5px] text-muted-foreground hover:bg-sidebar-accent hover:text-foreground";
+  const row = "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground";
   const label = (
     <>
-      <MonitorDownIcon className="size-[15px] flex-none" />
+      <MonitorDownIcon className="size-4 flex-none" />
       <span className="truncate">Install the app</span>
     </>
   );
@@ -99,7 +99,7 @@ export function InstallNote() {
       ) : (
         <Popover>
           <PopoverTrigger className={`${row} cursor-pointer`}>{label}</PopoverTrigger>
-          <PopoverContent side="top" align="start" className="w-64 text-[12.5px] leading-snug">
+          <PopoverContent side="top" align="start" className="w-64 text-sm leading-snug">
             {way.kind === "ios" ? (
               <p className="m-0">
                 Tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>. The app opens in its own window, and on iPhone it is also how a Bot can send you

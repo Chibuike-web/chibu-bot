@@ -19,99 +19,101 @@
  * The palette, in shadcn/ui's tokens: light on :root, dark under the console's
  * theme switch (data-theme on <html>, set before first paint in layout.tsx).
  * A few surfaces shadcn has no name for are added the same way (chat, bubble,
- * faint, selected, brand, success, warning) and are Tailwind colours too.
+ * faint, selected, brand, success, warning, info) and are Tailwind colours too.
  */
 :root {
   --background: #ffffff;
-  --foreground: #141416;
+  --foreground: #171717;
   --card: #ffffff;
-  --card-foreground: #141416;
+  --card-foreground: #171717;
   --popover: #ffffff;
-  --popover-foreground: #141416;
-  --primary: #141416;
+  --popover-foreground: #171717;
+  --primary: #111111;
   --primary-foreground: #ffffff;
-  --secondary: #ededef;
-  --secondary-foreground: #141416;
-  --muted: #ededef;
-  --muted-foreground: #6a6a72;
-  --accent: #ededef;
-  --accent-foreground: #141416;
-  --destructive: #e5484d;
-  --border: #e6e6e9;
-  --input: #dcdce0;
-  --ring: #9d9da5;
-  --radius: 0.75rem;
-  --sidebar: #f6f6f7;
-  --sidebar-foreground: #141416;
-  --sidebar-primary: #141416;
+  --secondary: rgb(0 0 0 / 5%);
+  --secondary-foreground: #171717;
+  --muted: rgb(0 0 0 / 5%);
+  --muted-foreground: #525252;
+  --accent: rgb(0 0 0 / 5%);
+  --accent-foreground: #171717;
+  --destructive: #dc2626;
+  --border: rgb(0 0 0 / 6%);
+  --input: rgb(0 0 0 / 8%);
+  --ring: #a3a3a3;
+  --radius: 0.5rem;
+  --sidebar: #fbfbfb;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #111111;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ededef;
-  --sidebar-accent-foreground: #141416;
-  --sidebar-border: #e6e6e9;
-  --sidebar-ring: #9d9da5;
+  --sidebar-accent: rgb(0 0 0 / 5%);
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: rgb(0 0 0 / 6%);
+  --sidebar-ring: #a3a3a3;
 
   --chat: #ffffff;
-  --panel: #f6f6f7;
-  --faint: #9d9da5;
-  --selected: #e6e6e9;
-  --bubble: #f0f0f2;
-  --bubble-you: #e2e2e6;
-  --brand: #9b7bff;
-  --success: #2fae5f;
-  --warning: #d9962b;
-  --eye: #141416;
-  --shadow: 0 18px 50px rgba(20, 20, 30, 0.16);
+  --panel: #fbfbfb;
+  --faint: #85858c;
+  --selected: rgb(0 0 0 / 8%);
+  --bubble: #f2f2f2;
+  --brand: #7c5cff;
+  --success: #059669;
+  --warning: #d97706;
+  --info: #2563eb;
+  --eye: #171717;
+  --shadow: 0 0 0 1px rgb(0 0 0 / 6%), 0 1px 2px -1px rgb(0 0 0 / 6%), 0 8px 24px -4px rgb(0 0 0 / 12%);
   --font: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --background: #111113;
-  --foreground: #ececee;
-  --card: #1b1b1e;
-  --card-foreground: #ececee;
-  --popover: #1b1b1e;
-  --popover-foreground: #ececee;
-  --primary: #f1f1f2;
-  --primary-foreground: #111113;
-  --secondary: #202023;
-  --secondary-foreground: #ececee;
-  --muted: #202023;
-  --muted-foreground: #9b9ba2;
-  --accent: #212124;
-  --accent-foreground: #ececee;
-  --destructive: #f36b6b;
-  --border: #262629;
-  --input: #2e2e32;
-  --ring: #67676e;
-  --sidebar: #18181a;
-  --sidebar-foreground: #ececee;
-  --sidebar-primary: #f1f1f2;
-  --sidebar-primary-foreground: #111113;
-  --sidebar-accent: #212124;
-  --sidebar-accent-foreground: #ececee;
-  --sidebar-border: #262629;
-  --sidebar-ring: #67676e;
+  --background: #191918;
+  --foreground: #f5f5f4;
+  --card: #1f1f1e;
+  --card-foreground: #f5f5f4;
+  --popover: #232322;
+  --popover-foreground: #f5f5f4;
+  --primary: #f5f5f4;
+  --primary-foreground: #111111;
+  --secondary: rgb(255 255 255 / 6%);
+  --secondary-foreground: #f5f5f4;
+  --muted: rgb(255 255 255 / 6%);
+  --muted-foreground: #b5b3ad;
+  --accent: rgb(255 255 255 / 6%);
+  --accent-foreground: #f5f5f4;
+  --destructive: #f87171;
+  --border: rgb(255 255 255 / 7%);
+  --input: rgb(255 255 255 / 9%);
+  --ring: #7c7b74;
+  --sidebar: #0f0f0e;
+  --sidebar-foreground: #f5f5f4;
+  --sidebar-primary: #f5f5f4;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: rgb(255 255 255 / 6%);
+  --sidebar-accent-foreground: #f5f5f4;
+  --sidebar-border: rgb(255 255 255 / 7%);
+  --sidebar-ring: #7c7b74;
 
-  --chat: #131315;
-  --panel: #18181a;
-  --faint: #67676e;
-  --selected: #2a2a2e;
-  --bubble: #232326;
-  --bubble-you: #3a3a3e;
-  --success: #3ecf73;
-  --warning: #f0b44c;
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --chat: #191918;
+  --panel: #0f0f0e;
+  --faint: #7c7b74;
+  --selected: rgb(255 255 255 / 10%);
+  --bubble: #252524;
+  --brand: #a48bff;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  --eye: #111111;
+  --shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px -1px rgb(0 0 0 / 30%), 0 8px 24px -4px rgb(0 0 0 / 50%);
   color-scheme: dark;
 }
 
 @layer base {
-  * { border-color: var(--border); }
+  * { border-color: var(--border); scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
   html, body { height: 100%; }
   body {
     background: var(--background);
     color: var(--foreground);
-    font: 13px/1.45 var(--font);
+    font: 14px/1.5 var(--font);
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible { outline-color: var(--ring); }
@@ -153,14 +155,14 @@
   --color-faint: var(--faint);
   --color-selected: var(--selected);
   --color-bubble: var(--bubble);
-  --color-bubble-you: var(--bubble-you);
   --color-brand: var(--brand);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-info: var(--info);
   --shadow-float: var(--shadow);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
 }

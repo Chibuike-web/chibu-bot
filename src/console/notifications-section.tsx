@@ -255,7 +255,7 @@ export function NotificationsSection() {
       {note === null ? null : <p className="m-0 text-xs text-brand">{note}</p>}
       {heard === null ? null : <p className="m-0 text-xs text-muted-foreground">{heard}</p>}
 
-      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] border border-input bg-card text-[13px]">
+      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
         <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <b className="font-medium">This device</b>
@@ -266,18 +266,18 @@ export function NotificationsSection() {
           <div className="flex flex-none items-center gap-2">
             {on ? (
               <>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void test()}>
+                <Button variant="secondary" disabled={busy} onClick={() => void test()}>
                   <SendIcon /> Send a test
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy} title="Shows one from this device alone, to tell a lost push from blocked notifications" onClick={() => void local()}>
+                <Button variant="ghost" disabled={busy} title="Shows one from this device alone, to tell a lost push from blocked notifications" onClick={() => void local()}>
                   Show one here
                 </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(thisDevice!)}>
+                <Button variant="ghost" disabled={busy} onClick={() => void remove(thisDevice!)}>
                   <BellOffIcon /> Turn off
                 </Button>
               </>
             ) : (
-              <Button size="sm" disabled={busy || supported !== "yes" || publicKey === null || permission === "denied"} onClick={() => void turnOn()}>
+              <Button disabled={busy || supported !== "yes" || publicKey === null || permission === "denied"} onClick={() => void turnOn()}>
                 <BellIcon /> Turn on
               </Button>
             )}
@@ -291,7 +291,7 @@ export function NotificationsSection() {
                 <b className="font-medium">{device.device}</b>
                 <span className="text-xs text-muted-foreground">On since {shortWhen(device.at)}</span>
               </div>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(device.id)}>
+              <Button variant="ghost" disabled={busy} onClick={() => void remove(device.id)}>
                 Remove
               </Button>
             </div>
@@ -301,8 +301,8 @@ export function NotificationsSection() {
 
       {prefs === null ? null : (
         <>
-          <h3 className="m-0 mt-2 text-[13px] font-medium">What reaches you</h3>
-          <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] border border-input bg-card text-[13px]">
+          <h3 className="m-0 mt-2 text-sm font-medium">What reaches you</h3>
+          <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
             <PrefRow label="A Bot needs you" help="An approval, a question, or a job waiting on you. Sent at once, even in quiet hours.">
               <Switch checked={prefs.needsYou} aria-label="A Bot needs you" onCheckedChange={(next) => void change({ needsYou: next })} />
             </PrefRow>
@@ -345,7 +345,7 @@ function PrefRow({ label, help, children }: { label: string; help: string; child
 function HourSelect({ value, label, onChange }: { value: number; label: string; onChange: (hour: number) => void }) {
   return (
     <Select items={HOURS} value={String(value)} onValueChange={(next) => next !== null && onChange(Number(next))}>
-      <SelectTrigger size="sm" className="w-[84px] bg-secondary text-[12.5px] dark:bg-secondary" aria-label={label}>
+      <SelectTrigger className="w-[84px] bg-secondary text-sm dark:bg-secondary" aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

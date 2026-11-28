@@ -5,7 +5,7 @@ import { type ReactNode, use, useCallback, useEffect, useState, type CSSProperti
 import { browser } from "react-dom";
 
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 import { Avatar } from "./avatar";
@@ -65,23 +65,21 @@ function computerFor(member: Member, members: readonly Member[]): Member {
 type Page = "usage" | "memory" | "connectors" | "models" | "settings";
 
 /**
- * Usage, Memory, Models and Connectors open in a sheet over the console rather than
- * as pages of their own, so the conversation stays in view and a click on
- * the dimmed console, or Escape, is the way back.
+ * Usage, Memory, Models, Settings and Connectors open in a dialog over the
+ * console rather than as pages of their own, so a click on the dimmed
+ * console, or Escape, is the way back.
  */
-function PageSheet({ label, open, onClose, children }: { label: string; open: boolean; onClose: () => void; children: ReactNode }) {
+function PageDialog({ label, open, onClose, children }: { label: string; open: boolean; onClose: () => void; children: ReactNode }) {
   return (
-    <Sheet open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <SheetContent
-        side="right"
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <DialogContent
         showCloseButton={false}
-        aria-label={label}
-        className="w-[min(900px,100%)] gap-0 bg-background p-0 text-foreground shadow-[-12px_0_40px_rgba(0,0,0,0.35)] data-[side=right]:w-[min(900px,100%)] data-[side=right]:sm:max-w-none"
+        className="flex h-[min(1080px,calc(100dvh-2rem))] w-[min(1280px,calc(100%-2rem))] flex-col gap-0 overflow-hidden bg-background p-0 text-foreground shadow-[0_2rem_2rem_-1.25rem_rgb(0_0_0/25%)] sm:max-w-none"
       >
-        <SheetTitle className="sr-only">{label}</SheetTitle>
+        <DialogTitle className="sr-only">{label}</DialogTitle>
         {children}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -217,8 +215,8 @@ export function Console() {
     <>
       <div
         className={cn(
-          "app grid h-dvh grid-cols-[264px_minmax(0,1fr)_auto] overflow-hidden bg-background text-[13px] leading-[1.45] text-foreground antialiased",
-          "max-[1080px]:grid-cols-[240px_minmax(0,1fr)] max-[760px]:grid-cols-[minmax(0,1fr)]",
+          "app grid h-dvh grid-cols-[288px_minmax(0,1fr)_auto] overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
+          "max-[1080px]:grid-cols-[256px_minmax(0,1fr)] max-[760px]:grid-cols-[minmax(0,1fr)]",
           "data-[resizing]:cursor-col-resize data-[resizing]:select-none",
           // On a phone the roster and the thread are two screens.
           view === "chat" ? "max-[760px]:[&>.sidebar-slot]:hidden" : "max-[760px]:[&>.chat-slot]:hidden",
@@ -314,13 +312,13 @@ export function Console() {
           {banners.slice(0, 3).map((bot) => (
             <div
               key={bot.id}
-              className="flex items-center gap-2.5 rounded-xl border border-input bg-card py-2 pr-2 pl-3 text-[12.5px] text-card-foreground shadow-float"
+              className="flex items-center gap-2.5 rounded-xl border border-input bg-card py-2 pr-2 pl-3 text-sm text-card-foreground shadow-float"
             >
               <Avatar member={bot} size={20} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <b className="font-semibold">{`${bot.name} needs you`}</b>
+                <b className="font-medium">{`${bot.name} needs you`}</b>
                 {bot.computer.handover === null ? null : (
-                  <span className="truncate text-[11.5px] text-faint">{bot.computer.handover.reason}</span>
+                  <span className="truncate text-xs text-faint">{bot.computer.handover.reason}</span>
                 )}
               </span>
               <Button size="sm" onClick={() => setComputer({ botId: bot.id, requestId: null })}>
@@ -352,7 +350,7 @@ export function Console() {
         />
       ) : null}
 
-      <PageSheet
+      <PageDialog
         open={page !== null}
         onClose={closePage}
         label={page?.page === "usage" ? "Usage" : page?.page === "memory" ? "Memory" : page?.page === "models" ? "Models" : page?.page === "settings" ? "Settings" : "Connectors"}
@@ -362,7 +360,7 @@ export function Console() {
         {page?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
         {page?.page === "settings" ? <SettingsPage area={page.item} onArea={(area) => openPage("settings", area)} onClose={closePage} /> : null}
         {page?.page === "connectors" ? <ConnectorsPage selectedId={page.item} onSelect={(id) => openPage("connectors", id)} onClose={closePage} /> : null}
-      </PageSheet>
+      </PageDialog>
 
 
       <HireDialog

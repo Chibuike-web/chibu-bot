@@ -49,8 +49,8 @@ export function LiveAvatar({
       <Avatar member={member} size={size} className={ready ? "opacity-0" : undefined} {...(onHover === undefined ? {} : { onHover })} />
       {calling ? (
         <>
-          <span aria-hidden="true" className="pointer-events-none absolute -inset-[3px] rounded-full border-2 border-warning" />
-          <span aria-hidden="true" className="pointer-events-none absolute -inset-[3px] rounded-full border-2 border-warning motion-safe:animate-calling" />
+          <span aria-hidden="true" className="pointer-events-none absolute -inset-1 rounded-full border-2 border-warning" />
+          <span aria-hidden="true" className="pointer-events-none absolute -inset-1 rounded-full border-2 border-warning motion-safe:animate-calling" />
         </>
       ) : null}
       {awake ? (

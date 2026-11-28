@@ -69,11 +69,11 @@ function Field({ label, value }: { label: string; value: string }) {
 /** The card's top line: what it is, and whether it still needs you (an amber dot) or was handled. */
 function Head({ title, state, done }: { title: string; state: string; done: boolean }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-2 text-[12.5px] font-medium">
+    <div className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
       {title}
       <span
         className={cn(
-          "ml-auto flex items-center gap-1.5 text-[11.5px] font-normal text-muted-foreground before:size-1.5 before:rounded-full before:content-['']",
+          "ml-auto flex items-center gap-1.5 text-xs font-normal text-muted-foreground before:size-1.5 before:rounded-full before:content-['']",
           done ? "before:bg-faint" : "before:bg-warning",
         )}
       >
@@ -83,7 +83,7 @@ function Head({ title, state, done }: { title: string; state: string; done: bool
   );
 }
 
-const BODY = "max-h-[280px] overflow-y-auto border-t border-border px-3 py-2.5 text-[12.5px] whitespace-pre-wrap wrap-anywhere";
+const BODY = "max-h-[280px] overflow-y-auto border-t border-border px-3 py-2.5 text-sm whitespace-pre-wrap wrap-anywhere";
 const LEAD = "block font-medium";
 const FOOT = "flex flex-wrap gap-1.5 px-3 py-2.5";
 
@@ -115,7 +115,7 @@ export function AskCard({
   const email = isEmail(request);
   const signoff = isSignoff(request);
   const input = request.action?.input ?? {};
-  const className = "my-2 w-full max-w-[440px] gap-0 self-start py-0 text-[12.5px]";
+  const className = "my-2 w-full max-w-[440px] gap-0 self-start py-0 text-sm";
 
   const label = (option: InputOption) =>
     email ? (option.id === "approve" ? "Send email" : "Discard") : option.label;
@@ -147,7 +147,7 @@ export function AskCard({
         <Textarea
           rows={2}
           value={note}
-          className="min-h-9 resize-y text-[12.5px]"
+          className="min-h-9 resize-y text-sm"
           placeholder={signoff ? "Add a note for the Bot (optional)" : "Type an answer"}
           onChange={(event) => onNote(event.target.value)}
         />

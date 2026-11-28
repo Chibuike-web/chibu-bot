@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { tokens, usd, type UsageLike } from "../../agent/lib/usage-format";
 import { api, isRecord } from "./api";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Bar, BarChart, XAxis } from "recharts";
 
@@ -58,44 +58,51 @@ const modelName = (usage: UsageLike) => {
 const share = (part: number, whole: number) => (whole <= 0 ? "—" : part > 0 && part / whole < 0.005 ? "<1%" : `${Math.round((part / whole) * 100)}%`);
 
 /*
- * The console's full-page screens (Usage, Memory, Connectors) share one frame:
- * a sticky header with a way back, a centred column, titled sections, and a
- * note box. Exported for the other two pages.
+ * The console's dialog screens (Usage, Memory, Connectors, Settings) share one
+ * frame: a header with a close button, a centred column, titled sections, and
+ * a note box. Exported for the other pages.
  */
 
-/** A page that replaces the console: header, then a scrolling column. */
+/** A page in the console's dialog: header, then a scrolling body. */
 export function PageFrame({
   title,
   label,
+  onClose,
   onBack,
-  backLabel = "Back to the console",
+  backLabel,
   actions,
   children,
 }: {
   title: ReactNode;
   label: string;
-  onBack: () => void;
+  onClose: () => void;
+  onBack?: () => void;
   backLabel?: string;
-  /** Whatever sits after the title in the header. */
+  /** Whatever sits between the title and the close button. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-background text-foreground" role="region" aria-label={label}>
-      <header className="sticky top-0 z-10 flex h-[52px] items-center gap-2.5 border-b bg-background px-4">
-        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={backLabel} title="Back" onClick={onBack}>
-          <ArrowLeftIcon />
+    <div className="flex min-h-0 flex-1 flex-col bg-background text-foreground" role="region" aria-label={label}>
+      <header className="flex h-14 flex-none items-center gap-2.5 border-b pr-2.5 pl-4">
+        {onBack === undefined ? null : (
+          <Button variant="ghost" size="icon" className="-ml-1.5 text-muted-foreground" aria-label={backLabel} title="Back" onClick={onBack}>
+            <ArrowLeftIcon />
+          </Button>
+        )}
+        <h1 className="m-0 truncate text-base font-medium">{title}</h1>
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">{actions}</div>
+        <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`Close ${label}`} title="Close" onClick={onClose}>
+          <XIcon />
         </Button>
-        <h1 className="m-0 truncate text-[15px] font-semibold">{title}</h1>
-        {actions}
       </header>
-      {children}
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
     </div>
   );
 }
 
 export function PageBody({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("mx-auto flex w-full max-w-[1040px] flex-col gap-[26px] px-4 pt-[22px] pb-10 sm:px-5", className)}>{children}</div>;
+  return <div className={cn("mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 pt-6 pb-10 sm:px-5", className)}>{children}</div>;
 }
 
 /** A titled part of a page. */
@@ -111,7 +118,7 @@ export function PageSection({ title, className, children }: { title: ReactNode; 
 /** A boxed explanation under a page's header. */
 export function PageNote({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <p className={cn("m-0 rounded-[10px] border border-input bg-card px-3 py-2.5 text-[12.5px] text-muted-foreground [&_code]:font-mono [&_code]:text-xs", className)}>
+    <p className={cn("m-0 rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-muted-foreground [&_code]:font-mono [&_code]:text-xs", className)}>
       {children}
     </p>
   );
@@ -119,7 +126,7 @@ export function PageNote({ className, children }: { className?: string; children
 
 /** Small, quiet text: hints, counts, empty states. */
 export function Faint({ className, children }: { className?: string; children: ReactNode }) {
-  return <p className={cn("m-0 text-[11.5px] text-faint", className)}>{children}</p>;
+  return <p className={cn("m-0 text-xs text-faint", className)}>{children}</p>;
 }
 
 export function PageError({ children }: { children: ReactNode }) {
@@ -127,21 +134,21 @@ export function PageError({ children }: { children: ReactNode }) {
 }
 
 export function PageLoading() {
-  return <p className="m-0 px-4 py-6 text-[11.5px] text-faint">Loading…</p>;
+  return <p className="m-0 px-4 py-6 text-xs text-faint">Loading…</p>;
 }
 
 function Stat({ label, value, detail, className }: { label: ReactNode; value: ReactNode; detail: ReactNode; className?: string }) {
   return (
     <Card className={cn("gap-1 rounded-xl px-4 py-3.5 ring-input", className)}>
-      <span className="text-[11.5px] text-faint">{label}</span>
-      <b className="text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</b>
-      <small className="truncate text-[11.5px] text-muted-foreground">{detail}</small>
+      <span className="text-xs text-faint">{label}</span>
+      <b className="text-xl font-medium tracking-tight tabular-nums sm:text-2xl">{value}</b>
+      <small className="truncate text-xs text-muted-foreground">{detail}</small>
     </Card>
   );
 }
 
-const quiet = "text-[11.5px] text-faint";
-const tableCls = "text-[13px] tabular-nums [&_th]:h-auto [&_th]:px-0 [&_th]:pr-2.5 [&_th]:pb-1.5 [&_th]:text-[11.5px] [&_th]:font-medium [&_th]:text-faint [&_td]:px-0 [&_td]:py-2 [&_td]:pr-2.5 [&_td]:align-top [&_th:last-child]:pr-0 [&_th:last-child]:text-right [&_td:last-child]:pr-0 [&_td:last-child]:text-right";
+const quiet = "text-xs text-faint";
+const tableCls = "text-sm tabular-nums [&_th]:h-auto [&_th]:px-0 [&_th]:pr-2.5 [&_th]:pb-1.5 [&_th]:text-xs [&_th]:font-medium [&_th]:text-faint [&_td]:px-0 [&_td]:py-2 [&_td]:pr-2.5 [&_td]:align-top [&_th:last-child]:pr-0 [&_th:last-child]:text-right [&_td:last-child]:pr-0 [&_td:last-child]:text-right";
 const nameCell = "min-w-[120px] whitespace-normal [overflow-wrap:anywhere]";
 
 const chartConfig = { value: { label: "Spend", color: "var(--brand)" } } satisfies ChartConfig;
@@ -197,7 +204,7 @@ export function UsagePage({ onClose, exportable = false }: { onClose: () => void
     <PageFrame
       title="Usage"
       label="Usage"
-      onBack={onClose}
+      onClose={onClose}
       actions={
         <span className={cn(quiet, "ml-auto")}>
           {report === null ? "" : report.updatedAt === "" ? "Nothing spent yet" : `Updated ${when(report.updatedAt)}`}

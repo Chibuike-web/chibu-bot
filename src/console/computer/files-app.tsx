@@ -160,11 +160,11 @@ export function FilesApp() {
     .map((segment, index, all) => ({ label: segment, path: `/${all.slice(0, index + 1).join("/")}` }));
 
   return (
-    <div className="absolute inset-0 flex flex-col bg-[#161618] text-[12.5px] text-[#e6e6e8]">
-      <div className="flex h-10 flex-none items-center gap-1.5 border-b border-[#222] px-2.5">
+    <div className="absolute inset-0 flex flex-col bg-[#161618] text-sm text-[#e6e6e8]">
+      <div className="flex h-10 flex-none items-center gap-1.5 border-b border-white/6 px-2.5">
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           className="text-[#aaa] hover:bg-[#222] hover:text-white"
           aria-label="Up one folder"
           disabled={shown === ROOT}
@@ -178,7 +178,7 @@ export function FilesApp() {
               {index === 0 ? null : <span className="text-[#555]">/</span>}
               <button
                 type="button"
-                className="rounded-md px-1.5 py-[3px] text-[#b5b5bb] enabled:hover:bg-[#222] enabled:hover:text-white"
+                className="rounded-md px-1.5 py-1 text-[#b5b5bb] enabled:hover:bg-[#222] enabled:hover:text-white"
                 disabled={crumb.path.length < ROOT.length}
                 onClick={() => setPath(crumb.path)}
               >
@@ -210,14 +210,14 @@ export function FilesApp() {
               <button
                 type="button"
                 className={cn(
-                  "grid w-full grid-cols-[18px_minmax(0,1fr)_64px] items-center gap-2.5 rounded-[7px] px-2 py-1.5 text-left hover:bg-[#1c1c1f]",
+                  "grid w-full grid-cols-[18px_minmax(0,1fr)_64px] items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[#1c1c1f]",
                   selected?.path === entry.path && "bg-[#26262a] hover:bg-[#26262a]",
                 )}
                 onClick={() => (entry.kind === "directory" ? setPath(entry.path) : setSelected(entry))}
               >
-                {entry.kind === "directory" ? <FolderIcon className="size-[15px]" /> : <FileIcon className="size-[15px]" />}
+                {entry.kind === "directory" ? <FolderIcon className="size-4" /> : <FileIcon className="size-4" />}
                 <span className="truncate">{entry.name}</span>
-                <span className="text-right text-[11.5px] text-[#8a8a92]">{entry.kind === "directory" ? "" : bytes(entry.bytes)}</span>
+                <span className="text-right text-xs text-[#8a8a92]">{entry.kind === "directory" ? "" : bytes(entry.bytes)}</span>
               </button>
             </li>
           ))}
@@ -226,26 +226,26 @@ export function FilesApp() {
         </ul>
 
         {selected === null ? null : (
-          <aside className="flex max-h-[55%] min-h-0 flex-none flex-col border-t border-[#222]" aria-label="Preview">
-            <div className="border-b border-[#222] px-3 py-2.5">
+          <aside className="flex max-h-[55%] min-h-0 flex-none flex-col border-t border-white/6" aria-label="Preview">
+            <div className="border-b border-white/6 px-3 py-2.5">
               <b className="block font-medium [overflow-wrap:anywhere]">{selected.name}</b>
-              <span className="text-[11.5px] text-[#8a8a92]">{`${bytes(selected.bytes)} · ${shortWhen(selected.modifiedAt)}`}</span>
+              <span className="text-xs text-[#8a8a92]">{`${bytes(selected.bytes)} · ${shortWhen(selected.modifiedAt)}`}</span>
             </div>
             <div className="min-h-0 flex-1 overflow-auto px-3 py-2.5">
               {preview.kind === "text" ? (
-                <pre className="m-0 font-mono text-[11.5px] leading-normal [overflow-wrap:anywhere] whitespace-pre-wrap text-[#d6d6db]">{preview.text}</pre>
+                <pre className="m-0 font-mono text-xs leading-normal [overflow-wrap:anywhere] whitespace-pre-wrap text-[#d6d6db]">{preview.text}</pre>
               ) : null}
               {/* Served sandboxed from the computer; next/image cannot fetch it with the session. */}
               {preview.kind === "image" ? <img className="max-w-full rounded-md" src={preview.url} alt={selected.name} /> : null}
-              {preview.kind === "none" ? <p className="m-0 text-[11.5px] text-[#8a8a92]">{preview.reason}</p> : null}
-              {preview.kind === "loading" ? <p className="m-0 text-[11.5px] text-[#8a8a92]">Loading…</p> : null}
+              {preview.kind === "none" ? <p className="m-0 text-xs text-[#8a8a92]">{preview.reason}</p> : null}
+              {preview.kind === "loading" ? <p className="m-0 text-xs text-[#8a8a92]">Loading…</p> : null}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#222] px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-white/6 px-3 py-2.5">
               <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={contentUrl(selected.path, true)} download={selected.name}>
                 Download
               </a>
               <Input
-                className="h-7 min-w-[120px] flex-1 rounded-[7px] border-[#2a2a2e] bg-[#1c1c1f] px-2 text-xs text-[#eee] md:text-xs"
+                className="h-7 min-w-[120px] flex-1 rounded-md border-white/8 bg-white/6 px-2 text-xs text-[#eee] md:text-xs"
                 value={confirm}
                 aria-label={`Type ${selected.name} to delete it`}
                 placeholder={`Type ${selected.name} to delete`}
@@ -265,7 +265,7 @@ export function FilesApp() {
       </div>
 
       {status === null ? null : (
-        <div className="absolute top-1/2 left-1/2 flex max-w-[min(90%,460px)] -translate-1/2 items-center gap-[9px] rounded-[10px] border border-[#2a2a2e] bg-[rgba(20,20,22,0.9)] px-3.5 py-[9px] text-[12.5px] text-[#d6d6db]">
+        <div className="absolute top-1/2 left-1/2 flex max-w-[min(90%,460px)] -translate-1/2 items-center gap-2 rounded-lg border border-white/8 bg-[rgba(20,20,22,0.9)] px-3.5 py-2 text-sm text-[#d6d6db]">
           {status}
         </div>
       )}

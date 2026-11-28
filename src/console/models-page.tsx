@@ -91,7 +91,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 export function ModelsPage({ onClose }: { onClose: () => void }) {
   return (
-    <PageFrame title="Models" label="Models" onBack={onClose}>
+    <PageFrame title="Models" label="Models" onClose={onClose}>
       <ModelsSection />
     </PageFrame>
   );
@@ -209,15 +209,15 @@ export function ModelsSection() {
                     </RowMain>
                     <button
                       type="button"
-                      className="flex max-w-[52%] flex-none cursor-pointer items-center gap-2.5 rounded-[10px] border border-input bg-background px-2.5 py-1.5 text-left hover:bg-accent disabled:cursor-default disabled:opacity-70"
+                      className="flex max-w-[52%] flex-none cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-background px-2.5 py-1.5 text-left hover:bg-accent disabled:cursor-default disabled:opacity-70"
                       disabled={!report.editable || busy}
                       onClick={() => setPicking(row.role)}
                       aria-label={`Model for ${ROLES[row.role].label}: ${model?.name ?? row.resolved.id}. Change`}
                     >
                       <BrandMark label={row.resolved.id.split("/")[0] ?? row.resolved.id} size={26} />
                       <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-[13px] font-medium">{model?.name ?? row.resolved.id}</span>
-                        <span className="truncate text-[11.5px] text-muted-foreground">
+                        <span className="truncate text-sm font-medium">{model?.name ?? row.resolved.id}</span>
+                        <span className="truncate text-xs text-muted-foreground">
                           {row.resolved.source === "default" ? "Default · " : row.resolved.source === "free" ? "Free default · " : ""}
                           {price(model)}
                         </span>
@@ -264,17 +264,17 @@ function Picker({ report, role, onClose, onPick }: { report: Report; role: Role;
           {offerTyped && !report.freeOnly ? (
             <ModelSelectorGroup heading="By name">
               <ModelSelectorItem value={`typed ${typed}`} onSelect={() => onPick(typed)}>
-                <span className="text-[13px]">
+                <span className="text-sm">
                   Use <code className="font-mono">{typed}</code>
                 </span>
-                <span className="ml-auto text-[11.5px] text-faint">not in Gateway&apos;s list</span>
+                <span className="ml-auto text-xs text-faint">not in Gateway&apos;s list</span>
               </ModelSelectorItem>
             </ModelSelectorGroup>
           ) : null}
           <ModelSelectorGroup heading="Default">
             <ModelSelectorItem value={`default ${row.default}`} onSelect={() => onPick(null)}>
-              <span className="text-[13px]">{report.freeOnly ? "The free default" : "The deployment's default"}</span>
-              <code className="ml-auto truncate font-mono text-[11.5px] text-faint">{report.freeOnly ? (report.freeDefault?.id ?? "") : row.default}</code>
+              <span className="text-sm">{report.freeOnly ? "The free default" : "The deployment's default"}</span>
+              <code className="ml-auto truncate font-mono text-xs text-faint">{report.freeOnly ? (report.freeDefault?.id ?? "") : row.default}</code>
             </ModelSelectorItem>
           </ModelSelectorGroup>
           {free.length === 0 ? null : (
@@ -308,10 +308,10 @@ function Option({ model, current, needsVision, onPick }: { model: CatalogModel; 
     <ModelSelectorItem value={`${model.name} ${model.id}`} onSelect={() => onPick(model.id)} className={cn("w-full", current && "bg-accent/60")}>
       <BrandMark label={model.provider} size={22} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px]">{model.name}</span>
-        <code className="truncate font-mono text-[11px] text-faint">{model.id}</code>
+        <span className="truncate text-sm">{model.name}</span>
+        <code className="truncate font-mono text-xs text-faint">{model.id}</code>
       </span>
-      <span className="ml-auto flex flex-none items-center gap-2 text-[11.5px] text-muted-foreground">
+      <span className="ml-auto flex flex-none items-center gap-2 text-xs text-muted-foreground">
         {model.vision ? <EyeIcon className="size-3.5" aria-label="Sees images" /> : needsVision ? <span className="text-faint">text only</span> : null}
         <span className={cn(model.free && "font-medium text-success")}>{price(model)}</span>
       </span>
@@ -321,11 +321,11 @@ function Option({ model, current, needsVision, onPick }: { model: CatalogModel; 
 
 /** A boxed list of settings rows, as on the Connectors page. */
 function List({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] border border-input bg-card">{children}</div>;
+  return <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card">{children}</div>;
 }
 
 function Row({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-[13px]", className)}>{children}</div>;
+  return <div className={cn("flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm", className)}>{children}</div>;
 }
 
 function RowMain({ title, children }: { title: ReactNode; children?: ReactNode }) {

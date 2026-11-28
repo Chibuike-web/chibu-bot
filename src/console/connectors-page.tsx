@@ -13,7 +13,6 @@ import {
   PlugIcon,
   TerminalIcon,
   TriangleAlertIcon,
-  XIcon,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 
@@ -107,7 +106,7 @@ function Toggle({ checked, disabled, onChange, label }: { checked: boolean; disa
 function GateSelect({ value, disabled, onChange, className }: { value: ConnectorGate; disabled?: boolean; onChange: (next: ConnectorGate) => void; className?: string }) {
   return (
     <Select items={GATE_ITEMS} value={value} disabled={disabled} onValueChange={(next) => next !== null && onChange(next as ConnectorGate)}>
-      <SelectTrigger size="sm" className={cn("min-w-0 bg-secondary text-[12.5px] dark:bg-secondary", className)}>
+      <SelectTrigger className={cn("min-w-0 bg-secondary text-sm dark:bg-secondary", className)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -137,10 +136,10 @@ function Status({ tone, children }: { tone: "ok" | "bad" | "off"; children: Reac
 
 /** A boxed list of settings rows. */
 function List({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("flex flex-col divide-y divide-border overflow-hidden rounded-[14px] border border-input bg-card", className)}>{children}</div>;
+  return <div className={cn("flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card", className)}>{children}</div>;
 }
 
-const rowCls = "flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-[13px]";
+const rowCls = "flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm";
 const rowBtnCls = cn(rowCls, "cursor-pointer text-foreground hover:bg-accent disabled:cursor-default disabled:opacity-60");
 
 function Row({ className, children }: { className?: string; children: ReactNode }) {
@@ -158,7 +157,7 @@ function RowMain({ title, children }: { title?: ReactNode; children?: ReactNode 
 }
 
 function Code({ children }: { children: ReactNode }) {
-  return <code className="font-mono text-[11.5px] text-faint">{children}</code>;
+  return <code className="font-mono text-xs text-faint">{children}</code>;
 }
 
 const linkCls = "text-xs text-muted-foreground no-underline hover:text-foreground";
@@ -184,15 +183,15 @@ function ConnectorCard({
   const body = (
     <>
       <ItemMedia>{mark}</ItemMedia>
-      <ItemContent className="min-w-0 gap-px">
-        <b className="text-[13.5px] font-semibold">{title}</b>
+      <ItemContent className="min-w-0 gap-0.5">
+        <b className="text-sm font-medium">{title}</b>
         <span className="truncate text-xs text-muted-foreground">{line}</span>
-        <small className="text-[11.5px] text-faint">{detail}</small>
+        <small className="text-xs text-faint">{detail}</small>
       </ItemContent>
       <ItemActions className="flex-none">{aside}</ItemActions>
     </>
   );
-  const look = cn("min-w-0 flex-nowrap gap-3 rounded-[14px] border-input bg-card px-3.5 py-3 text-left", off && "opacity-60");
+  const look = cn("min-w-0 flex-nowrap gap-3 rounded-xl border-input bg-card px-3.5 py-3 text-left", off && "opacity-60");
   return onClick === undefined ? (
     <Item variant="outline" className={look}>
       {body}
@@ -299,16 +298,9 @@ export function ConnectorsPage({ selectedId, onSelect, onClose }: { selectedId: 
     <PageFrame
       title={selected === null ? "Connectors" : selected.label}
       label="Connectors"
-      onBack={() => (selected === null ? onClose() : onSelect(null))}
-      backLabel={selected === null ? "Back to the console" : "Back to connectors"}
-      actions={
-        <>
-          <span className="flex-1" />
-          <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Close" title="Close" onClick={onClose}>
-            <XIcon />
-          </Button>
-        </>
-      }
+      onClose={onClose}
+      onBack={selected === null ? undefined : () => onSelect(null)}
+      backLabel="Back to connectors"
     >
       {error !== null ? <PageError>{error}</PageError> : null}
 
@@ -394,7 +386,6 @@ export function ConnectorsPage({ selectedId, onSelect, onClose }: { selectedId: 
                     detail={entry.key.kind === "none" ? "No key needed" : entry.key.kind === "oauth" ? "Sign in with your account" : "Needs a key"}
                     aside={
                       <Button
-                        size="sm"
                         disabled={busy === entry.id}
                         onClick={async () => {
                           if (entry.key.kind === "none") {
@@ -438,7 +429,7 @@ export function ConnectorsPage({ selectedId, onSelect, onClose }: { selectedId: 
                   line="Any server that speaks MCP over https"
                   detail="Address, optional key, and what it is for"
                   aside={
-                    <Button size="sm" variant="secondary" onClick={() => setAdding({ kind: "custom" })}>
+                    <Button variant="secondary" onClick={() => setAdding({ kind: "custom" })}>
                       Add
                     </Button>
                   }
@@ -519,32 +510,32 @@ function ConnectorDetail({
       <div className="flex flex-wrap items-center gap-4">
         <Mark label={connector.label} brand={connector.catalog} url={connector.catalog === null ? connector.url : null} size={56} />
         <div className="flex min-w-40 flex-1 flex-col gap-0.5">
-          <h2 className="m-0 text-lg font-semibold">{connector.label}</h2>
-          <a className={cn(linkCls, "text-[12.5px]")} href={source} target="_blank" rel="noopener noreferrer">
+          <h2 className="m-0 text-lg font-medium">{connector.label}</h2>
+          <a className={cn(linkCls, "text-sm")} href={source} target="_blank" rel="noopener noreferrer">
             {catalog === null ? host(connector.url) : "View source"} ↗
           </a>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" className="rounded-full px-3.5" disabled={busy} onClick={() => void onCheck()}>
+          <Button variant="secondary" className="rounded-full px-3.5" disabled={busy} onClick={() => void onCheck()}>
             {busy ? "Checking…" : "Check"}
           </Button>
           {confirmRemove ? (
             <>
-              <Button variant="destructive" size="sm" className="rounded-full px-3.5" disabled={busy} onClick={() => void onRemove()}>
+              <Button variant="destructive" className="rounded-full px-3.5" disabled={busy} onClick={() => void onRemove()}>
                 Really uninstall
               </Button>
-              <Button variant="secondary" size="sm" className="rounded-full px-3.5" onClick={() => setConfirmRemove(false)}>
+              <Button variant="secondary" className="rounded-full px-3.5" onClick={() => setConfirmRemove(false)}>
                 Keep
               </Button>
             </>
           ) : (
-            <Button variant="secondary" size="sm" className="rounded-full px-3.5" disabled={busy} onClick={() => setConfirmRemove(true)}>
+            <Button variant="secondary" className="rounded-full px-3.5" disabled={busy} onClick={() => setConfirmRemove(true)}>
               Uninstall
             </Button>
           )}
         </div>
       </div>
-      <p className="m-0 -mt-3 text-[13.5px] text-muted-foreground">{catalog?.detail ?? connector.description}</p>
+      <p className="m-0 -mt-3 text-sm text-muted-foreground">{catalog?.detail ?? connector.description}</p>
 
       <PageSection title="Account">
         <List>
@@ -569,7 +560,7 @@ function ConnectorDetail({
                   : connector.check.error ?? "Could not be reached"}
             </RowMain>
             {signsIn(connector) ? (
-              <Button size="sm" disabled={busy} onClick={() => void onSignIn()}>
+              <Button disabled={busy} onClick={() => void onSignIn()}>
                 {connector.auth.connected ? "Sign in again" : "Connect"}
               </Button>
             ) : null}
@@ -594,10 +585,10 @@ function ConnectorDetail({
               }}
             >
               <Input className="min-w-0 flex-1" type="password" value={secret} onChange={(event) => setSecret(event.target.value)} placeholder="Paste the new key" autoComplete="off" autoFocus required />
-              <Button type="submit" size="sm" disabled={busy || secret.trim() === ""}>
+              <Button type="submit" disabled={busy || secret.trim() === ""}>
                 {busy ? "Checking…" : "Replace"}
               </Button>
-              <Button type="button" size="sm" variant="secondary" onClick={() => setReplacing(false)}>
+              <Button type="button" variant="secondary" onClick={() => setReplacing(false)}>
                 Cancel
               </Button>
             </form>
@@ -632,7 +623,7 @@ function ConnectorDetail({
                 nothing but look; anything that changes something stays a change.
               </RowMain>
               {picked === null ? (
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setPicked(new Set(guessed))}>
+                <Button variant="secondary" disabled={busy} onClick={() => setPicked(new Set(guessed))}>
                   Review
                 </Button>
               ) : null}
@@ -660,14 +651,13 @@ function ConnectorDetail({
                   <RowMain>
                     {picked.size} of {guessed.length} selected
                   </RowMain>
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => setPicked(picked.size === guessed.length ? new Set() : new Set(guessed))}>
+                  <Button variant="secondary" disabled={busy} onClick={() => setPicked(picked.size === guessed.length ? new Set() : new Set(guessed))}>
                     {picked.size === guessed.length ? "Select none" : "Select all"}
                   </Button>
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => setPicked(null)}>
+                  <Button variant="secondary" disabled={busy} onClick={() => setPicked(null)}>
                     Cancel
                   </Button>
                   <Button
-                    size="sm"
                     disabled={busy || picked.size === 0}
                     onClick={async () => {
                       if (await onConfirmReads(guessed.filter((tool) => picked.has(tool)))) setPicked(null);
@@ -704,7 +694,7 @@ function ConnectorDetail({
                     <button
                       type="button"
                       className={cn(
-                        "flex-none cursor-pointer rounded-full border px-2 py-0.5 text-[11px] hover:bg-accent disabled:cursor-default disabled:opacity-60",
+                        "flex-none cursor-pointer rounded-full border px-2 py-0.5 text-xs hover:bg-accent disabled:cursor-default disabled:opacity-60",
                         effect === "write" ? "border-warning/40 text-warning" : "border-input text-muted-foreground",
                       )}
                       title={
@@ -791,7 +781,7 @@ function AddForm({
   const field = (name: string) => `${id}-${name}`;
   return (
     <form
-      className="flex flex-col gap-2.5 rounded-[14px] border border-brand bg-card p-4"
+      className="flex flex-col gap-2.5 rounded-xl border border-brand bg-card p-4"
       onSubmit={(event) => {
         event.preventDefault();
         void onSubmit(
@@ -803,14 +793,14 @@ function AddForm({
         );
       }}
     >
-      <h3 className="m-0 text-sm font-semibold">{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}</h3>
+      <h3 className="m-0 text-sm font-medium">{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}</h3>
       {adding.kind === "catalog" ? (
         <>
           {adding.entry.keyHelp === undefined ? null : (
             <Faint>
               {adding.entry.keyHelp}{" "}
               {adding.entry.keyUrl === undefined ? null : (
-                <a className={cn(linkCls, "text-[11.5px] underline")} href={adding.entry.keyUrl} target="_blank" rel="noopener noreferrer">
+                <a className={cn(linkCls, "text-xs underline")} href={adding.entry.keyUrl} target="_blank" rel="noopener noreferrer">
                   Get one ↗
                 </a>
               )}

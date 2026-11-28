@@ -127,7 +127,7 @@ export function HireDialog({
                 if (need.trim().length >= 10) void propose();
               }}
             >
-              <label htmlFor="hire-need" className="flex items-center gap-1.5 text-[13px] font-semibold">
+              <label htmlFor="hire-need" className="flex items-center gap-1.5 text-sm font-medium">
                 <SparklesIcon className="size-4 text-muted-foreground" />
                 Describe your team
               </label>
@@ -144,7 +144,7 @@ export function HireDialog({
                 }}
               />
               {error === null ? null : <FieldError>{error}</FieldError>}
-              <Button type="submit" size="sm" className="self-end" disabled={busy || need.trim().length < 10}>
+              <Button type="submit" className="self-end" disabled={busy || need.trim().length < 10}>
                 {busy ? "Thinking\u2026" : "Propose a team"}
               </Button>
             </form>
@@ -159,8 +159,8 @@ export function HireDialog({
                     onClick={() => pick(entry)}
                   >
                     <Icon className="size-4 text-muted-foreground" />
-                    <span className="text-[13px] font-semibold">{entry.title}</span>
-                    <span className="text-[12px] leading-snug text-muted-foreground">{entry.blurb}</span>
+                    <span className="text-sm font-medium">{entry.title}</span>
+                    <span className="text-xs leading-snug text-muted-foreground">{entry.blurb}</span>
                   </button>
                 );
               })}
@@ -170,8 +170,8 @@ export function HireDialog({
                 onClick={() => pick(null)}
               >
                 <PencilLineIcon className="size-4 text-muted-foreground" />
-                <span className="text-[13px] font-semibold">Start from scratch</span>
-                <span className="text-[12px] leading-snug text-muted-foreground">Write its job and how it works yourself.</span>
+                <span className="text-sm font-medium">Start from scratch</span>
+                <span className="text-xs leading-snug text-muted-foreground">Write its job and how it works yourself.</span>
               </button>
             </div>
             <DialogFooter>
@@ -202,10 +202,10 @@ export function HireDialog({
                     }
                   />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-[13px] font-semibold">
+                    <span className="text-sm font-medium">
                       {bot.name} <span className="font-normal text-muted-foreground">· {bot.role}</span>
                     </span>
-                    <span className="text-[12px] leading-snug text-muted-foreground">{bot.why}</span>
+                    <span className="text-xs leading-snug text-muted-foreground">{bot.why}</span>
                   </span>
                 </label>
               ))}
@@ -299,7 +299,7 @@ export function HireDialog({
                   }}
                 />
                 {persona.trim().length > 0 && persona.trim().length < 20 ? (
-                  <p className="m-0 text-[11.5px] text-muted-foreground">{20 - persona.trim().length} more characters: say how it should sound and what it must never do.</p>
+                  <p className="m-0 text-xs text-muted-foreground">{20 - persona.trim().length} more characters: say how it should sound and what it must never do.</p>
                 ) : null}
               </Field>
               {error === null ? null : <FieldError>{error}</FieldError>}

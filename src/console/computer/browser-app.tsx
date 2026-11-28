@@ -334,7 +334,7 @@ export function BrowserApp({
       {text === null ? null : (
         <div
           className={cn(
-            "absolute top-1/2 left-1/2 flex max-w-[min(90%,460px)] -translate-1/2 items-center gap-[9px] rounded-[10px] border border-[#2a2a2e] bg-[rgba(20,20,22,0.9)] px-3.5 py-[9px] text-[12.5px] text-[#d6d6db]",
+            "absolute top-1/2 left-1/2 flex max-w-[min(90%,460px)] -translate-1/2 items-center gap-2 rounded-lg border border-white/8 bg-[rgba(20,20,22,0.9)] px-3.5 py-2 text-sm text-[#d6d6db]",
             status.kind === "error" && "text-[#f36b6b]",
           )}
         >

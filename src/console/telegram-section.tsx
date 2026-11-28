@@ -120,7 +120,7 @@ export function TelegramSection() {
       {note === null ? null : <p className="m-0 text-xs text-brand">{note}</p>}
 
       {status === null ? null : !status.connected ? (
-        <div className="flex flex-col gap-3 rounded-[14px] border border-input bg-card px-4 py-3 text-[13px]">
+        <div className="flex flex-col gap-3 rounded-2xl border border-input bg-card px-4 py-3 text-sm">
           <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
             <li>
               In Telegram, open{" "}
@@ -138,15 +138,15 @@ export function TelegramSection() {
               void connect();
             }}
           >
-            <Input value={token} onChange={(event) => setToken(event.target.value)} placeholder="123456789:AA…" autoComplete="off" spellCheck={false} aria-label="Bot token" className="font-mono text-[12.5px]" />
-            <Button type="submit" size="sm" disabled={busy || token.trim().length < 20}>
+            <Input value={token} onChange={(event) => setToken(event.target.value)} placeholder="123456789:AA…" autoComplete="off" spellCheck={false} aria-label="Bot token" className="font-mono text-sm" />
+            <Button type="submit" disabled={busy || token.trim().length < 20}>
               <LinkIcon /> Connect
             </Button>
           </form>
         </div>
       ) : (
         <>
-          <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] border border-input bg-card text-[13px]">
+          <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
             <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <b className="font-medium">
@@ -161,11 +161,11 @@ export function TelegramSection() {
               </div>
               <div className="flex flex-none items-center gap-2">
                 {status.chat === null ? null : (
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void test()}>
+                  <Button variant="secondary" disabled={busy} onClick={() => void test()}>
                     <SendIcon /> Send a test
                   </Button>
                 )}
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void disconnect()}>
+                <Button variant="ghost" disabled={busy} onClick={() => void disconnect()}>
                   <Unlink2Icon /> Disconnect
                 </Button>
               </div>
@@ -187,7 +187,7 @@ export function TelegramSection() {
                   <b className="font-medium">Paired with {status.chat.name}</b>
                   <span className="text-xs text-muted-foreground">Since {shortWhen(status.chat.at)}. Other chats are refused.</span>
                 </div>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void pairAgain()}>
+                <Button variant="ghost" disabled={busy} onClick={() => void pairAgain()}>
                   Pair another chat
                 </Button>
               </div>

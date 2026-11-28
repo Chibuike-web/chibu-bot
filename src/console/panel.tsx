@@ -73,9 +73,9 @@ function UsageSection({ member }: { member: Member }) {
  */
 function Section({ title, quiet = false, className, children }: { title?: string; quiet?: boolean; className?: string; children: ReactNode }) {
   return (
-    <section className={cn("mb-[18px]", className)}>
+    <section className={cn("mb-4", className)}>
       {title === undefined ? null : (
-        <h3 className={quiet ? "m-0 mb-1.5 text-[11.5px] font-medium text-faint" : "m-0 mb-2 text-[13px] font-semibold text-foreground"}>{title}</h3>
+        <h3 className={quiet ? "m-0 mb-1.5 text-xs font-medium text-faint" : "m-0 mb-2 text-sm font-medium text-foreground"}>{title}</h3>
       )}
       {children}
     </section>
@@ -85,11 +85,11 @@ function Section({ title, quiet = false, className, children }: { title?: string
 /** A line of a plain list: an icon, a bold line, and a quieter one under it. */
 function ListRow({ icon: RowIcon, title, children }: { icon: LucideIcon; title: ReactNode; children?: ReactNode }) {
   return (
-    <li className="flex items-start gap-[9px] py-[5px]">
-      <RowIcon className="mt-px size-[15px] shrink-0 text-muted-foreground" />
+    <li className="flex items-start gap-2 py-1.5">
+      <RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0">
-        <b className="block text-[12.5px] font-medium [overflow-wrap:anywhere]">{title}</b>
-        {children === undefined ? null : <span className="block text-[11.5px] text-muted-foreground">{children}</span>}
+        <b className="block text-sm font-medium [overflow-wrap:anywhere]">{title}</b>
+        {children === undefined ? null : <span className="block text-xs text-muted-foreground">{children}</span>}
       </div>
     </li>
   );
@@ -97,21 +97,21 @@ function ListRow({ icon: RowIcon, title, children }: { icon: LucideIcon; title: 
 
 /** A rounded card of rows: routines, files, the team. */
 function CardList({ children }: { children: ReactNode }) {
-  return <ul className="m-0 list-none rounded-[14px] border border-border bg-card p-1">{children}</ul>;
+  return <ul className="m-0 list-none rounded-xl border border-border bg-card p-1">{children}</ul>;
 }
 
 /** One row of a card list; rows after the first are divided by a hairline. */
 function CardRow({ className, children }: { className?: string; children: ReactNode }) {
-  return <li className={cn("flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 [&+&]:rounded-none [&+&]:border-t [&+&]:border-border", className)}>{children}</li>;
+  return <li className={cn("flex items-center gap-2.5 rounded-lg px-2.5 py-2 [&+&]:rounded-none [&+&]:border-t [&+&]:border-border", className)}>{children}</li>;
 }
 
 /** A row's name and the line under it, clamped to two lines. */
 function RowText({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
     <span className="block min-w-0 flex-1">
-      <b className="block truncate text-[12.5px] font-medium group-hover/row:underline group-hover/row:underline-offset-2">{title}</b>
+      <b className="block truncate text-sm font-medium group-hover/row:underline group-hover/row:underline-offset-2">{title}</b>
       {children === undefined ? null : (
-        <span className="line-clamp-2 block text-[11.5px] text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+        <span className="line-clamp-2 block text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
       )}
     </span>
   );
@@ -230,8 +230,8 @@ export function DetailsPanel({
       className="panel absolute inset-y-0 right-0 flex w-(--panel-w,300px) min-w-0 flex-col border-l border-border bg-panel max-[1080px]:w-full max-[1080px]:shadow-float"
       aria-label="Details"
     >
-      <div className="flex h-12 flex-none items-center justify-end gap-0.5 px-2.5">
-        <Button variant="outline" size="icon" className="size-[30px] rounded-full bg-card" aria-label="Close" title="Close" onClick={onClose}>
+      <div className="flex h-14 flex-none items-center justify-end gap-0.5 px-3">
+        <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Close" title="Close" onClick={onClose}>
           <XIcon />
         </Button>
       </div>
@@ -241,7 +241,7 @@ export function DetailsPanel({
           {member.kind === "bot" ? (
             <button
               type="button"
-              className="absolute right-0.5 bottom-1 z-1 grid size-[22px] cursor-pointer place-items-center rounded-full border border-input bg-card text-muted-foreground opacity-0 shadow-[0_2px_6px_rgba(0,0,0,0.12)] transition-[opacity,transform] duration-150 group-hover/face:opacity-100 hover:scale-[1.08] hover:text-foreground focus-visible:opacity-100"
+              className="absolute right-0.5 bottom-1 z-1 grid size-[22px] cursor-pointer place-items-center rounded-full bg-card text-muted-foreground opacity-0 shadow-float transition-[opacity,transform] duration-150 group-hover/face:opacity-100 hover:scale-[1.08] hover:text-foreground focus-visible:opacity-100"
               aria-label={`Edit ${member.name}'s profile`}
               title="Edit profile"
               onClick={() => onView("profile")}
@@ -250,12 +250,12 @@ export function DetailsPanel({
             </button>
           ) : null}
         </div>
-        <h2 className="m-0 mt-1 text-base font-semibold tracking-[-0.01em]">{member.name}</h2>
+        <h2 className="m-0 mt-1 text-base font-medium tracking-[-0.01em]">{member.name}</h2>
         <p className="m-0 mt-0.5 max-w-full truncate text-xs text-faint">{member.title}</p>
         <p className="m-0 mt-1.5 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
           <i
             className={cn(
-              "size-[7px] flex-none rounded-full bg-faint",
+              "size-2 flex-none rounded-full bg-faint",
               (dot === "working" || dot === "thinking") && "bg-success motion-safe:animate-panel-pulse",
               dot === "waiting" && "bg-warning",
               dot === "blocked" && "bg-destructive",
@@ -273,7 +273,7 @@ export function DetailsPanel({
               key={entry.id}
               value={entry.id}
               title={entry.label}
-              className="group/tab h-[30px] min-w-0 rounded-[9px] text-xs text-muted-foreground transition-[background-color,color,flex-grow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-active:grow-[2.4] data-active:bg-card data-active:text-foreground data-active:shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:data-active:border-transparent dark:data-active:bg-card [&_svg:not([class*='size-'])]:size-[15px]"
+              className="group/tab h-[30px] min-w-0 rounded-lg text-xs text-muted-foreground transition-[background-color,color,flex-grow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-active:grow-[2.4] data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:data-active:border-transparent dark:data-active:bg-card [&_svg:not([class*='size-'])]:size-4"
             >
               <entry.icon />
               <span className="hidden whitespace-nowrap group-data-active/tab:inline">{entry.label}</span>
@@ -283,7 +283,7 @@ export function DetailsPanel({
         <TabsContent
           value={tab}
           key={`${member.id}:${tab}`}
-          className="min-h-0 flex-1 overflow-y-auto px-3.5 pt-3 pb-5 text-[13px] motion-safe:animate-panel-in"
+          className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
         >
           {tab === "team" ? <TeamTab member={member} members={members} onSelect={onSelect} onHover={onHover} /> : null}
           {tab === "activity" ? <ActivityTab member={member} activity={activity} /> : null}
@@ -379,10 +379,10 @@ function ActivityTab({ member, activity }: { member: Member; activity: readonly 
               const bad = event.kind === "job.failed" || event.kind === "job.crashed" || event.kind === "computer.failed";
               const EventIcon = ACTIVITY_ICON[event.kind] ?? DotIcon;
               return (
-                <li key={event.id} className="flex items-start gap-[11px]">
+                <li key={event.id} className="flex items-start gap-3">
                   <span
                     className={cn(
-                      "grid size-[30px] flex-none place-items-center rounded-[9px] bg-secondary text-muted-foreground",
+                      "grid size-[30px] flex-none place-items-center rounded-lg bg-secondary text-muted-foreground",
                       bad && "text-destructive",
                       event.kind === "job.done" && "text-success",
                     )}
@@ -390,9 +390,9 @@ function ActivityTab({ member, activity }: { member: Member; activity: readonly 
                     <EventIcon className="size-3.5" />
                   </span>
                   <div className="flex min-w-0 flex-col">
-                    <b className="text-[12.5px] font-semibold [overflow-wrap:anywhere]">{title}</b>
+                    <b className="text-sm font-medium [overflow-wrap:anywhere]">{title}</b>
                     {detail === "" ? null : <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>}
-                    <time className="mt-px text-[11px] text-faint tabular-nums">{clock(new Date(event.at))}</time>
+                    <time className="mt-0.5 text-xs text-faint tabular-nums">{clock(new Date(event.at))}</time>
                   </div>
                 </li>
               );
@@ -409,7 +409,7 @@ function EmptyTab({ icon: TabIcon, title, text, children }: { icon: LucideIcon; 
   return (
     <div className="flex flex-col items-center gap-1 px-3 py-7 text-center text-muted-foreground">
       <TabIcon className="mb-1 size-[22px] text-muted-foreground" />
-      <b className="text-[13px] font-semibold text-foreground">{title}</b>
+      <b className="text-sm font-medium text-foreground">{title}</b>
       <span className="max-w-[240px] text-xs">{text}</span>
       {children}
     </div>
@@ -583,10 +583,10 @@ function ComputerTab({ member, members, onTakeover }: { member: Member; members:
   return (
     <>
       {asleep && member.computer.control === null && !member.computer.active ? (
-        <div className="flex aspect-16/12 w-full flex-col items-center justify-center gap-1.5 rounded-[14px] border border-border bg-secondary">
+        <div className="flex aspect-16/12 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary">
           <SleepingFace />
-          <b className="text-[12.5px] font-semibold">Computer is asleep</b>
-          <Button variant="outline" size="xs" className="rounded-full" disabled={waking} onClick={() => void wake()}>
+          <b className="text-sm font-medium">Computer is asleep</b>
+          <Button variant="secondary" size="xs" className="rounded-full" disabled={waking} onClick={() => void wake()}>
             {waking ? "Waking…" : "Wake"}
           </Button>
           {error === null ? null : <span className="text-xs text-destructive">{error}</span>}
@@ -594,7 +594,7 @@ function ComputerTab({ member, members, onTakeover }: { member: Member; members:
       ) : (
         <ScreenPreview member={member} members={members} onTakeover={onTakeover} />
       )}
-      <p className="m-0 mt-2 mb-[18px] text-center text-[11.5px] text-muted-foreground">
+      <p className="m-0 mt-2 mb-4 text-center text-xs text-muted-foreground">
         {member.kind === "hq" ? "The team's screen" : `${member.name}'s screen`}
         {member.computer.kind ? <span className="text-faint"> · {member.computer.kind}</span> : null}
       </p>
@@ -612,10 +612,10 @@ function SleepingFace() {
         className="origin-[50%_90%] [transform-box:fill-box] motion-safe:animate-panel-doze"
       />
       <path d="M17.5 30.5q2.2 1.8 4.4 0M26.1 30.5q2.2 1.8 4.4 0" fill="none" stroke="var(--sidebar)" strokeWidth={2} strokeLinecap="round" />
-      <text x="35" y="12" className="fill-faint text-[7px] font-semibold motion-safe:animate-panel-drift">
+      <text x="35" y="12" className="fill-faint text-[8px] font-medium motion-safe:animate-panel-drift">
         z
       </text>
-      <text x="40" y="6" className="fill-faint text-[7px] font-semibold motion-safe:animate-panel-drift motion-safe:[animation-delay:1.6s]">
+      <text x="40" y="6" className="fill-faint text-[8px] font-medium motion-safe:animate-panel-drift motion-safe:[animation-delay:1.6s]">
         z
       </text>
     </svg>
@@ -652,7 +652,7 @@ function ScreenPreview({
     <>
       <button
         type="button"
-        className="relative block aspect-16/10 w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-input bg-[#1d1d1f]"
+        className="relative block aspect-16/10 w-full cursor-zoom-in overflow-hidden rounded-xl border border-border bg-secondary"
         aria-label="Open the team's computer"
         onClick={onTakeover}
       >
@@ -663,7 +663,7 @@ function ScreenPreview({
           <img src={screen} alt="" className="absolute inset-0 size-full object-contain object-top" />
         )}
         {member.computer.control !== null || working !== null ? (
-          <span className="absolute top-[7px] left-[7px] flex items-center gap-1 rounded-md bg-black/45 px-1.5 py-px text-[10px] text-white before:size-[5px] before:rounded-full before:bg-brand before:content-['']">
+          <span className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] text-white before:size-1.5 before:rounded-full before:bg-brand before:content-['']">
             {member.computer.control !== null
               ? `${member.computer.control.by} has control`
               : member.kind === "hq"
@@ -671,11 +671,11 @@ function ScreenPreview({
                 : "Working"}
           </span>
         ) : null}
-        <span className="absolute bottom-[7px] left-1/2 flex -translate-x-1/2 items-center gap-[3px] rounded-[7px] bg-white/35 px-[5px] py-[3px] backdrop-blur-[6px]">
+        <span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-md bg-white/35 px-1 py-1 backdrop-blur-[6px]">
           <Avatar member={member} size={10} />
-          <i className="block size-[9px] rounded-[3px] bg-white/85" />
-          <i className="block size-[9px] rounded-[3px] bg-[rgba(40,40,40,0.6)]" />
-          <i className="block size-[9px] rounded-[3px] bg-white/85" />
+          <i className="block size-2.5 rounded-sm bg-white/85" />
+          <i className="block size-2.5 rounded-sm bg-[rgba(40,40,40,0.6)]" />
+          <i className="block size-2.5 rounded-sm bg-white/85" />
         </span>
       </button>
     </>
@@ -752,7 +752,7 @@ function SettingsPanel({
           void saveProfile(event.currentTarget);
         }}
       >
-        <h3 className="m-0 text-[13px] font-semibold">Edit profile</h3>
+        <h3 className="m-0 text-sm font-medium">Edit profile</h3>
         <ProfileField label="Name" htmlFor={`${member.id}-name`}>
           <Input id={`${member.id}-name`} name="name" defaultValue={member.name} maxLength={40} required autoComplete="off" />
         </ProfileField>
@@ -768,10 +768,10 @@ function SettingsPanel({
             minLength={20}
             maxLength={4000}
             required
-            className="field-sizing-fixed resize-y text-[12.5px]"
+            className="field-sizing-fixed resize-y text-sm"
           />
         </ProfileField>
-        <p className="m-0 text-[11.5px] leading-[1.45] text-faint">Applies from the next message and the next job. A job already running keeps what it started with.</p>
+        <p className="m-0 text-xs leading-normal text-faint">Applies from the next message and the next job. A job already running keeps what it started with.</p>
         {error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button
@@ -796,8 +796,8 @@ function SettingsPanel({
   return (
     <>
       {profile === null ? null : (
-        <div className="mb-[18px] flex flex-col gap-2.5 rounded-[14px] bg-secondary p-3">
-          <b className="text-[13px] font-semibold">{member.name}</b>
+        <div className="mb-4 flex flex-col gap-2.5 rounded-xl bg-secondary p-3">
+          <b className="text-sm font-medium">{member.name}</b>
           <Button variant="outline" className="w-full rounded-full bg-card dark:bg-card" onClick={() => setEditing(true)}>
             <PencilIcon data-icon="inline-start" /> Edit
           </Button>
@@ -806,7 +806,7 @@ function SettingsPanel({
 
       {profile === null ? null : (
         <>
-          <div className="mb-[18px] grid grid-cols-2 gap-2.5">
+          <div className="mb-4 grid grid-cols-2 gap-2.5">
             <SoulCard
               tone="soul"
               title="Soul"
@@ -826,7 +826,7 @@ function SettingsPanel({
           </div>
           {open === "soul" ? (
             <Section title={`How ${member.name} works`} quiet className="motion-safe:animate-panel-in">
-              <p className="m-0 text-[12.5px] whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">{profile.persona}</p>
+              <p className="m-0 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">{profile.persona}</p>
             </Section>
           ) : null}
           {open !== "playbook" ? null : (
@@ -841,7 +841,7 @@ function SettingsPanel({
             </Section>
           )}
           <Section title="Record" quiet>
-            <p className="m-0 text-[12.5px] whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+            <p className="m-0 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
               {`${profile.stats.jobsCompleted} done · ${profile.stats.jobsFailed} failed · joined ${shortWhen(profile.hiredAt)}`}
               {profile.createdBy === null ? "" : ` · created by ${profile.createdBy}`}
             </p>
@@ -856,7 +856,7 @@ function SettingsPanel({
         {error === null ? null : <p className="m-0 mt-1.5 text-xs text-destructive">{error}</p>}
       </Section>
       <UsageSection member={member} />
-      <p className="m-0 text-[11.5px] text-faint">{`To retire ${member.name}, ask HQ. It will ask for your approval first.`}</p>
+      <p className="m-0 text-xs text-faint">{`To retire ${member.name}, ask HQ. It will ask for your approval first.`}</p>
     </>
   );
 }
@@ -895,17 +895,17 @@ function SoulCard({
       aria-expanded={open}
       onClick={onClick}
       className={cn(
-        "relative flex aspect-[1/0.92] flex-col overflow-hidden rounded-[18px] p-3 text-left text-white transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]",
+        "relative flex aspect-[1/0.92] flex-col overflow-hidden rounded-2xl p-3 text-left text-white transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]",
         "after:pointer-events-none after:absolute after:inset-0 after:bg-[radial-gradient(120%_80%_at_80%_10%,rgba(255,255,255,0.28),transparent_60%)] after:content-['']",
         tone === "soul" ? "bg-[linear-gradient(150deg,#e2475b,#a8152b)]" : "bg-[linear-gradient(150deg,#4c63e0,#222a8a)]",
         open && "-translate-y-0.5",
       )}
     >
-      <b className="text-[13px] font-bold tracking-[0.04em] uppercase">{title}</b>
-      <small className="text-[9.5px] tracking-[0.08em] uppercase opacity-75">{note}</small>
-      <span className="mt-auto flex items-center justify-between font-mono text-[11px] opacity-90">
+      <b className="text-sm font-medium tracking-[0.04em] uppercase">{title}</b>
+      <small className="text-[10px] tracking-[0.08em] uppercase opacity-75">{note}</small>
+      <span className="mt-auto flex items-center justify-between font-mono text-xs opacity-90">
         <time>{stamp}</time>
-        <ChevronDownIcon className={cn("size-[13px] transition-transform", open && "rotate-180")} />
+        <ChevronDownIcon className={cn("size-3.5 transition-transform", open && "rotate-180")} />
       </span>
     </button>
   );

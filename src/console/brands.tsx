@@ -102,7 +102,7 @@ export function BrandMark({
     );
   }
   return (
-    <span className={cn(TILE, DARK_EDGE, "bg-primary font-semibold text-primary-foreground", className)} style={{ width: size, height: size, borderRadius: radius, fontSize: Math.round(size * 0.42) }} aria-hidden="true">
+    <span className={cn(TILE, DARK_EDGE, "bg-primary font-medium text-primary-foreground", className)} style={{ width: size, height: size, borderRadius: radius, fontSize: Math.round(size * 0.42) }} aria-hidden="true">
       {label.trim().charAt(0).toUpperCase() || "?"}
     </span>
   );

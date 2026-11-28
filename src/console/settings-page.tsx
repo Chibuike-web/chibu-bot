@@ -1,13 +1,14 @@
 "use client";
 
 import { RotateCcwIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage } from "./api";
@@ -57,6 +58,7 @@ interface Report {
 }
 
 const AREAS = ["Spend", "Models", "Team computer", "Browser", "Web search", "Memory & decisions", "Email", "Background work", "Team", "Server", "Data controls", "Updates", "Notifications", "Telegram"] as const;
+
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
@@ -118,65 +120,29 @@ export function SettingsPage({ area, onArea, onClose }: { area: string | null; o
     }
   }, []);
 
-  // Which edges of the tab bar have more areas beyond them, and the chosen one kept in view.
-  const tabBar = useRef<HTMLDivElement>(null);
-  const [fade, setFade] = useState({ left: false, right: false });
-  const edges = useCallback(() => {
-    const bar = tabBar.current;
-    if (bar === null) return;
-    const next = { left: bar.scrollLeft > 1, right: bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1 };
-    setFade((current) => (current.left === next.left && current.right === next.right ? current : next));
-  }, []);
-
   const areas = useMemo(() => AREAS.filter((name) => name === "Models" || name === "Notifications" || (name === "Telegram" && report?.owner === true) || (report?.settings ?? []).some((setting) => setting.area === name)), [report]);
   const current = area !== null && (areas as readonly string[]).includes(area) ? area : (areas[0] ?? "Models");
-
-  useEffect(() => {
-    const bar = tabBar.current;
-    if (bar === null) return;
-    // Past the fade on either side (scroll-px-8), then the fade as the scroll left it.
-    bar.querySelector<HTMLElement>(`[data-area="${current}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    const frame = requestAnimationFrame(edges);
-    const observer = new ResizeObserver(edges);
-    observer.observe(bar);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [current, areas, edges, report]);
+  const wide = useMediaQuery("(width >= 48rem)");
 
   return (
-    <PageFrame title="Settings" label="Settings" onBack={onClose}>
+    <PageFrame title="Settings" label="Settings" onClose={onClose}>
       {report === null ? (
         error === null ? <PageLoading /> : <PageError>{error}</PageError>
       ) : (
-        <Tabs value={current} onValueChange={(next) => typeof next === "string" && onArea(next)}>
-          <div className="sticky top-[52px] z-10 border-b bg-background px-4">
-            {/* More areas than fit: on a wide screen they wrap, all in view; on a phone they swipe sideways, without a scrollbar, fading out at an edge with more beyond it. */}
-            <TabsList
-              ref={tabBar}
-              variant="line"
-              onScroll={edges}
-              className={cn(
-                "h-auto w-full scroll-px-8 justify-start overflow-x-auto pr-8 [scrollbar-width:none] group-data-horizontal/tabs:h-auto sm:flex-wrap sm:pr-[3px] sm:overflow-x-visible sm:[mask-image:none] [&::-webkit-scrollbar]:hidden",
-                fade.left && fade.right
-                  ? "[mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]"
-                  : fade.left
-                    ? "[mask-image:linear-gradient(to_right,transparent,black_24px)]"
-                    : fade.right
-                      ? "[mask-image:linear-gradient(to_left,transparent,black_24px)]"
-                      : "",
-              )}
-            >
-              {areas.map((name) => (
-                <TabsTrigger key={name} value={name} data-area={name} className="flex-none text-[12.5px]">
-                  {name}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
+        <Tabs orientation={wide ? "vertical" : "horizontal"} value={current} onValueChange={(next) => typeof next === "string" && onArea(next)} className="h-full gap-0">
+          <TabsList aria-label="Settings areas" className="h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto rounded-none border-b bg-transparent p-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto md:w-[200px] md:overflow-y-auto md:border-r md:border-b-0 group-data-vertical/tabs:h-full">
+            {areas.map((name) => (
+              <TabsTrigger
+                key={name}
+                value={name}
+                className="h-8 flex-none rounded-lg border-0 px-2.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-selected data-active:font-medium data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-selected"
+              >
+                {name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
           {areas.map((name) => (
-            <TabsContent key={name} value={name}>
+            <TabsContent key={name} value={name} className="min-h-0 min-w-0 overflow-y-auto">
               {name === "Models" ? <ModelsSection /> : null}
               {name === "Notifications" ? <NotificationsSection /> : null}
               {name === "Telegram" ? <TelegramSection /> : null}
@@ -187,7 +153,7 @@ export function SettingsPage({ area, onArea, onClose }: { area: string | null; o
                   )}
                   {report.editable ? null : <PageNote>This deployment sets everything with its environment (BOT_SETTINGS_EDITABLE=off), so settings are shown here, not changed.</PageNote>}
                   {error === null ? null : <p className="m-0 text-xs text-destructive">{error}</p>}
-                  <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[14px] border border-input bg-card">
+                  <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card">
                     {report.settings
                       .filter((setting) => setting.area === name)
                       .map((setting) => (
@@ -220,7 +186,7 @@ const TIER_NOTE: Readonly<Record<Setting["tier"], string | null>> = {
 /** Where the value in force comes from, in a word. */
 function Source({ setting }: { setting: Setting }) {
   const text = setting.source === "setting" ? (setting.overridesEnv ? "Changed here, over .env" : "Changed here") : setting.source === "env" ? "From .env" : `Default: ${setting.fallback}`;
-  return <span className={cn("text-[11.5px]", setting.source === "setting" ? "text-brand" : "text-faint")}>{text}</span>;
+  return <span className={cn("text-xs", setting.source === "setting" ? "text-brand" : "text-faint")}>{text}</span>;
 }
 
 function Field({
@@ -237,12 +203,12 @@ function Field({
 }) {
   const disabled = !setting.editable || busy;
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 text-[13px] sm:flex-row sm:items-start sm:gap-4">
+    <div className="flex flex-col gap-2 px-4 py-3 text-sm sm:flex-row sm:items-start sm:gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <b className="font-medium">{setting.label}</b>
         {setting.help === "" ? null : <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{setting.help}</span>}
         {setting.pending ? (
-          <span className="text-[11.5px] text-warning">
+          <span className="text-xs text-warning">
             {rebuild?.done ?? "Saved; the running agent was built before it. Applies with the next deploy, or the next npm start here."}
             {rebuild !== null && rebuild.done === null ? (
               <button type="button" className="ml-1.5 cursor-pointer underline underline-offset-2 hover:text-foreground" disabled={rebuild.busy} onClick={() => void rebuild.run()}>
@@ -251,12 +217,12 @@ function Field({
             ) : null}
           </span>
         ) : TIER_NOTE[setting.tier] === null ? null : (
-          <span className="text-[11.5px] text-faint">{TIER_NOTE[setting.tier]}</span>
+          <span className="text-xs text-faint">{TIER_NOTE[setting.tier]}</span>
         )}
         <span className="flex items-center gap-2">
           <Source setting={setting} />
           {setting.source === "setting" && setting.editable ? (
-            <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] text-faint hover:text-foreground" disabled={busy} onClick={() => void onSave(null)}>
+            <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-xs text-faint hover:text-foreground" disabled={busy} onClick={() => void onSave(null)}>
               <RotateCcwIcon className="size-3" /> Reset
             </button>
           ) : null}
@@ -278,7 +244,7 @@ function Control({ setting, disabled, onSave }: { setting: Setting; disabled: bo
   if (kind.type === "choice") {
     return (
       <Select items={kind.options} value={setting.value ?? ""} disabled={disabled} onValueChange={(next) => next !== null && void onSave(next)}>
-        <SelectTrigger size="sm" className="w-full bg-secondary text-[12.5px] dark:bg-secondary sm:w-[200px]" aria-label={setting.label}>
+        <SelectTrigger className="w-full bg-secondary text-sm dark:bg-secondary sm:w-[200px]" aria-label={setting.label}>
           <SelectValue placeholder={setting.fallback} />
         </SelectTrigger>
         <SelectContent>
@@ -311,7 +277,7 @@ function TextControl({ setting, disabled, onSave }: { setting: Setting; disabled
       }}
     >
       <Input
-        className="h-8 min-w-0 flex-1 bg-secondary text-[12.5px] dark:bg-secondary"
+        className="h-8 min-w-0 flex-1 bg-secondary text-sm dark:bg-secondary"
         value={draft}
         disabled={disabled}
         aria-label={setting.label}
@@ -319,9 +285,9 @@ function TextControl({ setting, disabled, onSave }: { setting: Setting; disabled
         placeholder={placeholder ?? setting.fallback}
         onChange={(event) => setDraft(event.target.value)}
       />
-      {kind.type === "number" && kind.unit ? <span className="flex-none text-[11.5px] text-faint">{kind.unit}</span> : null}
+      {kind.type === "number" && kind.unit ? <span className="flex-none text-xs text-faint">{kind.unit}</span> : null}
       {dirty ? (
-        <Button type="submit" size="sm" disabled={disabled}>
+        <Button type="submit" disabled={disabled}>
           Save
         </Button>
       ) : null}
@@ -336,12 +302,12 @@ function SecretControl({ setting, disabled, onSave }: { setting: Setting; disabl
   if (!editing) {
     return (
       <span className="flex items-center gap-2">
-        <span className="text-[12.5px] text-muted-foreground">{setting.isSet ? (setting.source === "env" ? "Set in .env" : "Set") : "Not set"}</span>
-        <Button size="sm" variant="secondary" disabled={disabled} onClick={() => setEditing(true)}>
+        <span className="text-sm text-muted-foreground">{setting.isSet ? (setting.source === "env" ? "Set in .env" : "Set") : "Not set"}</span>
+        <Button variant="secondary" disabled={disabled} onClick={() => setEditing(true)}>
           {setting.isSet ? "Replace" : "Set"}
         </Button>
         {setting.source === "setting" ? (
-          <Button size="sm" variant="ghost" disabled={disabled} onClick={() => void onSave(null)}>
+          <Button variant="ghost" disabled={disabled} onClick={() => void onSave(null)}>
             Remove
           </Button>
         ) : null}
@@ -360,11 +326,11 @@ function SecretControl({ setting, disabled, onSave }: { setting: Setting; disabl
         }
       }}
     >
-      <Input className="h-8 min-w-0 flex-1 bg-secondary text-[12.5px] dark:bg-secondary" type="password" autoComplete="off" autoFocus value={draft} aria-label={setting.label} placeholder="Stored sealed; never shown again" onChange={(event) => setDraft(event.target.value)} />
-      <Button type="submit" size="sm" disabled={disabled || draft.trim() === ""}>
+      <Input className="h-8 min-w-0 flex-1 bg-secondary text-sm dark:bg-secondary" type="password" autoComplete="off" autoFocus value={draft} aria-label={setting.label} placeholder="Stored sealed; never shown again" onChange={(event) => setDraft(event.target.value)} />
+      <Button type="submit" disabled={disabled || draft.trim() === ""}>
         Save
       </Button>
-      <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+      <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
         Cancel
       </Button>
     </form>

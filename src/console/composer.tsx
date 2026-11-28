@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon } from "lucide-react";
 
@@ -33,8 +33,6 @@ function dictationApi(): DictationConstructor | undefined {
   };
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 }
-
-const MAX_HEIGHT_PX = 180;
 
 export function Composer({ member, live, store }: { member: Member; live: boolean; store: RoomStore }) {
   const [text, setText] = useState("");
@@ -79,13 +77,6 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
     });
   };
 
-  useLayoutEffect(() => {
-    const element = area.current;
-    if (element === null) return;
-    element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT_PX)}px`;
-  }, [text]);
-
   useEffect(() => {
     if (window.innerWidth > 760) area.current?.focus({ preventScroll: true });
   }, []);
@@ -129,9 +120,9 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
   const picked = Math.min(pick, choices.length - 1);
 
   return (
-    <div className="flex-none px-4 pt-2 pb-3.5 max-[760px]:px-2.5 max-[760px]:pb-[calc(10px+env(safe-area-inset-bottom))]">
+    <div className="flex-none px-4 pt-2 pb-4 md:px-6 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
       <form
-        className="composer relative mx-auto flex max-w-[760px] items-end gap-1 rounded-[26px] border border-border bg-card p-[7px] shadow-[0_6px_24px_rgba(0,0,0,0.07),0_1px_2px_rgba(0,0,0,0.04)] transition-[box-shadow,border-color] duration-200 focus-within:border-input focus-within:shadow-[0_8px_30px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.05)]"
+        className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-card p-1.5 shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/4%),0_4px_12px_rgb(0_0_0/4%)] transition-shadow duration-150 focus-within:shadow-[0_0_0_1px_rgb(0_0_0/12%),0_1px_2px_rgb(0_0_0/4%),0_6px_20px_rgb(0_0_0/7%)] dark:focus-within:shadow-[0_0_0_1px_rgb(255_255_255/16%),0_1px_2px_rgb(0_0_0/4%),0_6px_20px_rgb(0_0_0/7%)]"
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
@@ -141,11 +132,11 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
         {tagging ? (
           // Anchored to the box and driven from the text box's keys, so it never takes focus.
           <div
-            className="mention-menu absolute bottom-[calc(100%+8px)] left-2 z-20 w-[min(320px,calc(100%-16px))] rounded-xl bg-popover p-1.5 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+            className="mention-menu absolute bottom-[calc(100%+8px)] left-0 z-20 w-[min(320px,100%)] rounded-xl bg-popover p-1 text-popover-foreground shadow-float"
             role="listbox"
             aria-label="Tag a teammate"
           >
-            <h4 className="mx-2 mt-1 mb-1.5 text-[11.5px] font-medium text-faint">Tag a teammate</h4>
+            <h4 className="px-2 py-1.5 text-xs font-medium text-faint">Tag a teammate</h4>
             {choices.map((choice, index) => (
               <button
                 key={choice.id}
@@ -153,7 +144,7 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
                 role="option"
                 aria-selected={index === picked}
                 className={cn(
-                  "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left",
+                  "flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left",
                   index === picked && "bg-accent text-accent-foreground",
                 )}
                 onPointerDown={(event) => event.preventDefault()}
@@ -161,7 +152,7 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
                 onClick={() => insertTag(choice)}
               >
                 <Avatar member={choice} size={20} />
-                <span className="flex-none text-[13px] font-semibold">{choice.name}</span>
+                <span className="flex-none text-sm">{choice.name}</span>
                 <span className="min-w-0 truncate text-xs text-faint">{choice.title}</span>
               </button>
             ))}
@@ -169,17 +160,17 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
         ) : null}
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger
-            render={<Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground" aria-label="Suggestions" />}
+            render={<Button type="button" variant="ghost" size="icon" className="bg-secondary hover:bg-selected data-popup-open:bg-selected" aria-label="Suggestions" />}
           >
             <PlusIcon />
           </PopoverTrigger>
-          <PopoverContent side="top" align="start" sideOffset={10} className="w-[300px] gap-0 p-1.5">
-            <h4 className="mx-2 mt-1 mb-1.5 text-[11.5px] font-medium text-faint">Suggestions</h4>
+          <PopoverContent side="top" align="start" sideOffset={10} className="w-[300px] gap-0 rounded-xl p-1">
+            <h4 className="px-2 py-1.5 text-xs font-medium text-faint">Suggestions</h4>
             {suggestionsFor(member).map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
-                className="block w-full rounded-lg px-2 py-[7px] text-left text-[12.5px] outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
+                className="block min-h-8 w-full rounded-lg px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
                 onClick={() => void send(suggestion)}
               >
                 {suggestion}
@@ -191,7 +182,7 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
           ref={area}
           rows={1}
           value={text}
-          className="max-h-[180px] min-h-0 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent p-1 text-[13px] leading-5 shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+          className="field-sizing-content max-h-[200px] min-h-0 min-w-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent p-1.5 text-sm leading-6 shadow-none placeholder:text-faint focus-visible:ring-0 md:text-sm dark:bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           placeholder={`Message ${member.name} · @ to tag a teammate`}
           onChange={(event) => {
             setText(event.target.value);
@@ -224,38 +215,47 @@ export function Composer({ member, live, store }: { member: Member; live: boolea
                 return;
               }
             }
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
               event.preventDefault();
               void send(text);
             }
           }}
         />
-        {hasText ? (
-          // Your side of the thread wears the colour of the one you are talking to.
-          <Button
-            type="submit"
-            size="icon-sm"
-            className="rounded-full bg-(--you) text-white transition-transform hover:bg-(--you) hover:brightness-90 active:scale-92"
-            aria-label="Send"
-          >
-            <ArrowUpIcon />
-          </Button>
-        ) : live ? (
-          <Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-muted-foreground" aria-label="Stop" title="Stop" onClick={() => void store.cancel()}>
-            <SquareIcon className="fill-current" />
-          </Button>
-        ) : Recognition !== undefined ? (
+        {!hasText && !live && Recognition !== undefined ? (
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
-            className={cn("rounded-full text-muted-foreground", listening && "text-destructive hover:text-destructive")}
+            size="icon"
+            className={cn("text-muted-foreground", listening && "text-destructive hover:text-destructive")}
             aria-label="Dictate"
             onClick={dictate}
           >
             <MicIcon />
           </Button>
         ) : null}
+        {live && !hasText ? (
+          <Button
+            type="button"
+            size="icon"
+            className="bg-(--you) text-white transition-transform hover:bg-(--you) hover:brightness-90 active:scale-92"
+            aria-label="Stop"
+            title="Stop"
+            onClick={() => void store.cancel()}
+          >
+            <SquareIcon className="size-3.5 fill-current" />
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="icon"
+            disabled={!hasText}
+            className="bg-(--you) text-white transition-transform hover:bg-(--you) hover:brightness-90 active:scale-92"
+            aria-label="Send"
+            title="Send (Ctrl+Enter)"
+          >
+            <ArrowUpIcon />
+          </Button>
+        )}
       </form>
     </div>
   );

@@ -70,21 +70,21 @@ export function ChatPane({
   return (
     <TeamContext.Provider value={members}>
       <main
-        className="chat relative flex min-h-0 min-w-0 flex-col bg-chat [--you:var(--bubble-you)]"
+        className="chat relative flex min-h-0 min-w-0 flex-col bg-chat"
         style={{ "--you": memberColor(member) } as CSSProperties}
       >
         {/* The header floats: a chip with the face and name over the top of the thread, which scrolls beneath it. */}
         <header className="chat-head pointer-events-none absolute inset-x-0 top-0 z-4 flex h-14 items-center gap-2 bg-linear-to-b from-chat from-30% to-transparent px-3 *:pointer-events-auto">
-          <Button variant="ghost" size="icon-sm" className="hidden text-muted-foreground max-[760px]:inline-flex" aria-label="Back to Bots" onClick={onBack}>
+          <Button variant="ghost" size="icon" className="hidden text-muted-foreground max-[760px]:inline-flex" aria-label="Back to Bots" onClick={onBack}>
             <ChevronLeftIcon />
           </Button>
-          <span className="head-chip mx-auto inline-flex max-w-[60%] items-center gap-[7px] rounded-full border border-border bg-card py-1 pr-3 pl-[5px] shadow-[0_2px_10px_rgba(0,0,0,0.08)]">
-            <Avatar member={member} size={22} onHover={onHover} />
-            <span className="min-w-0 truncate text-[13px] font-semibold">{member.name}</span>
+          <span className="head-chip mx-auto inline-flex h-9 max-w-[60%] items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-[0_0_0_1px_var(--border),0_1px_4px_rgb(0_0_0/5%)]">
+            <Avatar member={member} size={24} onHover={onHover} />
+            <span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
           </span>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             className={cn("absolute right-3 text-muted-foreground", member.computer.active && "text-brand hover:text-brand")}
             aria-label="Team computer"
             title={member.computer.active ? "The team's computer is in use" : "Team computer"}

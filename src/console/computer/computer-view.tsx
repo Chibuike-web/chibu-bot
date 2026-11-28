@@ -231,7 +231,7 @@ export function ComputerView({
     >
       <div className="flex h-11 flex-none items-center gap-2.5 px-3">
         <Button
-          size="icon-sm"
+          size="icon"
           className="size-[26px] rounded-full bg-[#ff5f57] text-black/70 hover:bg-[#ff5f57] hover:brightness-110 [&_svg]:opacity-85 [&_svg]:hover:opacity-100"
           aria-label="Close"
           title="Close"
@@ -240,8 +240,8 @@ export function ComputerView({
           <XIcon strokeWidth={2.2} className="size-3.5" />
         </Button>
         <Avatar member={member} size={18} />
-        <b className="text-[13px] font-medium whitespace-nowrap text-[#eee] max-[760px]:hidden">Team computer</b>
-        <span className="max-w-[60%] min-w-0 flex-1 truncate text-[12.5px] text-[#9b9ba2]">{status}</span>
+        <b className="text-sm font-medium whitespace-nowrap text-[#eee] max-[760px]:hidden">Team computer</b>
+        <span className="max-w-[60%] min-w-0 flex-1 truncate text-sm text-[#9b9ba2]">{status}</span>
         {error === null ? null : <span className="max-w-[32%] truncate text-xs text-destructive">{error}</span>}
         <Button
           variant="ghost"
@@ -258,10 +258,10 @@ export function ComputerView({
       <div className="pointer-events-none flex min-h-0 flex-1 gap-3 px-7 pb-[78px] *:pointer-events-auto max-[760px]:flex-col max-[760px]:px-2 max-[760px]:pb-2">
         <div
           className={cn(
-            "relative mx-auto aspect-[16/10] max-h-full min-w-0 flex-1 animate-computer-window-in self-center overflow-hidden rounded-[14px] border border-white/12 bg-[#161618] shadow-[0_30px_90px_rgba(0,0,0,0.6)]",
+            "relative mx-auto aspect-[16/10] max-h-full min-w-0 flex-1 animate-computer-window-in self-center overflow-hidden rounded-xl border border-white/8 bg-[#161618] shadow-[0_12px_40px_rgb(0_0_0/35%)]",
             // Stacked on a phone: as wide as the screen, as tall as that makes it, centred while the files are closed.
             "max-[760px]:my-auto max-[760px]:w-full max-[760px]:flex-none",
-            controlling && "shadow-[0_0_0_2px_var(--brand),0_24px_70px_rgba(0,0,0,0.55)]",
+            controlling && "shadow-[0_0_0_2px_var(--brand),0_12px_40px_rgb(0_0_0/35%)]",
           )}
         >
           <BrowserApp
@@ -327,14 +327,14 @@ export function ComputerView({
 
         {filesOpen ? (
           <aside
-            className="flex w-[min(420px,40%)] flex-none flex-col overflow-hidden rounded-[10px] border border-[#242427] bg-[#121214] max-[760px]:h-1/2 max-[760px]:w-auto"
+            className="flex w-[min(420px,40%)] flex-none flex-col overflow-hidden rounded-xl border border-white/8 bg-[#161618] max-[760px]:h-1/2 max-[760px]:w-auto"
             aria-label="Files"
           >
-            <div className="flex h-10 flex-none items-center justify-between border-b border-[#222] pr-2 pl-3 text-[12.5px]">
-              <b className="font-semibold">Files on the computer</b>
+            <div className="flex h-10 flex-none items-center justify-between border-b border-white/6 pr-2 pl-3 text-sm">
+              <b className="font-medium">Files on the computer</b>
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 className="text-[#aaa] hover:bg-[#222] hover:text-white"
                 aria-label="Close files"
                 onClick={() => setFilesOpen(false)}
@@ -350,18 +350,18 @@ export function ComputerView({
       </div>
 
       <div
-        className="absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-[rgba(250,250,252,0.96)] p-1 text-[#1a1a1d] shadow-[0_10px_30px_rgba(0,0,0,0.35)]"
+        className="absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-[rgba(250,250,252,0.96)] p-1 text-[#1a1a1d] shadow-[0_4px_16px_rgb(0_0_0/20%)]"
         role="group"
         aria-label="Control"
       >
         {controlling ? (
           <>
-            <span className="inline-flex items-center gap-[7px] pr-3 pl-2.5 text-[13px] whitespace-nowrap text-[#4a4a50]">
+            <span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
               <i className="size-2 animate-computer-live rounded-full bg-brand" />
               You&apos;re in control
             </span>
             <input
-              className="w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 py-[7px] text-[12.5px] text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
+              className="w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 py-2 text-sm text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
               value={note}
               placeholder={waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"}
               aria-label={`Note for ${member.name}`}
@@ -374,7 +374,7 @@ export function ComputerView({
           </>
         ) : (
           <>
-            <span className="inline-flex items-center gap-[7px] pr-3 pl-2.5 text-[13px] whitespace-nowrap text-[#4a4a50]">
+            <span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
               <EyeIcon className="size-3.5" />
               {heldByOther ? `${control.by} has control` : "Watching"}
             </span>
@@ -397,14 +397,14 @@ export function ComputerView({
  * palette, set on the overlay so every component inside draws dark.
  */
 const DARK_SCOPE =
-  "[color-scheme:dark] [--background:#111113] [--foreground:#eeeeee] [--card:#18181b] [--card-foreground:#eeeeee] [--popover:#1b1b1e] [--popover-foreground:#eeeeee] [--primary:#f1f1f2] [--primary-foreground:#111111] [--secondary:#2a2a2e] [--secondary-foreground:#eeeeee] [--muted:#202023] [--muted-foreground:#9b9ba2] [--accent:#222225] [--accent-foreground:#ffffff] [--destructive:#f36b6b] [--border:#242427] [--input:#2e2e32] [--ring:#9b7bff]";
+  "[color-scheme:dark] [--background:#111113] [--foreground:#eeeeee] [--card:#18181b] [--card-foreground:#eeeeee] [--popover:#1b1b1e] [--popover-foreground:#eeeeee] [--primary:#f1f1f2] [--primary-foreground:#111111] [--secondary:rgb(255_255_255/8%)] [--secondary-foreground:#eeeeee] [--muted:rgb(255_255_255/6%)] [--muted-foreground:#9b9ba2] [--accent:rgb(255_255_255/6%)] [--accent-foreground:#ffffff] [--destructive:#f36b6b] [--border:rgb(255_255_255/6%)] [--input:rgb(255_255_255/9%)] [--ring:#9b7bff]";
 
 /** A card over the screen: a Bot that needs you, or the question before taking control. */
 function HandoverCard({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "absolute left-1/2 w-[min(92%,440px)] -translate-x-1/2 rounded-[14px] border border-white/14 bg-[rgba(24,24,27,0.96)] px-4 py-3.5 text-[13px] shadow-[0_18px_50px_rgba(0,0,0,0.5)]",
+        "absolute left-1/2 w-[min(92%,440px)] -translate-x-1/2 rounded-3xl border border-white/8 bg-[rgba(24,24,27,0.96)] p-4 text-sm shadow-[0_12px_32px_rgb(0_0_0/35%)]",
         className,
       )}
       {...props}
@@ -416,7 +416,7 @@ function HandoverHead({ member, children }: { member: Member; children: React.Re
   return (
     <div className="flex items-center gap-2">
       <Avatar member={member} size={22} />
-      <b className="text-[13.5px] font-semibold">{children}</b>
+      <b className="text-sm font-medium">{children}</b>
     </div>
   );
 }
@@ -426,7 +426,7 @@ function PillAction({ className, ...props }: React.ComponentProps<typeof Button>
   return (
     <Button
       className={cn(
-        "h-8 rounded-full bg-[#17171a] px-3.5 text-[13px] text-white hover:bg-[#17171a] hover:brightness-125 active:scale-96",
+        "h-8 rounded-full bg-[#17171a] px-3.5 text-sm text-white hover:bg-[#17171a] hover:brightness-125 active:scale-96",
         className,
       )}
       {...props}

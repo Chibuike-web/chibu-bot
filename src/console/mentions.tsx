@@ -32,7 +32,7 @@ export function MentionChip({ member, onColor = false }: { member: Member; onCol
   return (
     <span
       className={cn(
-        "mx-px inline-block rounded-md px-1.5 font-semibold whitespace-nowrap",
+        "mx-0.5 inline-block rounded-md px-1.5 font-medium whitespace-nowrap",
         onColor
           ? "bg-white/20 text-white"
           : "bg-[color-mix(in_srgb,var(--mc)_15%,transparent)] text-[color-mix(in_srgb,var(--mc)_78%,var(--foreground))]",

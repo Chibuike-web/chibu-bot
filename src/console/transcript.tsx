@@ -88,12 +88,12 @@ const NOTICE_ICONS: Readonly<Record<NoticeIcon, LucideIcon>> = {
 const OLD = "opacity-45 saturate-50";
 
 /** A chat bubble; who it belongs to adds its side and colour. */
-const BUBBLE =
-  "msg my-0.5 max-w-[min(72vw,560px)] rounded-[18px] px-[13px] py-[9px] text-[13.5px] leading-normal wrap-anywhere max-[760px]:max-w-[86%]";
+const BUBBLE = "msg my-1.5 w-fit rounded-3xl px-[18px] py-3 text-sm leading-6 text-pretty wrap-anywhere";
 /** Your side of a thread wears the colour of the one you are talking to. */
-const YOURS = "bg-(--you) text-white whitespace-pre-wrap [&_a]:text-white";
+const YOURS = "max-w-[min(75vw,540px)] bg-(--you) text-white whitespace-pre-wrap [&_a]:text-white max-[760px]:max-w-[80vw]";
 /** A rich reply (a table or code) may take the whole column. */
-const THEIRS = "bg-bubble has-[table]:max-w-full has-[pre]:max-w-full";
+const THEIRS = "max-w-[min(80vw,612px)] bg-bubble has-[table]:max-w-full has-[pre]:max-w-full max-[760px]:max-w-[86vw]";
+const PEERS = "max-w-[min(80vw,612px)] border border-border max-[760px]:max-w-[86vw]";
 
 /** How close to the bottom still counts as following the conversation. */
 const PINNED_PX = 90;
@@ -198,7 +198,7 @@ export function Transcript({
     for (const item of timeline) {
       if (needsDivider(lastAt, item.at)) {
         rows.push(
-          <div key={`divider:${item.key}`} className="mt-3.5 mb-2.5 text-center text-[11px] text-faint tabular-nums">
+          <div key={`divider:${item.key}`} className="mt-3.5 mb-2.5 text-center text-xs text-faint tabular-nums">
             {dividerWhen(item.at)}
           </div>,
         );
@@ -230,8 +230,8 @@ export function Transcript({
           rows.push(
             <div key={item.key} className={cn("flex max-w-full origin-bottom-left items-end gap-1.5 self-start", item.old && OLD)}>
               {sender === undefined ? null : <Avatar member={sender} size={24} />}
-              <div className={cn(BUBBLE, THEIRS, "rounded-tl-md")}>
-                <span className="mb-0.5 block text-[11.5px] font-semibold text-muted-foreground">{item.from}</span>
+              <div className={cn(BUBBLE, PEERS)}>
+                <span className="mb-0.5 block text-xs font-medium text-muted-foreground">{item.from}</span>
                 <Prose text={item.text} />
               </div>
             </div>,
@@ -245,7 +245,7 @@ export function Transcript({
           // What was remembered is a quiet line under the exchange; the Memory page has the rest.
           if (item.quiet === true) {
             rows.push(
-              <div key={item.key} className={cn("-mt-1 mb-1 self-center text-center text-[11px] text-faint", item.old && OLD)}>
+              <div key={item.key} className={cn("-mt-1 mb-1 self-center text-center text-xs text-faint", item.old && OLD)}>
                 {item.detail ?? item.label}
               </div>,
             );
@@ -255,13 +255,13 @@ export function Transcript({
             <div
               key={item.key}
               className={cn(
-                "my-2.5 flex flex-wrap items-center justify-center gap-1.5 self-center text-center text-[11.5px] text-faint",
+                "my-2.5 flex flex-wrap items-center justify-center gap-1.5 self-center text-center text-xs text-faint",
                 error && "text-destructive",
                 item.old && OLD,
               )}
             >
               {face === undefined ? (
-                <Glyph className={cn("size-[13px] flex-none", error ? "text-destructive" : "text-muted-foreground")} />
+                <Glyph className={cn("size-3.5 flex-none", error ? "text-destructive" : "text-muted-foreground")} />
               ) : (
                 <Avatar member={face} size={16} />
               )}
@@ -343,7 +343,7 @@ export function Transcript({
     busy.forEach(({ bot, job }, index) => {
       const own = bot.id === member.id;
       rows.push(
-        <Trace key={`busy:${bot.id}:${job.id}`} className="work-trace my-2 max-w-[min(100%,560px)] gap-0.5 self-start text-[13px]">
+        <Trace key={`busy:${bot.id}:${job.id}`} className="work-trace my-2 max-w-[min(100%,560px)] gap-0.5 self-start text-sm">
           <TraceLine status="running" className="text-foreground">
             <TraceIcon className="size-6">
               <LiveAvatar member={bot} size={24} alive={index === 0} />
@@ -373,7 +373,7 @@ export function Transcript({
       }}
     >
       <div
-        className="transcript mx-auto flex max-w-[760px] flex-col px-5 pt-[60px] pb-3 motion-safe:*:data-arrived:animate-arrive max-[760px]:px-3.5 max-[760px]:pt-3.5 max-[760px]:pb-2.5"
+        className="transcript mx-auto flex max-w-[760px] flex-col px-5 pt-15 pb-3 motion-safe:*:data-arrived:animate-arrive max-[760px]:px-3.5 max-[760px]:pt-3.5 max-[760px]:pb-2.5"
         aria-live="polite"
       >
         {body}
@@ -524,7 +524,7 @@ function StepsBlock({
   const span = took(first.at, closed ? latest.at : new Date().toISOString());
 
   return (
-    <Trace className="job-trace my-2 self-stretch text-[12.5px]">
+    <Trace className="job-trace my-2 self-stretch text-sm">
       <TraceCollapsible open={open} onOpenChange={onToggle}>
         <TraceCollapsibleTrigger>
           <TraceLine {...(closed ? (failed ? { status: "error" as const } : {}) : { status: "running" as const })}>
@@ -683,31 +683,31 @@ function EmptyChat({
   const shown = showMore ? all : all.slice(0, intro === null ? 4 : intro.starters.length);
   return (
     <div className="m-auto w-[min(100%,460px)] px-5 py-10">
-      <div className="mb-[18px] flex items-center gap-3">
+      <div className="mb-4 flex items-center gap-3">
         <Avatar member={member} size={40} />
         <div>
-          <h2 className="m-0 text-[15px] font-semibold">{member.name}</h2>
-          <p className="mt-px mb-0 text-[12.5px] text-muted-foreground">{member.title}</p>
+          <h2 className="m-0 text-base font-medium">{member.name}</h2>
+          <p className="mt-0.5 mb-0 text-sm text-muted-foreground">{member.title}</p>
         </div>
       </div>
-      {intro === null ? null : <div className={cn(BUBBLE, THEIRS, "mb-[18px] rounded-tl-md")}>{intro.hello}</div>}
+      {intro === null ? null : <div className={cn(BUBBLE, THEIRS, "mb-4")}>{intro.hello}</div>}
       <div className="flex flex-col">
-        <div className="mb-1.5 flex items-center gap-[7px] text-[12.5px] text-foreground">
-          <FolderIcon className="size-[15px] text-muted-foreground" />
+        <div className="mb-1.5 flex items-center gap-2 text-sm text-foreground">
+          <FolderIcon className="size-4 text-muted-foreground" />
           {member.kind === "hq" ? "Get the team going" : `Ask ${member.name}`}
         </div>
         {shown.map((text) => (
           <button
             key={text}
             type="button"
-            className="truncate py-[5px] text-left text-[12.5px] text-foreground hover:text-muted-foreground"
+            className="truncate py-1.5 text-left text-sm text-foreground hover:text-muted-foreground"
             onClick={() => onSuggest(text)}
           >
             {text}
           </button>
         ))}
         {all.length > shown.length ? (
-          <button type="button" className="py-[5px] text-left text-[12.5px] text-faint hover:text-muted-foreground" onClick={onMore}>
+          <button type="button" className="py-1.5 text-left text-sm text-faint hover:text-muted-foreground" onClick={onMore}>
             Show more
           </button>
         ) : null}
@@ -732,7 +732,7 @@ function BranchButton({ eventId, store, disabled }: { eventId: string; store: Ro
   return (
     <Button
       variant="ghost"
-      size="icon-xs"
+      size="icon"
       className="flex-none text-muted-foreground opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
       aria-label="Branch from here"
       title={disabled ? "Wait for the reply to finish" : "Branch from here: carry on from this message"}

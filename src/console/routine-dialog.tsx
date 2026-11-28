@@ -175,7 +175,7 @@ export function RoutineDialog({ routine, onClose, onChanged }: { routine: Routin
               </FieldRow>
               <div className="flex flex-wrap gap-x-2.5 gap-y-1.5" role="group" aria-label="Days">
                 {DAYS.map(([key, label]) => (
-                  <Label key={key} className="gap-1 text-[12.5px] font-normal">
+                  <Label key={key} className="gap-1 text-sm font-normal">
                     <Checkbox
                       checked={days.includes(key)}
                       onCheckedChange={(checked) =>
@@ -186,7 +186,7 @@ export function RoutineDialog({ routine, onClose, onChanged }: { routine: Routin
                   </Label>
                 ))}
               </div>
-              <p className="m-0 text-[11.5px] text-faint">No days ticked means every day.</p>
+              <p className="m-0 text-xs text-faint">No days ticked means every day.</p>
               <FieldRow label="Timezone" htmlFor={`${fieldId}-tz`}>
                 <Input id={`${fieldId}-tz`} value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="America/New_York" required />
               </FieldRow>
