@@ -11,7 +11,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function redirectToLogin(error?: "unconfigured"): void {
-	window.location.assign(error === undefined ? "/bot/login" : `/bot/login?error=${error}`);
+	window.location.assign(error === undefined ? "/login" : `/login?error=${error}`);
 }
 
 /**

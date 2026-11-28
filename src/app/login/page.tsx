@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-import { openAllowed } from "../../../../agent/lib/access";
+import { openAllowed } from "../../../agent/lib/access";
 import { SetupCheck } from "./setup-check";
 import { LOGIN } from "./styles";
 
 export const metadata: Metadata = {
-	title: "Bot — sign in",
+	title: "Sign in",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -46,7 +46,7 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 					/>
 				) : null}
 				<Way
-					href="/bot/login?with=token"
+					href="/login?with=token"
 					icon={<KeyRoundIcon />}
 					title="Sign in with a token"
 					detail="Opens one workspace"
@@ -81,7 +81,7 @@ function TokenForm({ failed }: { failed: boolean }) {
 				<Button type="submit">Continue</Button>
 			</form>
 			<Link
-				href="/bot/login"
+				href="/login"
 				className="mx-auto flex items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground"
 			>
 				<ArrowLeftIcon className="size-4" />

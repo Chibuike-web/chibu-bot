@@ -613,12 +613,12 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				token = "";
 			}
 			if (token === "" || workspaceForToken(token) === null)
-				return seeOther("/bot/login?error=invalid");
+				return seeOther("/login?error=invalid");
 			return seeOther("/bot", [sessionCookie(token, request), signedInCookie(true, request)]);
 		}),
 
 		POST("/bot/v1/session/end", async (request) =>
-			seeOther("/bot/login", [sessionCookie(null, request), signedInCookie(false, request)]),
+			seeOther("/login", [sessionCookie(null, request), signedInCookie(false, request)]),
 		),
 
 		/** Reaches the app only when nothing stands in front of it; see `lib/protection.ts`. */
