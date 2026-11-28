@@ -129,9 +129,7 @@ describe("PUT /bot/v1/models", () => {
 		expect(status).toBe(200);
 		const standard = body.roles.find((role: { role: string }) => role.role === "standard");
 		expect(standard.resolved).toMatchObject({ id: "free/text", source: "setting" });
-		expect(standard.warnings).toEqual([
-			"This model can't see screenshots, so browser steps will fail.",
-		]);
+		expect(standard.warnings).toEqual(["Can't see screenshots, so browser steps will fail."]);
 		expect(body.roles.find((role: { role: string }) => role.role === "hq").warnings).toEqual([]);
 	});
 

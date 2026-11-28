@@ -144,10 +144,7 @@ export function TelegramSection() {
 
 	return (
 		<PageBody className="max-w-[760px]">
-			<PageHeading title="Telegram">
-				Text HQ from your phone. It answers as it does here, starts jobs, and sends you approvals
-				and alerts as they happen.
-			</PageHeading>
+			<PageHeading title="Telegram">Text HQ from your phone and get approvals there.</PageHeading>
 			{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
 			{note ? <p className="m-0 text-xs text-brand">{note}</p> : null}
 

@@ -326,8 +326,7 @@ export function NotificationsSection() {
 	return (
 		<PageBody className="max-w-[760px]">
 			<PageHeading title="Notifications">
-				A Bot reaches you here when it needs you: an approval, a question, a job that finished or
-				failed. Pressing one opens what it is about; nothing is approved from a notification.
+				Approvals, questions, and jobs that finish or fail.
 			</PageHeading>
 			{supported === "install-first" ? (
 				<PageNote>

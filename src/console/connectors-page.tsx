@@ -534,9 +534,7 @@ export function ConnectorsPage({
 			) : (
 				<PageBody>
 					<p className="m-0 px-1.5 text-sm text-muted-foreground">
-						Connect a service once and every Bot can use it. A Bot reaches for a connector before
-						clicking through a website; HQ can answer from the ones that only read. Keys are stored
-						encrypted and never shown to a Bot.
+						Connect a service once and every Bot can use it. Keys are never shown to a Bot.
 					</p>
 
 					<PageSection title="Connected">

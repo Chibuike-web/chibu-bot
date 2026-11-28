@@ -391,13 +391,11 @@ export function roleWarnings(
 		);
 	}
 	if (entry !== undefined && BOT_ROLES.includes(role) && !entry.vision)
-		warnings.push("This model can't see screenshots, so browser steps will fail.");
+		warnings.push("Can't see screenshots, so browser steps will fail.");
 	if (entry !== undefined && role === "helper" && !entry.structured)
 		warnings.push("This model can't answer in a fixed format, so memories may not be saved.");
 	if (entry !== undefined && zdrAsked(env) && entry.zdr === "none")
-		warnings.push(
-			"This model offers no Zero Data Retention, which this deployment asks for; Gateway will refuse it.",
-		);
+		warnings.push("No Zero Data Retention, so Gateway will refuse it.");
 	return warnings;
 }
 

@@ -253,7 +253,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 							/>
 						</div>
 						<p className="m-0 px-1.5 text-sm text-muted-foreground">
-							What HQ and every Bot remember. It keeps itself up to date; you can correct it.
+							What HQ and every Bot remember. You can correct it.
 						</p>
 					</div>
 					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}

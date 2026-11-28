@@ -189,15 +189,11 @@ export function ModelsSection() {
 							"From Vercel AI Gateway."
 						) : (
 							<>
-								From your own provider, <code>{report.endpoint}</code> (Settings, Models, below), as
-								it lists them.
+								From <code>{report.endpoint}</code>.
 							</>
 						)}{" "}
-						A change applies from HQ&apos;s next message and each Bot&apos;s next job, within about
-						30 seconds; a job already running keeps its model.
-						{report.editable
-							? null
-							: " This deployment sets its models itself (BOT_MODELS_EDITABLE=off), so they are shown here, not changed."}
+						Changes apply to the next message or job.
+						{report.editable ? null : " Set by this deployment, so read-only here."}
 					</PageHeading>
 					{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
 					{report.catalog.error ? (
@@ -214,8 +210,8 @@ export function ModelsSection() {
 								<Row>
 									<RowMain title="Free models only">
 										{report.zdr
-											? "Off: this deployment asks for Zero Data Retention (BOT_ZDR), and no free model offers it."
-											: "Every role runs on a model Vercel serves at no cost. Free models can change or go away and keep no Zero Data Retention promise. Embeddings, decisions and web search still bill."}
+											? "Off because no free model offers Zero Data Retention."
+											: "Every role uses a free model. Search and memory still cost."}
 									</RowMain>
 									<Switch
 										checked={report.freeOnly}
@@ -227,9 +223,8 @@ export function ModelsSection() {
 							</List>
 							{report.freeOnly && report.freeDefault !== null ? (
 								<Faint>
-									Roles not set to a free model run on{" "}
-									{byId.get(report.freeDefault.id)?.name ?? report.freeDefault.id}, the free model
-									that can see screenshots.
+									Other roles use {byId.get(report.freeDefault.id)?.name ?? report.freeDefault.id},
+									a free model that can see screenshots.
 								</Faint>
 							) : null}
 						</PageSection>
