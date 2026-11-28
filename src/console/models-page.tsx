@@ -12,15 +12,14 @@ import {
 } from "react";
 
 import {
-	ModelSelector,
-	ModelSelectorContent,
-	ModelSelectorEmpty,
-	ModelSelectorGroup,
-	ModelSelectorInput,
-	ModelSelectorItem,
-	ModelSelectorList,
-	ModelSelectorSeparator,
-} from "@/components/ai-elements/model-selector";
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList,
+} from "@/components/ui/command";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -329,77 +328,79 @@ function Picker({
 	const offerTyped =
 		MODEL_ID.test(typed) && !report.catalog.models.some((model) => model.id === typed);
 	const forBots = role === "standard" || role === "quick" || role === "deep";
+	const defaultId = report.freeOnly ? (report.freeDefault?.id ?? row.default) : row.default;
 	return (
-		<ModelSelector open onOpenChange={(open) => (open ? undefined : onClose())}>
-			<ModelSelectorContent title={`Model for ${ROLES[role].label}`} className="sm:max-w-[560px]">
-				<ModelSelectorInput
-					value={query}
-					onValueChange={setQuery}
-					placeholder="Search models, or type one such as deepseek/deepseek-v4.1-flash"
-				/>
-				<ModelSelectorList className="max-h-[420px]">
-					<ModelSelectorEmpty>
-						{report.freeOnly
-							? "No free model by that name."
-							: report.endpoint === null
-								? "No model by that name. Type its full id, provider/model, to use it anyway."
-								: "Your provider doesn't list that name. Type it exactly to use it anyway."}
-					</ModelSelectorEmpty>
-					{offerTyped && !report.freeOnly ? (
-						<ModelSelectorGroup heading="By name">
-							<ModelSelectorItem value={`typed ${typed}`} onSelect={() => onPick(typed)}>
-								<span className="text-sm">
-									Use <code className="font-mono">{typed}</code>
+		<Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+			<DialogContent className="sm:max-w-[560px]">
+				<DialogHeader>
+					<DialogTitle>Model for {ROLES[role].label}</DialogTitle>
+				</DialogHeader>
+				<Command className="min-h-0 flex-1 rounded-none bg-transparent p-0">
+					<div className="flex-none px-4 pt-4 pb-2">
+						<CommandInput value={query} onValueChange={setQuery} placeholder="Search models" />
+					</div>
+					<CommandList className="max-h-[420px] px-2 pb-2">
+						<CommandEmpty>
+							{report.freeOnly
+								? "No free model by that name."
+								: "No model by that name. Type its full id to use it."}
+						</CommandEmpty>
+						{offerTyped && !report.freeOnly ? (
+							<CommandGroup heading="By name">
+								<CommandItem value={`typed ${typed}`} onSelect={() => onPick(typed)}>
+									<BrandMark label={typed.split("/")[0] ?? typed} size={22} />
+									<span className="flex min-w-0 flex-1 flex-col">
+										<span className="truncate">Use this model</span>
+										<code className="truncate font-mono text-xs text-faint">{typed}</code>
+									</span>
+								</CommandItem>
+							</CommandGroup>
+						) : null}
+						<CommandGroup heading="Default">
+							<CommandItem
+								value={`default ${defaultId}`}
+								data-checked={row.setting === null}
+								onSelect={() => onPick(null)}
+							>
+								<BrandMark label={defaultId.split("/")[0] ?? defaultId} size={22} />
+								<span className="flex min-w-0 flex-1 flex-col">
+									<span className="truncate">
+										{report.freeOnly ? "The free default" : "The default"}
+									</span>
+									<code className="truncate font-mono text-xs text-faint">{defaultId}</code>
 								</span>
-								<span className="ml-auto text-xs text-faint">not in Gateway&apos;s list</span>
-							</ModelSelectorItem>
-						</ModelSelectorGroup>
-					) : null}
-					<ModelSelectorGroup heading="Default">
-						<ModelSelectorItem value={`default ${row.default}`} onSelect={() => onPick(null)}>
-							<span className="text-sm">
-								{report.freeOnly ? "The free default" : "The deployment's default"}
-							</span>
-							<code className="ml-auto truncate font-mono text-xs text-faint">
-								{report.freeOnly ? (report.freeDefault?.id ?? "") : row.default}
-							</code>
-						</ModelSelectorItem>
-					</ModelSelectorGroup>
-					{free.length === 0 ? null : (
-						<>
-							<ModelSelectorSeparator />
-							<ModelSelectorGroup heading="Free">
+							</CommandItem>
+						</CommandGroup>
+						{free.length === 0 ? null : (
+							<CommandGroup heading="Free">
 								{free.map((model) => (
 									<Option
 										key={model.id}
 										model={model}
-										current={row.resolved.id === model.id}
+										current={row.setting !== null && row.resolved.id === model.id}
 										needsVision={forBots}
 										onPick={onPick}
 									/>
 								))}
-							</ModelSelectorGroup>
-						</>
-					)}
-					{paid.length === 0 ? null : (
-						<>
-							<ModelSelectorSeparator />
-							<ModelSelectorGroup heading="Paid, cheapest first">
+							</CommandGroup>
+						)}
+						{paid.length === 0 ? null : (
+							<CommandGroup heading="Paid, cheapest first">
 								{paid.map((model) => (
 									<Option
 										key={model.id}
 										model={model}
-										current={row.resolved.id === model.id}
+										current={row.setting !== null && row.resolved.id === model.id}
 										needsVision={forBots}
 										onPick={onPick}
 									/>
 								))}
-							</ModelSelectorGroup>
-						</>
-					)}
-				</ModelSelectorList>
-			</ModelSelectorContent>
-		</ModelSelector>
+							</CommandGroup>
+						)}
+					</CommandList>
+				</Command>
+			</DialogContent>
+		</Dialog>
 	);
 }
 
@@ -415,14 +416,14 @@ function Option({
 	onPick: (id: string) => void;
 }) {
 	return (
-		<ModelSelectorItem
+		<CommandItem
 			value={`${model.name} ${model.id}`}
+			data-checked={current}
 			onSelect={() => onPick(model.id)}
-			className={cn("w-full", current && "bg-accent/60")}
 		>
 			<BrandMark label={model.provider} size={22} />
 			<span className="flex min-w-0 flex-1 flex-col">
-				<span className="truncate text-sm">{model.name}</span>
+				<span className="truncate">{model.name}</span>
 				<code className="truncate font-mono text-xs text-faint">{model.id}</code>
 			</span>
 			<span className="ml-auto flex flex-none items-center gap-2 text-xs text-muted-foreground">
@@ -433,7 +434,7 @@ function Option({
 				) : null}
 				<span className={cn(model.free && "font-medium text-success")}>{price(model)}</span>
 			</span>
-		</ModelSelectorItem>
+		</CommandItem>
 	);
 }
 

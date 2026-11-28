@@ -63,10 +63,18 @@ export interface ModelSettings {
 /** The provider models are chosen among here: your own one's address, or null for AI Gateway. */
 const providerHere = (): string | null => customEndpoint()?.baseURL ?? null;
 
-/** The workspace's choices for the provider in use now, or none when they were made for another. */
-function forHere(settings: ModelSettings): ModelSettings {
+/**
+ * The workspace's choices for the provider in use now, or none when they were
+ * made for another. "Free models only" counts only on AI Gateway without Zero
+ * Data Retention, since no free model offers it.
+ */
+function forHere(
+	settings: ModelSettings,
+	env: Readonly<Record<string, string | undefined>> = liveEnv(),
+): ModelSettings {
 	if ((settings.endpoint ?? null) !== providerHere()) return EMPTY;
-	return providerHere() === null ? settings : { ...settings, freeOnly: false };
+	if (providerHere() !== null || zdrAsked(env)) return { ...settings, freeOnly: false };
+	return settings;
 }
 
 export interface ResolvedModel {
@@ -263,7 +271,7 @@ export async function saveModelSettings(
 ): Promise<{ ok: true; settings: ModelSettings } | { ok: false; error: string }> {
 	if (!modelsEditable(env))
 		return { ok: false, error: "Models are set by this deployment and cannot be changed here." };
-	const current = forHere(await readModelSettings(workspaceId));
+	const current = forHere(await readModelSettings(workspaceId), env);
 	const onEndpoint = customEndpoint() !== null;
 	// "Free models only" is a choice among AI Gateway's models; your own provider's prices are yours.
 	if (onEndpoint && input.freeOnly === true)
@@ -424,7 +432,7 @@ export async function modelsReport(
 	env: Readonly<Record<string, string | undefined>> = liveEnv(),
 ): Promise<ModelsReport> {
 	const endpoint = customEndpoint();
-	const settings = forHere(await readModelSettings(workspaceId));
+	const settings = forHere(await readModelSettings(workspaceId), env);
 	const catalog: Catalog = endpoint === null ? await gatewayCatalog() : await endpointCatalog();
 	return {
 		editable: modelsEditable(env),

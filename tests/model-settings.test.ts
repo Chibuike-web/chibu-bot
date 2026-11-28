@@ -166,6 +166,16 @@ describe("saving", () => {
 		);
 	});
 
+	it("drops free-only once Zero Data Retention is turned on after it, so paid models can be picked", async () => {
+		const { resolveModel, saveModelSettings } = await load();
+		expect((await saveModelSettings("ws", { freeOnly: true }, "op", catalog)).ok).toBe(true);
+		const zdr = { ...process.env, BOT_ZDR: "1" };
+		expect(
+			(await saveModelSettings("ws", { roles: { hq: "paid/smart" } }, "op", catalog, zdr)).ok,
+		).toBe(true);
+		expect(await resolveModel("ws", "hq")).toMatchObject({ id: "paid/smart", source: "setting" });
+	});
+
 	it("is refused when the deployment locks models", async () => {
 		vi.stubEnv("BOT_MODELS_EDITABLE", "off");
 		const { saveModelSettings } = await load();
