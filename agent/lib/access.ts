@@ -67,7 +67,7 @@ const TOKENS: ReadonlyMap<string, { readonly workspaceId: string; readonly owner
 export const tokensConfigured = (): boolean => TOKENS.size > 0;
 
 /** Open access is for a local dev server. A deployment must opt in explicitly. */
-const openAllowed = (): boolean =>
+export const openAllowed = (): boolean =>
 	process.env.BOT_CONSOLE_OPEN === "1" ||
 	(process.env.VERCEL !== "1" && process.env.NODE_ENV !== "production");
 

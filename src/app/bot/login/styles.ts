@@ -5,4 +5,4 @@
  * reference instead, and its classes silently vanish.
  */
 export const LOGIN = "grid min-h-dvh place-items-center px-4 py-6";
-export const LOGIN_CARD = "w-full gap-3 rounded-[14px] p-[22px] text-[13px] ring-input";
+export const LOGIN_CARD = "w-full gap-3 rounded-2xl p-6 text-sm ring-input";
