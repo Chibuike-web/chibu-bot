@@ -999,11 +999,11 @@ function SettingsPanel({
 						className="field-sizing-fixed resize-y text-sm"
 					/>
 				</ProfileField>
-				<p className="m-0 text-xs leading-normal text-faint">
+				<p className="m-0 text-sm text-faint">
 					Applies from the next message and the next job. A job already running keeps what it
 					started with.
 				</p>
-				{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
+				{error ? <p className="m-0 text-sm text-destructive">{error}</p> : null}
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
@@ -1114,7 +1114,7 @@ function ProfileField({
 }) {
 	return (
 		<div className="flex flex-col gap-1.5">
-			<Label htmlFor={htmlFor} className="text-xs font-normal text-muted-foreground">
+			<Label htmlFor={htmlFor} className="text-sm font-normal text-muted-foreground">
 				{label}
 			</Label>
 			{children}
