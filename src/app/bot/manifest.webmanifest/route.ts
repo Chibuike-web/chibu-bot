@@ -9,8 +9,6 @@ import { SITE } from "../../../site/content";
  * site the app; `app/bot/layout.tsx` links it with credentials, so a
  * deployment behind Vercel Authentication can still be installed.
  */
-export const dynamic = "force-static";
-
 const MANIFEST: MetadataRoute.Manifest = {
   id: "/bot",
   name: SITE.name,
