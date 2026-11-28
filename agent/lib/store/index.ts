@@ -17,41 +17,42 @@ let cached: Kv | undefined;
  *   picked on its own.
  */
 export function store(): Kv {
-  if (cached !== undefined) return cached;
-  cached = select();
-  return cached;
+	if (cached !== undefined) return cached;
+	cached = select();
+	return cached;
 }
 
 function select(): Kv {
-  const prefix = process.env.BOT_STORE_PREFIX ?? "bot/v1";
-  const forced = process.env.BOT_STORE;
-  if (forced === "blob") return blobKv(prefix);
-  if (forced === "fs") return fileKv(process.env.BOT_DATA_DIR ?? ".data");
-  if (forced === "memory") return inMemoryKv();
+	const prefix = process.env.BOT_STORE_PREFIX ?? "bot/v1";
+	const forced = process.env.BOT_STORE;
+	if (forced === "blob") return blobKv(prefix);
+	if (forced === "fs") return fileKv(process.env.BOT_DATA_DIR ?? ".data");
+	if (forced === "memory") return inMemoryKv();
 
-  // An empty `BLOB_READ_WRITE_TOKEN=` line in .env is not a credential.
-  const set = (name: string) => (process.env[name] ?? "").trim() !== "";
-  if (set("BLOB_READ_WRITE_TOKEN") || set("BLOB_STORE_ID") || process.env.VERCEL === "1") return blobKv(prefix);
-  return fileKv(process.env.BOT_DATA_DIR ?? ".data");
+	// An empty `BLOB_READ_WRITE_TOKEN=` line in .env is not a credential.
+	const set = (name: string) => (process.env[name] ?? "").trim() !== "";
+	if (set("BLOB_READ_WRITE_TOKEN") || set("BLOB_STORE_ID") || process.env.VERCEL === "1")
+		return blobKv(prefix);
+	return fileKv(process.env.BOT_DATA_DIR ?? ".data");
 }
 
 export interface Doc<T> {
-  readonly value: T;
-  readonly version: string;
+	readonly value: T;
+	readonly version: string;
 }
 
 export async function readDoc<T>(key: string): Promise<Doc<T> | null> {
-  const record = await store().get(key);
-  if (record === null) return null;
-  return { value: JSON.parse(record.value) as T, version: record.version };
+	const record = await store().get(key);
+	if (record === null) return null;
+	return { value: JSON.parse(record.value) as T, version: record.version };
 }
 
 export async function writeDoc<T>(
-  key: string,
-  value: T,
-  expectedVersion?: string | null,
+	key: string,
+	value: T,
+	expectedVersion?: string | null,
 ): Promise<string> {
-  return store().put(key, JSON.stringify(value, null, 2), { expectedVersion });
+	return store().put(key, JSON.stringify(value, null, 2), { expectedVersion });
 }
 
 /**
@@ -68,32 +69,32 @@ export async function writeDoc<T>(
  * identical bytes from another writer would be read as this call's own.
  */
 export async function createDoc<T>(key: string, value: T): Promise<string> {
-  try {
-    return await writeDoc(key, value, null);
-  } catch (error) {
-    if (!isConflict(error)) throw error;
-    const landed = await store().get(key);
-    if (landed === null || landed.value !== JSON.stringify(value, null, 2)) throw error;
-    return landed.version;
-  }
+	try {
+		return await writeDoc(key, value, null);
+	} catch (error) {
+		if (!isConflict(error)) throw error;
+		const landed = await store().get(key);
+		if (landed === null || landed.value !== JSON.stringify(value, null, 2)) throw error;
+		return landed.version;
+	}
 }
 
 export function writeBytes(key: string, bytes: Uint8Array): Promise<void> {
-  return store().putBytes(key, bytes);
+	return store().putBytes(key, bytes);
 }
 
 export function readBytes(key: string): Promise<Uint8Array | null> {
-  return store().getBytes(key);
+	return store().getBytes(key);
 }
 
 export async function deleteDoc(key: string): Promise<void> {
-  await store().delete(key);
+	await store().delete(key);
 }
 
 export async function listDocs<T>(prefix: string): Promise<T[]> {
-  const keys = await store().list(prefix);
-  const docs = await Promise.all(keys.map((key) => readDoc<T>(key)));
-  return docs.flatMap((doc) => (doc === null ? [] : [doc.value]));
+	const keys = await store().list(prefix);
+	const docs = await Promise.all(keys.map((key) => readDoc<T>(key)));
+	return docs.flatMap((doc) => (doc === null ? [] : [doc.value]));
 }
 
 /**
@@ -107,18 +108,18 @@ export async function listDocs<T>(prefix: string): Promise<T[]> {
 const inFlight = new Map<string, Promise<unknown>>();
 
 async function withKeyLock<T>(key: string, run: () => Promise<T>): Promise<T> {
-  const previous = inFlight.get(key) ?? Promise.resolve();
-  const current = previous.then(run, run);
-  const settled = current.then(
-    () => undefined,
-    () => undefined,
-  );
-  inFlight.set(key, settled);
-  try {
-    return await current;
-  } finally {
-    if (inFlight.get(key) === settled) inFlight.delete(key);
-  }
+	const previous = inFlight.get(key) ?? Promise.resolve();
+	const current = previous.then(run, run);
+	const settled = current.then(
+		() => undefined,
+		() => undefined,
+	);
+	inFlight.set(key, settled);
+	try {
+		return await current;
+	} finally {
+		if (inFlight.get(key) === settled) inFlight.delete(key);
+	}
 }
 
 /**
@@ -130,26 +131,28 @@ async function withKeyLock<T>(key: string, run: () => Promise<T>): Promise<T> {
  * and re-runs `mutate` against the new value rather than overwriting it.
  */
 export async function updateDoc<T>(
-  key: string,
-  mutate: (current: T | null) => T | null,
-  attempts = 8,
+	key: string,
+	mutate: (current: T | null) => T | null,
+	attempts = 8,
 ): Promise<T | null> {
-  return withKeyLock(key, async () => {
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
-      const doc = await readDoc<T>(key);
-      const next = mutate(doc?.value ?? null);
-      if (next === null) return null;
-      try {
-        await writeDoc(key, next, doc?.version ?? null);
-        return next;
-      } catch (error) {
-        if (!isConflict(error) || attempt === attempts - 1) throw error;
-        // The other writer may be another runtime mid-cycle: give it a moment, with jitter.
-        // On Blob a cycle is a few hundred milliseconds, so a busy document (the
-        // workspace budget under several Bots) needs the later, longer waits.
-        await new Promise((resolve) => setTimeout(resolve, Math.min(40 * 2 ** attempt, 1_600) + Math.random() * 100));
-      }
-    }
-    return null;
-  });
+	return withKeyLock(key, async () => {
+		for (let attempt = 0; attempt < attempts; attempt += 1) {
+			const doc = await readDoc<T>(key);
+			const next = mutate(doc?.value ?? null);
+			if (next === null) return null;
+			try {
+				await writeDoc(key, next, doc?.version ?? null);
+				return next;
+			} catch (error) {
+				if (!isConflict(error) || attempt === attempts - 1) throw error;
+				// The other writer may be another runtime mid-cycle: give it a moment, with jitter.
+				// On Blob a cycle is a few hundred milliseconds, so a busy document (the
+				// workspace budget under several Bots) needs the later, longer waits.
+				await new Promise((resolve) =>
+					setTimeout(resolve, Math.min(40 * 2 ** attempt, 1_600) + Math.random() * 100),
+				);
+			}
+		}
+		return null;
+	});
 }

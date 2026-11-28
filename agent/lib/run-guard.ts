@@ -7,7 +7,9 @@ import { operator } from "./session";
 /** The slice of a teammate tool's context the guard reads: who it works for and which session it is. */
 export type RunContext = { readonly session: Pick<SessionContext["session"], "id" | "auth"> };
 
-export type Guard = (RunCheck & { ok: true; jobId: string }) | (Exclude<RunCheck, { ok: true }> & { jobId: string | null; message: string });
+export type Guard =
+	| (RunCheck & { ok: true; jobId: string })
+	| (Exclude<RunCheck, { ok: true }> & { jobId: string | null; message: string });
 
 /**
  * Refuses a side effect when the calling teammate is no longer its job's run.
@@ -32,18 +34,18 @@ export type Guard = (RunCheck & { ok: true; jobId: string }) | (Exclude<RunCheck
  * pending request outright; this check is what holds when it cannot.
  */
 export async function guardSideEffect(ctx: RunContext, jobId?: string): Promise<Guard> {
-  const { workspaceId } = operator(ctx);
-  const target = jobId ?? (await sessionBinding(workspaceId, ctx.session.id))?.jobId ?? null;
-  if (target === null) {
-    return {
-      ok: false,
-      reason: "unbound",
-      jobId: null,
-      message: "Call job_brief with the jobId and runToken from your briefing message first.",
-    };
-  }
-  const check = await checkRun(workspaceId, target, ctx.session.id);
-  return check.ok
-    ? { ...check, jobId: target }
-    : { ...check, jobId: target, message: describeRunRefusal(check.reason, target) };
+	const { workspaceId } = operator(ctx);
+	const target = jobId ?? (await sessionBinding(workspaceId, ctx.session.id))?.jobId ?? null;
+	if (target === null) {
+		return {
+			ok: false,
+			reason: "unbound",
+			jobId: null,
+			message: "Call job_brief with the jobId and runToken from your briefing message first.",
+		};
+	}
+	const check = await checkRun(workspaceId, target, ctx.session.id);
+	return check.ok
+		? { ...check, jobId: target }
+		: { ...check, jobId: target, message: describeRunRefusal(check.reason, target) };
 }

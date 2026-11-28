@@ -264,373 +264,424 @@ const BOTTOM = [-0.82, -0.66, -0.75, -0.62, -0.88, -0.76, -0.59] as const;
 const TOP = [0.82, 0.77, 0.69, 0.66, 0.82, 0.76, 0.53] as const;
 
 function hexToRgb(hex: string): [number, number, number] {
-  const value = Number.parseInt(hex.replace("#", ""), 16);
-  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+	const value = Number.parseInt(hex.replace("#", ""), 16);
+	return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
 type Mood = Presence | "paused";
 
 function compile(gl: WebGLRenderingContext): WebGLProgram | null {
-  const shader = (type: number, source: string) => {
-    const s = gl.createShader(type);
-    if (s === null) return null;
-    gl.shaderSource(s, source);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      console.warn("[mascot]", gl.getShaderInfoLog(s));
-      return null;
-    }
-    return s;
-  };
-  const vs = shader(gl.VERTEX_SHADER, VERTEX);
-  const fs = shader(gl.FRAGMENT_SHADER, FRAGMENT);
-  if (vs === null || fs === null) return null;
-  const program = gl.createProgram();
-  if (program === null) return null;
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+	const shader = (type: number, source: string) => {
+		const s = gl.createShader(type);
+		if (s === null) return null;
+		gl.shaderSource(s, source);
+		gl.compileShader(s);
+		if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+			console.warn("[mascot]", gl.getShaderInfoLog(s));
+			return null;
+		}
+		return s;
+	};
+	const vs = shader(gl.VERTEX_SHADER, VERTEX);
+	const fs = shader(gl.FRAGMENT_SHADER, FRAGMENT);
+	if (vs === null || fs === null) return null;
+	const program = gl.createProgram();
+	if (program === null) return null;
+	gl.attachShader(program, vs);
+	gl.attachShader(program, fs);
+	gl.linkProgram(program);
+	return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
 const TURN = Math.PI * 2;
 
 export function Mascot({
-  member,
-  size = 68,
-  turn,
-  interactive = true,
-  onReady,
+	member,
+	size = 68,
+	turn,
+	interactive = true,
+	onReady,
 }: {
-  member: Member;
-  size?: number;
-  /** Holds it turned to this angle (radians), for the gallery. */
-  turn?: number;
-  /** Whether it can be spun and squished; off where it sits inside something clickable. */
-  interactive?: boolean;
-  /** Called once its first frame is on screen, so a stand-in can step aside without a flash. */
-  onReady?: () => void;
+	member: Member;
+	size?: number;
+	/** Holds it turned to this angle (radians), for the gallery. */
+	turn?: number;
+	/** Whether it can be spun and squished; off where it sits inside something clickable. */
+	interactive?: boolean;
+	/** Called once its first frame is on screen, so a stand-in can step aside without a flash. */
+	onReady?: () => void;
 }) {
-  const host = useRef<HTMLSpanElement>(null);
-  const [failed, setFailed] = useState(false);
-  const mood: Mood = member.status === "paused" ? "paused" : member.presence;
-  const moodRef = useRef(mood);
-  moodRef.current = mood;
-  const face = faceOf(member);
-  const ready = useRef(onReady);
-  ready.current = onReady;
+	const host = useRef<HTMLSpanElement>(null);
+	const [failed, setFailed] = useState(false);
+	const mood: Mood = member.status === "paused" ? "paused" : member.presence;
+	const moodRef = useRef(mood);
+	moodRef.current = mood;
+	const face = faceOf(member);
+	const ready = useRef(onReady);
+	ready.current = onReady;
 
-  useEffect(() => {
-    const parent = host.current;
-    if (parent === null) return;
-    // A canvas of this run's own: releasing a context on cleanup must never leave
-    // the next run (a remount, another member) holding a lost one.
-    const element = document.createElement("canvas");
-    element.className = "mascot block";
-    const box = Math.round(size * 1.32);
-    element.style.width = `${box}px`;
-    element.style.height = `${box}px`;
-    parent.appendChild(element);
-    const gl = element.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: false });
-    const program = gl === null ? null : compile(gl);
-    if (gl === null || program === null) {
-      element.remove();
-      setFailed(true);
-      return;
-    }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    element.width = Math.round(box * dpr);
-    element.height = Math.round(box * dpr);
-    gl.viewport(0, 0, element.width, element.height);
-    gl.useProgram(program);
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const attribute = gl.getAttribLocation(program, "a");
-    gl.enableVertexAttribArray(attribute);
-    gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const u = (name: string) => gl.getUniformLocation(program, name);
-    const uniforms = {
-      center: u("uCenter"), res: u("uRes"), time: u("uTime"), color: u("uColor"), shape: u("uShape"), eyeY: u("uEyeY"), seat: u("uSeat"),
-      offset: u("uOffset"), scale: u("uScale"), lean: u("uLean"), wobble: u("uWobble"), yaw: u("uYaw"),
-      jiggle: u("uJiggle"), pitch: u("uPitch"), gaze: u("uGaze"), open: u("uOpen"), mood: u("uMood"), sat: u("uSat"),
-      side: u("uSide"), smile: u("uSmile"), mouthOpen: u("uMouthOpen"), brow: u("uBrow"), browShow: u("uBrowShow"),
-    };
-    gl.uniform2f(uniforms.res, element.width, element.height);
-    gl.uniform3f(uniforms.color, ...hexToRgb(face.color));
-    gl.uniform1f(uniforms.shape, face.shape);
-    gl.uniform1f(uniforms.eyeY, face.eyes / 20);
-    const bottom = BOTTOM[face.shape] ?? -0.8;
-    gl.uniform1f(uniforms.seat, bottom + 0.3);
-    gl.uniform2f(uniforms.center, 0, (bottom + (TOP[face.shape] ?? 0.8)) / 2);
-    gl.uniform1f(uniforms.side, member.kind === "hq" ? 0 : 1);
+	useEffect(() => {
+		const parent = host.current;
+		if (parent === null) return;
+		// A canvas of this run's own: releasing a context on cleanup must never leave
+		// the next run (a remount, another member) holding a lost one.
+		const element = document.createElement("canvas");
+		element.className = "mascot block";
+		const box = Math.round(size * 1.32);
+		element.style.width = `${box}px`;
+		element.style.height = `${box}px`;
+		parent.appendChild(element);
+		const gl = element.getContext("webgl", {
+			premultipliedAlpha: true,
+			alpha: true,
+			antialias: false,
+		});
+		const program = gl === null ? null : compile(gl);
+		if (gl === null || program === null) {
+			element.remove();
+			setFailed(true);
+			return;
+		}
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		element.width = Math.round(box * dpr);
+		element.height = Math.round(box * dpr);
+		gl.viewport(0, 0, element.width, element.height);
+		gl.useProgram(program);
+		const buffer = gl.createBuffer();
+		gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+		const attribute = gl.getAttribLocation(program, "a");
+		gl.enableVertexAttribArray(attribute);
+		gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
+		gl.enable(gl.BLEND);
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+		const u = (name: string) => gl.getUniformLocation(program, name);
+		const uniforms = {
+			center: u("uCenter"),
+			res: u("uRes"),
+			time: u("uTime"),
+			color: u("uColor"),
+			shape: u("uShape"),
+			eyeY: u("uEyeY"),
+			seat: u("uSeat"),
+			offset: u("uOffset"),
+			scale: u("uScale"),
+			lean: u("uLean"),
+			wobble: u("uWobble"),
+			yaw: u("uYaw"),
+			jiggle: u("uJiggle"),
+			pitch: u("uPitch"),
+			gaze: u("uGaze"),
+			open: u("uOpen"),
+			mood: u("uMood"),
+			sat: u("uSat"),
+			side: u("uSide"),
+			smile: u("uSmile"),
+			mouthOpen: u("uMouthOpen"),
+			brow: u("uBrow"),
+			browShow: u("uBrowShow"),
+		};
+		gl.uniform2f(uniforms.res, element.width, element.height);
+		gl.uniform3f(uniforms.color, ...hexToRgb(face.color));
+		gl.uniform1f(uniforms.shape, face.shape);
+		gl.uniform1f(uniforms.eyeY, face.eyes / 20);
+		const bottom = BOTTOM[face.shape] ?? -0.8;
+		gl.uniform1f(uniforms.seat, bottom + 0.3);
+		gl.uniform2f(uniforms.center, 0, (bottom + (TOP[face.shape] ?? 0.8)) / 2);
+		gl.uniform1f(uniforms.side, member.kind === "hq" ? 0 : 1);
 
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const pointer = { x: 0, y: 0, active: false, at: 0 };
-    const onPointer = (event: PointerEvent) => {
-      const rect = element.getBoundingClientRect();
-      const dx = event.clientX - (rect.left + rect.width / 2);
-      const dy = event.clientY - (rect.top + rect.height / 2);
-      // Eases toward full as the pointer goes further, so it keeps following
-      // across the whole window instead of pinning at the edge of a radius.
-      const length = Math.hypot(dx, dy);
-      const reach = length / (length + 160);
-      pointer.x = length === 0 ? 0 : (dx / length) * reach;
-      pointer.y = length === 0 ? 0 : (-dy / length) * reach;
-      pointer.active = true;
-      pointer.at = performance.now();
-    };
-    window.addEventListener("pointermove", onPointer);
+		const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const pointer = { x: 0, y: 0, active: false, at: 0 };
+		const onPointer = (event: PointerEvent) => {
+			const rect = element.getBoundingClientRect();
+			const dx = event.clientX - (rect.left + rect.width / 2);
+			const dy = event.clientY - (rect.top + rect.height / 2);
+			// Eases toward full as the pointer goes further, so it keeps following
+			// across the whole window instead of pinning at the edge of a radius.
+			const length = Math.hypot(dx, dy);
+			const reach = length / (length + 160);
+			pointer.x = length === 0 ? 0 : (dx / length) * reach;
+			pointer.y = length === 0 ? 0 : (-dy / length) * reach;
+			pointer.active = true;
+			pointer.at = performance.now();
+		};
+		window.addEventListener("pointermove", onPointer);
 
-    // Spinning it: a drag turns it, a flick keeps it going, and a moment after
-    // you let go it swings back to face you.
-    const spin = {
-      yaw: turn ?? 0, velocity: 0, pitch: 0, jiggle: 0, jiggleVelocity: 0,
-      releasedAt: turn === undefined ? 0 : Number.POSITIVE_INFINITY,
-      drag: null as null | { id: number; x: number; y: number; startX: number; startY: number; at: number; moved: boolean },
-    };
-    const squish = { value: 0, velocity: 0 };
-    const onDown = (event: PointerEvent) => {
-      element.setPointerCapture(event.pointerId);
-      spin.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, at: performance.now(), moved: false };
-      resume();
-    };
-    const onMove = (event: PointerEvent) => {
-      const drag = spin.drag;
-      if (drag === null || drag.id !== event.pointerId) return;
-      const now = performance.now();
-      const dx = event.clientX - drag.x;
-      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4) drag.moved = true;
-      if (!drag.moved) return;
-      // Dragging right carries the front to the right.
-      const step = -(dx / box) * 3.4;
-      spin.yaw += step;
-      const dt = Math.max((now - drag.at) / 1000, 1 / 240);
-      spin.velocity = spin.velocity * 0.6 + (step / dt) * 0.4;
-      spin.pitch = Math.max(-0.35, Math.min(0.45, ((event.clientY - drag.startY) / box) * 0.9));
-      drag.x = event.clientX;
-      drag.y = event.clientY;
-      drag.at = now;
-    };
-    const onUp = (event: PointerEvent) => {
-      const drag = spin.drag;
-      if (drag === null || drag.id !== event.pointerId) return;
-      spin.drag = null;
-      spin.releasedAt = performance.now();
-      if (performance.now() - drag.at > 80) spin.velocity = 0;
-      if (!drag.moved) squish.velocity += 3.2;
-      resume();
-    };
-    if (interactive) {
-      element.addEventListener("pointerdown", onDown);
-      element.addEventListener("pointermove", onMove);
-      element.addEventListener("pointerup", onUp);
-      element.addEventListener("pointercancel", onUp);
-    }
-    let shown = false;
+		// Spinning it: a drag turns it, a flick keeps it going, and a moment after
+		// you let go it swings back to face you.
+		const spin = {
+			yaw: turn ?? 0,
+			velocity: 0,
+			pitch: 0,
+			jiggle: 0,
+			jiggleVelocity: 0,
+			releasedAt: turn === undefined ? 0 : Number.POSITIVE_INFINITY,
+			drag: null as null | {
+				id: number;
+				x: number;
+				y: number;
+				startX: number;
+				startY: number;
+				at: number;
+				moved: boolean;
+			},
+		};
+		const squish = { value: 0, velocity: 0 };
+		const onDown = (event: PointerEvent) => {
+			element.setPointerCapture(event.pointerId);
+			spin.drag = {
+				id: event.pointerId,
+				x: event.clientX,
+				y: event.clientY,
+				startX: event.clientX,
+				startY: event.clientY,
+				at: performance.now(),
+				moved: false,
+			};
+			resume();
+		};
+		const onMove = (event: PointerEvent) => {
+			const drag = spin.drag;
+			if (drag === null || drag.id !== event.pointerId) return;
+			const now = performance.now();
+			const dx = event.clientX - drag.x;
+			if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 4)
+				drag.moved = true;
+			if (!drag.moved) return;
+			// Dragging right carries the front to the right.
+			const step = -(dx / box) * 3.4;
+			spin.yaw += step;
+			const dt = Math.max((now - drag.at) / 1000, 1 / 240);
+			spin.velocity = spin.velocity * 0.6 + (step / dt) * 0.4;
+			spin.pitch = Math.max(-0.35, Math.min(0.45, ((event.clientY - drag.startY) / box) * 0.9));
+			drag.x = event.clientX;
+			drag.y = event.clientY;
+			drag.at = now;
+		};
+		const onUp = (event: PointerEvent) => {
+			const drag = spin.drag;
+			if (drag === null || drag.id !== event.pointerId) return;
+			spin.drag = null;
+			spin.releasedAt = performance.now();
+			if (performance.now() - drag.at > 80) spin.velocity = 0;
+			if (!drag.moved) squish.velocity += 3.2;
+			resume();
+		};
+		if (interactive) {
+			element.addEventListener("pointerdown", onDown);
+			element.addEventListener("pointermove", onMove);
+			element.addEventListener("pointerup", onUp);
+			element.addEventListener("pointercancel", onUp);
+		}
+		let shown = false;
 
-    let gaze = { x: 0, y: 0 };
-    // The expression eases toward each mood's, so a face never snaps from one to the next.
-    const expression = { smile: 0.35, open: 0, browLift: 0, browTilt: 0, brows: 0 };
-    const room = member.room;
-    let lookWeight = 0;
-    let nextBlink = performance.now() + 1500 + Math.random() * 3000;
-    let blinkUntil = 0;
-    let nextTwirl = performance.now() + 2500 + Math.random() * 3000;
-    let visible = true;
-    let frame = 0;
-    let last = performance.now();
-    const start = last;
+		let gaze = { x: 0, y: 0 };
+		// The expression eases toward each mood's, so a face never snaps from one to the next.
+		const expression = { smile: 0.35, open: 0, browLift: 0, browTilt: 0, brows: 0 };
+		const room = member.room;
+		let lookWeight = 0;
+		let nextBlink = performance.now() + 1500 + Math.random() * 3000;
+		let blinkUntil = 0;
+		let nextTwirl = performance.now() + 2500 + Math.random() * 3000;
+		let visible = true;
+		let frame = 0;
+		let last = performance.now();
+		const start = last;
 
-    const draw = (now: number) => {
-      const t = (now - start) / 1000;
-      const dt = Math.min((now - last) / 1000, 0.05);
-      last = now;
-      const m = moodRef.current;
+		const draw = (now: number) => {
+			const t = (now - start) / 1000;
+			const dt = Math.min((now - last) / 1000, 0.05);
+			last = now;
+			const m = moodRef.current;
 
-      // The squish: a damped spring.
-      squish.velocity += (-squish.value * 180 - squish.velocity * 12) * dt;
-      squish.value += squish.velocity * dt;
+			// The squish: a damped spring.
+			squish.velocity += (-squish.value * 180 - squish.velocity * 12) * dt;
+			squish.value += squish.velocity * dt;
 
-      // The spin, and the jelly lag behind it.
-      if (spin.drag === null) {
-        spin.yaw += spin.velocity * dt;
-        spin.velocity *= Math.exp(-dt * 1.8);
-        spin.pitch *= Math.exp(-dt * 5);
-        if (now - spin.releasedAt > 2200 && Math.abs(spin.velocity) < 1.5) {
-          const home = Math.round(spin.yaw / TURN) * TURN;
-          spin.velocity += ((home - spin.yaw) * 22 - spin.velocity * 7) * dt;
-        }
-      }
-      const lagTarget = Math.max(-0.5, Math.min(0.5, -spin.velocity * 0.05));
-      spin.jiggleVelocity += ((lagTarget - spin.jiggle) * 170 - spin.jiggleVelocity * 7) * dt;
-      spin.jiggle += spin.jiggleVelocity * dt;
+			// The spin, and the jelly lag behind it.
+			if (spin.drag === null) {
+				spin.yaw += spin.velocity * dt;
+				spin.velocity *= Math.exp(-dt * 1.8);
+				spin.pitch *= Math.exp(-dt * 5);
+				if (now - spin.releasedAt > 2200 && Math.abs(spin.velocity) < 1.5) {
+					const home = Math.round(spin.yaw / TURN) * TURN;
+					spin.velocity += ((home - spin.yaw) * 22 - spin.velocity * 7) * dt;
+				}
+			}
+			const lagTarget = Math.max(-0.5, Math.min(0.5, -spin.velocity * 0.05));
+			spin.jiggleVelocity += ((lagTarget - spin.jiggle) * 170 - spin.jiggleVelocity * 7) * dt;
+			spin.jiggle += spin.jiggleVelocity * dt;
 
-      let offset = [0, 0];
-      let scale = [1, 1];
-      let lean = 0;
-      let wobble = 0.5;
-      let sway = 0;
-      let target = pointer.active && now - pointer.at < 8000 ? { x: pointer.x, y: pointer.y } : { x: Math.sin(t * 0.37) * 0.5, y: Math.sin(t * 0.23) * 0.3 };
-      let open = 1;
-      let moodCode = 0;
-      let sat = 1;
-      // Mouth and brows, per mood: a small smile at rest.
-      let smile = 0.35;
-      let mouthOpen = 0;
-      let browLift = 0;
-      let browTilt = 0;
-      let brows = 0;
+			let offset = [0, 0];
+			let scale = [1, 1];
+			let lean = 0;
+			let wobble = 0.5;
+			let sway = 0;
+			let target =
+				pointer.active && now - pointer.at < 8000
+					? { x: pointer.x, y: pointer.y }
+					: { x: Math.sin(t * 0.37) * 0.5, y: Math.sin(t * 0.23) * 0.3 };
+			let open = 1;
+			let moodCode = 0;
+			let sat = 1;
+			// Mouth and brows, per mood: a small smile at rest.
+			let smile = 0.35;
+			let mouthOpen = 0;
+			let browLift = 0;
+			let browTilt = 0;
+			let brows = 0;
 
-      const breathe = Math.sin(t * 1.7) * 0.022;
-      scale = [1 + breathe, 1 - breathe];
-      if (m === "thinking") {
-        target = { x: Math.cos(t * 1.4) * 0.8, y: 0.55 + Math.sin(t * 1.4) * 0.3 };
-        sway = Math.sin(t * 0.9) * 0.32;
-        wobble = 0.9;
-        smile = 0;
-        browLift = 0.8;
-        brows = 1;
-      } else if (m === "working") {
-        const phase = Math.abs(Math.sin(t * 4.2));
-        offset = [0, phase * 0.11];
-        const landing = 1 - Math.min(phase / 0.35, 1);
-        scale = [1 + landing * 0.1 - phase * 0.03, 1 - landing * 0.12 + phase * 0.05];
-        target = { x: Math.sin(t * 0.9) * 0.4, y: -0.2 };
-        wobble = 0.8;
-        smile = 0.12;
-        browTilt = -0.35;
-        brows = 0.8;
-      } else if (m === "waiting") {
-        lean = Math.sin(t * 2.3) * 0.13;
-        open = 1.08;
-        wobble = 0.6;
-        smile = 0;
-        mouthOpen = 0.3;
-        browLift = 1;
-        browTilt = 0.45;
-        brows = 1;
-      } else if (m === "blocked") {
-        const burst = Math.max(0, Math.sin(t * 2.6)) ** 6;
-        offset = [Math.sin(t * 42) * 0.035 * burst, 0];
-        moodCode = -1;
-        target = { x: 0, y: -0.35 };
-        smile = -0.7;
-        browTilt = -1;
-        brows = 1;
-      } else if (m === "done") {
-        moodCode = 1;
-        offset = [0, Math.abs(Math.sin(t * 2.4)) * 0.04];
-        smile = 1;
-        // Now and then, a happy twirl (showing off its bum on the way round).
-        if (!still && spin.drag === null && now > nextTwirl && now - spin.releasedAt > 2200) {
-          spin.velocity += 13;
-          spin.releasedAt = now - 1000;
-          nextTwirl = now + 6000 + Math.random() * 4000;
-        }
-      } else if (m === "paused") {
-        moodCode = 2;
-        sat = 0.15;
-        smile = 0.05;
-        const slow = Math.sin(t * 0.9) * 0.03;
-        scale = [1 + slow, 1 - slow];
-        wobble = 0.2;
-      }
-      scale = [scale[0]! * (1 + squish.value), scale[1]! * (1 - squish.value * 1.2)];
-      // Talking while its reply streams in: the mouth opens and closes with the text.
-      if (!still && m !== "paused" && speaking(room)) {
-        mouthOpen = 0.3 + 0.7 * Math.abs(Math.sin(t * 11)) * (0.7 + 0.3 * Math.sin(t * 3.7));
-        smile = Math.max(smile, 0.15);
-      }
-      const settle = 1 - Math.exp(-dt * (mouthOpen > expression.open ? 18 : 9));
-      expression.smile += (smile - expression.smile) * (1 - Math.exp(-dt * 6));
-      expression.open += (mouthOpen - expression.open) * settle;
-      expression.browLift += (browLift - expression.browLift) * (1 - Math.exp(-dt * 6));
-      expression.browTilt += (browTilt - expression.browTilt) * (1 - Math.exp(-dt * 6));
-      expression.brows += (brows - expression.brows) * (1 - Math.exp(-dt * 6));
+			const breathe = Math.sin(t * 1.7) * 0.022;
+			scale = [1 + breathe, 1 - breathe];
+			if (m === "thinking") {
+				target = { x: Math.cos(t * 1.4) * 0.8, y: 0.55 + Math.sin(t * 1.4) * 0.3 };
+				sway = Math.sin(t * 0.9) * 0.32;
+				wobble = 0.9;
+				smile = 0;
+				browLift = 0.8;
+				brows = 1;
+			} else if (m === "working") {
+				const phase = Math.abs(Math.sin(t * 4.2));
+				offset = [0, phase * 0.11];
+				const landing = 1 - Math.min(phase / 0.35, 1);
+				scale = [1 + landing * 0.1 - phase * 0.03, 1 - landing * 0.12 + phase * 0.05];
+				target = { x: Math.sin(t * 0.9) * 0.4, y: -0.2 };
+				wobble = 0.8;
+				smile = 0.12;
+				browTilt = -0.35;
+				brows = 0.8;
+			} else if (m === "waiting") {
+				lean = Math.sin(t * 2.3) * 0.13;
+				open = 1.08;
+				wobble = 0.6;
+				smile = 0;
+				mouthOpen = 0.3;
+				browLift = 1;
+				browTilt = 0.45;
+				brows = 1;
+			} else if (m === "blocked") {
+				const burst = Math.max(0, Math.sin(t * 2.6)) ** 6;
+				offset = [Math.sin(t * 42) * 0.035 * burst, 0];
+				moodCode = -1;
+				target = { x: 0, y: -0.35 };
+				smile = -0.7;
+				browTilt = -1;
+				brows = 1;
+			} else if (m === "done") {
+				moodCode = 1;
+				offset = [0, Math.abs(Math.sin(t * 2.4)) * 0.04];
+				smile = 1;
+				// Now and then, a happy twirl (showing off its bum on the way round).
+				if (!still && spin.drag === null && now > nextTwirl && now - spin.releasedAt > 2200) {
+					spin.velocity += 13;
+					spin.releasedAt = now - 1000;
+					nextTwirl = now + 6000 + Math.random() * 4000;
+				}
+			} else if (m === "paused") {
+				moodCode = 2;
+				sat = 0.15;
+				smile = 0.05;
+				const slow = Math.sin(t * 0.9) * 0.03;
+				scale = [1 + slow, 1 - slow];
+				wobble = 0.2;
+			}
+			scale = [scale[0]! * (1 + squish.value), scale[1]! * (1 - squish.value * 1.2)];
+			// Talking while its reply streams in: the mouth opens and closes with the text.
+			if (!still && m !== "paused" && speaking(room)) {
+				mouthOpen = 0.3 + 0.7 * Math.abs(Math.sin(t * 11)) * (0.7 + 0.3 * Math.sin(t * 3.7));
+				smile = Math.max(smile, 0.15);
+			}
+			const settle = 1 - Math.exp(-dt * (mouthOpen > expression.open ? 18 : 9));
+			expression.smile += (smile - expression.smile) * (1 - Math.exp(-dt * 6));
+			expression.open += (mouthOpen - expression.open) * settle;
+			expression.browLift += (browLift - expression.browLift) * (1 - Math.exp(-dt * 6));
+			expression.browTilt += (browTilt - expression.browTilt) * (1 - Math.exp(-dt * 6));
+			expression.brows += (brows - expression.brows) * (1 - Math.exp(-dt * 6));
 
-      if (moodCode === 0 && m !== "paused" && now > nextBlink) {
-        blinkUntil = now + 130;
-        nextBlink = now + 2200 + Math.random() * 4200;
-      }
-      if (now < blinkUntil) open = 0.05;
-      const ease = 1 - Math.exp(-dt * 7);
-      gaze = { x: gaze.x + (target.x - gaze.x) * ease, y: gaze.y + (target.y - gaze.y) * ease };
-      // Its whole body turns a little toward what it looks at, except mid-spin or asleep.
-      const looking = spin.drag === null && Math.abs(spin.velocity) < 0.6 && m !== "paused" ? 1 : 0;
-      lookWeight += (looking - lookWeight) * (1 - Math.exp(-dt * 4));
+			if (moodCode === 0 && m !== "paused" && now > nextBlink) {
+				blinkUntil = now + 130;
+				nextBlink = now + 2200 + Math.random() * 4200;
+			}
+			if (now < blinkUntil) open = 0.05;
+			const ease = 1 - Math.exp(-dt * 7);
+			gaze = { x: gaze.x + (target.x - gaze.x) * ease, y: gaze.y + (target.y - gaze.y) * ease };
+			// Its whole body turns a little toward what it looks at, except mid-spin or asleep.
+			const looking = spin.drag === null && Math.abs(spin.velocity) < 0.6 && m !== "paused" ? 1 : 0;
+			lookWeight += (looking - lookWeight) * (1 - Math.exp(-dt * 4));
 
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.uniform1f(uniforms.time, t);
-      gl.uniform2f(uniforms.offset, offset[0]!, offset[1]!);
-      gl.uniform2f(uniforms.scale, scale[0]!, scale[1]!);
-      gl.uniform1f(uniforms.lean, lean);
-      gl.uniform1f(uniforms.wobble, still ? 0 : wobble);
-      gl.uniform1f(uniforms.yaw, spin.yaw + (still ? 0 : sway - gaze.x * 0.42 * lookWeight));
-      gl.uniform1f(uniforms.jiggle, still ? 0 : spin.jiggle);
-      gl.uniform1f(uniforms.pitch, 0.14 + spin.pitch - (still ? 0 : gaze.y * 0.24 * lookWeight));
-      gl.uniform2f(uniforms.gaze, gaze.x, gaze.y);
-      gl.uniform1f(uniforms.open, open);
-      gl.uniform1f(uniforms.mood, moodCode);
-      gl.uniform1f(uniforms.sat, sat);
-      gl.uniform1f(uniforms.smile, expression.smile);
-      gl.uniform1f(uniforms.mouthOpen, expression.open);
-      gl.uniform2f(uniforms.brow, expression.browLift, expression.browTilt);
-      gl.uniform1f(uniforms.browShow, expression.brows);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (!shown) {
-        shown = true;
-        ready.current?.();
-      }
+			gl.clearColor(0, 0, 0, 0);
+			gl.clear(gl.COLOR_BUFFER_BIT);
+			gl.uniform1f(uniforms.time, t);
+			gl.uniform2f(uniforms.offset, offset[0]!, offset[1]!);
+			gl.uniform2f(uniforms.scale, scale[0]!, scale[1]!);
+			gl.uniform1f(uniforms.lean, lean);
+			gl.uniform1f(uniforms.wobble, still ? 0 : wobble);
+			gl.uniform1f(uniforms.yaw, spin.yaw + (still ? 0 : sway - gaze.x * 0.42 * lookWeight));
+			gl.uniform1f(uniforms.jiggle, still ? 0 : spin.jiggle);
+			gl.uniform1f(uniforms.pitch, 0.14 + spin.pitch - (still ? 0 : gaze.y * 0.24 * lookWeight));
+			gl.uniform2f(uniforms.gaze, gaze.x, gaze.y);
+			gl.uniform1f(uniforms.open, open);
+			gl.uniform1f(uniforms.mood, moodCode);
+			gl.uniform1f(uniforms.sat, sat);
+			gl.uniform1f(uniforms.smile, expression.smile);
+			gl.uniform1f(uniforms.mouthOpen, expression.open);
+			gl.uniform2f(uniforms.brow, expression.browLift, expression.browTilt);
+			gl.uniform1f(uniforms.browShow, expression.brows);
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			if (!shown) {
+				shown = true;
+				ready.current?.();
+			}
 
-      const turning = spin.drag !== null || Math.abs(spin.velocity) > 0.01 || Math.abs(spin.yaw - Math.round(spin.yaw / TURN) * TURN) > 0.002 || Math.abs(squish.velocity) > 0.01;
-      if ((!still || turning) && visible && !document.hidden) frame = requestAnimationFrame(draw);
-    };
+			const turning =
+				spin.drag !== null ||
+				Math.abs(spin.velocity) > 0.01 ||
+				Math.abs(spin.yaw - Math.round(spin.yaw / TURN) * TURN) > 0.002 ||
+				Math.abs(squish.velocity) > 0.01;
+			if ((!still || turning) && visible && !document.hidden) frame = requestAnimationFrame(draw);
+		};
 
-    function resume() {
-      cancelAnimationFrame(frame);
-      last = performance.now();
-      frame = requestAnimationFrame(draw);
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? true;
-      if (visible) resume();
-    });
-    observer.observe(element);
-    const onVisibility = () => {
-      if (!document.hidden) resume();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    resume();
+		function resume() {
+			cancelAnimationFrame(frame);
+			last = performance.now();
+			frame = requestAnimationFrame(draw);
+		}
+		const observer = new IntersectionObserver(([entry]) => {
+			visible = entry?.isIntersecting ?? true;
+			if (visible) resume();
+		});
+		observer.observe(element);
+		const onVisibility = () => {
+			if (!document.hidden) resume();
+		};
+		document.addEventListener("visibilitychange", onVisibility);
+		resume();
 
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("pointermove", onPointer);
-      document.removeEventListener("visibilitychange", onVisibility);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-      element.remove();
-    };
-    // The face is fixed for a member; the mood is read live from a ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [member.id, size, turn, interactive]);
+		return () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+			window.removeEventListener("pointermove", onPointer);
+			document.removeEventListener("visibilitychange", onVisibility);
+			gl.getExtension("WEBGL_lose_context")?.loseContext();
+			element.remove();
+		};
+		// The face is fixed for a member; the mood is read live from a ref.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [member.id, size, turn, interactive]);
 
-  if (failed) return <Avatar member={member} size={size} />;
-  const box = Math.round(size * 1.32);
-  return (
-    <span
-      ref={host}
-      className={
-        interactive
-          ? "mascot-host block cursor-grab touch-none active:cursor-grabbing"
-          : "mascot-host pointer-events-none block cursor-[inherit] touch-none"
-      }
-      style={{ width: box, height: box, margin: -(box - size) / 2 }}
-      title={interactive ? "Drag to spin" : undefined}
-      aria-hidden="true"
-    />
-  );
+	if (failed) return <Avatar member={member} size={size} />;
+	const box = Math.round(size * 1.32);
+	return (
+		<span
+			ref={host}
+			className={
+				interactive
+					? "mascot-host block cursor-grab touch-none active:cursor-grabbing"
+					: "mascot-host pointer-events-none block cursor-[inherit] touch-none"
+			}
+			style={{ width: box, height: box, margin: -(box - size) / 2 }}
+			title={interactive ? "Drag to spin" : undefined}
+			aria-hidden="true"
+		/>
+	);
 }

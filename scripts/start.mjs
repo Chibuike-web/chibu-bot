@@ -39,42 +39,60 @@ const agentEntry = join(process.cwd(), ".output", "server", "index.mjs");
 // `npm run build` with BOT_SKIP_SANDBOX_PREWARM=1) is built again here for a
 // local computer. BOT_PREWARM_ON_START=0 skips that, for a host that
 // provisions the template another way.
-const prepared = join(process.cwd(), ".output", ".eve", "compile", "sandbox-prepared-artifacts.json");
-const templateMissing = process.env.BOT_PREWARM_ON_START !== "0" && process.env.BOT_COMPUTER === "local" && !existsSync(prepared);
+const prepared = join(
+	process.cwd(),
+	".output",
+	".eve",
+	"compile",
+	"sandbox-prepared-artifacts.json",
+);
+const templateMissing =
+	process.env.BOT_PREWARM_ON_START !== "0" &&
+	process.env.BOT_COMPUTER === "local" &&
+	!existsSync(prepared);
 
 // In a container the agent builds here rather than in the image, because it
 // decides a few things (which web search, which model endpoint) from the
 // environment it starts with. BOT_BUILD_ON_START=1 asks for that; a missing
 // build gets one either way.
-const needed = process.env.BOT_BUILD_ON_START === "1" || !existsSync(agentEntry) || plan?.changed === true;
+const needed =
+	process.env.BOT_BUILD_ON_START === "1" || !existsSync(agentEntry) || plan?.changed === true;
 if (needed || templateMissing) {
-  console.log(
-    needed
-      ? plan?.changed === true && existsSync(agentEntry)
-        ? "[bot] Settings changed since the last build; building the agent again..."
-        : "[bot] Building the agent..."
-      : "[bot] Building the agent with the team computer's template...",
-  );
-  // A due build is the whole one (scripts/build.mjs: the agent, and the console, whose build
-  // carries the saved settings); a missing template only needs the agent's.
-  // Both run their tools' own entries with this Node (`.bin/*` are `.cmd` files on Windows).
-  const built = needed
-    ? spawnSync(process.execPath, [join(process.cwd(), "scripts", "build.mjs")], { stdio: "inherit" })
-    : spawnSync(process.execPath, [join(process.cwd(), "node_modules", "eve", "bin", "eve.js"), "build"], { stdio: "inherit" });
-  // scripts/build.mjs records what it used itself.
-  if (built.status === 0) {
-    if (!needed) savedSettings("record");
-  } else if (needed) {
-    console.error("[bot] The agent did not build; see above.");
-    process.exit(built.status ?? 1);
-  } else {
-    // The build that is there still serves; only the computer is missing.
-    console.error("[bot] Could not build the computer's template; see above. The first job will fail until it exists. Is Docker running?");
-  }
+	console.log(
+		needed
+			? plan?.changed === true && existsSync(agentEntry)
+				? "[bot] Settings changed since the last build; building the agent again..."
+				: "[bot] Building the agent..."
+			: "[bot] Building the agent with the team computer's template...",
+	);
+	// A due build is the whole one (scripts/build.mjs: the agent, and the console, whose build
+	// carries the saved settings); a missing template only needs the agent's.
+	// Both run their tools' own entries with this Node (`.bin/*` are `.cmd` files on Windows).
+	const built = needed
+		? spawnSync(process.execPath, [join(process.cwd(), "scripts", "build.mjs")], {
+				stdio: "inherit",
+			})
+		: spawnSync(
+				process.execPath,
+				[join(process.cwd(), "node_modules", "eve", "bin", "eve.js"), "build"],
+				{ stdio: "inherit" },
+			);
+	// scripts/build.mjs records what it used itself.
+	if (built.status === 0) {
+		if (!needed) savedSettings("record");
+	} else if (needed) {
+		console.error("[bot] The agent did not build; see above.");
+		process.exit(built.status ?? 1);
+	} else {
+		// The build that is there still serves; only the computer is missing.
+		console.error(
+			"[bot] Could not build the computer's template; see above. The first job will fail until it exists. Is Docker running?",
+		);
+	}
 }
 if (!existsSync(agentEntry)) {
-  console.error("[bot] No agent build at .output/. Run `npm run build` first.");
-  process.exit(1);
+	console.error("[bot] No agent build at .output/. Run `npm run build` first.");
+	process.exit(1);
 }
 
 const agentPort = process.env.EVE_NEXT_PRODUCTION_PORT?.trim() || "4274";
@@ -85,19 +103,24 @@ const host = process.env.HOST?.trim() || "0.0.0.0";
 // Workflow world) is picked up by a sweep a minute after boot rather than by
 // the daily tick. BOT_TICK_ON_START=off leaves it to the cron.
 if (process.env.BOT_TICK_ON_START !== "off") {
-  setTimeout(async () => {
-    try {
-      const response = await fetch(`http://127.0.0.1:${agentPort}/bot/v1/jobs/sweep`, {
-        method: "POST",
-        signal: AbortSignal.timeout(60_000),
-      });
-      const body = await response.json().catch(() => null);
-      if (response.ok && body?.swept) console.log(`[bot] start sweep: ${body.due} due, ${body.dispatched} dispatched${body.stranded ? `, ${body.stranded} stranded by the restart` : ""}`);
-      else if (!response.ok) console.warn(`[bot] start sweep: ${response.status}`);
-    } catch (error) {
-      console.warn(`[bot] start sweep failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }, 60_000).unref();
+	setTimeout(async () => {
+		try {
+			const response = await fetch(`http://127.0.0.1:${agentPort}/bot/v1/jobs/sweep`, {
+				method: "POST",
+				signal: AbortSignal.timeout(60_000),
+			});
+			const body = await response.json().catch(() => null);
+			if (response.ok && body?.swept)
+				console.log(
+					`[bot] start sweep: ${body.due} due, ${body.dispatched} dispatched${body.stranded ? `, ${body.stranded} stranded by the restart` : ""}`,
+				);
+			else if (!response.ok) console.warn(`[bot] start sweep: ${response.status}`);
+		} catch (error) {
+			console.warn(
+				`[bot] start sweep failed: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}, 60_000).unref();
 }
 
 // The background worker, as a Vercel Daemon is on Vercel: the watchdog's work
@@ -110,62 +133,74 @@ process.env.BOT_INTERNAL_SECRET ||= randomBytes(32).toString("base64url");
 process.env.BOT_PUBLIC_URL ||= `http://127.0.0.1:${agentPort}`;
 const workerOn = !/^(0|off|false|no)$/i.test(process.env.BOT_WORKER?.trim() ?? "");
 if (workerOn) {
-  process.env.BOT_WORKER = "on";
-  let every = 30;
-  const pass = async () => {
-    try {
-      const response = await fetch(`http://127.0.0.1:${agentPort}/bot/v1/internal/tick`, {
-        method: "POST",
-        headers: { "x-bot-internal": process.env.BOT_INTERNAL_SECRET },
-        signal: AbortSignal.timeout(120_000),
-      });
-      const body = await response.json().catch(() => null);
-      if (response.ok && typeof body?.everySeconds === "number" && body.everySeconds >= 10) every = body.everySeconds;
-    } catch {
-      // The agent is still starting, or restarting: the next pass tries again.
-    }
-    setTimeout(pass, every * 1000).unref();
-  };
-  setTimeout(pass, 45_000).unref();
+	process.env.BOT_WORKER = "on";
+	let every = 30;
+	const pass = async () => {
+		try {
+			const response = await fetch(`http://127.0.0.1:${agentPort}/bot/v1/internal/tick`, {
+				method: "POST",
+				headers: { "x-bot-internal": process.env.BOT_INTERNAL_SECRET },
+				signal: AbortSignal.timeout(120_000),
+			});
+			const body = await response.json().catch(() => null);
+			if (response.ok && typeof body?.everySeconds === "number" && body.everySeconds >= 10)
+				every = body.everySeconds;
+		} catch {
+			// The agent is still starting, or restarting: the next pass tries again.
+		}
+		setTimeout(pass, every * 1000).unref();
+	};
+	setTimeout(pass, 45_000).unref();
 }
 
 // The console, which starts the agent (above) with this environment.
 const children = [
-  spawn(process.execPath, [join(process.cwd(), "node_modules", "next", "dist", "bin", "next"), "start", "-H", host, "-p", consolePort], {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      // NODE_ENV is what tells the agent it is serving rather than being developed.
-      NODE_ENV: "production",
-      EVE_NEXT_PRODUCTION_PORT: agentPort,
-    },
-  }),
+	spawn(
+		process.execPath,
+		[
+			join(process.cwd(), "node_modules", "next", "dist", "bin", "next"),
+			"start",
+			"-H",
+			host,
+			"-p",
+			consolePort,
+		],
+		{
+			stdio: "inherit",
+			env: {
+				...process.env,
+				// NODE_ENV is what tells the agent it is serving rather than being developed.
+				NODE_ENV: "production",
+				EVE_NEXT_PRODUCTION_PORT: agentPort,
+			},
+		},
+	),
 ];
 
 let stopping = false;
 
 function stop(code, signal = "SIGTERM") {
-  if (stopping) return;
-  stopping = true;
-  for (const child of children) if (child.exitCode === null) child.kill(signal);
-  // The agent stops the team's computer before it exits; give it a moment.
-  setTimeout(() => process.exit(code), 15_000).unref();
-  let open = children.filter((child) => child.exitCode === null).length;
-  if (open === 0) process.exit(code);
-  for (const child of children) {
-    child.once("exit", () => {
-      open -= 1;
-      if (open === 0) process.exit(code);
-    });
-  }
+	if (stopping) return;
+	stopping = true;
+	for (const child of children) if (child.exitCode === null) child.kill(signal);
+	// The agent stops the team's computer before it exits; give it a moment.
+	setTimeout(() => process.exit(code), 15_000).unref();
+	let open = children.filter((child) => child.exitCode === null).length;
+	if (open === 0) process.exit(code);
+	for (const child of children) {
+		child.once("exit", () => {
+			open -= 1;
+			if (open === 0) process.exit(code);
+		});
+	}
 }
 
 for (const child of children) {
-  child.on("exit", (code, signal) => {
-    if (stopping) return;
-    console.error(`[bot] The console exited (${signal ?? code}); stopping.`);
-    stop(code ?? 1);
-  });
+	child.on("exit", (code, signal) => {
+		if (stopping) return;
+		console.error(`[bot] The console exited (${signal ?? code}); stopping.`);
+		stop(code ?? 1);
+	});
 }
 
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => stop(0, signal));

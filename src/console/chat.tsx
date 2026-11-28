@@ -22,88 +22,100 @@ import type { WorkInHand } from "../../agent/lib/board";
  */
 /** A teammate at work for this thread: whoever took a job asked here, and this Bot on work asked elsewhere. */
 export interface Busy {
-  readonly bot: Member;
-  readonly job: WorkInHand;
+	readonly bot: Member;
+	readonly job: WorkInHand;
 }
 
 function busyIn(member: Member, members: readonly Member[], live: boolean): Busy[] {
-  const out: Busy[] = [];
-  for (const candidate of members) {
-    for (const job of candidate.jobs) {
-      if (job.status !== "running" && job.status !== "dispatched") continue;
-      const askedHere = job.room === member.room;
-      const mineFromElsewhere = candidate.id === member.id && !askedHere;
-      if (!askedHere && !mineFromElsewhere) continue;
-      // The thread's own turn already shows that it is thinking.
-      if (candidate.id === member.id && live && askedHere) continue;
-      out.push({ bot: candidate, job });
-    }
-  }
-  return out;
+	const out: Busy[] = [];
+	for (const candidate of members) {
+		for (const job of candidate.jobs) {
+			if (job.status !== "running" && job.status !== "dispatched") continue;
+			const askedHere = job.room === member.room;
+			const mineFromElsewhere = candidate.id === member.id && !askedHere;
+			if (!askedHere && !mineFromElsewhere) continue;
+			// The thread's own turn already shows that it is thinking.
+			if (candidate.id === member.id && live && askedHere) continue;
+			out.push({ bot: candidate, job });
+		}
+	}
+	return out;
 }
 
 export function ChatPane({
-  member,
-  members,
-  activity,
-  user,
-  onBack,
-  onToggleComputer,
-  onOpenComputer,
-  onHover,
+	member,
+	members,
+	activity,
+	user,
+	onBack,
+	onToggleComputer,
+	onOpenComputer,
+	onHover,
 }: {
-  member: Member;
-  members: readonly Member[];
-  activity: readonly ActivityEvent[];
-  user: string;
-  onBack: () => void;
-  onToggleComputer: () => void;
-  /** Opens the computer to answer a Bot's request to take over its browser. */
-  onOpenComputer: (requestId: string) => void;
-  onHover: (hover: Hover | null) => void;
+	member: Member;
+	members: readonly Member[];
+	activity: readonly ActivityEvent[];
+	user: string;
+	onBack: () => void;
+	onToggleComputer: () => void;
+	/** Opens the computer to answer a Bot's request to take over its browser. */
+	onOpenComputer: (requestId: string) => void;
+	onHover: (hover: Hover | null) => void;
 }) {
-  const store = roomStore(member.room);
-  const room = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const timeline = useMemo(() => buildTimeline(member, room.items, activity, members), [member, room.items, activity, members]);
-  const busy = useMemo(() => busyIn(member, members, room.live), [member, members, room.live]);
+	const store = roomStore(member.room);
+	const room = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+	const timeline = useMemo(
+		() => buildTimeline(member, room.items, activity, members),
+		[member, room.items, activity, members],
+	);
+	const busy = useMemo(() => busyIn(member, members, room.live), [member, members, room.live]);
 
-  return (
-    <TeamContext.Provider value={members}>
-      <main
-        className="chat relative flex min-h-0 min-w-0 flex-col bg-chat"
-        style={{ "--you": memberColor(member) } as CSSProperties}
-      >
-        {/* The header floats: a chip with the face and name over the top of the thread, which scrolls beneath it. */}
-        <header className="chat-head pointer-events-none absolute inset-x-0 top-0 z-4 flex h-14 items-center gap-2 bg-linear-to-b from-chat from-30% to-transparent px-3 *:pointer-events-auto">
-          <Button variant="ghost" size="icon" className="hidden text-muted-foreground max-[760px]:inline-flex" aria-label="Back to Bots" onClick={onBack}>
-            <ChevronLeftIcon />
-          </Button>
-          <span className="head-chip mx-auto inline-flex h-9 max-w-[60%] items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-[0_0_0_1px_var(--border),0_1px_4px_rgb(0_0_0/5%)]">
-            <Avatar member={member} size={24} onHover={onHover} />
-            <span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("absolute right-3 text-muted-foreground", member.computer.active && "text-brand hover:text-brand")}
-            aria-label="Team computer"
-            title={member.computer.active ? "The team's computer is in use" : "Team computer"}
-            onClick={onToggleComputer}
-          >
-            <MonitorIcon />
-          </Button>
-        </header>
-        <Transcript
-          member={member}
-          room={room}
-          timeline={timeline}
-          busy={busy}
-          user={user}
-          store={store}
-          onOpenComputer={onOpenComputer}
-        />
-        <Composer member={member} live={room.live} store={store} />
-      </main>
-    </TeamContext.Provider>
-  );
+	return (
+		<TeamContext.Provider value={members}>
+			<main
+				className="chat relative flex min-h-0 min-w-0 flex-col bg-chat"
+				style={{ "--you": memberColor(member) } as CSSProperties}
+			>
+				{/* The header floats: a chip with the face and name over the top of the thread, which scrolls beneath it. */}
+				<header className="chat-head pointer-events-none absolute inset-x-0 top-0 z-4 flex h-14 items-center gap-2 bg-linear-to-b from-chat from-30% to-transparent px-3 *:pointer-events-auto">
+					<Button
+						variant="ghost"
+						size="icon"
+						className="hidden text-muted-foreground max-[760px]:inline-flex"
+						aria-label="Back to Bots"
+						onClick={onBack}
+					>
+						<ChevronLeftIcon />
+					</Button>
+					<span className="head-chip mx-auto inline-flex h-9 max-w-[60%] items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-[0_0_0_1px_var(--border),0_1px_4px_rgb(0_0_0/5%)]">
+						<Avatar member={member} size={24} onHover={onHover} />
+						<span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
+					</span>
+					<Button
+						variant="ghost"
+						size="icon"
+						className={cn(
+							"absolute right-3 text-muted-foreground",
+							member.computer.active && "text-brand hover:text-brand",
+						)}
+						aria-label="Team computer"
+						title={member.computer.active ? "The team's computer is in use" : "Team computer"}
+						onClick={onToggleComputer}
+					>
+						<MonitorIcon />
+					</Button>
+				</header>
+				<Transcript
+					member={member}
+					room={room}
+					timeline={timeline}
+					busy={busy}
+					user={user}
+					store={store}
+					onOpenComputer={onOpenComputer}
+				/>
+				<Composer member={member} live={room.live} store={store} />
+			</main>
+		</TeamContext.Provider>
+	);
 }

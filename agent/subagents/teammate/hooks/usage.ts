@@ -37,52 +37,58 @@ const jobs = sessionState<{ jobId: string; botId: string }>();
  * holds the job charges the workspace, not another run.
  */
 function runTokenOf(job: Job | null, sessionId: string): string | null {
-  const check = runCheckOf(job, sessionId);
-  if (check.ok) return check.job.lease?.token ?? null;
-  return check.reason === "unbound" ? (job?.lease?.token ?? null) : null;
+	const check = runCheckOf(job, sessionId);
+	if (check.ok) return check.job.lease?.token ?? null;
+	return check.reason === "unbound" ? (job?.lease?.token ?? null) : null;
 }
 
-async function jobOf(workspaceId: string, sessionId: string): Promise<{ jobId: string; botId: string } | null> {
-  const cached = jobs.get(sessionId);
-  if (cached !== undefined) return cached;
-  const binding = await sessionBinding(workspaceId, sessionId);
-  const found =
-    binding !== null
-      ? { jobId: binding.jobId, botId: binding.botId }
-      : (() => {
-          return null;
-        })();
-  if (found !== null) {
-    jobs.set(sessionId, found);
-    return found;
-  }
-  const open = (await listOpenJobs(workspaceId)).find((job) => job.sessionId === sessionId);
-  if (open === undefined) return null;
-  const answer = { jobId: open.id, botId: open.botId };
-  jobs.set(sessionId, answer);
-  return answer;
+async function jobOf(
+	workspaceId: string,
+	sessionId: string,
+): Promise<{ jobId: string; botId: string } | null> {
+	const cached = jobs.get(sessionId);
+	if (cached !== undefined) return cached;
+	const binding = await sessionBinding(workspaceId, sessionId);
+	const found =
+		binding !== null
+			? { jobId: binding.jobId, botId: binding.botId }
+			: (() => {
+					return null;
+				})();
+	if (found !== null) {
+		jobs.set(sessionId, found);
+		return found;
+	}
+	const open = (await listOpenJobs(workspaceId)).find((job) => job.sessionId === sessionId);
+	if (open === undefined) return null;
+	const answer = { jobId: open.id, botId: open.botId };
+	jobs.set(sessionId, answer);
+	return answer;
 }
 
 export default defineHook({
-  events: {
-    async "usage.recorded"(event, ctx) {
-      const spent = ownSpend(event.data, ctx.view);
-      if (spent === null) return;
-      try {
-        const { workspaceId } = operator(ctx);
-        const job = await jobOf(workspaceId, ctx.session.id);
-        if (job === null) return;
-        const usage = usageOfStep(event.data, spent.modelId);
-        const updated = await patchJob(workspaceId, job.jobId, (current) => ({ ...current, usage: addUsage(current.usage, usage) }));
-        const spend = await chargeUsage(workspaceId, { botId: job.botId }, usage, {
-          runToken: runTokenOf(updated, ctx.session.id),
-          costReported: stepCostReported(event.data),
-          id: `${ctx.session.id}:${ctx.position.line}:${ctx.position.index}`,
-        });
-        if (spend.halted) markHalted(ctx.session.id);
-      } catch {
-        // The ledger is a convenience; the job is not.
-      }
-    },
-  },
+	events: {
+		async "usage.recorded"(event, ctx) {
+			const spent = ownSpend(event.data, ctx.view);
+			if (spent === null) return;
+			try {
+				const { workspaceId } = operator(ctx);
+				const job = await jobOf(workspaceId, ctx.session.id);
+				if (job === null) return;
+				const usage = usageOfStep(event.data, spent.modelId);
+				const updated = await patchJob(workspaceId, job.jobId, (current) => ({
+					...current,
+					usage: addUsage(current.usage, usage),
+				}));
+				const spend = await chargeUsage(workspaceId, { botId: job.botId }, usage, {
+					runToken: runTokenOf(updated, ctx.session.id),
+					costReported: stepCostReported(event.data),
+					id: `${ctx.session.id}:${ctx.position.line}:${ctx.position.index}`,
+				});
+				if (spend.halted) markHalted(ctx.session.id);
+			} catch {
+				// The ledger is a convenience; the job is not.
+			}
+		},
+	},
 });

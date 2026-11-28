@@ -1,4 +1,9 @@
-import { getTokenResponse, revokeToken, startAuthorization, type ConnectTokenSubject } from "@vercel/connect";
+import {
+	getTokenResponse,
+	revokeToken,
+	startAuthorization,
+	type ConnectTokenSubject,
+} from "@vercel/connect";
 
 /**
  * Connectors signed in through Vercel Connect (`auth.kind: "connect"`).
@@ -19,7 +24,7 @@ import { getTokenResponse, revokeToken, startAuthorization, type ConnectTokenSub
 const ISSUER = "urn:eve-bot";
 
 export function workspaceSubject(workspaceId: string): ConnectTokenSubject {
-  return { type: "user", id: `workspace:${workspaceId}`, issuer: ISSUER };
+	return { type: "user", id: `workspace:${workspaceId}`, issuer: ISSUER };
 }
 
 /** Connect's UID for a connector (`linear/acme-linear`) or its key (`scl_…`). */
@@ -27,28 +32,46 @@ export const CONNECT_ID = /^(?:[a-z0-9-]+\/[A-Za-z0-9._-]{1,100}|scl_[A-Za-z0-9]
 
 /** Whether Connect asked for a sign-in rather than failing outright. */
 function needsSignIn(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
-  return code === "user_authorization_required" || code === "unresolved_token" || code === "consent_required";
+	const code = (error as { code?: unknown } | null)?.code;
+	return (
+		code === "user_authorization_required" ||
+		code === "unresolved_token" ||
+		code === "consent_required"
+	);
 }
 
 /** The workspace's live token, or null when nobody has signed in yet (or the grant was revoked). */
-export async function connectToken(connector: string, workspaceId: string): Promise<{ readonly token: string; readonly expiresAt?: number } | null> {
-  try {
-    const response = await getTokenResponse(connector, { subject: workspaceSubject(workspaceId) });
-    return { token: response.token, ...(typeof response.expiresAt === "number" ? { expiresAt: response.expiresAt } : {}) };
-  } catch (error) {
-    if (needsSignIn(error)) return null;
-    throw error;
-  }
+export async function connectToken(
+	connector: string,
+	workspaceId: string,
+): Promise<{ readonly token: string; readonly expiresAt?: number } | null> {
+	try {
+		const response = await getTokenResponse(connector, { subject: workspaceSubject(workspaceId) });
+		return {
+			token: response.token,
+			...(typeof response.expiresAt === "number" ? { expiresAt: response.expiresAt } : {}),
+		};
+	} catch (error) {
+		if (needsSignIn(error)) return null;
+		throw error;
+	}
 }
 
 /** Where to send the person to sign in, coming back to `callbackUrl` when done. */
-export async function connectSignIn(connector: string, workspaceId: string, callbackUrl: string): Promise<string> {
-  const started = await startAuthorization(connector, { subject: workspaceSubject(workspaceId) }, { callbackUrl });
-  return started.url;
+export async function connectSignIn(
+	connector: string,
+	workspaceId: string,
+	callbackUrl: string,
+): Promise<string> {
+	const started = await startAuthorization(
+		connector,
+		{ subject: workspaceSubject(workspaceId) },
+		{ callbackUrl },
+	);
+	return started.url;
 }
 
 /** Ends the workspace's grant at Connect. */
 export async function connectSignOut(connector: string, workspaceId: string): Promise<void> {
-  await revokeToken(connector, { subject: workspaceSubject(workspaceId) });
+	await revokeToken(connector, { subject: workspaceSubject(workspaceId) });
 }

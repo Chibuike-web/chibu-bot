@@ -8,9 +8,9 @@ import { deleteDoc, readDoc, writeDoc } from "./store";
 export const MAX_SCREEN_BYTES = 1_500_000;
 
 export interface Screen {
-  readonly at: string;
-  readonly mediaType: string;
-  readonly base64: string;
+	readonly at: string;
+	readonly mediaType: string;
+	readonly base64: string;
 }
 
 const key = (workspaceId: string, name: string) => `screens/${workspaceId}/${name}.json`;
@@ -19,25 +19,25 @@ const key = (workspaceId: string, name: string) => `screens/${workspaceId}/${nam
 export const posterKey = (botId: string) => `bot-${botId}`;
 
 export async function saveScreen(
-  workspaceId: string,
-  sessionId: string,
-  bytes: Uint8Array,
-  mediaType = "image/png",
+	workspaceId: string,
+	sessionId: string,
+	bytes: Uint8Array,
+	mediaType = "image/png",
 ): Promise<boolean> {
-  if (bytes.byteLength > MAX_SCREEN_BYTES) return false;
-  const screen: Screen = {
-    at: new Date().toISOString(),
-    mediaType,
-    base64: Buffer.from(bytes).toString("base64"),
-  };
-  await writeDoc(key(workspaceId, sessionId), screen);
-  return true;
+	if (bytes.byteLength > MAX_SCREEN_BYTES) return false;
+	const screen: Screen = {
+		at: new Date().toISOString(),
+		mediaType,
+		base64: Buffer.from(bytes).toString("base64"),
+	};
+	await writeDoc(key(workspaceId, sessionId), screen);
+	return true;
 }
 
 export async function readScreen(workspaceId: string, sessionId: string): Promise<Screen | null> {
-  return (await readDoc<Screen>(key(workspaceId, sessionId)))?.value ?? null;
+	return (await readDoc<Screen>(key(workspaceId, sessionId)))?.value ?? null;
 }
 
 export async function deleteScreen(workspaceId: string, sessionId: string): Promise<void> {
-  await deleteDoc(key(workspaceId, sessionId));
+	await deleteDoc(key(workspaceId, sessionId));
 }

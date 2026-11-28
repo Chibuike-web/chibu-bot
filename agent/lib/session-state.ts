@@ -12,28 +12,28 @@
  * repeated lookup.
  */
 export interface SessionState<T> {
-  get(id: string): T | undefined;
-  has(id: string): boolean;
-  set(id: string, value: T): void;
-  delete(id: string): void;
+	get(id: string): T | undefined;
+	has(id: string): boolean;
+	set(id: string, value: T): void;
+	delete(id: string): void;
 }
 
 const DEFAULT_LIMIT = 200;
 
 export function sessionState<T>(limit: number = DEFAULT_LIMIT): SessionState<T> {
-  const entries = new Map<string, T>();
-  return {
-    get: (id) => entries.get(id),
-    has: (id) => entries.has(id),
-    set(id, value) {
-      if (!entries.has(id) && entries.size >= limit) {
-        const oldest = entries.keys().next().value;
-        if (oldest !== undefined) entries.delete(oldest);
-      }
-      entries.set(id, value);
-    },
-    delete: (id) => {
-      entries.delete(id);
-    },
-  };
+	const entries = new Map<string, T>();
+	return {
+		get: (id) => entries.get(id),
+		has: (id) => entries.has(id),
+		set(id, value) {
+			if (!entries.has(id) && entries.size >= limit) {
+				const oldest = entries.keys().next().value;
+				if (oldest !== undefined) entries.delete(oldest);
+			}
+			entries.set(id, value);
+		},
+		delete: (id) => {
+			entries.delete(id);
+		},
+	};
 }

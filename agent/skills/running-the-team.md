@@ -39,11 +39,11 @@ well enough to delegate it. Ask the operator one question instead of guessing.
 
 Every job has an effort level, and it decides the model the bot works on:
 
-| Effort | For | Relative cost |
-| --- | --- | --- |
-| `quick` | a lookup, a status check, a simple recurring monitor | about a tenth of standard |
-| `standard` | most work: operating web apps, reading, summarizing, drafting | baseline |
-| `deep` | hard multi-step research, analysis, coding, anything high-stakes | about 2.5x standard |
+| Effort     | For                                                              | Relative cost             |
+| ---------- | ---------------------------------------------------------------- | ------------------------- |
+| `quick`    | a lookup, a status check, a simple recurring monitor             | about a tenth of standard |
+| `standard` | most work: operating web apps, reading, summarizing, drafting    | baseline                  |
+| `deep`     | hard multi-step research, analysis, coding, anything high-stakes | about 2.5x standard       |
 
 Pick the lowest level that will do the job well. Recurring jobs run many times,
 so they are the first place to use `quick`. A job that fails re-runs one level

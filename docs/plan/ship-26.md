@@ -15,6 +15,7 @@ what removes our own fragile code or unlocks something users want, without break
 computer** (memory: one-shared-computer).
 
 Verified facts that shape the plan (from Vercel/eve docs, 16 Oct):
+
 - Sandboxes can start from a custom image in Vercel Container Registry (public beta since June,
   linux/amd64, no ENTRYPOINT run). eve 0.79.1 already takes `image` on Vercel and
   `DockerSandbox.dockerfile()` / `agent/sandbox/Dockerfile` locally. We use neither.
@@ -35,16 +36,16 @@ Verified facts that shape the plan (from Vercel/eve docs, 16 Oct):
 
 ## The features, why, and what they give us
 
-| # | Feature | Why | Benefit to eve-bot | Priority |
-|---|---|---|---|---|
-| F1 | **Team computer from a prebuilt image** (Dockerfile → VCR on Vercel, `DockerSandbox.dockerfile()` locally) | Chrome, the desktop and VNC are apt-installed at first boot by a background script; a template saved mid-install broke every Docker machine this week, and `prepare` still swallows install errors | First job no longer waits minutes; the whole install/self-heal/mirror class of bugs goes; same image locally and on Vercel; egress can default tighter (the open default exists only for apt) | **P0** |
-| F2 | **Team computer on a Vercel Drive** | `/workspace` survives today only by tar-to-Blob every 10 min and a restore onto a replacement machine (`computer-backup.ts`, 512 MB cap); browser profiles are excluded, so sign-ins can be lost | Work and sign-ins survive a lost machine with nothing lost since the last backup; no 512 MB cap; backups become a slow off-site copy; restores are a mount, not a tar | **P1** (Vercel only; local keeps tar) |
-| F3 | **Vercel Daemons for background work** | Outbox delivery, due-job dispatch, the sweep, the idle-browser reaper and computer billing run on console polls, a daily cron (Hobby limit) and the server calling itself (`self.ts`) | Wake-ups, teammate notes and stranded jobs move within ~30 s with no console open; idle Chrome stops on time; the self-POST path becomes a fallback | **P1** (production only) |
-| F4 | **Vercel Connect as a connector auth kind** | `connector-oauth.ts` hand-rolls discovery, dynamic registration, PKCE and refresh, and stores sealed tokens | One-click connectors from Connect's catalog with grants per person; less OAuth code to own; our gates, approvals and reviewed reads stay | **P2** |
-| F5 | **Event-driven Bots (MCP Events)** | Bots act only when asked or on a schedule | "When a new Linear issue is assigned to me, triage it": Bots react to events from connected apps, through our durable outbox | **P2** (after F4) |
-| F6 | **AI Gateway controls**: budgets backstop, Zero Data Retention, US-only inference | Spend caps are ours only; ZDR is approximated by a hand-picked model list; a Gateway 402 is not recognised | A hard Gateway-side ceiling behind our per-run caps; one setting for ZDR and one for US-only on every model call; a clear message instead of a raw error | **P1** (small) |
-| F7 | **Free models and Token Pass** | Local runs on Nemotron, which fails memory's structured output | Try `stealth/cat-jam` (free, tools + JSON) as the local memory model; document Token Pass as a cheaper paid option | **P2** (small) |
-| F8 | **Vercel Passport sign-in (optional)** | On Vercel the console trusts Deployment Protection and decodes an unverified JWT for the name | Verified identity for Enterprise teams; first step to more than one person per workspace | **P3** (Enterprise only) |
+| #   | Feature                                                                                                    | Why                                                                                                                                                                                                | Benefit to eve-bot                                                                                                                                                                            | Priority                              |
+| --- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| F1  | **Team computer from a prebuilt image** (Dockerfile → VCR on Vercel, `DockerSandbox.dockerfile()` locally) | Chrome, the desktop and VNC are apt-installed at first boot by a background script; a template saved mid-install broke every Docker machine this week, and `prepare` still swallows install errors | First job no longer waits minutes; the whole install/self-heal/mirror class of bugs goes; same image locally and on Vercel; egress can default tighter (the open default exists only for apt) | **P0**                                |
+| F2  | **Team computer on a Vercel Drive**                                                                        | `/workspace` survives today only by tar-to-Blob every 10 min and a restore onto a replacement machine (`computer-backup.ts`, 512 MB cap); browser profiles are excluded, so sign-ins can be lost   | Work and sign-ins survive a lost machine with nothing lost since the last backup; no 512 MB cap; backups become a slow off-site copy; restores are a mount, not a tar                         | **P1** (Vercel only; local keeps tar) |
+| F3  | **Vercel Daemons for background work**                                                                     | Outbox delivery, due-job dispatch, the sweep, the idle-browser reaper and computer billing run on console polls, a daily cron (Hobby limit) and the server calling itself (`self.ts`)              | Wake-ups, teammate notes and stranded jobs move within ~30 s with no console open; idle Chrome stops on time; the self-POST path becomes a fallback                                           | **P1** (production only)              |
+| F4  | **Vercel Connect as a connector auth kind**                                                                | `connector-oauth.ts` hand-rolls discovery, dynamic registration, PKCE and refresh, and stores sealed tokens                                                                                        | One-click connectors from Connect's catalog with grants per person; less OAuth code to own; our gates, approvals and reviewed reads stay                                                      | **P2**                                |
+| F5  | **Event-driven Bots (MCP Events)**                                                                         | Bots act only when asked or on a schedule                                                                                                                                                          | "When a new Linear issue is assigned to me, triage it": Bots react to events from connected apps, through our durable outbox                                                                  | **P2** (after F4)                     |
+| F6  | **AI Gateway controls**: budgets backstop, Zero Data Retention, US-only inference                          | Spend caps are ours only; ZDR is approximated by a hand-picked model list; a Gateway 402 is not recognised                                                                                         | A hard Gateway-side ceiling behind our per-run caps; one setting for ZDR and one for US-only on every model call; a clear message instead of a raw error                                      | **P1** (small)                        |
+| F7  | **Free models and Token Pass**                                                                             | Local runs on Nemotron, which fails memory's structured output                                                                                                                                     | Try `stealth/cat-jam` (free, tools + JSON) as the local memory model; document Token Pass as a cheaper paid option                                                                            | **P2** (small)                        |
+| F8  | **Vercel Passport sign-in (optional)**                                                                     | On Vercel the console trusts Deployment Protection and decodes an unverified JWT for the name                                                                                                      | Verified identity for Enterprise teams; first step to more than one person per workspace                                                                                                      | **P3** (Enterprise only)              |
 
 Not adopted: Python, Vercel Services, BYOC on AWS, Vercel Agent (repo ops, not product), Shopify.
 Already in use: eve, AI SDK 7.
@@ -55,6 +56,7 @@ Tags: `[to-do]`, `[in-progress]`, `[done]`, `[parked]`. One commit per task, Con
 no co-author line. Each task names files, tests, and "done when". Statuses below are all `[to-do]`.
 
 ### V0. Ground truth spikes `[done]` (do first; each ends in a short findings note in this file)
+
 - `[done]` V0.1 **Image spike**: build the computer Dockerfile, push with `vercel vcr build docker . --push`, start a
   sandbox from it via eve `VercelSandbox.environment({ image })` on a scratch preview; confirm eve's `prepare` snapshot
   still layers on top, `image_not_ready` handling, cold-start time vs today.
@@ -116,6 +118,7 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
 - **Done when:** each spike has a findings line here and a go/no-go for its track.
 
 ### V1. Team computer from a prebuilt image (F1) `[done]`
+
 - `[done]` V1.1 `agent/sandbox/Dockerfile`: Ubuntu base matching eve's, `PACKAGES` from `computer/script.ts`, Chrome
   `.deb`, agent-browser, the `bot` user and `bot-team` group, `/usr/local/lib/bot-computer/bot_shell.py`. Multi-arch
   build locally (arm64 Mac), linux/amd64 for VCR.
@@ -153,12 +156,13 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
 - **Checked live, Vercel (16 Oct 2026, free `stealth/cat-jam`):** a brand-new computer (a fresh `BOT_COMPUTER_NAME`) from the VCR
   image was prepared and ran the shell step 26 s after asking, template included; on the warm machine Chrome was up
   8 s after a browser request. The page loaded (agent-browser on the machine reads the title "Example Domain").
-  Before: first boot ran the apt and Chrome install, several minutes. The browser *job* did not finish on free
+  Before: first boot ran the apt and Chrome install, several minutes. The browser _job_ did not finish on free
   models: the browser agent sends screenshots and Cat Jam answers "This model does not support image or file input"
   (Nemotron is text-only too), so browser jobs need a vision model (see V7.3). The browser work itself ran: the feed
   shows "Opened https://example.com in the live browser. Tab title = Example Domain" before the screenshot failed.
 
 ### V2. Team computer on a Vercel Drive (F2) `[done]` (Vercel only, opt-in `BOT_COMPUTER_DRIVE=on`)
+
 - `[done]` V2.1 Layout: the drive mounts at `/team` (root-only, 0700) and `bot-computer drive` bind-mounts
   `/team/{shared,bots,downloads,chrome}` over `/workspace/{shared,bots,downloads}` and the browser profiles. Bind
   mounts, not symlinks: every path stays real, so `confine()`'s realpath check, the Files listing and the shell's
@@ -185,6 +189,7 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
   (retry, unit-tested; the window could not be hit on purpose again). Unit: `tests/computer-drive.test.ts`.
 
 ### V3. Background work on Vercel Daemons (F3) `[done]` (production only, Pro only, `BOT_WORKER=on`)
+
 - `[done]` V3.1 `daemon/worker.mjs` + `Dockerfile`: a zero-dependency loop every 30 s (`BOT_WORKER_EVERY_SECONDS`),
   backing off on failures, stopping on SIGTERM. The work itself stays in the app (`lib/worker.ts` `workerTick`: due
   jobs, outbox, idle screens; budget repair and computer charges at most every 5 min), so the daemon never bundles
@@ -199,6 +204,7 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
 - **Checked live:** see V0.3 (a crashed job picked up 21 s later with no console; clean handover between deploys).
 
 ### V4. Vercel Connect as a connector auth kind (F4) `[done]`
+
 - `[done]` V4.1 `connectors.ts`: auth kind `connect` (`{ connector, connectedAt }`), no secret stored.
 - `[done]` V4.2 `connector-connection.ts`: the `getToken` hook fetches from Connect (`connector-connect.ts`); headers
   empty; gates, `decideCall`, approvals and reviewed reads unchanged (unit + live).
@@ -212,6 +218,7 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
   connection, gate). Live: see V0.4.
 
 ### V5. Event-driven Bots via MCP Events (F5) `[parked]` (depends on V4)
+
 - `[parked]` V5.1 Event subscriptions as a new routine kind: "when <event> on <connector>, <brief>", stored with the Bot.
 - `[parked]` V5.2 Ingest: eve's `experimental_events.onEvent` on the connection → verify → `enqueue` into the Bot's room
   (durable, since Connect does not replay) → `flushOutboxSoon`.
@@ -233,6 +240,7 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
   until events are routed to workspaces.
 
 ### V6. AI Gateway controls (F6) `[done]` (small; independent)
+
 - `[done]` V6.1 One `gatewayOptions()` in `agent/lib/models.ts` for every Gateway call (HQ and teammate model resolvers,
   `generateText` in memory/intro/roster, `embed`, Jev): `zeroDataRetention` from `BOT_ZDR=1`, `inferenceRegion` from
   `BOT_INFERENCE_REGION=us`.
@@ -257,6 +265,7 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
   **Not checked live:** a Gateway budget running out (402), which needs a budget set in the dashboard.
 
 ### V7. Free models and Token Pass (F7) `[done]` (small)
+
 - `[done]` V7.1 Try `stealth/cat-jam` as `BOT_MEMORY_MODEL` locally with the existing capture eval; keep Nemotron for
   HQ and teammate (user preference). Record pass rate here.
   **Result (16 Oct, the real extractor on 6 fixed exchanges, a one-off eval):** Cat Jam 0/6, refusing every
@@ -268,10 +277,12 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
 - `[done]` V7.2 Docs: free/cheap model options (Nemotron, Cat Jam: free, no ZDR, may disappear; Token Pass).
 
 ### V8. Passport sign-in (F8) `[parked]` until someone on Enterprise asks
+
 - `[parked]` V8.1 `access.ts`: verified identity from `@vercel/passport` `getIdentity()` when present, replacing the
   unverified `_vercel_jwt` decode; tokens and local open mode unchanged.
 
 ## Order of work
+
 1. V0.1–V0.5 spikes (one day), then V6 (small, independent) in parallel.
 2. V1 (image) — biggest reliability win, local and Vercel.
 3. V3 (daemons) and V2 (drive), driven by spike results.
@@ -279,6 +290,7 @@ no co-author line. Each task names files, tests, and "done when". Statuses below
 5. V7 any time; V8 parked.
 
 ## Critical files
+
 `agent/sandbox/sandbox.ts`, `agent/lib/computer-config.ts`, `agent/lib/team-computer.ts`,
 `agent/lib/computer/{script,runtime,control}.ts`, `agent/lib/computer-backup.ts`, `agent/lib/hands/kinds.ts`,
 `agent/lib/{outbox,self,dispatch,jobs}.ts`, `agent/schedules/tick.ts`, `agent/lib/connectors.ts`,
@@ -290,6 +302,7 @@ Reuse: `machineName()` / machine record (team-computer.ts), `isInternal` + inter
 `Capabilities` in kinds.ts, the QA harness with `QA_BYPASS`.
 
 ## Verification
+
 - Every task: `npm run typecheck`, `npx vitest run`, `BOT_SKIP_SANDBOX_PREWARM=1 npm run build`.
 - Live, per track: QA with `QA_JOBS=1` against a scratch preview (V1, V2, V4, V6); a production check for V3 and V5
   (daemons and MCP events do not run on previews); Docker by hand for V1 (fresh machine, browser + shell job).

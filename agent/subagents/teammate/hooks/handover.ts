@@ -19,50 +19,56 @@ import { operator } from "../../../lib/session";
 const TAKEOVER_TOOL = /(^|__)request_takeover$/;
 
 export default defineHook({
-  events: {
-    async "interaction.opened"(event, ctx) {
-      // One approval per call: the call says which tool asks, and with what.
-      const { interactionId, request, subject } = event.data;
-      if (request.kind !== "approval" || !("callId" in subject)) return;
-      const asking = call(ctx.view, subject.callId);
-      if (asking === undefined || !TAKEOVER_TOOL.test(asking.name)) return;
-      try {
-        const { workspaceId } = operator(ctx);
-        const binding = await sessionBinding(workspaceId, ctx.session.id);
-        if (binding === null) return;
-        const job = await getJob(workspaceId, binding.jobId);
-        const input = (asking.input !== null && typeof asking.input === "object" && !Array.isArray(asking.input) ? asking.input : {}) as Record<string, unknown>;
-        const reason =
-          typeof input.reason === "string" ? input.reason.slice(0, 300) : "Needs you to take over its browser";
-        await setHandover(binding.n, {
-          reason,
-          url: typeof input.url === "string" ? input.url.slice(0, 500) : null,
-          at: new Date().toISOString(),
-          room: job?.room ?? roomForBot(binding.botId),
-          requestId: interactionId,
-          jobId: binding.jobId,
-          botId: binding.botId,
-        });
-        await record({
-          workspaceId,
-          kind: "input.requested",
-          botId: binding.botId,
-          jobId: binding.jobId,
-          text: `Needs you to take over its browser: ${reason}`,
-          data: { requestIds: [interactionId], takeover: true },
-        });
-      } catch {
-        // The card in the thread still asks.
-      }
-    },
+	events: {
+		async "interaction.opened"(event, ctx) {
+			// One approval per call: the call says which tool asks, and with what.
+			const { interactionId, request, subject } = event.data;
+			if (request.kind !== "approval" || !("callId" in subject)) return;
+			const asking = call(ctx.view, subject.callId);
+			if (asking === undefined || !TAKEOVER_TOOL.test(asking.name)) return;
+			try {
+				const { workspaceId } = operator(ctx);
+				const binding = await sessionBinding(workspaceId, ctx.session.id);
+				if (binding === null) return;
+				const job = await getJob(workspaceId, binding.jobId);
+				const input = (
+					asking.input !== null && typeof asking.input === "object" && !Array.isArray(asking.input)
+						? asking.input
+						: {}
+				) as Record<string, unknown>;
+				const reason =
+					typeof input.reason === "string"
+						? input.reason.slice(0, 300)
+						: "Needs you to take over its browser";
+				await setHandover(binding.n, {
+					reason,
+					url: typeof input.url === "string" ? input.url.slice(0, 500) : null,
+					at: new Date().toISOString(),
+					room: job?.room ?? roomForBot(binding.botId),
+					requestId: interactionId,
+					jobId: binding.jobId,
+					botId: binding.botId,
+				});
+				await record({
+					workspaceId,
+					kind: "input.requested",
+					botId: binding.botId,
+					jobId: binding.jobId,
+					text: `Needs you to take over its browser: ${reason}`,
+					data: { requestIds: [interactionId], takeover: true },
+				});
+			} catch {
+				// The card in the thread still asks.
+			}
+		},
 
-    async "interaction.settled"(event, ctx) {
-      try {
-        const { workspaceId } = operator(ctx);
-        await clearHandovers(workspaceId, [event.data.interactionId]);
-      } catch {
-        // request_takeover clears it when the Bot resumes.
-      }
-    },
-  },
+		async "interaction.settled"(event, ctx) {
+			try {
+				const { workspaceId } = operator(ctx);
+				await clearHandovers(workspaceId, [event.data.interactionId]);
+			} catch {
+				// request_takeover clears it when the Bot resumes.
+			}
+		},
+	},
 });

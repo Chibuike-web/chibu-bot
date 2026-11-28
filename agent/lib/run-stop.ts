@@ -18,15 +18,16 @@
  */
 
 /** Why a cancelled job's Bot session fails its turn (the teammate's `fence` hook). */
-export const CANCELLED_STOP_REASON = "The job was cancelled; this session makes no further model calls for it.";
+export const CANCELLED_STOP_REASON =
+	"The job was cancelled; this session makes no further model calls for it.";
 
 /** What woke a run waiting on its bot: the bot settled, or its next look at the job is due. */
 export type WorkWake<T> = { kind: "settled"; settled: T } | { kind: "beat" };
 
 /** The first of the bot settling and the next look. A settled bot wins a tie. */
 export function nextWake<T>(working: Promise<T>, beat: Promise<unknown>): Promise<WorkWake<T>> {
-  return Promise.race([
-    working.then((settled): WorkWake<T> => ({ kind: "settled", settled })),
-    beat.then((): WorkWake<T> => ({ kind: "beat" })),
-  ]);
+	return Promise.race([
+		working.then((settled): WorkWake<T> => ({ kind: "settled", settled })),
+		beat.then((): WorkWake<T> => ({ kind: "beat" })),
+	]);
 }

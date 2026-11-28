@@ -7,10 +7,10 @@ import { defineConfig } from "vitest/config";
  * standalone server relies on is exercised in-process.
  */
 export default defineConfig({
-  test: {
-    include: ["tests/**/*.test.ts"],
-    environment: "node",
-    unstubEnvs: true,
-    unstubGlobals: true,
-  },
+	test: {
+		include: ["tests/**/*.test.ts"],
+		environment: "node",
+		unstubEnvs: true,
+		unstubGlobals: true,
+	},
 });

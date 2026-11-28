@@ -18,21 +18,25 @@ const OVER = new Set(["done", "failed", "cancelled"]);
  * goes with its tab, and the recording it made with it. Best-effort: a tab that
  * will not close is tried again next time.
  */
-export async function closeFinishedTabs(workspaceId: string, hands: Pick<Hands, "browser">, keep?: string): Promise<number> {
-  const tabs = await readRunTabs(workspaceId);
-  const finished: string[] = [];
-  for (const [targetId, tab] of Object.entries(tabs)) {
-    if (targetId === keep) continue;
-    const job = await getJob(workspaceId, tab.jobId).catch(() => undefined);
-    if (job === undefined) continue;
-    if (job !== null && !OVER.has(job.status)) continue;
-    const closed = await hands.browser.close(tab.n, targetId).catch(() => ({ ok: false }));
-    if (!closed.ok) continue;
-    await hands.browser.endRun(runSessionName(tab.sessionId)).catch(() => undefined);
-    finished.push(targetId);
-  }
-  await forgetRunTabs(workspaceId, finished);
-  return finished.length;
+export async function closeFinishedTabs(
+	workspaceId: string,
+	hands: Pick<Hands, "browser">,
+	keep?: string,
+): Promise<number> {
+	const tabs = await readRunTabs(workspaceId);
+	const finished: string[] = [];
+	for (const [targetId, tab] of Object.entries(tabs)) {
+		if (targetId === keep) continue;
+		const job = await getJob(workspaceId, tab.jobId).catch(() => undefined);
+		if (job === undefined) continue;
+		if (job !== null && !OVER.has(job.status)) continue;
+		const closed = await hands.browser.close(tab.n, targetId).catch(() => ({ ok: false }));
+		if (!closed.ok) continue;
+		await hands.browser.endRun(runSessionName(tab.sessionId)).catch(() => undefined);
+		finished.push(targetId);
+	}
+	await forgetRunTabs(workspaceId, finished);
+	return finished.length;
 }
 
 /**
@@ -42,8 +46,8 @@ export async function closeFinishedTabs(workspaceId: string, hands: Pick<Hands, 
  * that is already running is touched.
  */
 export async function sweepFinishedTabs(workspaceId: string): Promise<number> {
-  const control = computerControl();
-  if ((await control.availability()).state !== "running") return 0;
-  const io = await control.io();
-  return io === null ? 0 : closeFinishedTabs(workspaceId, handsFor(io));
+	const control = computerControl();
+	if ((await control.availability()).state !== "running") return 0;
+	const io = await control.io();
+	return io === null ? 0 : closeFinishedTabs(workspaceId, handsFor(io));
 }

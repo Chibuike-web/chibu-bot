@@ -19,62 +19,65 @@ export const DISPATCH_LEASE_MS = 5 * 60_000;
 
 /** The wake-up a room gets when one of its jobs is due; `DUE_JOB_MESSAGE` in rooms.ts reads it. */
 export const dueMessage = (job: Pick<Job, "id" | "title">): string =>
-  [`Job ${job.id} is due: "${job.title}".`, "Run it now with run_job, then report the outcome in one short message."].join(" ");
+	[
+		`Job ${job.id} is due: "${job.title}".`,
+		"Run it now with run_job, then report the outcome in one short message.",
+	].join(" ");
 
 export interface DispatchOutcome {
-  readonly due: number;
-  readonly dispatched: number;
-  /** Jobs whose run was lost to a code change, re-dispatched here. */
-  readonly stranded: number;
-  readonly ms: number;
+	readonly due: number;
+	readonly dispatched: number;
+	/** Jobs whose run was lost to a code change, re-dispatched here. */
+	readonly stranded: number;
+	readonly ms: number;
 }
 
 export async function dispatchDue(
-  send: (job: Job, message: string) => Promise<void>,
-  options: { readonly batch?: number } = {},
+	send: (job: Job, message: string) => Promise<void>,
+	options: { readonly batch?: number } = {},
 ): Promise<DispatchOutcome> {
-  const started = Date.now();
-  const batch = options.batch ?? (Number(liveEnv().BOT_TICK_BATCH?.trim() || 10) || 10);
-  const due = await dueJobs(Number.POSITIVE_INFINITY);
-  const runnable = await pickRunnable(due, batch);
-  let dispatched = 0;
-  let stranded = 0;
+	const started = Date.now();
+	const batch = options.batch ?? (Number(liveEnv().BOT_TICK_BATCH?.trim() || 10) || 10);
+	const due = await dueJobs(Number.POSITIVE_INFINITY);
+	const runnable = await pickRunnable(due, batch);
+	let dispatched = 0;
+	let stranded = 0;
 
-  await Promise.all(
-    runnable.map(async (job) => {
-      const wasStranded = job.lease !== null && leaseStranded(job.lease);
-      const token = newId("dispatch");
-      const claimed = await claimJob(job.workspaceId, job.id, {
-        token,
-        forMs: DISPATCH_LEASE_MS,
-        status: "dispatched",
-        kind: "dispatch",
-      });
-      if (!claimed.ok) return;
+	await Promise.all(
+		runnable.map(async (job) => {
+			const wasStranded = job.lease !== null && leaseStranded(job.lease);
+			const token = newId("dispatch");
+			const claimed = await claimJob(job.workspaceId, job.id, {
+				token,
+				forMs: DISPATCH_LEASE_MS,
+				status: "dispatched",
+				kind: "dispatch",
+			});
+			if (!claimed.ok) return;
 
-      if (wasStranded) {
-        stranded += 1;
-        const bot = await getBot(job.workspaceId, job.botId);
-        await record({
-          workspaceId: job.workspaceId,
-          kind: "job.stranded",
-          botId: job.botId,
-          jobId: job.id,
-          text: `The server restarted with new code while ${bot?.name ?? "the bot"} was on "${job.title}"; it is picking the job up again.`,
-          data: { from: job.lease?.build ?? null, to: claimed.job.lease?.build ?? null },
-        }).catch(() => undefined);
-      }
+			if (wasStranded) {
+				stranded += 1;
+				const bot = await getBot(job.workspaceId, job.botId);
+				await record({
+					workspaceId: job.workspaceId,
+					kind: "job.stranded",
+					botId: job.botId,
+					jobId: job.id,
+					text: `The server restarted with new code while ${bot?.name ?? "the bot"} was on "${job.title}"; it is picking the job up again.`,
+					data: { from: job.lease?.build ?? null, to: claimed.job.lease?.build ?? null },
+				}).catch(() => undefined);
+			}
 
-      try {
-        await send(job, dueMessage(job));
-        dispatched += 1;
-      } catch {
-        // Could not hand it off — put it back rather than leaving it leased.
-        await releaseJob(job.workspaceId, job.id, { token });
-      }
-    }),
-  );
-  return { due: due.length, dispatched, stranded, ms: Date.now() - started };
+			try {
+				await send(job, dueMessage(job));
+				dispatched += 1;
+			} catch {
+				// Could not hand it off — put it back rather than leaving it leased.
+				await releaseJob(job.workspaceId, job.id, { token });
+			}
+		}),
+	);
+	return { due: due.length, dispatched, stranded, ms: Date.now() - started };
 }
 
 /**
@@ -82,19 +85,19 @@ export async function dispatchDue(
  * every few minutes, and closes jobs whose bot has been retired.
  */
 async function pickRunnable(due: readonly Job[], batch: number): Promise<Job[]> {
-  const bots = new Map<string, Bot | null>();
-  const picked: Job[] = [];
-  for (const job of due) {
-    if (picked.length >= batch) break;
-    const cacheKey = `${job.workspaceId}/${job.botId}`;
-    if (!bots.has(cacheKey)) bots.set(cacheKey, await getBot(job.workspaceId, job.botId));
-    const bot = bots.get(cacheKey) ?? null;
+	const bots = new Map<string, Bot | null>();
+	const picked: Job[] = [];
+	for (const job of due) {
+		if (picked.length >= batch) break;
+		const cacheKey = `${job.workspaceId}/${job.botId}`;
+		if (!bots.has(cacheKey)) bots.set(cacheKey, await getBot(job.workspaceId, job.botId));
+		const bot = bots.get(cacheKey) ?? null;
 
-    if (bot === null) {
-      await failJob(job.workspaceId, job.id, "Its bot is no longer on the roster.");
-    } else if (bot.status === "active") {
-      picked.push(job);
-    }
-  }
-  return picked;
+		if (bot === null) {
+			await failJob(job.workspaceId, job.id, "Its bot is no longer on the roster.");
+		} else if (bot.status === "active") {
+			picked.push(job);
+		}
+	}
+	return picked;
 }

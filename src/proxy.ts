@@ -19,10 +19,14 @@ const MARKDOWN = "text/markdown; charset=utf-8";
 const isPublicPath = (path: string): path is PublicPath => Object.hasOwn(PAGE_MARKDOWN, path);
 
 function markdown(body: string, status = 200): NextResponse {
-  return new NextResponse(body, {
-    status,
-    headers: { "content-type": MARKDOWN, vary: "Accept", "x-robots-tag": status === 200 ? "all" : "noindex" },
-  });
+	return new NextResponse(body, {
+		status,
+		headers: {
+			"content-type": MARKDOWN,
+			vary: "Accept",
+			"x-robots-tag": status === 200 ? "all" : "noindex",
+		},
+	});
 }
 
 const NOT_FOUND = (path: string) => `# Not found
@@ -36,17 +40,17 @@ There is no page at \`${path}\`.
 `;
 
 export function proxy(request: NextRequest): NextResponse {
-  const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
-  if (prefersMarkdown(request.headers.get("accept"))) {
-    if (isPublicPath(path)) return markdown(PAGE_MARKDOWN[path]);
-    return markdown(NOT_FOUND(path), 404);
-  }
-  return NextResponse.next();
+	const path = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+	if (prefersMarkdown(request.headers.get("accept"))) {
+		if (isPublicPath(path)) return markdown(PAGE_MARKDOWN[path]);
+		return markdown(NOT_FOUND(path), 404);
+	}
+	return NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    // Everything except the console, eve, Next internals, well-known, and files with an extension.
-    "/((?!bot|eve|_next|\\.well-known|.*\\..*).*)",
-  ],
+	matcher: [
+		// Everything except the console, eve, Next internals, well-known, and files with an extension.
+		"/((?!bot|eve|_next|\\.well-known|.*\\..*).*)",
+	],
 };

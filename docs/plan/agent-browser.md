@@ -28,18 +28,21 @@ What 0.40 (27 Oct) adds, and what we take from it. Checked by hand against a loc
 ## Tasks
 
 ### A1. agent-browser 0.40 `[done]`
+
 - `[done]` `@agent-browser/sandbox` 0.40.0 (the install spec `@agent-browser/eve` reads), the Dockerfile's pin.
 - `[done]` A computer that already has 0.39 is moved to 0.40 the first time a run uses the browser, instead of
   keeping the old CLI until the machine is replaced.
 - **Done when:** `tests/computer-image.test.ts` passes with the new pin, and a unit test covers the version check.
 
 ### A2. One call to read the page `[done]`
+
 - `[done]` `look()` (after every action and every `page_snapshot`) runs its four commands (`wait --load`,
   the settle wait, `snapshot -c`, `get url`) as one `batch`: one round trip to the computer instead of four.
 - `[done]` A batch whose command failed still gives the others' results (the CLI exits 1).
 - **Done when:** unit tests cover reading a batch answer, a failed step in it, and output that is not a batch.
 
 ### A3. Page tools (WebMCP) `[done]`
+
 - `[done]` Chrome starts with WebMCP on (`CHROME_FLAGS` in `computer/script.ts`); a browser started before
   picks it up when it next starts, and the tool says so meanwhile.
 - `[done]` `page_tools`: the tools the page offers (name, description, frame), or one tool's input schema.
@@ -53,6 +56,7 @@ What 0.40 (27 Oct) adds, and what we take from it. Checked by hand against a loc
   Done: `tests/agent-browser.test.ts` and the fake shop in `tests/browser-gate.test.ts`.
 
 ### A4. Recording a job's browser `[done]`
+
 - `[done]` Setting `BOT_BROWSER_RECORDING` (off by default, Settings → Browser): a job's browser work is
   recorded at a few frames a second into its folder on the computer.
 - `[done]` ffmpeg is installed on the computer the first time it is needed (it is large; most teams won't).
@@ -65,9 +69,11 @@ What 0.40 (27 Oct) adds, and what we take from it. Checked by hand against a loc
   apart (`saveLargeArtifact`, up to 50 MB) and plays from the job's files.
 
 ### A5. Docs `[done]`
+
 - `[done]` `docs/configuration.md` (recording), `docs/safety.md` (page tools through the gate), the README.
 
 ### A6. eve 0.86 `[done]`
+
 `@agent-browser/eve` 0.40 needs eve 0.84 or later, which moved eve to new session events ("v27") and
 renamed hooks, approvals and channel APIs. Done on this branch, at the user's word.
 
@@ -94,6 +100,7 @@ marks it with world-local 5.1.2 (a marker only; 0.82 still reads it) and ends Bo
 0.82, which this release does on its first start anyway.
 
 ## Live check `[to-do]`
+
 On a Docker computer: a Bot reads a page (one batch), calls a page tool, and a recorded job shows its video.
 After eve 0.86: a message to HQ streams into the console, an approval card answers, going back to a
 message works, a Telegram message gets its reply and its buttons.

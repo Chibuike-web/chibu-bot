@@ -15,25 +15,25 @@ const CHAT_MIN_WIDTH = 380;
 const KEY_STEP = 24;
 
 function read(): number | null {
-  try {
-    const value = Number(window.localStorage.getItem(KEY));
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
+	try {
+		const value = Number(window.localStorage.getItem(KEY));
+		return Number.isFinite(value) && value > 0 ? value : null;
+	} catch {
+		return null;
+	}
 }
 
 function write(width: number): void {
-  try {
-    window.localStorage.setItem(KEY, String(width));
-  } catch {
-    // Private browsing: the width lasts for this page only.
-  }
+	try {
+		window.localStorage.setItem(KEY, String(width));
+	} catch {
+		// Private browsing: the width lasts for this page only.
+	}
 }
 
 function subscribeToResize(onResize: () => void): () => void {
-  window.addEventListener("resize", onResize);
-  return () => window.removeEventListener("resize", onResize);
+	window.addEventListener("resize", onResize);
+	return () => window.removeEventListener("resize", onResize);
 }
 
 /**
@@ -42,17 +42,20 @@ function subscribeToResize(onResize: () => void): () => void {
  * `max` is the widest it can be in the window as it is now.
  */
 export function usePanelWidth() {
-  const [preferred, setPreferred] = useState(() => read() ?? PANEL_DEFAULT_WIDTH);
-  const viewport = useSyncExternalStore(subscribeToResize, () => window.innerWidth);
-  const max = Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH));
-  const clamp = (width: number) => Math.round(Math.min(max, Math.max(PANEL_MIN_WIDTH, width)));
+	const [preferred, setPreferred] = useState(() => read() ?? PANEL_DEFAULT_WIDTH);
+	const viewport = useSyncExternalStore(subscribeToResize, () => window.innerWidth);
+	const max = Math.max(
+		PANEL_MIN_WIDTH,
+		Math.min(PANEL_MAX_WIDTH, viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH),
+	);
+	const clamp = (width: number) => Math.round(Math.min(max, Math.max(PANEL_MIN_WIDTH, width)));
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => write(preferred), 250);
-    return () => window.clearTimeout(timer);
-  }, [preferred]);
+	useEffect(() => {
+		const timer = window.setTimeout(() => write(preferred), 250);
+		return () => window.clearTimeout(timer);
+	}, [preferred]);
 
-  return { width: clamp(preferred), max, setWidth: (width: number) => setPreferred(clamp(width)) };
+	return { width: clamp(preferred), max, setWidth: (width: number) => setPreferred(clamp(width)) };
 }
 
 /**
@@ -60,49 +63,50 @@ export function usePanelWidth() {
  * or narrower. Arrow keys work too, and a double-click puts it back.
  */
 export function PanelResizer({
-  width,
-  max,
-  onWidth,
-  onResizing,
+	width,
+	max,
+	onWidth,
+	onResizing,
 }: {
-  width: number;
-  max: number;
-  onWidth: (width: number) => void;
-  onResizing: (resizing: boolean) => void;
+	width: number;
+	max: number;
+	onWidth: (width: number) => void;
+	onResizing: (resizing: boolean) => void;
 }) {
-  const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowLeft") onWidth(width + KEY_STEP);
-    else if (event.key === "ArrowRight") onWidth(width - KEY_STEP);
-    else return;
-    event.preventDefault();
-  };
+	const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.key === "ArrowLeft") onWidth(width + KEY_STEP);
+		else if (event.key === "ArrowRight") onWidth(width - KEY_STEP);
+		else return;
+		event.preventDefault();
+	};
 
-  return (
-    <div
-      // A 7px grab strip on the panel's edge with a 2px line that lights up while hovered,
-      // focused or dragged (the app carries data-resizing during a drag). Hidden where the
-      // panel is an overlay rather than a column.
-      className="absolute inset-y-0 left-0 z-5 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-brand focus-visible:after:bg-brand in-data-resizing:after:bg-brand max-[1080px]:hidden"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize the panel"
-      aria-valuemin={PANEL_MIN_WIDTH}
-      aria-valuemax={max}
-      aria-valuenow={width}
-      tabIndex={0}
-      title="Drag to resize"
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        onResizing(true);
-      }}
-      onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) onWidth(window.innerWidth - event.clientX);
-      }}
-      onLostPointerCapture={() => onResizing(false)}
-      onKeyDown={nudge}
-      onDoubleClick={() => onWidth(PANEL_DEFAULT_WIDTH)}
-    />
-  );
+	return (
+		<div
+			// A 7px grab strip on the panel's edge with a 2px line that lights up while hovered,
+			// focused or dragged (the app carries data-resizing during a drag). Hidden where the
+			// panel is an overlay rather than a column.
+			className="absolute inset-y-0 left-0 z-5 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-brand focus-visible:after:bg-brand in-data-resizing:after:bg-brand max-[1080px]:hidden"
+			role="separator"
+			aria-orientation="vertical"
+			aria-label="Resize the panel"
+			aria-valuemin={PANEL_MIN_WIDTH}
+			aria-valuemax={max}
+			aria-valuenow={width}
+			tabIndex={0}
+			title="Drag to resize"
+			onPointerDown={(event) => {
+				if (event.button !== 0) return;
+				event.preventDefault();
+				event.currentTarget.setPointerCapture(event.pointerId);
+				onResizing(true);
+			}}
+			onPointerMove={(event) => {
+				if (event.currentTarget.hasPointerCapture(event.pointerId))
+					onWidth(window.innerWidth - event.clientX);
+			}}
+			onLostPointerCapture={() => onResizing(false)}
+			onKeyDown={nudge}
+			onDoubleClick={() => onWidth(PANEL_DEFAULT_WIDTH)}
+		/>
+	);
 }

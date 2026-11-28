@@ -16,22 +16,22 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
  * checks the version on the server; on disk this queue is the check.
  */
 function perKey() {
-  const tails = new Map<string, Promise<void>>();
-  return async function serial<T>(key: string, work: () => Promise<T>): Promise<T> {
-    const previous = tails.get(key) ?? Promise.resolve();
-    let release: () => void = () => undefined;
-    const tail = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    tails.set(key, tail);
-    await previous;
-    try {
-      return await work();
-    } finally {
-      release();
-      if (tails.get(key) === tail) tails.delete(key);
-    }
-  };
+	const tails = new Map<string, Promise<void>>();
+	return async function serial<T>(key: string, work: () => Promise<T>): Promise<T> {
+		const previous = tails.get(key) ?? Promise.resolve();
+		let release: () => void = () => undefined;
+		const tail = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		tails.set(key, tail);
+		await previous;
+		try {
+			return await work();
+		} finally {
+			release();
+			if (tails.get(key) === tail) tails.delete(key);
+		}
+	};
 }
 
 /**
@@ -39,82 +39,82 @@ function perKey() {
  * survive a restart without any cloud dependency.
  */
 export function fileKv(root: string): Kv {
-  const pathFor = (key: string) => join(root, encode(key));
-  const serial = perKey();
+	const pathFor = (key: string) => join(root, encode(key));
+	const serial = perKey();
 
-  return {
-    name: `fs(${root})`,
-    async get(key) {
-      try {
-        const value = await readFile(pathFor(key), "utf8");
-        return { value, version: hash(value) };
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-        throw error;
-      }
-    },
-    put(key, value, options: KvPutOptions = {}) {
-      return serial(key, async () => {
-        const path = pathFor(key);
-        if (options.expectedVersion !== undefined) {
-          const current = await this.get(key);
-          const matches =
-            options.expectedVersion === null
-              ? current === null
-              : current?.version === options.expectedVersion;
-          if (!matches) throw new KvConflictError(key);
-        }
-        await mkdir(dirname(path), { recursive: true });
-        const staging = `${path}.${process.pid}.${hash(value)}.tmp`;
-        await writeFile(staging, value, "utf8");
-        await rename(staging, path);
-        return hash(value);
-      });
-    },
-    delete(key) {
-      return serial(key, () => rm(pathFor(key), { force: true }));
-    },
-    async putBytes(key, bytes) {
-      const path = pathFor(key);
-      await mkdir(dirname(path), { recursive: true });
-      const staging = `${path}.${process.pid}.${Date.now()}.tmp`;
-      await writeFile(staging, bytes);
-      await rename(staging, path);
-    },
-    async getBytes(key) {
-      try {
-        return new Uint8Array(await readFile(pathFor(key)));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-        throw error;
-      }
-    },
-    async list(prefix) {
-      // Walk only the directory the prefix names, not the whole store: the tick
-      // lists the open-job index every minute and must not pay for history.
-      const cut = prefix.lastIndexOf("/");
-      const base = cut < 0 ? root : join(root, encode(prefix.slice(0, cut)));
-      const keys: string[] = [];
-      await walk(root, base, keys);
-      return keys.filter((key) => key.startsWith(prefix)).sort();
-    },
-  };
+	return {
+		name: `fs(${root})`,
+		async get(key) {
+			try {
+				const value = await readFile(pathFor(key), "utf8");
+				return { value, version: hash(value) };
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+				throw error;
+			}
+		},
+		put(key, value, options: KvPutOptions = {}) {
+			return serial(key, async () => {
+				const path = pathFor(key);
+				if (options.expectedVersion !== undefined) {
+					const current = await this.get(key);
+					const matches =
+						options.expectedVersion === null
+							? current === null
+							: current?.version === options.expectedVersion;
+					if (!matches) throw new KvConflictError(key);
+				}
+				await mkdir(dirname(path), { recursive: true });
+				const staging = `${path}.${process.pid}.${hash(value)}.tmp`;
+				await writeFile(staging, value, "utf8");
+				await rename(staging, path);
+				return hash(value);
+			});
+		},
+		delete(key) {
+			return serial(key, () => rm(pathFor(key), { force: true }));
+		},
+		async putBytes(key, bytes) {
+			const path = pathFor(key);
+			await mkdir(dirname(path), { recursive: true });
+			const staging = `${path}.${process.pid}.${Date.now()}.tmp`;
+			await writeFile(staging, bytes);
+			await rename(staging, path);
+		},
+		async getBytes(key) {
+			try {
+				return new Uint8Array(await readFile(pathFor(key)));
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+				throw error;
+			}
+		},
+		async list(prefix) {
+			// Walk only the directory the prefix names, not the whole store: the tick
+			// lists the open-job index every minute and must not pay for history.
+			const cut = prefix.lastIndexOf("/");
+			const base = cut < 0 ? root : join(root, encode(prefix.slice(0, cut)));
+			const keys: string[] = [];
+			await walk(root, base, keys);
+			return keys.filter((key) => key.startsWith(prefix)).sort();
+		},
+	};
 }
 
 async function walk(root: string, dir: string, out: string[]): Promise<void> {
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-    throw error;
-  }
-  for (const entry of entries) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      await walk(root, path, out);
-    } else if (!entry.name.endsWith(".tmp")) {
-      out.push(decode(relative(root, path)));
-    }
-  }
+	let entries;
+	try {
+		entries = await readdir(dir, { withFileTypes: true });
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+		throw error;
+	}
+	for (const entry of entries) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) {
+			await walk(root, path, out);
+		} else if (!entry.name.endsWith(".tmp")) {
+			out.push(decode(relative(root, path)));
+		}
+	}
 }

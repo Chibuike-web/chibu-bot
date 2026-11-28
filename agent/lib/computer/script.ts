@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 
 import { NETGUARD_FILE, NETGUARD_JS } from "./netguard";
 import {
-  RESERVED_PORTS,
-  SHELL_GROUP,
-  SHELL_HELPER,
-  SHELL_HELPER_DIR,
-  SHELL_PY,
-  SHELL_REFUSED_MARK,
-  SHELL_USER,
+	RESERVED_PORTS,
+	SHELL_GROUP,
+	SHELL_HELPER,
+	SHELL_HELPER_DIR,
+	SHELL_PY,
+	SHELL_REFUSED_MARK,
+	SHELL_USER,
 } from "./shell-helper";
 
 /**
@@ -59,89 +59,100 @@ export const GATEWAY_PORT = 6080;
 export const SCREEN_SIZE = { width: 1280, height: 800 } as const;
 
 export interface ComputerFile {
-  readonly path: string;
-  readonly content: string;
-  readonly mode: number;
+	readonly path: string;
+	readonly content: string;
+	readonly mode: number;
 }
 
 export interface ComputerRuntime {
-  /** Changes whenever any program or setting baked into them changes. */
-  readonly version: string;
-  readonly files: readonly ComputerFile[];
+	/** Changes whenever any program or setting baked into them changes. */
+	readonly version: string;
+	readonly files: readonly ComputerFile[];
 }
 
 /** Used only when the sandbox cannot reach Ubuntu's own archive. */
 export const DEFAULT_APT_MIRROR = "https://mirrors.edge.kernel.org/ubuntu";
 
-export function computerRuntime(options: { chromeFlags?: string; aptMirror?: string } = {}): ComputerRuntime {
-  const chromeFlags = (options.chromeFlags ?? "").replace(/[^\w\s=,.:/@%+-]/g, "").trim();
-  const mirror = options.aptMirror?.trim().replace(/\/+$/, "") ?? "";
-  const settings: Record<string, string> = {
-    __HOME__: COMPUTER_HOME,
-    __PORT__: String(GATEWAY_PORT),
-    __WIDTH__: String(SCREEN_SIZE.width),
-    __HEIGHT__: String(SCREEN_SIZE.height),
-    __EXTRA_CHROME_FLAGS__: chromeFlags,
-    __APT_MIRROR__: /^https?:\/\/[\w.-]+(\/[\w./-]*)?$/.test(mirror) ? mirror : DEFAULT_APT_MIRROR,
-    __DESKTOP__: COMPUTER_DESKTOP,
-    __SCRIPT__: COMPUTER_SCRIPT,
-    __HELPER_DIR__: SHELL_HELPER_DIR,
-    __HELPER__: SHELL_HELPER,
-    __USER__: SHELL_USER,
-    __GROUP__: SHELL_GROUP,
-    __MARK__: SHELL_REFUSED_MARK,
-    __RESERVED__: RESERVED_PORTS.map(([low, high]) => `(${low}, ${high}),`).join(" "),
-  };
-  const fill = (source: string) =>
-    Object.entries(settings).reduce((text, [name, value]) => text.replaceAll(name, value), source);
+export function computerRuntime(
+	options: { chromeFlags?: string; aptMirror?: string } = {},
+): ComputerRuntime {
+	const chromeFlags = (options.chromeFlags ?? "").replace(/[^\w\s=,.:/@%+-]/g, "").trim();
+	const mirror = options.aptMirror?.trim().replace(/\/+$/, "") ?? "";
+	const settings: Record<string, string> = {
+		__HOME__: COMPUTER_HOME,
+		__PORT__: String(GATEWAY_PORT),
+		__WIDTH__: String(SCREEN_SIZE.width),
+		__HEIGHT__: String(SCREEN_SIZE.height),
+		__EXTRA_CHROME_FLAGS__: chromeFlags,
+		__APT_MIRROR__: /^https?:\/\/[\w.-]+(\/[\w./-]*)?$/.test(mirror) ? mirror : DEFAULT_APT_MIRROR,
+		__DESKTOP__: COMPUTER_DESKTOP,
+		__SCRIPT__: COMPUTER_SCRIPT,
+		__HELPER_DIR__: SHELL_HELPER_DIR,
+		__HELPER__: SHELL_HELPER,
+		__USER__: SHELL_USER,
+		__GROUP__: SHELL_GROUP,
+		__MARK__: SHELL_REFUSED_MARK,
+		__RESERVED__: RESERVED_PORTS.map(([low, high]) => `(${low}, ${high}),`).join(" "),
+	};
+	const fill = (source: string) =>
+		Object.entries(settings).reduce((text, [name, value]) => text.replaceAll(name, value), source);
 
-  const launcher = (name: string, kind: string, icon: string, windowClass: string) =>
-    fill(
-      [
-        "[Desktop Entry]",
-        "Type=Application",
-        `Name=${name}`,
-        `Exec=__SCRIPT__ launch ${kind}`,
-        `Icon=${icon}`,
-        `StartupWMClass=${windowClass}`,
-        "Terminal=false",
-        "",
-      ].join("\n"),
-    );
+	const launcher = (name: string, kind: string, icon: string, windowClass: string) =>
+		fill(
+			[
+				"[Desktop Entry]",
+				"Type=Application",
+				`Name=${name}`,
+				`Exec=__SCRIPT__ launch ${kind}`,
+				`Icon=${icon}`,
+				`StartupWMClass=${windowClass}`,
+				"Terminal=false",
+				"",
+			].join("\n"),
+		);
 
-  const sources = [
-    { path: COMPUTER_SCRIPT, content: fill(BASH), mode: 0o755 },
-    { path: `${COMPUTER_BIN}/bot_computer.py`, content: fill(PYTHON), mode: 0o644 },
-    { path: `${COMPUTER_BIN}/bot-computer-cdp.mjs`, content: fill(CDP), mode: 0o644 },
-    { path: `${COMPUTER_BIN}/${NETGUARD_FILE}`, content: fill(NETGUARD_JS), mode: 0o644 },
-    { path: `${COMPUTER_BIN}/bot_shell.py`, content: fill(SHELL_PY), mode: 0o644 },
-    { path: `${COMPUTER_DESKTOP}/openbox.xml`, content: fill(OPENBOX), mode: 0o644 },
-    { path: `${COMPUTER_DESKTOP}/tint2rc`, content: fill(TINT2), mode: 0o644 },
-    { path: `${COMPUTER_DESKTOP}/icons/files.svg`, content: FILES_ICON, mode: 0o644 },
-    { path: `${COMPUTER_DESKTOP}/icons/terminal.svg`, content: TERMINAL_ICON, mode: 0o644 },
-    {
-      path: `${COMPUTER_DESKTOP}/applications/browser.desktop`,
-      content: launcher("Browser", "browser", "google-chrome", "Google-chrome"),
-      mode: 0o644,
-    },
-    {
-      path: `${COMPUTER_DESKTOP}/applications/files.desktop`,
-      content: launcher("Files", "files", `${COMPUTER_DESKTOP}/icons/files.svg`, "Pcmanfm"),
-      mode: 0o644,
-    },
-    {
-      path: `${COMPUTER_DESKTOP}/applications/terminal.desktop`,
-      content: launcher("Terminal", "terminal", `${COMPUTER_DESKTOP}/icons/terminal.svg`, "Xfce4-terminal"),
-      mode: 0o644,
-    },
-  ];
-  const digest = createHash("sha256");
-  for (const source of sources) digest.update(source.path).update("\0").update(source.content).update("\0");
-  const version = `${RUNTIME_REVISION}-${digest.digest("hex").slice(0, 12)}`;
-  return {
-    version,
-    files: sources.map((source) => ({ ...source, content: source.content.replaceAll("__VERSION__", version) })),
-  };
+	const sources = [
+		{ path: COMPUTER_SCRIPT, content: fill(BASH), mode: 0o755 },
+		{ path: `${COMPUTER_BIN}/bot_computer.py`, content: fill(PYTHON), mode: 0o644 },
+		{ path: `${COMPUTER_BIN}/bot-computer-cdp.mjs`, content: fill(CDP), mode: 0o644 },
+		{ path: `${COMPUTER_BIN}/${NETGUARD_FILE}`, content: fill(NETGUARD_JS), mode: 0o644 },
+		{ path: `${COMPUTER_BIN}/bot_shell.py`, content: fill(SHELL_PY), mode: 0o644 },
+		{ path: `${COMPUTER_DESKTOP}/openbox.xml`, content: fill(OPENBOX), mode: 0o644 },
+		{ path: `${COMPUTER_DESKTOP}/tint2rc`, content: fill(TINT2), mode: 0o644 },
+		{ path: `${COMPUTER_DESKTOP}/icons/files.svg`, content: FILES_ICON, mode: 0o644 },
+		{ path: `${COMPUTER_DESKTOP}/icons/terminal.svg`, content: TERMINAL_ICON, mode: 0o644 },
+		{
+			path: `${COMPUTER_DESKTOP}/applications/browser.desktop`,
+			content: launcher("Browser", "browser", "google-chrome", "Google-chrome"),
+			mode: 0o644,
+		},
+		{
+			path: `${COMPUTER_DESKTOP}/applications/files.desktop`,
+			content: launcher("Files", "files", `${COMPUTER_DESKTOP}/icons/files.svg`, "Pcmanfm"),
+			mode: 0o644,
+		},
+		{
+			path: `${COMPUTER_DESKTOP}/applications/terminal.desktop`,
+			content: launcher(
+				"Terminal",
+				"terminal",
+				`${COMPUTER_DESKTOP}/icons/terminal.svg`,
+				"Xfce4-terminal",
+			),
+			mode: 0o644,
+		},
+	];
+	const digest = createHash("sha256");
+	for (const source of sources)
+		digest.update(source.path).update("\0").update(source.content).update("\0");
+	const version = `${RUNTIME_REVISION}-${digest.digest("hex").slice(0, 12)}`;
+	return {
+		version,
+		files: sources.map((source) => ({
+			...source,
+			content: source.content.replaceAll("__VERSION__", version),
+		})),
+	};
 }
 
 /**

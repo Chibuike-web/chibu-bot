@@ -15,10 +15,11 @@ const BUILT: Readonly<Record<string, string>> = {};
 // What each variable held before, for the Settings page (the start script records the same).
 const was: Record<string, string | null> = {};
 for (const [name, value] of Object.entries(BUILT)) {
-  was[name] = process.env[name] ?? null;
-  process.env[name] = value;
+	was[name] = process.env[name] ?? null;
+	process.env[name] = value;
 }
-if (Object.keys(was).length > 0 && process.env.BOT_SETTINGS_OVERLAY === undefined) process.env.BOT_SETTINGS_OVERLAY = JSON.stringify(was);
+if (Object.keys(was).length > 0 && process.env.BOT_SETTINGS_OVERLAY === undefined)
+	process.env.BOT_SETTINGS_OVERLAY = JSON.stringify(was);
 
 /** The values this build was given from Settings. */
 export const BUILT_SETTINGS = BUILT;

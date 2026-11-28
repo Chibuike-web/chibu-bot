@@ -24,21 +24,21 @@ export type Interrupt = (sessionId: string) => Promise<void>;
 export type Interruption = "interrupted" | "no-session" | "failed" | "unavailable";
 
 export type JobCancellation =
-  | {
-      ok: true;
-      job: Job;
-      wasRunning: boolean;
-      alreadyCancelled: boolean;
-      /** The session bound to the run that held the job (its lease's), if one had bound. */
-      session: string | null;
-      /** Every session the cancel stops: `session` and the job's recorded session, once each. */
-      sessions: readonly string[];
-      interruption: Interruption;
-      interruptError?: string;
-      /** How many of the run's shell processes were stopped; null when the caller did not ask or the computer could not be reached. */
-      commandsStopped: number | null;
-    }
-  | Extract<Cancel, { ok: false }>;
+	| {
+			ok: true;
+			job: Job;
+			wasRunning: boolean;
+			alreadyCancelled: boolean;
+			/** The session bound to the run that held the job (its lease's), if one had bound. */
+			session: string | null;
+			/** Every session the cancel stops: `session` and the job's recorded session, once each. */
+			sessions: readonly string[];
+			interruption: Interruption;
+			interruptError?: string;
+			/** How many of the run's shell processes were stopped; null when the caller did not ask or the computer could not be reached. */
+			commandsStopped: number | null;
+	  }
+	| Extract<Cancel, { ok: false }>;
 
 /**
  * Cancels a job, one way for every caller: the `cancel_job` tool, the console's
@@ -74,40 +74,45 @@ export type JobCancellation =
  * again, which is how a failed interruption is retried.
  */
 export async function cancelJobRun(
-  workspaceId: string,
-  jobId: string,
-  options: { interrupt?: Interrupt; stopCommands?: (sessionIds: readonly string[]) => Promise<number> } = {},
+	workspaceId: string,
+	jobId: string,
+	options: {
+		interrupt?: Interrupt;
+		stopCommands?: (sessionIds: readonly string[]) => Promise<number>;
+	} = {},
 ): Promise<JobCancellation> {
-  const cancelled = await cancelJob(workspaceId, jobId);
-  if (!cancelled.ok) return cancelled;
-  // Idempotent, and a no-op for a lease that reserved nothing (a wait, a dispatch).
-  if (cancelled.token !== null) await releaseRun(workspaceId, cancelled.token).catch(() => false);
-  const sessions = sessionsToInterrupt(cancelled.session, cancelled.job);
-  const commandsStopped =
-    options.stopCommands === undefined || sessions.length === 0 ? null : await options.stopCommands(sessions).catch(() => null);
-  const base = {
-    ok: true as const,
-    job: cancelled.job,
-    wasRunning: cancelled.wasRunning,
-    alreadyCancelled: cancelled.alreadyCancelled,
-    session: cancelled.session,
-    sessions,
-    commandsStopped,
-  };
-  if (options.interrupt === undefined) return { ...base, interruption: "unavailable" };
-  if (sessions.length === 0) return { ...base, interruption: "no-session" };
-  const problems: string[] = [];
-  for (const sessionId of sessions) {
-    try {
-      await options.interrupt(sessionId);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      problems.push(sessions.length > 1 ? `${sessionId}: ${message}` : message);
-    }
-  }
-  return problems.length === 0
-    ? { ...base, interruption: "interrupted" }
-    : { ...base, interruption: "failed", interruptError: problems.join("; ") };
+	const cancelled = await cancelJob(workspaceId, jobId);
+	if (!cancelled.ok) return cancelled;
+	// Idempotent, and a no-op for a lease that reserved nothing (a wait, a dispatch).
+	if (cancelled.token !== null) await releaseRun(workspaceId, cancelled.token).catch(() => false);
+	const sessions = sessionsToInterrupt(cancelled.session, cancelled.job);
+	const commandsStopped =
+		options.stopCommands === undefined || sessions.length === 0
+			? null
+			: await options.stopCommands(sessions).catch(() => null);
+	const base = {
+		ok: true as const,
+		job: cancelled.job,
+		wasRunning: cancelled.wasRunning,
+		alreadyCancelled: cancelled.alreadyCancelled,
+		session: cancelled.session,
+		sessions,
+		commandsStopped,
+	};
+	if (options.interrupt === undefined) return { ...base, interruption: "unavailable" };
+	if (sessions.length === 0) return { ...base, interruption: "no-session" };
+	const problems: string[] = [];
+	for (const sessionId of sessions) {
+		try {
+			await options.interrupt(sessionId);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			problems.push(sessions.length > 1 ? `${sessionId}: ${message}` : message);
+		}
+	}
+	return problems.length === 0
+		? { ...base, interruption: "interrupted" }
+		: { ...base, interruption: "failed", interruptError: problems.join("; ") };
 }
 
 /**
@@ -120,15 +125,24 @@ export async function cancelJobRun(
  * either. Stopping a session that already ended is harmless, and it is what
  * starting a room over always did.
  */
-export function sessionsToInterrupt(leaseSession: string | null, job: Pick<Job, "sessionId">): string[] {
-  return [...new Set([leaseSession, job.sessionId].filter((id): id is string => typeof id === "string" && id !== ""))];
+export function sessionsToInterrupt(
+	leaseSession: string | null,
+	job: Pick<Job, "sessionId">,
+): string[] {
+	return [
+		...new Set(
+			[leaseSession, job.sessionId].filter(
+				(id): id is string => typeof id === "string" && id !== "",
+			),
+		),
+	];
 }
 
 /** The slice of eve's `attachSession(id)` handle an interruption uses. */
 export interface SessionControl {
-  /** Cancels the turn and every task working in the session (eve 0.79 has no narrower cancel). */
-  cancel(options?: { turnId?: string }): Promise<unknown>;
-  end(options: { reason?: string }): Promise<unknown>;
+	/** Cancels the turn and every task working in the session (eve 0.79 has no narrower cancel). */
+	cancel(options?: { turnId?: string }): Promise<unknown>;
+	end(options: { reason?: string }): Promise<unknown>;
 }
 
 const INTERRUPT_TIMEOUT_MS = 8_000;
@@ -139,11 +153,11 @@ const INTERRUPT_TIMEOUT_MS = 8_000;
  * answer on 0.58 while a person waits. `work` itself is not cancelled.
  */
 export function within<T>(work: Promise<T>, ms: number = INTERRUPT_TIMEOUT_MS): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
+	});
+	return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -155,36 +169,36 @@ export function within<T>(work: Promise<T>, ms: number = INTERRUPT_TIMEOUT_MS): 
  * Both are attempted; it throws if either failed.
  */
 export function interruptVia(
-  attachSession: (sessionId: string) => SessionControl,
-  reason: string,
-  timeoutMs = INTERRUPT_TIMEOUT_MS,
+	attachSession: (sessionId: string) => SessionControl,
+	reason: string,
+	timeoutMs = INTERRUPT_TIMEOUT_MS,
 ): Interrupt {
-  return async (sessionId) => {
-    const session = attachSession(sessionId);
-    const problems: string[] = [];
-    await within(session.cancel(), timeoutMs).catch((error: unknown) => {
-      problems.push(`cancel: ${error instanceof Error ? error.message : String(error)}`);
-    });
-    await within(session.end({ reason }), timeoutMs).catch((error: unknown) => {
-      problems.push(`end: ${error instanceof Error ? error.message : String(error)}`);
-    });
-    if (problems.length > 0) throw new Error(problems.join("; "));
-  };
+	return async (sessionId) => {
+		const session = attachSession(sessionId);
+		const problems: string[] = [];
+		await within(session.cancel(), timeoutMs).catch((error: unknown) => {
+			problems.push(`cancel: ${error instanceof Error ? error.message : String(error)}`);
+		});
+		await within(session.end({ reason }), timeoutMs).catch((error: unknown) => {
+			problems.push(`end: ${error instanceof Error ? error.message : String(error)}`);
+		});
+		if (problems.length > 0) throw new Error(problems.join("; "));
+	};
 }
 
 /** One line on what became of the run, for a person or a model. */
 export function describeInterruption(outcome: Extract<JobCancellation, { ok: true }>): string {
-  switch (outcome.interruption) {
-    case "interrupted":
-      return "The bot's session was stopped.";
-    case "no-session":
-      return outcome.wasRunning
-        ? "The bot had not started its job yet; it cannot start it now."
-        : "No bot was working on it.";
-    case "failed":
-      return `Stopping the bot's session failed (${outcome.interruptError ?? "unknown error"}). The job stays cancelled and every action the bot tries is refused; cancel again to retry.`;
-    case "unavailable":
-      if (outcome.sessions.length === 0) return "No bot session was bound to it.";
-      return `The bot makes no further model call for it and every action it tries is refused${outcome.commandsStopped ? `; ${outcome.commandsStopped} of its shell processes were stopped` : ""}. Its run ends when its current step does, or within a minute if it is waiting on something. Starting the thread over from the console ends the session at once.`;
-  }
+	switch (outcome.interruption) {
+		case "interrupted":
+			return "The bot's session was stopped.";
+		case "no-session":
+			return outcome.wasRunning
+				? "The bot had not started its job yet; it cannot start it now."
+				: "No bot was working on it.";
+		case "failed":
+			return `Stopping the bot's session failed (${outcome.interruptError ?? "unknown error"}). The job stays cancelled and every action the bot tries is refused; cancel again to retry.`;
+		case "unavailable":
+			if (outcome.sessions.length === 0) return "No bot session was bound to it.";
+			return `The bot makes no further model call for it and every action it tries is refused${outcome.commandsStopped ? `; ${outcome.commandsStopped} of its shell processes were stopped` : ""}. Its run ends when its current step does, or within a minute if it is waiting on something. Starting the thread over from the console ends the session at once.`;
+	}
 }

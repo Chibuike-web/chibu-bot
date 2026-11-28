@@ -12,23 +12,31 @@ const dockerfile = readFileSync(path.join(root, "agent/sandbox/Dockerfile"), "ut
 const script = readFileSync(path.join(root, "agent/lib/computer/script.ts"), "utf8");
 
 describe("computerImage", () => {
-  it("builds the Dockerfile locally, keeps eve's base on Vercel, and takes a named image anywhere", () => {
-    expect(computerImage({ BOT_COMPUTER: "local" })).toEqual({ kind: "dockerfile" });
-    expect(computerImage({})).toEqual({ kind: "default" });
-    expect(computerImage({ BOT_COMPUTER_IMAGE: "vcr.vercel.com/acme/bot-computer:1" })).toEqual({ kind: "image", reference: "vcr.vercel.com/acme/bot-computer:1" });
-    expect(computerImage({ BOT_COMPUTER: "local", BOT_COMPUTER_IMAGE: "default" })).toEqual({ kind: "default" });
-  });
+	it("builds the Dockerfile locally, keeps eve's base on Vercel, and takes a named image anywhere", () => {
+		expect(computerImage({ BOT_COMPUTER: "local" })).toEqual({ kind: "dockerfile" });
+		expect(computerImage({})).toEqual({ kind: "default" });
+		expect(computerImage({ BOT_COMPUTER_IMAGE: "vcr.vercel.com/acme/bot-computer:1" })).toEqual({
+			kind: "image",
+			reference: "vcr.vercel.com/acme/bot-computer:1",
+		});
+		expect(computerImage({ BOT_COMPUTER: "local", BOT_COMPUTER_IMAGE: "default" })).toEqual({
+			kind: "default",
+		});
+	});
 });
 
 describe("agent/sandbox/Dockerfile", () => {
-  it("installs every package the computer's installer checks for", () => {
-    const packages = /^PACKAGES="([^"]+)"/m.exec(script)?.[1]?.split(/\s+/) ?? [];
-    expect(packages.length).toBeGreaterThan(10);
-    for (const name of packages) expect(dockerfile, `${name} is missing from the Dockerfile`).toMatch(new RegExp(`(^|\\s)${name.replace(/[.+]/g, "\\$&")}(\\s|\\\\|$)`, "m"));
-  });
+	it("installs every package the computer's installer checks for", () => {
+		const packages = /^PACKAGES="([^"]+)"/m.exec(script)?.[1]?.split(/\s+/) ?? [];
+		expect(packages.length).toBeGreaterThan(10);
+		for (const name of packages)
+			expect(dockerfile, `${name} is missing from the Dockerfile`).toMatch(
+				new RegExp(`(^|\\s)${name.replace(/[.+]/g, "\\$&")}(\\s|\\\\|$)`, "m"),
+			);
+	});
 
-  it("installs Chrome and the agent-browser version eve's installer would", () => {
-    expect(dockerfile).toContain("google-chrome-stable_current_${arch}.deb");
-    expect(dockerfile).toContain(`npm install -g agent-browser@${AGENT_BROWSER_SANDBOX_VERSION}`);
-  });
+	it("installs Chrome and the agent-browser version eve's installer would", () => {
+		expect(dockerfile).toContain("google-chrome-stable_current_${arch}.deb");
+		expect(dockerfile).toContain(`npm install -g agent-browser@${AGENT_BROWSER_SANDBOX_VERSION}`);
+	});
 });

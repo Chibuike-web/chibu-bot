@@ -60,13 +60,13 @@ export const SHELL_REFUSED_MARK = "bot-shell: unavailable:";
  * ephemeral range. The screens' ranges are never allowed.
  */
 export const DEFAULT_SHELL_PORTS = [
-  22, 53, 80, 443, 8080, 8443, 9418, 3000, 3001, 3002, 3003, 4173, 5000, 5173, 8000, 8888,
+	22, 53, 80, 443, 8080, 8443, 9418, 3000, 3001, 3002, 3003, 4173, 5000, 5173, 8000, 8888,
 ] as const;
 
 /** Loopback port ranges that belong to the screens: VNC, X11 and the gateway, and DevTools. */
 export const RESERVED_PORTS = [
-  [5900, 6099],
-  [9222, 9399],
+	[5900, 6099],
+	[9222, 9399],
 ] as const;
 
 export const SHELL_PY = String.raw`"""bot_shell __VERSION__: runs a Bot's shell commands as a user that cannot reach the team's browser.

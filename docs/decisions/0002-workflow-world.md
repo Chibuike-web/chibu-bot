@@ -31,6 +31,6 @@ world carrying one session across six hops between `npm run dev` and a built
 ## Consequences
 
 - Until then, opting in means `npm install --no-save
-  @workflow/world-postgres@<version matching eve>` and running the bootstrap.
+@workflow/world-postgres@<version matching eve>` and running the bootstrap.
 - Track D2's export does not cover Workflow state; a moved store plus a
   shared world is the full move.

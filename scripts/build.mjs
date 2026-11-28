@@ -31,12 +31,17 @@ const BUILT = "agent/lib/settings/built.ts";
 const pristine = readFileSync(BUILT, "utf8");
 const restore = () => writeFileSync(BUILT, pristine);
 if (Object.keys(overlay).length > 0) {
-  const filled = pristine.replace(/const BUILT: Readonly<Record<string, string>> = \{\};/, `const BUILT: Readonly<Record<string, string>> = ${JSON.stringify(overlay)};`);
-  if (filled === pristine) {
-    console.error(`[bot] ${BUILT} no longer has the line the build fills in; the saved settings would not reach the server.`);
-    process.exit(1);
-  }
-  writeFileSync(BUILT, filled);
+	const filled = pristine.replace(
+		/const BUILT: Readonly<Record<string, string>> = \{\};/,
+		`const BUILT: Readonly<Record<string, string>> = ${JSON.stringify(overlay)};`,
+	);
+	if (filled === pristine) {
+		console.error(
+			`[bot] ${BUILT} no longer has the line the build fills in; the saved settings would not reach the server.`,
+		);
+		process.exit(1);
+	}
+	writeFileSync(BUILT, filled);
 }
 
 // Since eve 0.79, `eve build` prepares the computer's sandbox (a Vercel snapshot,
@@ -47,15 +52,18 @@ if (Object.keys(overlay).length > 0) {
 // PATH (npm start runs this script directly), and with no shell on Windows, where .bin holds .cmd files.
 const eve = join(process.cwd(), "node_modules", "eve", "bin", "eve.js");
 const next = join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
-const eveBuild = process.env.BOT_SKIP_SANDBOX_PREWARM === "1" ? [eve, "build", "--skip-sandbox-prewarm"] : [eve, "build"];
+const eveBuild =
+	process.env.BOT_SKIP_SANDBOX_PREWARM === "1"
+		? [eve, "build", "--skip-sandbox-prewarm"]
+		: [eve, "build"];
 const steps = process.env.VERCEL ? [[next, "build"]] : [eveBuild, [next, "build"]];
 
 for (const args of steps) {
-  const result = spawnSync(process.execPath, args, { stdio: "inherit" });
-  if (result.status !== 0) {
-    restore();
-    process.exit(result.status ?? 1);
-  }
+	const result = spawnSync(process.execPath, args, { stdio: "inherit" });
+	if (result.status !== 0) {
+		restore();
+		process.exit(result.status ?? 1);
+	}
 }
 restore();
 

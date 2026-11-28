@@ -37,31 +37,47 @@ export const NETGUARD_FILE = "bot-computer-netguard.mjs";
 export const GUARD_TTL_MS = 30_000;
 
 /** How long a click gets to send what it sends, before the guard reports. */
-export const guardGraceMs = (env: Readonly<Record<string, string | undefined>> = process.env): number => {
-  const value = Number(env.BOT_BROWSER_GUARD_MS);
-  return Number.isFinite(value) && value >= 200 && value <= 10_000 ? value : 1_200;
+export const guardGraceMs = (
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): number => {
+	const value = Number(env.BOT_BROWSER_GUARD_MS);
+	return Number.isFinite(value) && value >= 200 && value <= 10_000 ? value : 1_200;
 };
 
 /** What the guard stopped: a request that would have left the browser. */
 export interface Stopped {
-  readonly method: string;
-  readonly url: string;
+	readonly method: string;
+	readonly url: string;
 }
 
 export type GuardReport =
-  | { readonly ok: true; readonly blocked: readonly Stopped[]; readonly quiet: number; readonly expired: boolean }
-  | { readonly ok: false; readonly error: string };
+	| {
+			readonly ok: true;
+			readonly blocked: readonly Stopped[];
+			readonly quiet: number;
+			readonly expired: boolean;
+	  }
+	| { readonly ok: false; readonly error: string };
 
 /** Reads a guard's printed answer; anything unreadable is a failure. */
-export function parseGuardAnswer<T extends object>(stdout: string): (T & { ok: true }) | { ok: false; error: string } {
-  const line = stdout.trim().split("\n").pop() ?? "";
-  try {
-    const parsed = JSON.parse(line) as { ok?: unknown; error?: unknown };
-    if (parsed.ok === true) return parsed as T & { ok: true };
-    return { ok: false, error: typeof parsed.error === "string" ? parsed.error : "the guard failed" };
-  } catch {
-    return { ok: false, error: line === "" ? "the guard answered nothing" : `the guard answered: ${line.slice(0, 200)}` };
-  }
+export function parseGuardAnswer<T extends object>(
+	stdout: string,
+): (T & { ok: true }) | { ok: false; error: string } {
+	const line = stdout.trim().split("\n").pop() ?? "";
+	try {
+		const parsed = JSON.parse(line) as { ok?: unknown; error?: unknown };
+		if (parsed.ok === true) return parsed as T & { ok: true };
+		return {
+			ok: false,
+			error: typeof parsed.error === "string" ? parsed.error : "the guard failed",
+		};
+	} catch {
+		return {
+			ok: false,
+			error:
+				line === "" ? "the guard answered nothing" : `the guard answered: ${line.slice(0, 200)}`,
+		};
+	}
 }
 
 export const NETGUARD_JS = String.raw`// bot-computer-netguard __VERSION__: holds back what a click sends, for the approval gate.

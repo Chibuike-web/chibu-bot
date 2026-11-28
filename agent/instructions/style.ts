@@ -10,6 +10,8 @@ import { operator } from "../lib/session";
  * as in drafts. Read per turn, so a change on the Memory page lands at once.
  */
 export default defineDynamic(async (ctx) => {
-  const content = await perTurn(ctx, () => styleInstructions(operator(ctx).workspaceId).catch(() => null));
-  return content === null ? null : defineInstructions({ content });
+	const content = await perTurn(ctx, () =>
+		styleInstructions(operator(ctx).workspaceId).catch(() => null),
+	);
+	return content === null ? null : defineInstructions({ content });
 });

@@ -23,34 +23,38 @@ import { operator, type AuthedContext } from "../../../lib/session";
  * too. Best-effort throughout: a tab that cannot be closed is tried again on
  * the next pass, and never fails the run.
  */
-async function closeRunTab(ctx: AuthedContext & { readonly session: { readonly id: string } }, whenOver: boolean): Promise<void> {
-  try {
-    const { workspaceId } = operator(ctx);
-    const binding = await sessionBinding(workspaceId, ctx.session.id);
-    if (binding === null) return;
-    if (whenOver) {
-      const job = await getJob(workspaceId, binding.jobId);
-      if (job !== null && !["done", "failed", "cancelled"].includes(job.status)) return;
-    }
-    await clearBotTab(workspaceId, binding.botId, ctx.session.id);
-    const io = await computerControl().io();
-    if (io === null) return;
-    const hands = handsFor(io);
-    if (binding.targetId !== undefined) await hands.browser.close(binding.n, binding.targetId).catch(() => undefined);
-    await hands.browser.endRun(runSessionName(ctx.session.id)).catch(() => undefined);
-    await closeFinishedTabs(workspaceId, hands);
-  } catch {
-    // The tab outlives the run; the next pass, or the idle reaper, takes it.
-  }
+async function closeRunTab(
+	ctx: AuthedContext & { readonly session: { readonly id: string } },
+	whenOver: boolean,
+): Promise<void> {
+	try {
+		const { workspaceId } = operator(ctx);
+		const binding = await sessionBinding(workspaceId, ctx.session.id);
+		if (binding === null) return;
+		if (whenOver) {
+			const job = await getJob(workspaceId, binding.jobId);
+			if (job !== null && !["done", "failed", "cancelled"].includes(job.status)) return;
+		}
+		await clearBotTab(workspaceId, binding.botId, ctx.session.id);
+		const io = await computerControl().io();
+		if (io === null) return;
+		const hands = handsFor(io);
+		if (binding.targetId !== undefined)
+			await hands.browser.close(binding.n, binding.targetId).catch(() => undefined);
+		await hands.browser.endRun(runSessionName(ctx.session.id)).catch(() => undefined);
+		await closeFinishedTabs(workspaceId, hands);
+	} catch {
+		// The tab outlives the run; the next pass, or the idle reaper, takes it.
+	}
 }
 
 export default defineHook({
-  events: {
-    async "turn.settled"(_event, ctx) {
-      await closeRunTab(ctx, true);
-    },
-    async "session.ended"(_event, ctx) {
-      await closeRunTab(ctx, false);
-    },
-  },
+	events: {
+		async "turn.settled"(_event, ctx) {
+			await closeRunTab(ctx, true);
+		},
+		async "session.ended"(_event, ctx) {
+			await closeRunTab(ctx, false);
+		},
+	},
 });

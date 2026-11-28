@@ -8,8 +8,9 @@ import { byWorkspace, namespaceFor, workspaceMemory } from "../lib/memory";
  * every Bot. Filled by the same capture as `profile`, and by hand.
  */
 export default defineMemory({
-  description: "Conventions that apply to the whole workspace: who approves what, which systems are the source of truth, house style, who to cc.",
-  namespace: namespaceFor("team"),
-  provider: workspaceMemory("team", { owner: "hq" }),
-  scope: byWorkspace,
+	description:
+		"Conventions that apply to the whole workspace: who approves what, which systems are the source of truth, house style, who to cc.",
+	namespace: namespaceFor("team"),
+	provider: workspaceMemory("team", { owner: "hq" }),
+	scope: byWorkspace,
 });

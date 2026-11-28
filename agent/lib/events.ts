@@ -7,10 +7,10 @@ import type { UserPart } from "eve/events";
 
 /** The text a person sent, from a consumed delivery's parts. */
 export const textOfParts = (parts: readonly UserPart[] | undefined): string =>
-  (parts ?? [])
-    .map((part) => (part.kind === "text" ? part.text : ""))
-    .filter((text) => text !== "")
-    .join("\n");
+	(parts ?? [])
+		.map((part) => (part.kind === "text" ? part.text : ""))
+		.filter((text) => text !== "")
+		.join("\n");
 
 /** A finished part's text: a reply or narration's value, as a string. */
 export const textOfValue = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -27,20 +27,39 @@ export const textOfValue = (value: unknown): string => (typeof value === "string
  *   line has arrived, so a reconnect never resumes halfway through a line.
  */
 export interface ThreadEvent {
-  readonly type: string;
-  readonly data?: unknown;
-  readonly scope?: { readonly turnId?: string; readonly runId?: string };
-  readonly meta?: { readonly position?: { readonly line: number; readonly index: number }; readonly at?: string; readonly endOfLine?: boolean };
-  readonly key: string;
-  readonly cursor?: number;
+	readonly type: string;
+	readonly data?: unknown;
+	readonly scope?: { readonly turnId?: string; readonly runId?: string };
+	readonly meta?: {
+		readonly position?: { readonly line: number; readonly index: number };
+		readonly at?: string;
+		readonly endOfLine?: boolean;
+	};
+	readonly key: string;
+	readonly cursor?: number;
 }
 
 /** An event's identity in a thread whose earlier sessions recorded `offset` lines. */
-export const threadKey = (offset: number, position: { readonly line: number; readonly index: number }): string => `e${offset + position.line}_${position.index}`;
+export const threadKey = (
+	offset: number,
+	position: { readonly line: number; readonly index: number },
+): string => `e${offset + position.line}_${position.index}`;
 
 /** eve's event with its place in the thread (see `ThreadEvent`). */
-export function inThread(event: { readonly meta?: { readonly position?: { readonly line: number; readonly index: number }; readonly endOfLine?: boolean } }, offset: number): ThreadEvent {
-  const position = event.meta?.position ?? { line: 0, index: 0 };
-  const whole = event.meta?.endOfLine !== false;
-  return { ...(event as ThreadEvent), key: threadKey(offset, position), ...(whole ? { cursor: offset + position.line + 1 } : {}) };
+export function inThread(
+	event: {
+		readonly meta?: {
+			readonly position?: { readonly line: number; readonly index: number };
+			readonly endOfLine?: boolean;
+		};
+	},
+	offset: number,
+): ThreadEvent {
+	const position = event.meta?.position ?? { line: 0, index: 0 };
+	const whole = event.meta?.endOfLine !== false;
+	return {
+		...(event as ThreadEvent),
+		key: threadKey(offset, position),
+		...(whole ? { cursor: offset + position.line + 1 } : {}),
+	};
 }

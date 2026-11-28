@@ -10,8 +10,14 @@ import { SessionStrandedError } from "eve/channels";
  * error, so it is known by name.
  */
 export function sessionIsGone(error: unknown): boolean {
-  if (SessionStrandedError.is(error)) return true;
-  const name = typeof error === "object" && error !== null && "name" in error ? String((error as { name: unknown }).name) : "";
-  const message = error instanceof Error ? error.message : String(error);
-  return name === "DevelopmentRunUnavailableError" || message.startsWith("DevelopmentRunUnavailableError");
+	if (SessionStrandedError.is(error)) return true;
+	const name =
+		typeof error === "object" && error !== null && "name" in error
+			? String((error as { name: unknown }).name)
+			: "";
+	const message = error instanceof Error ? error.message : String(error);
+	return (
+		name === "DevelopmentRunUnavailableError" ||
+		message.startsWith("DevelopmentRunUnavailableError")
+	);
 }

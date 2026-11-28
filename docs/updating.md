@@ -42,8 +42,8 @@ too, with a token of yours:
 ### A copy whose sync fails since 11 October 2026
 
 Releases from 11 October on changed the workflows, which a copy's sync could
-not push, so its runs fail with *refusing to allow a GitHub App to create or
-update workflow*. Once a copy runs a version with this fix, it never happens
+not push, so its runs fail with _refusing to allow a GitHub App to create or
+update workflow_. Once a copy runs a version with this fix, it never happens
 again; getting there takes one push that may change workflows:
 
 ```bash

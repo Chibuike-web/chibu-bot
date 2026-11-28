@@ -16,29 +16,30 @@ import { effectiveEnv } from "../lib/settings/store";
  * (see `lib/standup.ts`).
  */
 export default defineSchedule({
-  cron: standupCron(),
-  run({ to, waitUntil, appAuth }) {
-    const workspaceId = process.env.BOT_DEFAULT_WORKSPACE ?? "default";
-    waitUntil(
-      (async () => {
-        let room = standupRoom(await effectiveEnv().catch(() => process.env));
-        // A Bot's room is only on the board while the Bot is on the roster.
-        const botId = botIdForRoom(room);
-        if (botId !== null && (await getBot(workspaceId, botId).catch(() => null)) === null) room = HQ_ROOM;
-        await sendToRoomAs(
-          to,
-          appAuth,
-          workspaceId,
-          room,
-          [
-            "Write the daily standup for the team.",
-            "Use activity_feed and list_jobs to see what happened since yesterday.",
-            "Cover, in this order and nothing else: what shipped, what is in flight,",
-            "what is blocked on a human, and what failed. One line each, names not ids.",
-            "If nothing happened, say exactly that in one sentence.",
-          ].join(" "),
-        );
-      })(),
-    );
-  },
+	cron: standupCron(),
+	run({ to, waitUntil, appAuth }) {
+		const workspaceId = process.env.BOT_DEFAULT_WORKSPACE ?? "default";
+		waitUntil(
+			(async () => {
+				let room = standupRoom(await effectiveEnv().catch(() => process.env));
+				// A Bot's room is only on the board while the Bot is on the roster.
+				const botId = botIdForRoom(room);
+				if (botId !== null && (await getBot(workspaceId, botId).catch(() => null)) === null)
+					room = HQ_ROOM;
+				await sendToRoomAs(
+					to,
+					appAuth,
+					workspaceId,
+					room,
+					[
+						"Write the daily standup for the team.",
+						"Use activity_feed and list_jobs to see what happened since yesterday.",
+						"Cover, in this order and nothing else: what shipped, what is in flight,",
+						"what is blocked on a human, and what failed. One line each, names not ids.",
+						"If nothing happened, say exactly that in one sentence.",
+					].join(" "),
+				);
+			})(),
+		);
+	},
 });

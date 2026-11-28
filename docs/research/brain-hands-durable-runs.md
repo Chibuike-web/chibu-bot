@@ -17,11 +17,11 @@ They describe Anthropic's Managed Agents architecture, published as
 "Scaling Managed Agents: Decoupling the brain from the hands" (8 Apr 2026).
 The design virtualizes three parts behind small interfaces:
 
-| Part | Role | Interface |
-| --- | --- | --- |
-| Session | an append-only event log, the only durable truth | `getSession(id)`, `getEvents()`, `emitEvent(id, event)` |
-| Harness (brain) | the loop that calls the model and routes tool calls; stateless | `wake(sessionId)` starts a fresh one from the log |
-| Sandbox (hands) | where tools execute; disposable | `provision({resources})`, `execute(name, input) → string` |
+| Part            | Role                                                           | Interface                                                 |
+| --------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
+| Session         | an append-only event log, the only durable truth               | `getSession(id)`, `getEvents()`, `emitEvent(id, event)`   |
+| Harness (brain) | the loop that calls the model and routes tool calls; stateless | `wake(sessionId)` starts a fresh one from the log         |
+| Sandbox (hands) | where tools execute; disposable                                | `provision({resources})`, `execute(name, input) → string` |
 
 Key sentences: "The harness leaves the container." "The harness is never
 made aware of any credentials." "Because the session log sits outside the
@@ -126,11 +126,11 @@ kind.**
 
 State lives in three places, and each moves differently:
 
-| State | Where | Moves? |
-| --- | --- | --- |
-| Conversations and runs (turns, steps, parked waits) | eve's Workflow world | No. Bound to the world and, on Vercel, to the deployment that started the run |
-| Jobs, roster, memory, actions, usage, connectors | the store (`agent/lib/store`: fs or Vercel Blob) | Not by itself. One driver per deployment; no export or import between fs and Blob |
-| The computer's files and sign-ins | the sandbox, plus archives in the store (`computer-backup.ts`) | Within a kind. Backups are keyed by computer kind (Vercel vs local) and refuse a different CPU architecture; browser profiles are not archived, the identity jar is |
+| State                                               | Where                                                          | Moves?                                                                                                                                                              |
+| --------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversations and runs (turns, steps, parked waits) | eve's Workflow world                                           | No. Bound to the world and, on Vercel, to the deployment that started the run                                                                                       |
+| Jobs, roster, memory, actions, usage, connectors    | the store (`agent/lib/store`: fs or Vercel Blob)               | Not by itself. One driver per deployment; no export or import between fs and Blob                                                                                   |
+| The computer's files and sign-ins                   | the sandbox, plus archives in the store (`computer-backup.ts`) | Within a kind. Backups are keyed by computer kind (Vercel vs local) and refuse a different CPU architecture; browser profiles are not archived, the identity jar is |
 
 So a job survives its machine dying (the next run restores the archive), but
 nothing today carries a session from a Vercel deployment to a laptop, or

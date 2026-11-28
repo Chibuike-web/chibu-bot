@@ -20,13 +20,13 @@ nextEnv.loadEnvConfig(process.cwd(), false);
 
 const args = process.argv.slice(2);
 const flag = (name) => {
-  const at = args.indexOf(`--${name}`);
-  return at === -1 ? undefined : args[at + 1];
+	const at = args.indexOf(`--${name}`);
+	return at === -1 ? undefined : args[at + 1];
 };
 const out = flag("out");
 if (!out) {
-  console.error("Usage: npm run export -- --out <file> [--workspace <id>] [--no-secrets]");
-  process.exit(2);
+	console.error("Usage: npm run export -- --out <file> [--workspace <id>] [--no-secrets]");
+	process.exit(2);
 }
 
 const { store } = await import("../agent/lib/store/index.ts");
@@ -35,11 +35,11 @@ const { version } = (await import("../package.json", { with: { type: "json" } })
 
 const kv = store();
 const manifest = await exportTo(kv, createWriteStream(out), {
-  workspace: flag("workspace") ?? null,
-  secrets: !args.includes("--no-secrets"),
-  version,
+	workspace: flag("workspace") ?? null,
+	secrets: !args.includes("--no-secrets"),
+	version,
 });
 console.log(
-  `Exported ${manifest.counts.docs} documents and ${manifest.counts.bytes} binary objects from ${manifest.from}` +
-    `${manifest.workspace ? ` (workspace ${manifest.workspace})` : ""}${manifest.secrets ? "" : ", without secrets"} to ${out}.`,
+	`Exported ${manifest.counts.docs} documents and ${manifest.counts.bytes} binary objects from ${manifest.from}` +
+		`${manifest.workspace ? ` (workspace ${manifest.workspace})` : ""}${manifest.secrets ? "" : ", without secrets"} to ${out}.`,
 );

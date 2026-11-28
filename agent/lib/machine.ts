@@ -12,22 +12,22 @@ import { COMPUTER_NAME } from "./computer";
 export type ComputerProviderName = "vercel" | "docker" | "microsandbox";
 
 export interface MachineRecord {
-  readonly provider: ComputerProviderName;
-  /** The built-in provider's own state for the machine: what it needs to reconnect. */
-  readonly state: SandboxJson;
-  readonly at: string;
+	readonly provider: ComputerProviderName;
+	/** The built-in provider's own state for the machine: what it needs to reconnect. */
+	readonly state: SandboxJson;
+	readonly at: string;
 }
 
 const RECORD_KEY = `computer/${COMPUTER_NAME}/machine.json`;
 
 export async function readMachineRecord(): Promise<MachineRecord | null> {
-  const { readDoc } = await import("./store");
-  return (await readDoc<MachineRecord>(RECORD_KEY))?.value ?? null;
+	const { readDoc } = await import("./store");
+	return (await readDoc<MachineRecord>(RECORD_KEY))?.value ?? null;
 }
 
 export async function writeMachineRecord(record: MachineRecord): Promise<void> {
-  const { writeDoc } = await import("./store");
-  await writeDoc(RECORD_KEY, record);
+	const { writeDoc } = await import("./store");
+	await writeDoc(RECORD_KEY, record);
 }
 
 /**
@@ -37,8 +37,12 @@ export async function writeMachineRecord(record: MachineRecord): Promise<void> {
  * this record existed (which the Vercel provider adopts).
  */
 export async function machineName(): Promise<string> {
-  const record = await readMachineRecord().catch(() => null);
-  const state = (record?.state ?? null) as { sandboxName?: unknown; containerName?: unknown; name?: unknown } | null;
-  const name = state?.sandboxName ?? state?.containerName ?? state?.name;
-  return typeof name === "string" && name !== "" ? name : COMPUTER_NAME;
+	const record = await readMachineRecord().catch(() => null);
+	const state = (record?.state ?? null) as {
+		sandboxName?: unknown;
+		containerName?: unknown;
+		name?: unknown;
+	} | null;
+	const name = state?.sandboxName ?? state?.containerName ?? state?.name;
+	return typeof name === "string" && name !== "" ? name : COMPUTER_NAME;
 }

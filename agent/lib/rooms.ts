@@ -18,7 +18,7 @@ const ROOM_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 export const roomForBot = (botId: string): string => `${BOT_ROOM_PREFIX}${botId}`;
 
 export function botIdForRoom(room: string): string | null {
-  return room.startsWith(BOT_ROOM_PREFIX) ? room.slice(BOT_ROOM_PREFIX.length) : null;
+	return room.startsWith(BOT_ROOM_PREFIX) ? room.slice(BOT_ROOM_PREFIX.length) : null;
 }
 
 export const isRoomName = (value: string): boolean => ROOM_NAME.test(value);
@@ -33,7 +33,7 @@ export const isRoomName = (value: string): boolean => ROOM_NAME.test(value);
  * always had. Starting over no longer depends on the old session cooperating.
  */
 export const roomAddress = (workspaceId: string, room: string, generation = 0): string =>
-  generation > 0 ? `${workspaceId}:${room}#${generation}` : `${workspaceId}:${room}`;
+	generation > 0 ? `${workspaceId}:${room}#${generation}` : `${workspaceId}:${room}`;
 
 /** The dispatcher's wake-up line, written by `schedules/tick.ts`. */
 export const DUE_JOB_MESSAGE = /^Job (job_[a-z0-9]+) is due: "(.*)"\./;
@@ -43,19 +43,19 @@ export const ROUTINE_REPORT_PREFIX = "Routine report:";
 
 /** Messages the runtime wrote into a room rather than a person. */
 export function isSystemMessage(text: string): boolean {
-  return (
-    DUE_JOB_MESSAGE.test(text) ||
-    text.startsWith(ROUTINE_REPORT_PREFIX) ||
-    text.startsWith("Write the daily standup") ||
-    /^Teammate message from .+? \[mail_[a-z0-9]+\]:\n/.test(text) ||
-    // eve's background-task notifications: completed, failed, update, authorization.
-    /^Background task \S+ /.test(text)
-  );
+	return (
+		DUE_JOB_MESSAGE.test(text) ||
+		text.startsWith(ROUTINE_REPORT_PREFIX) ||
+		text.startsWith("Write the daily standup") ||
+		/^Teammate message from .+? \[mail_[a-z0-9]+\]:\n/.test(text) ||
+		// eve's background-task notifications: completed, failed, update, authorization.
+		/^Background task \S+ /.test(text)
+	);
 }
 
 /** Auth attributes a turn in this room carries; tools read them, never model input. */
 export function roomAttributes(workspaceId: string, room: string): Record<string, string> {
-  if (room === TELEGRAM_ROOM) return { workspaceId, room, channel: "telegram" };
-  const botId = botIdForRoom(room);
-  return botId === null ? { workspaceId, room } : { workspaceId, room, botId };
+	if (room === TELEGRAM_ROOM) return { workspaceId, room, channel: "telegram" };
+	const botId = botIdForRoom(room);
+	return botId === null ? { workspaceId, room } : { workspaceId, room, botId };
 }

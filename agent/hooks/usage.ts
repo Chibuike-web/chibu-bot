@@ -18,20 +18,20 @@ import { ownSpend, stepCostReported, usageOfStep } from "../lib/usage";
 const isRoot = (ctx: HookContext) => ctx.session.parent === undefined;
 
 export default defineHook({
-  events: {
-    async "usage.recorded"(event, ctx) {
-      if (!isRoot(ctx)) return;
-      const spent = ownSpend(event.data, ctx.view);
-      if (spent === null) return;
-      try {
-        const { workspaceId } = operator(ctx);
-        await chargeUsage(workspaceId, "hq", usageOfStep(event.data, spent.modelId), {
-          costReported: stepCostReported(event.data),
-          id: `${ctx.session.id}:${ctx.position.line}:${ctx.position.index}`,
-        });
-      } catch {
-        // The ledger is a convenience; the turn is not.
-      }
-    },
-  },
+	events: {
+		async "usage.recorded"(event, ctx) {
+			if (!isRoot(ctx)) return;
+			const spent = ownSpend(event.data, ctx.view);
+			if (spent === null) return;
+			try {
+				const { workspaceId } = operator(ctx);
+				await chargeUsage(workspaceId, "hq", usageOfStep(event.data, spent.modelId), {
+					costReported: stepCostReported(event.data),
+					id: `${ctx.session.id}:${ctx.position.line}:${ctx.position.index}`,
+				});
+			} catch {
+				// The ledger is a convenience; the turn is not.
+			}
+		},
+	},
 });

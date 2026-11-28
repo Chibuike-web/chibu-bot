@@ -1,8 +1,20 @@
-import { ConnectionAuthorizationFailedError, ConnectionAuthorizationRequiredError, defineMcpClientConnection, type McpClientConnectionDefinition } from "eve/connections";
+import {
+	ConnectionAuthorizationFailedError,
+	ConnectionAuthorizationRequiredError,
+	defineMcpClientConnection,
+	type McpClientConnectionDefinition,
+} from "eve/connections";
 import type { ApprovalContext, ApprovalResponseContext, ApprovalStatus } from "eve/tools/approval";
 
 import { type Audience, bareTool, decideCall } from "./connector-gate";
-import { allowedTools, type Connector, connectorHeaders, connectorToken, getConnector, permissionVersion } from "./connectors";
+import {
+	allowedTools,
+	type Connector,
+	connectorHeaders,
+	connectorToken,
+	getConnector,
+	permissionVersion,
+} from "./connectors";
 import { readDoc, updateDoc } from "./store";
 
 /**
@@ -52,19 +64,26 @@ const deny = (reason: string): ApprovalStatus => ({ type: "denied", reason });
  * approval lands here. Durable rather than held by the connection, which eve
  * rebuilds every turn and which may live in another instance.
  */
-const approvalsKey = (sessionId: string, connectorId: string) => `approvals/connectors/${sessionId}/${connectorId}.json`;
+const approvalsKey = (sessionId: string, connectorId: string) =>
+	`approvals/connectors/${sessionId}/${connectorId}.json`;
 
 type ConnectorApprovals = Readonly<Record<string, number>>;
 
 /** The version `tool` was last approved under in this session, or null (never, or unreadable: either way, ask). */
-export async function approvedVersion(sessionId: string, connectorId: string, tool: string): Promise<number | null> {
-  try {
-    const approvals = (await readDoc<ConnectorApprovals>(approvalsKey(sessionId, connectorId)))?.value;
-    const version = approvals !== undefined && Object.hasOwn(approvals, tool) ? approvals[tool] : undefined;
-    return typeof version === "number" ? version : null;
-  } catch {
-    return null;
-  }
+export async function approvedVersion(
+	sessionId: string,
+	connectorId: string,
+	tool: string,
+): Promise<number | null> {
+	try {
+		const approvals = (await readDoc<ConnectorApprovals>(approvalsKey(sessionId, connectorId)))
+			?.value;
+		const version =
+			approvals !== undefined && Object.hasOwn(approvals, tool) ? approvals[tool] : undefined;
+		return typeof version === "number" ? version : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -72,10 +91,17 @@ export async function approvedVersion(sessionId: string, connectorId: string, to
  * setting a key to a value is idempotent, so a retried or replayed approval
  * (or a Blob write whose reply was lost) changes nothing the second time.
  */
-export async function recordApproval(sessionId: string, connectorId: string, tool: string, version: number): Promise<void> {
-  await updateDoc<ConnectorApprovals>(approvalsKey(sessionId, connectorId), (current) =>
-    current !== null && Object.hasOwn(current, tool) && current[tool] === version ? null : { ...current, [tool]: version },
-  );
+export async function recordApproval(
+	sessionId: string,
+	connectorId: string,
+	tool: string,
+	version: number,
+): Promise<void> {
+	await updateDoc<ConnectorApprovals>(approvalsKey(sessionId, connectorId), (current) =>
+		current !== null && Object.hasOwn(current, tool) && current[tool] === version
+			? null
+			: { ...current, [tool]: version },
+	);
 }
 
 /**
@@ -84,28 +110,41 @@ export async function recordApproval(sessionId: string, connectorId: string, too
  * person is asked, read when they answer, so an approval is recorded against
  * the settings it was given for, not the ones in force when the click lands.
  */
-const promptsKey = (sessionId: string, connectorId: string) => `approvals/connectors/${sessionId}/${connectorId}.prompts.json`;
+const promptsKey = (sessionId: string, connectorId: string) =>
+	`approvals/connectors/${sessionId}/${connectorId}.prompts.json`;
 const MAX_PROMPTS = 50;
 
 type ConnectorPrompts = Readonly<Record<string, number>>;
 
-async function notePrompt(sessionId: string, connectorId: string, callId: string, version: number): Promise<void> {
-  await updateDoc<ConnectorPrompts>(promptsKey(sessionId, connectorId), (current) => {
-    if (current !== null && current[callId] === version) return null;
-    const kept = Object.entries(current ?? {}).filter(([id]) => id !== callId).slice(-(MAX_PROMPTS - 1));
-    return { ...Object.fromEntries(kept), [callId]: version };
-  });
+async function notePrompt(
+	sessionId: string,
+	connectorId: string,
+	callId: string,
+	version: number,
+): Promise<void> {
+	await updateDoc<ConnectorPrompts>(promptsKey(sessionId, connectorId), (current) => {
+		if (current !== null && current[callId] === version) return null;
+		const kept = Object.entries(current ?? {})
+			.filter(([id]) => id !== callId)
+			.slice(-(MAX_PROMPTS - 1));
+		return { ...Object.fromEntries(kept), [callId]: version };
+	});
 }
 
 /** The version a call's prompt was shown under, or null when it was not recorded (or cannot be read). */
-export async function promptVersion(sessionId: string, connectorId: string, callId: string): Promise<number | null> {
-  try {
-    const prompts = (await readDoc<ConnectorPrompts>(promptsKey(sessionId, connectorId)))?.value;
-    const version = prompts !== undefined && Object.hasOwn(prompts, callId) ? prompts[callId] : undefined;
-    return typeof version === "number" ? version : null;
-  } catch {
-    return null;
-  }
+export async function promptVersion(
+	sessionId: string,
+	connectorId: string,
+	callId: string,
+): Promise<number | null> {
+	try {
+		const prompts = (await readDoc<ConnectorPrompts>(promptsKey(sessionId, connectorId)))?.value;
+		const version =
+			prompts !== undefined && Object.hasOwn(prompts, callId) ? prompts[callId] : undefined;
+		return typeof version === "number" ? version : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -120,24 +159,32 @@ const RECORD_WAIT_MS = 5_000;
  * record could not be written. Recorded only under the settings the person was
  * asked under: a prompt whose version is unknown or stale records nothing.
  */
-async function noteApproved(live: Connector, sessionId: string, toolName: string, callId: string): Promise<void> {
-  const work = (async () => {
-    const askedUnder = await promptVersion(sessionId, live.id, callId);
-    if (askedUnder === null || askedUnder !== permissionVersion(live)) return;
-    await recordApproval(sessionId, live.id, bareTool(live.name, toolName), askedUnder);
-  })().catch(() => undefined);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([work, new Promise<void>((resolve) => (timer = setTimeout(resolve, RECORD_WAIT_MS)))]);
-  clearTimeout(timer);
+async function noteApproved(
+	live: Connector,
+	sessionId: string,
+	toolName: string,
+	callId: string,
+): Promise<void> {
+	const work = (async () => {
+		const askedUnder = await promptVersion(sessionId, live.id, callId);
+		if (askedUnder === null || askedUnder !== permissionVersion(live)) return;
+		await recordApproval(sessionId, live.id, bareTool(live.name, toolName), askedUnder);
+	})().catch(() => undefined);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	await Promise.race([
+		work,
+		new Promise<void>((resolve) => (timer = setTimeout(resolve, RECORD_WAIT_MS))),
+	]);
+	clearTimeout(timer);
 }
 
 /** The live record, or null when it is gone or cannot be read: either way, nothing is allowed. */
 async function liveConnector(connector: Connector): Promise<Connector | null> {
-  try {
-    return await getConnector(connector.workspaceId, connector.id);
-  } catch {
-    return null;
-  }
+	try {
+		return await getConnector(connector.workspaceId, connector.id);
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -146,34 +193,44 @@ async function liveConnector(connector: Connector): Promise<Connector | null> {
  * not asked again (the person is answering it).
  */
 async function responseCheck(
-  connector: Connector,
-  audience: Audience,
-  checkCaller: CallerCheck | undefined,
-  toolName: string,
-  session: ApprovalResponseContext["session"],
-): Promise<{ readonly ok: true; readonly live: Connector } | { readonly ok: false; readonly reason: string }> {
-  if (checkCaller !== undefined) {
-    // eve gives a response policy the session but not its auth; the connector says which workspace it is.
-    const caller = await checkCaller({
-      toolName,
-      session: {
-        id: session.id,
-        turn: session.turn,
-        auth: {
-          current: { principalId: "runtime", principalType: "runtime", authenticator: "approval", attributes: { workspaceId: connector.workspaceId } },
-          initiator: session.initiator,
-        },
-      },
-    } as unknown as ApprovalContext);
-    if (!caller.ok) return { ok: false, reason: `${caller.message} Deny this request.` };
-  }
-  const live = await liveConnector(connector);
-  const decision = decideCall({ audience, live, toolName, approvedAt: null });
-  if (typeof decision === "object" && decision !== null && decision.type === "denied") {
-    return { ok: false, reason: `${decision.reason ?? "This tool can no longer be used."} It changed after the request was made; deny this request.` };
-  }
-  if (live === null) return { ok: false, reason: "This connector was removed; deny this request." };
-  return { ok: true, live };
+	connector: Connector,
+	audience: Audience,
+	checkCaller: CallerCheck | undefined,
+	toolName: string,
+	session: ApprovalResponseContext["session"],
+): Promise<
+	{ readonly ok: true; readonly live: Connector } | { readonly ok: false; readonly reason: string }
+> {
+	if (checkCaller !== undefined) {
+		// eve gives a response policy the session but not its auth; the connector says which workspace it is.
+		const caller = await checkCaller({
+			toolName,
+			session: {
+				id: session.id,
+				turn: session.turn,
+				auth: {
+					current: {
+						principalId: "runtime",
+						principalType: "runtime",
+						authenticator: "approval",
+						attributes: { workspaceId: connector.workspaceId },
+					},
+					initiator: session.initiator,
+				},
+			},
+		} as unknown as ApprovalContext);
+		if (!caller.ok) return { ok: false, reason: `${caller.message} Deny this request.` };
+	}
+	const live = await liveConnector(connector);
+	const decision = decideCall({ audience, live, toolName, approvedAt: null });
+	if (typeof decision === "object" && decision !== null && decision.type === "denied") {
+		return {
+			ok: false,
+			reason: `${decision.reason ?? "This tool can no longer be used."} It changed after the request was made; deny this request.`,
+		};
+	}
+	if (live === null) return { ok: false, reason: "This connector was removed; deny this request." };
+	return { ok: true, live };
 }
 
 /**
@@ -181,7 +238,9 @@ async function responseCheck(
  * rules: for a Bot at work, whether it is still its job's current run (see
  * `guardSideEffect`). A denial carries the reason the model sees.
  */
-export type CallerCheck = (ctx: ApprovalContext) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+export type CallerCheck = (
+	ctx: ApprovalContext,
+) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
 
 /**
  * The connection eve gets for one stored connector, or null when it offers
@@ -190,68 +249,90 @@ export type CallerCheck = (ctx: ApprovalContext) => Promise<{ readonly ok: true 
  * connector calls, reads included, the same as its other tools.
  */
 export function connectorConnection(
-  connector: Connector,
-  audience: Audience,
-  options: { readonly checkCaller?: CallerCheck } = {},
+	connector: Connector,
+	audience: Audience,
+	options: { readonly checkCaller?: CallerCheck } = {},
 ): McpClientConnectionDefinition | null {
-  if (!connector.enabled) return null;
-  const allow = allowedTools(connector, { readsOnly: audience === "hq" });
-  if (allow.length === 0) return null;
+	if (!connector.enabled) return null;
+	const allow = allowedTools(connector, { readsOnly: audience === "hq" });
+	if (allow.length === 0) return null;
 
-  /** The record a request may go out under, or a thrown error when there is none; never a credential from the snapshot. */
-  const usable = async (): Promise<Connector> => {
-    const live = await liveConnector(connector);
-    if (live === null) throw new ConnectionAuthorizationFailedError(connector.name, { reason: "connector_removed", retryable: false });
-    if (!live.enabled) throw new ConnectionAuthorizationFailedError(connector.name, { reason: "connector_disabled", retryable: false });
-    return live;
-  };
+	/** The record a request may go out under, or a thrown error when there is none; never a credential from the snapshot. */
+	const usable = async (): Promise<Connector> => {
+		const live = await liveConnector(connector);
+		if (live === null)
+			throw new ConnectionAuthorizationFailedError(connector.name, {
+				reason: "connector_removed",
+				retryable: false,
+			});
+		if (!live.enabled)
+			throw new ConnectionAuthorizationFailedError(connector.name, {
+				reason: "connector_disabled",
+				retryable: false,
+			});
+		return live;
+	};
 
-  return defineMcpClientConnection({
-    url: connector.url,
-    description: audience === "hq" ? `${connector.description} (read-only for HQ)` : connector.description,
-    instanceKey: connector.id,
-    // An OAuth connector's token is read and refreshed per connection (through Vercel Connect, fetched from it); without a sign-in, eve is told to ask for one.
-    ...(connector.auth.kind === "oauth" || connector.auth.kind === "connect"
-      ? {
-          // eve 0.58 accepts only getToken here; any other key fails the connection, and the session, at start.
-          auth: {
-            getToken: async () => {
-              const live = await usable();
-              const token = await connectorToken(live);
-              if (token === null) throw new ConnectionAuthorizationRequiredError(connector.name);
-              return token;
-            },
-          },
-        }
-      : {}),
-    // Read from the live record each time eve connects: a rotated key is the one sent; a removed connector sends nothing.
-    headers: async () => {
-      const live = await usable();
-      return live.auth.kind === "oauth" || live.auth.kind === "connect" ? {} : connectorHeaders(live);
-    },
-    tools: { allow },
-    approval: {
-      request: async (ctx: ApprovalContext) => {
-        if (options.checkCaller !== undefined) {
-          const caller = await options.checkCaller(ctx);
-          if (!caller.ok) return deny(caller.message);
-        }
-        const live = await liveConnector(connector);
-        // Only the "all" gate depends on a past approval; the read is skipped otherwise.
-        const approvedAt =
-          audience === "bot" && live?.enabled === true && live.gate === "all" ? await approvedVersion(ctx.session.id, live.id, bareTool(live.name, ctx.toolName)) : null;
-        const decision = decideCall({ audience, live, toolName: ctx.toolName, approvedAt });
-        // Best effort: without it the approval still lets this call run, and records nothing.
-        if (decision === "user-approval" && live !== null) await notePrompt(ctx.session.id, live.id, ctx.callId, permissionVersion(live)).catch(() => undefined);
-        return decision;
-      },
-      // Runs only on an approval, perhaps long after the request: decided again, since the call runs on it.
-      response: async ({ request, session }: ApprovalResponseContext) => {
-        const checked = await responseCheck(connector, audience, options.checkCaller, request.toolName, session);
-        if (!checked.ok) return { status: "rejected", reason: checked.reason };
-        await noteApproved(checked.live, session.id, request.toolName, request.callId);
-        return { status: "allowed" };
-      },
-    },
-  });
+	return defineMcpClientConnection({
+		url: connector.url,
+		description:
+			audience === "hq" ? `${connector.description} (read-only for HQ)` : connector.description,
+		instanceKey: connector.id,
+		// An OAuth connector's token is read and refreshed per connection (through Vercel Connect, fetched from it); without a sign-in, eve is told to ask for one.
+		...(connector.auth.kind === "oauth" || connector.auth.kind === "connect"
+			? {
+					// eve 0.58 accepts only getToken here; any other key fails the connection, and the session, at start.
+					auth: {
+						getToken: async () => {
+							const live = await usable();
+							const token = await connectorToken(live);
+							if (token === null) throw new ConnectionAuthorizationRequiredError(connector.name);
+							return token;
+						},
+					},
+				}
+			: {}),
+		// Read from the live record each time eve connects: a rotated key is the one sent; a removed connector sends nothing.
+		headers: async () => {
+			const live = await usable();
+			return live.auth.kind === "oauth" || live.auth.kind === "connect"
+				? {}
+				: connectorHeaders(live);
+		},
+		tools: { allow },
+		approval: {
+			request: async (ctx: ApprovalContext) => {
+				if (options.checkCaller !== undefined) {
+					const caller = await options.checkCaller(ctx);
+					if (!caller.ok) return deny(caller.message);
+				}
+				const live = await liveConnector(connector);
+				// Only the "all" gate depends on a past approval; the read is skipped otherwise.
+				const approvedAt =
+					audience === "bot" && live?.enabled === true && live.gate === "all"
+						? await approvedVersion(ctx.session.id, live.id, bareTool(live.name, ctx.toolName))
+						: null;
+				const decision = decideCall({ audience, live, toolName: ctx.toolName, approvedAt });
+				// Best effort: without it the approval still lets this call run, and records nothing.
+				if (decision === "user-approval" && live !== null)
+					await notePrompt(ctx.session.id, live.id, ctx.callId, permissionVersion(live)).catch(
+						() => undefined,
+					);
+				return decision;
+			},
+			// Runs only on an approval, perhaps long after the request: decided again, since the call runs on it.
+			response: async ({ request, session }: ApprovalResponseContext) => {
+				const checked = await responseCheck(
+					connector,
+					audience,
+					options.checkCaller,
+					request.toolName,
+					session,
+				);
+				if (!checked.ok) return { status: "rejected", reason: checked.reason };
+				await noteApproved(checked.live, session.id, request.toolName, request.callId);
+				return { status: "allowed" };
+			},
+		},
+	});
 }

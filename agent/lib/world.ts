@@ -8,7 +8,9 @@
  * nobody. A shared world named in `BOT_WORKFLOW_WORLD` (a Postgres world,
  * say) is treated like Vercel: a run may outlive the process that started it.
  */
-export function worldIsLocal(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
-  if (env.VERCEL === "1") return false;
-  return (env.BOT_WORKFLOW_WORLD ?? "").trim() === "";
+export function worldIsLocal(
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+	if (env.VERCEL === "1") return false;
+	return (env.BOT_WORKFLOW_WORLD ?? "").trim() === "";
 }

@@ -11,8 +11,9 @@ import { byWorkspace, namespaceFor, workspaceMemory } from "../lib/memory";
  * `profile__remember`, and by hand in the console.
  */
 export default defineMemory({
-  description: "Who the person you work for is and how they like things done: name, company, timezone, formats, tone, accounts, standing instructions.",
-  namespace: namespaceFor("profile"),
-  provider: workspaceMemory("profile", { owner: "hq" }),
-  scope: byWorkspace,
+	description:
+		"Who the person you work for is and how they like things done: name, company, timezone, formats, tone, accounts, standing instructions.",
+	namespace: namespaceFor("profile"),
+	provider: workspaceMemory("profile", { owner: "hq" }),
+	scope: byWorkspace,
 });

@@ -18,13 +18,13 @@ export const COMPUTER_NAME = process.env.BOT_COMPUTER_NAME ?? "bot-computer";
 
 /** Where things live on the computer. Bootstrap creates every one of these. */
 export const COMPUTER_PATHS = {
-  /** Material any Bot may reuse. */
-  shared: "/workspace/shared",
-  /** One folder per Bot for its own work. */
-  bots: "/workspace/bots",
-  /** Per-run scratch the tools use, such as screenshots. Not backed up. */
-  sessions: "/workspace/sessions",
-  downloads: "/workspace/downloads",
-  /** The computer's own software, access key, browser profiles, and backup bookkeeping. */
-  state: COMPUTER_HOME,
+	/** Material any Bot may reuse. */
+	shared: "/workspace/shared",
+	/** One folder per Bot for its own work. */
+	bots: "/workspace/bots",
+	/** Per-run scratch the tools use, such as screenshots. Not backed up. */
+	sessions: "/workspace/sessions",
+	downloads: "/workspace/downloads",
+	/** The computer's own software, access key, browser profiles, and backup bookkeeping. */
+	state: COMPUTER_HOME,
 } as const;

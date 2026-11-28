@@ -22,15 +22,15 @@ import { computerRates, computerSessionCost } from "./pricing";
 
 /** A session as `Sandbox.listSessions` reports it; only what the charge reads. */
 export interface SessionRecord {
-  readonly id: string;
-  readonly status: string;
-  readonly memory: number;
-  readonly createdAt: number;
-  readonly startedAt?: number | undefined;
-  readonly stoppedAt?: number | undefined;
-  readonly abortedAt?: number | undefined;
-  readonly duration?: number | undefined;
-  readonly activeCpuDurationMs?: number | undefined;
+	readonly id: string;
+	readonly status: string;
+	readonly memory: number;
+	readonly createdAt: number;
+	readonly startedAt?: number | undefined;
+	readonly stoppedAt?: number | undefined;
+	readonly abortedAt?: number | undefined;
+	readonly duration?: number | undefined;
+	readonly activeCpuDurationMs?: number | undefined;
 }
 
 const FINISHED = new Set(["stopped", "failed", "aborted"]);
@@ -43,34 +43,44 @@ const workspace = () => process.env.BOT_DEFAULT_WORKSPACE ?? "default";
 
 /** The start of last month (UTC): sessions that stopped before it are left alone. */
 function windowStart(now: Date): number {
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
+	return Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
 }
 
 /** What one finished session is charged, or null when it has not finished. */
 export function chargeFor(session: SessionRecord, rates = computerRates()): ComputerCharge | null {
-  if (!FINISHED.has(session.status)) return null;
-  const stoppedAt = session.stoppedAt ?? session.abortedAt;
-  if (stoppedAt === undefined) return null;
-  const durationMs =
-    session.duration ?? (session.startedAt === undefined ? undefined : Math.max(0, stoppedAt - session.startedAt));
-  const usd = computerSessionCost(
-    { id: session.id, durationMs, activeCpuMs: session.activeCpuDurationMs, memoryMb: session.memory },
-    rates,
-  );
-  return { sessionId: session.id, usd, stoppedAt: new Date(stoppedAt) };
+	if (!FINISHED.has(session.status)) return null;
+	const stoppedAt = session.stoppedAt ?? session.abortedAt;
+	if (stoppedAt === undefined) return null;
+	const durationMs =
+		session.duration ??
+		(session.startedAt === undefined ? undefined : Math.max(0, stoppedAt - session.startedAt));
+	const usd = computerSessionCost(
+		{
+			id: session.id,
+			durationMs,
+			activeCpuMs: session.activeCpuDurationMs,
+			memoryMb: session.memory,
+		},
+		rates,
+	);
+	return { sessionId: session.id, usd, stoppedAt: new Date(stoppedAt) };
 }
 
 /** The computer's sessions, newest first; nothing when it does not exist yet. */
 async function* vercelSessions(): AsyncIterable<SessionRecord> {
-  let sandbox: VercelSandbox;
-  try {
-    sandbox = await VercelSandbox.get({ name: await machineName() });
-  } catch (error) {
-    const status = (error as { response?: { status?: number } } | null)?.response?.status;
-    if (status === 404 || /\b404\b|not found/i.test(error instanceof Error ? error.message : String(error))) return;
-    throw error;
-  }
-  yield* await sandbox.listSessions({ sortOrder: "desc" });
+	let sandbox: VercelSandbox;
+	try {
+		sandbox = await VercelSandbox.get({ name: await machineName() });
+	} catch (error) {
+		const status = (error as { response?: { status?: number } } | null)?.response?.status;
+		if (
+			status === 404 ||
+			/\b404\b|not found/i.test(error instanceof Error ? error.message : String(error))
+		)
+			return;
+		throw error;
+	}
+	yield* await sandbox.listSessions({ sortOrder: "desc" });
 }
 
 /**
@@ -79,22 +89,35 @@ async function* vercelSessions(): AsyncIterable<SessionRecord> {
  * computer. `sessions` replaces the Vercel listing (tests).
  */
 export async function chargeComputerRuntime(
-  options: { readonly now?: Date; readonly sessions?: () => AsyncIterable<SessionRecord>; readonly workspaceId?: string } = {},
+	options: {
+		readonly now?: Date;
+		readonly sessions?: () => AsyncIterable<SessionRecord>;
+		readonly workspaceId?: string;
+	} = {},
 ): Promise<number> {
-  if (options.sessions === undefined && (computerMode() !== "vercel" || vercelCredentialsError() !== null)) return 0;
-  const now = options.now ?? new Date();
-  const since = windowStart(now);
-  // The computer belongs to the deployment, so its rates are the deployment's (Settings over the environment).
-  const { effectiveEnv } = await import("./settings/store");
-  const rates = computerRates(await effectiveEnv());
-  const charges: ComputerCharge[] = [];
-  for await (const session of (options.sessions ?? vercelSessions)()) {
-    if (session.createdAt < since - LONGEST_SESSION_MS) break;
-    const charge = chargeFor(session, rates);
-    if (charge !== null && charge.stoppedAt.getTime() >= since && periodOf(charge.stoppedAt) <= periodOf(now)) charges.push(charge);
-  }
-  if (charges.length === 0) return 0;
-  return recordComputerSessions(options.workspaceId ?? workspace(), charges, { now });
+	if (
+		options.sessions === undefined &&
+		(computerMode() !== "vercel" || vercelCredentialsError() !== null)
+	)
+		return 0;
+	const now = options.now ?? new Date();
+	const since = windowStart(now);
+	// The computer belongs to the deployment, so its rates are the deployment's (Settings over the environment).
+	const { effectiveEnv } = await import("./settings/store");
+	const rates = computerRates(await effectiveEnv());
+	const charges: ComputerCharge[] = [];
+	for await (const session of (options.sessions ?? vercelSessions)()) {
+		if (session.createdAt < since - LONGEST_SESSION_MS) break;
+		const charge = chargeFor(session, rates);
+		if (
+			charge !== null &&
+			charge.stoppedAt.getTime() >= since &&
+			periodOf(charge.stoppedAt) <= periodOf(now)
+		)
+			charges.push(charge);
+	}
+	if (charges.length === 0) return 0;
+	return recordComputerSessions(options.workspaceId ?? workspace(), charges, { now });
 }
 
 /** How often a process sweeps outside the tick, and how long it waits for one. */
@@ -110,11 +133,11 @@ let lastSoon = 0;
  * still sweeps whatever it missed.
  */
 export async function chargeComputerRuntimeSoon(): Promise<void> {
-  if (Date.now() - lastSoon < SOON_EVERY_MS) return;
-  lastSoon = Date.now();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    chargeComputerRuntime().catch(() => 0),
-    new Promise((resolve) => (timer = setTimeout(resolve, SOON_WAIT_MS))),
-  ]).finally(() => clearTimeout(timer));
+	if (Date.now() - lastSoon < SOON_EVERY_MS) return;
+	lastSoon = Date.now();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	await Promise.race([
+		chargeComputerRuntime().catch(() => 0),
+		new Promise((resolve) => (timer = setTimeout(resolve, SOON_WAIT_MS))),
+	]).finally(() => clearTimeout(timer));
 }

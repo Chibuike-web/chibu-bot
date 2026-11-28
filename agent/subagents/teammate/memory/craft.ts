@@ -10,8 +10,9 @@ import { byWorkspace, namespaceFor, workspaceMemory } from "../../../lib/memory"
  * what counts as a lesson.
  */
 export default defineMemory({
-  description: "Lessons about doing this workspace's work well: the systems in use, where their interfaces are awkward, what a finished deliverable looks like here.",
-  namespace: namespaceFor("craft"),
-  provider: workspaceMemory("craft", { owner: "bot" }),
-  scope: byWorkspace,
+	description:
+		"Lessons about doing this workspace's work well: the systems in use, where their interfaces are awkward, what a finished deliverable looks like here.",
+	namespace: namespaceFor("craft"),
+	provider: workspaceMemory("craft", { owner: "bot" }),
+	scope: byWorkspace,
 });

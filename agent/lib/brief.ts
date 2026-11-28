@@ -14,71 +14,86 @@ import type { Bot, Job } from "./types";
  * `bindRun` in `jobs.ts`); the parent cannot know its child's session in advance.
  */
 export function renderBrief(
-  bot: Bot,
-  job: Job,
-  run: { readonly token: string; readonly model?: { readonly id: string; readonly context?: number | null; readonly reasoning?: boolean | null } | null },
+	bot: Bot,
+	job: Job,
+	run: {
+		readonly token: string;
+		readonly model?: {
+			readonly id: string;
+			readonly context?: number | null;
+			readonly reasoning?: boolean | null;
+		} | null;
+	},
 ): string {
-  const sections = [
-    `You are ${bot.name} ${bot.emoji}, ${bot.role}.`,
-    bot.persona.trim(),
-    bot.playbook.length > 0
-      ? ["## How this team likes things done", ...bot.playbook.map((note) => `- ${note}`)].join("\n")
-      : null,
-    [
-      "## Job",
-      `id: ${job.id}`,
-      `run token: ${run.token}`,
-      `title: ${job.title}`,
-      `requested by: ${job.requestedBy}`,
-      job.schedule != null
-        ? `cadence: ${describeSchedule(job.schedule)}`
-        : job.everyMinutes === null
-          ? "cadence: one-off"
-          : `cadence: every ${job.everyMinutes} minutes`,
-      // Read back by the teammate's model choice (see models.ts); keep the format.
-      `effort: ${job.effort ?? DEFAULT_EFFORT}`,
-      // The model this run started on, read back the same way, so a change in the console applies from the next run.
-      ...(run.model ? [modelLine(run.model)] : []),
-      job.requiresSignoff ? "sign-off: a human must approve the deliverable" : "sign-off: not required",
-      describeKind(currentKind()),
-      "",
-      job.brief.trim(),
-    ].join("\n"),
-    job.feedback
-      ? [
-          "## Sent back for changes",
-          job.feedback.trim(),
-          "",
-          "A person reviewed your last result and wants the changes above. Revise that work rather than starting over:",
-          job.result === null
-            ? "(no previous result was recorded)"
-            : `${job.result.summary}\n\n${job.result.deliverable.slice(0, 2_000)}`,
-        ].join("\n")
-      : null,
-    job.rewound
-      ? [
-          "## Rewound",
-          `${job.rewound.by} took this job back to step ${job.rewound.index} on ${job.rewound.at.slice(0, 16).replace("T", " ")} UTC. The files this job owns are as they were at that step. Carry on from there; the steps after it were undone on purpose, so do not repeat them unless the brief still asks for them.`,
-          ...(job.rewound.kept && job.rewound.kept.length > 0
-            ? ["", "Already done and cannot be undone (do not do these again):", ...job.rewound.kept.map((line) => `- ${line}`)]
-            : []),
-        ].join("\n")
-      : null,
-    // A run that follows another on the same job continues it rather than starting over.
-    journalOf(job).length > 0 ? renderJournal(journalOf(job)) : null,
-    job.successCriteria.length > 0
-      ? ["## Done means", ...job.successCriteria.map((item) => `- ${item}`)].join("\n")
-      : null,
-    [
-      "## Working agreement",
-      `Call job_brief with jobId "${job.id}" and runToken "${run.token}" first — it is the authoritative copy of this job, and it makes this session the job's run.`,
-      "If a tool says this run no longer owns the job, stop: another run has it, and nothing more you do will count.",
-      "Log each meaningful step with log_progress so the operator can follow along.",
-      "Save anything worth keeping with save_artifact before you finish.",
-      "If you are blocked on a decision only a human can make, ask_question instead of guessing.",
-      "Close the job with finish_job. Do not report success you have not verified.",
-    ].join("\n"),
-  ];
+	const sections = [
+		`You are ${bot.name} ${bot.emoji}, ${bot.role}.`,
+		bot.persona.trim(),
+		bot.playbook.length > 0
+			? ["## How this team likes things done", ...bot.playbook.map((note) => `- ${note}`)].join(
+					"\n",
+				)
+			: null,
+		[
+			"## Job",
+			`id: ${job.id}`,
+			`run token: ${run.token}`,
+			`title: ${job.title}`,
+			`requested by: ${job.requestedBy}`,
+			job.schedule != null
+				? `cadence: ${describeSchedule(job.schedule)}`
+				: job.everyMinutes === null
+					? "cadence: one-off"
+					: `cadence: every ${job.everyMinutes} minutes`,
+			// Read back by the teammate's model choice (see models.ts); keep the format.
+			`effort: ${job.effort ?? DEFAULT_EFFORT}`,
+			// The model this run started on, read back the same way, so a change in the console applies from the next run.
+			...(run.model ? [modelLine(run.model)] : []),
+			job.requiresSignoff
+				? "sign-off: a human must approve the deliverable"
+				: "sign-off: not required",
+			describeKind(currentKind()),
+			"",
+			job.brief.trim(),
+		].join("\n"),
+		job.feedback
+			? [
+					"## Sent back for changes",
+					job.feedback.trim(),
+					"",
+					"A person reviewed your last result and wants the changes above. Revise that work rather than starting over:",
+					job.result === null
+						? "(no previous result was recorded)"
+						: `${job.result.summary}\n\n${job.result.deliverable.slice(0, 2_000)}`,
+				].join("\n")
+			: null,
+		job.rewound
+			? [
+					"## Rewound",
+					`${job.rewound.by} took this job back to step ${job.rewound.index} on ${job.rewound.at.slice(0, 16).replace("T", " ")} UTC. The files this job owns are as they were at that step. Carry on from there; the steps after it were undone on purpose, so do not repeat them unless the brief still asks for them.`,
+					...(job.rewound.kept && job.rewound.kept.length > 0
+						? [
+								"",
+								"Already done and cannot be undone (do not do these again):",
+								...job.rewound.kept.map((line) => `- ${line}`),
+							]
+						: []),
+				].join("\n")
+			: null,
+		// A run that follows another on the same job continues it rather than starting over.
+		journalOf(job).length > 0 ? renderJournal(journalOf(job)) : null,
+		job.successCriteria.length > 0
+			? ["## Done means", ...job.successCriteria.map((item) => `- ${item}`)].join("\n")
+			: null,
+		[
+			"## Working agreement",
+			`Call job_brief with jobId "${job.id}" and runToken "${run.token}" first — it is the authoritative copy of this job, and it makes this session the job's run.`,
+			"If a tool says this run no longer owns the job, stop: another run has it, and nothing more you do will count.",
+			"Log each meaningful step with log_progress so the operator can follow along.",
+			"Save anything worth keeping with save_artifact before you finish.",
+			"If you are blocked on a decision only a human can make, ask_question instead of guessing.",
+			"Close the job with finish_job. Do not report success you have not verified.",
+		].join("\n"),
+	];
 
-  return sections.filter((section): section is string => section !== null).join("\n\n");
+	return sections.filter((section): section is string => section !== null).join("\n\n");
 }

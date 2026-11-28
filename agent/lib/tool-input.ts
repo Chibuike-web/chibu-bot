@@ -9,4 +9,7 @@ import { z } from "zod";
  * numbers, use `z.coerce.number()`, which behaves the same way.
  */
 export const looseBoolean = () =>
-  z.preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean());
+	z.preprocess(
+		(value) => (value === "true" ? true : value === "false" ? false : value),
+		z.boolean(),
+	);

@@ -6,11 +6,11 @@
 const lastSpoke = new Map<string, number>();
 
 export function spoke(room: string): void {
-  lastSpoke.set(room, performance.now());
+	lastSpoke.set(room, performance.now());
 }
 
 /** Whether `room` received reply text in the last `withinMs`. */
 export function speaking(room: string, withinMs = 450): boolean {
-  const at = lastSpoke.get(room);
-  return at !== undefined && performance.now() - at < withinMs;
+	const at = lastSpoke.get(room);
+	return at !== undefined && performance.now() - at < withinMs;
 }

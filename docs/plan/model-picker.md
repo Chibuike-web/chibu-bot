@@ -41,6 +41,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 
   Each is either "default" (the deployment's) or a model id. Jev is not a role: it calls a decision model
   (`experimental_decide`, a `DecisionModel`), not a chat model, so `BOT_JEV_MODEL` stays env-only.
+
 - **D3. "Free models only" switch.** Off by default, so nothing changes until someone flips it. On:
   - Pickers list only free models.
   - Saving a paid one is refused.
@@ -55,6 +56,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 
   Free-only covers chat models only. Embeddings (`openai/text-embedding-3-small`), Jev's decisions and Gateway web
   search still bill, and the page says so.
+
 - **D4. Any model by name.** The picker's search offers "Use `<typed id>`" for any `provider/model` it doesn't list.
   The save checks the id is shaped right; it is not required to be in the list, since the list can lag and stealth
   models appear and vanish. With free-only on, a typed id must be in the list and free.
@@ -77,6 +79,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 ## Tasks
 
 ### M1. Gateway catalog `[done]`
+
 - `agent/lib/gateway-models.ts`: `fetchCatalog()` gets the list and keeps `type: "language"` models tagged `tool-use`,
   mapped to `{ id, name, provider, free, inputPerM, outputPerM, context, vision, structured, reasoning, zdr }`. `free`
   means input and output are both `0` and pricing doesn't vary by provider. 10 min in-process cache; on failure the
@@ -87,6 +90,7 @@ in the console, switch the whole team to free models with one toggle, and name a
   back to the last good list.
 
 ### M2. Stored settings and resolution `[done]`
+
 - `agent/lib/model-settings.ts`:
   - `readModelSettings(ws)`, cached 30 s.
   - `saveModelSettings(ws, input, by)`: validates id shape, and under free-only checks each id is listed and free.
@@ -95,6 +99,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 - **Tests:** precedence, free-only enforcement and fallback, validation, and that the cache is cleared on save.
 
 ### M3. Use it everywhere a model is chosen `[done]`
+
 - HQ `agent/agent.ts`: `model: defineDynamic` on `turn.started` only. It returns `{ model, ...gatewayModelOptions() }`
   so ZDR and region still apply, plus `modelContextWindowTokens` from the saved catalog entry (or 128k for an
   unlisted id), and `reasoning: "provider-default"` when the model has no `reasoning` tag. The store is loaded
@@ -112,6 +117,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 - **Tests:** the HQ and teammate resolvers return the stored model; helper call sites use it.
 
 ### M4. API `[done]`
+
 - `GET /bot/v1/models`: the catalog (or the endpoint's read-only view), the workspace's settings, the deployment
   default per role, the resolved model per role, and the warnings (D5).
 - `PUT /bot/v1/models`: save settings and return the same shape. Operator auth, as the other pages use; 403 when
@@ -119,6 +125,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 - **Tests:** route validation and the free-only refusal.
 
 ### M5. Console Models page `[done]`
+
 - Add AI Elements `model-selector` (D6).
 - `src/console/models-page.tsx`, a sheet like Usage, Memory and Connectors, opened from a sidebar icon and `#models`:
   - The "Free models only" switch, with its trade-offs in one line.
@@ -129,11 +136,13 @@ in the console, switch the whole team to free models with one toggle, and name a
 - **Check:** in the browser, change HQ to a free model, switch free-only on and off, type an unlisted id.
 
 ### M6. Docs `[done]`
+
 - `docs/configuration.md` (the Models page; env vars as defaults), README models line, `.env.example` comment.
 
 ## Review (19 Oct), and what changed
 
 An independent pass against the code raised 14 points. All are folded in above:
+
 - Jev out of Helper.
 - The model goes in the brief, not a per-process memo.
 - HQ keeps the Gateway options.
@@ -150,6 +159,7 @@ An independent pass against the code raised 14 points. All are folded in above:
 - Error texts and tests are updated.
 
 Checked by hand since:
+
 - The free MiniMax model takes real screenshots (named both colours of a 400×200 image, sent as bytes, a data URL,
   and a file part).
 - It calls tools.
@@ -157,6 +167,7 @@ Checked by hand since:
 - The other free models fail one or more of those.
 
 ## Checked live (19 Oct 2026, a worktree on :3200, free models, local Docker computer)
+
 - **The page:**
   - The Gateway list loads, with 255 tool-capable models once batch-only variants are left out.
   - The picker searches, lists free models first, prices paid ones, and offers "Use `<typed id>`" for an unlisted id.
@@ -167,12 +178,13 @@ Checked by hand since:
 - **Found and fixed live:**
   - The dev server crashed. `run_job` pulled the store into the workflow bundle through a plain helper; the model is
     now resolved inside the claim step.
-  - A teammate read its effort and model from the *first* user message, but eve puts memory instructions first, so
+  - A teammate read its effort and model from the _first_ user message, but eve puts memory instructions first, so
     every job had been running at the standard effort's model (masked by `BOT_TEAMMATE_MODEL`). It now reads the
     message with the job's section.
   - Batch-only Gateway models were listed; they are now left out (they can still be named).
 
 ## Verification
+
 - Every task: `npm run typecheck`, `npx vitest run`, `BOT_SKIP_SANDBOX_PREWARM=1 npm run build`.
 - Live, on free models (local, a worktree on :3200):
   - Pick HQ, Bots and Helper models in the page; a conversation and a job run on them (the usage ledger names the

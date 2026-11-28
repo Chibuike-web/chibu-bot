@@ -15,14 +15,24 @@ import { telegramChatFor } from "./telegram";
  * Route handlers in `channels/ops.ts` deliver the same way with their own
  * `from`, which can also move a wedged room to a fresh session.
  */
-export async function sendToRoomAs(to: RouteHandlerArgs["to"], appAuth: SessionAuthContext, workspaceId: string, room: string, message: string): Promise<void> {
-  if (room === TELEGRAM_ROOM) {
-    const chat = await telegramChatFor(workspaceId);
-    if (chat !== null) {
-      await to(telegram, chat).send(message, { auth: { ...appAuth, attributes: roomAttributes(workspaceId, room) } });
-      return;
-    }
-    room = HQ_ROOM;
-  }
-  await to(ops, { workspaceId, room }).send(message, { auth: { ...appAuth, attributes: roomAttributes(workspaceId, room) } });
+export async function sendToRoomAs(
+	to: RouteHandlerArgs["to"],
+	appAuth: SessionAuthContext,
+	workspaceId: string,
+	room: string,
+	message: string,
+): Promise<void> {
+	if (room === TELEGRAM_ROOM) {
+		const chat = await telegramChatFor(workspaceId);
+		if (chat !== null) {
+			await to(telegram, chat).send(message, {
+				auth: { ...appAuth, attributes: roomAttributes(workspaceId, room) },
+			});
+			return;
+		}
+		room = HQ_ROOM;
+	}
+	await to(ops, { workspaceId, room }).send(message, {
+		auth: { ...appAuth, attributes: roomAttributes(workspaceId, room) },
+	});
 }

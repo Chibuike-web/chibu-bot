@@ -16,15 +16,15 @@ import type RFB from "@novnc/novnc";
 const KEEP_MS = 60_000;
 
 export interface Parked {
-  readonly client: RFB;
-  /** The element noVNC renders into; moved between views. */
-  readonly host: HTMLDivElement;
-  /** What the token allowed: a view-only connection is never adopted for control. */
-  readonly access: "view" | "control";
-  /** Who hears that the connection dropped: the view holding it, if any. */
-  onDrop: (() => void) | null;
-  /** Who gets text copied on the computer: the view holding it, if any. */
-  onClipboard: ((text: string) => void) | null;
+	readonly client: RFB;
+	/** The element noVNC renders into; moved between views. */
+	readonly host: HTMLDivElement;
+	/** What the token allowed: a view-only connection is never adopted for control. */
+	readonly access: "view" | "control";
+	/** Who hears that the connection dropped: the view holding it, if any. */
+	onDrop: (() => void) | null;
+	/** Who gets text copied on the computer: the view holding it, if any. */
+	onClipboard: ((text: string) => void) | null;
 }
 
 let parked: Parked | null = null;
@@ -32,26 +32,26 @@ let timer: number | undefined;
 
 /** Leaves a live connection for the next view. Replaces (and drops) any already parked. */
 export function park(entry: Parked): void {
-  if (parked !== null && parked !== entry) parked.client.disconnect();
-  window.clearTimeout(timer);
-  entry.onClipboard = null;
-  entry.onDrop = () => {
-    if (parked === entry) parked = null;
-  };
-  entry.host.remove();
-  parked = entry;
-  timer = window.setTimeout(() => {
-    if (parked !== entry) return;
-    parked = null;
-    entry.client.disconnect();
-  }, KEEP_MS);
+	if (parked !== null && parked !== entry) parked.client.disconnect();
+	window.clearTimeout(timer);
+	entry.onClipboard = null;
+	entry.onDrop = () => {
+		if (parked === entry) parked = null;
+	};
+	entry.host.remove();
+	parked = entry;
+	timer = window.setTimeout(() => {
+		if (parked !== entry) return;
+		parked = null;
+		entry.client.disconnect();
+	}, KEEP_MS);
 }
 
 /** The parked connection, for a view that wants `access`; it is no longer parked once taken. */
 export function adopt(access: "view" | "control"): Parked | null {
-  if (parked === null || (access === "control" && parked.access !== "control")) return null;
-  const entry = parked;
-  parked = null;
-  window.clearTimeout(timer);
-  return entry;
+	if (parked === null || (access === "control" && parked.access !== "control")) return null;
+	const entry = parked;
+	parked = null;
+	window.clearTimeout(timer);
+	return entry;
 }

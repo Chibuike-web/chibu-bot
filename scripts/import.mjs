@@ -18,15 +18,17 @@ nextEnv.loadEnvConfig(process.cwd(), false);
 
 const args = process.argv.slice(2);
 const flag = (name) => {
-  const at = args.indexOf(`--${name}`);
-  return at === -1 ? undefined : args[at + 1];
+	const at = args.indexOf(`--${name}`);
+	return at === -1 ? undefined : args[at + 1];
 };
 const input = flag("in");
 const onConflict = flag("on-conflict") ?? "replace";
 const dryRun = args.includes("--dry-run");
 if (!input || !["replace", "skip", "fail"].includes(onConflict)) {
-  console.error("Usage: npm run import -- --in <file> [--dry-run] [--on-conflict replace|skip|fail]");
-  process.exit(2);
+	console.error(
+		"Usage: npm run import -- --in <file> [--dry-run] [--on-conflict replace|skip|fail]",
+	);
+	process.exit(2);
 }
 
 const { store } = await import("../agent/lib/store/index.ts");
@@ -38,20 +40,22 @@ const kv = store();
 const outcome = await importFrom(kv, createReadStream(input), { onConflict, dryRun });
 const { manifest } = outcome;
 if (manifest.version !== version) {
-  console.warn(`Note: exported from version ${manifest.version}, importing into ${version}. Older records are read as they are and upgraded when next written.`);
+	console.warn(
+		`Note: exported from version ${manifest.version}, importing into ${version}. Older records are read as they are and upgraded when next written.`,
+	);
 }
 if (!dryRun) {
-  for (const job of outcome.movedJobs) {
-    await record({
-      workspaceId: job.workspaceId,
-      kind: "job.moved",
-      botId: job.botId,
-      jobId: job.jobId,
-      text: `"${job.title}" moved here from ${manifest.from} while it was running; it will be picked up again and continue from its journal.`,
-    });
-  }
+	for (const job of outcome.movedJobs) {
+		await record({
+			workspaceId: job.workspaceId,
+			kind: "job.moved",
+			botId: job.botId,
+			jobId: job.jobId,
+			text: `"${job.title}" moved here from ${manifest.from} while it was running; it will be picked up again and continue from its journal.`,
+		});
+	}
 }
 console.log(
-  `${dryRun ? "Would write" : "Wrote"} ${outcome.written} keys into ${kv.name}${outcome.skipped > 0 ? `, skipped ${outcome.skipped}` : ""}.` +
-    `\n${outcome.movedJobs.length} open job(s) will be re-dispatched; ${outcome.rooms} room(s) start a fresh session.`,
+	`${dryRun ? "Would write" : "Wrote"} ${outcome.written} keys into ${kv.name}${outcome.skipped > 0 ? `, skipped ${outcome.skipped}` : ""}.` +
+		`\n${outcome.movedJobs.length} open job(s) will be re-dispatched; ${outcome.rooms} room(s) start a fresh session.`,
 );

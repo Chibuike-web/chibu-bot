@@ -71,10 +71,10 @@ are tangled with the Linux runtime.
 - [x] **D3.2 (M)** A computer "kind" with capability flags (screen, browser,
       handover, fence) recorded on the backup manifest and shown in the
       console. Done: the Team computer card names its kind.
-- [ ] ~~**D3.3 (L)**~~ *parked: no shell on a person's Mac, see durable-runs.md.* Spike: a `mac-ssh` custom `SandboxBackend` that runs
+- [ ] ~~**D3.3 (L)**~~ _parked: no shell on a person's Mac, see durable-runs.md._ Spike: a `mac-ssh` custom `SandboxBackend` that runs
       commands and moves files over SSH to a Mac (cloud or local), shell and
       files only. Done: a job that needs no browser finishes on a Mac.
-- [ ] ~~**D3.4 (later)**~~ *parked with D3.3.* Browser and screen on a Mac: Chrome over DevTools,
+- [ ] ~~**D3.4 (later)**~~ _parked with D3.3._ Browser and screen on a Mac: Chrome over DevTools,
       screen over VNC, a macOS fence. Its own project.
 
 ## D4. One Workflow world for several brains
@@ -130,12 +130,12 @@ dependencies, themeable, tiny, identity never changes.
 
 Options considered:
 
-| Option | Fit | Cost |
-| --- | --- | --- |
-| Extend the SVG + CSS system | keeps identity and theme, no deps, works at 10px and 96px | design time only |
-| Rive characters (state machine in the file) | richest motion, designer-editable | proprietary editor, a WASM runtime, one file per character shape, harder to theme |
-| Lottie | playback only, no state logic | wrong tool for reactive presence |
-| WebGL orb (OGL, Three) | good for one "thinking" orb, not for a team of distinct characters | shader work, not characters |
+| Option                                      | Fit                                                                | Cost                                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Extend the SVG + CSS system                 | keeps identity and theme, no deps, works at 10px and 96px          | design time only                                                                  |
+| Rive characters (state machine in the file) | richest motion, designer-editable                                  | proprietary editor, a WASM runtime, one file per character shape, harder to theme |
+| Lottie                                      | playback only, no state logic                                      | wrong tool for reactive presence                                                  |
+| WebGL orb (OGL, Three)                      | good for one "thinking" orb, not for a team of distinct characters | shader work, not characters                                                       |
 
 Recommendation: extend the SVG system first (A1 to A8), keep a Rive spike
 (A9) as an option for a "big" hero avatar later.
@@ -183,23 +183,23 @@ the test and QA suites green at the end.
 
 What changes for us, from the changelog and the 0.78 docs:
 
-| Area | 0.58 | 0.78 | Where it bites |
-| --- | --- | --- | --- |
-| Background runs | `execution: "background"` | `task(input, ctx)`; receipt at once, result as a `task.result` message; the turn stays open (`turn.waiting`, `on: "tasks"`) while tasks work, and steering messages still get replies | `agent/tools/run_job.ts`, the room store and watchdog that read `turn.completed` and `session.waiting` |
-| Delegation | `ctx.agent("teammate", { message })` returns the output | `ctx.agent("teammate").send(brief, { signal })` then `result()` gives `{ data, message, status }` | `run_job.ts` (`working`, `salvageResult`) |
-| Reserved names | our `agent/tools/task_cancel.ts` disables eve's | `task_cancel` and `task_wait` are reserved (`eve__task_cancel`); a tool by that name fails the build; the `eve` namespace is reserved | delete the override, re-check the "deaf HQ" it worked around |
-| Stopping a Bot | the `fence` hook throws in `step.started` | a throwing hook no longer fails the turn; hooks call `ctx.cancel()` instead | `teammate/hooks/fence.ts`, `lib/stops.ts`, `tests/turn-stop.test.ts` |
-| Subagent events | `subagent.called/started/completed/event` | `task.started`, `task.settled`, `agent.started`; `session.agent(started).stream()` | usage hooks, ops routes, console projections |
-| Stranded sessions | silently stuck after an upgrade | `409 session_stranded`; `reset()` ends it; `ctx.session.predecessor` names the old session and `transcriptReducer()` folds its transcript | the watchdog's recover path can now carry the conversation over |
-| Memory capture | provider `capture` never ran (no history on `turn.completed`) | restored (0afae69): providers get the settled history | decide whether hooks stay or capture moves back to the provider |
-| Jev | `experimental_evaluate` from `ai` | `decide` and `decisionModel` (ai 7.0.128+); eve needs ai 7.0.137+ | `agent/lib/jev.ts` |
-| Sandbox provider handles | `delete()`, `stop()`, `shutdown()`, `captureState`, `useSessionFn` | `onSandboxStop()`, `onRuntimeShutdown()`, `onSandboxDelete()`, `onSessionEnd()` | `agent/lib/computer.ts` (`sharedComputer`) |
-| `bash` output | `{ exitCode, stdout, stderr }` | `status: "running" \| "completed"`, `exitCode` only when completed; long commands return early with a pid | our bash wrappers and the shell fence |
-| Connection tools | `connection_search`, `connection_execute` | `eve__search`, `eve__tool`; calls named `<connection>__<tool>` | `instructions/connectors.ts`, teammate instructions, `catalog.ts`, the reviewed-reads logic |
-| Run modes | child sessions in conversation mode | modes removed; every session parks after a turn; `outputSchema` per turn only | `run_job.ts`, fence comments |
-| Local dev | quarantined runs | `eve dev` cancels runs whose snapshots are gone and says why | D0 gets easier |
-| Compaction | event log grows for ever | an idle session moves to a fresh run after compaction | long HQ threads |
-| Web search | | `webSearch({ provider: "native" })` uses the vendor's search on Gateway | optional |
+| Area                     | 0.58                                                               | 0.78                                                                                                                                                                                  | Where it bites                                                                                         |
+| ------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Background runs          | `execution: "background"`                                          | `task(input, ctx)`; receipt at once, result as a `task.result` message; the turn stays open (`turn.waiting`, `on: "tasks"`) while tasks work, and steering messages still get replies | `agent/tools/run_job.ts`, the room store and watchdog that read `turn.completed` and `session.waiting` |
+| Delegation               | `ctx.agent("teammate", { message })` returns the output            | `ctx.agent("teammate").send(brief, { signal })` then `result()` gives `{ data, message, status }`                                                                                     | `run_job.ts` (`working`, `salvageResult`)                                                              |
+| Reserved names           | our `agent/tools/task_cancel.ts` disables eve's                    | `task_cancel` and `task_wait` are reserved (`eve__task_cancel`); a tool by that name fails the build; the `eve` namespace is reserved                                                 | delete the override, re-check the "deaf HQ" it worked around                                           |
+| Stopping a Bot           | the `fence` hook throws in `step.started`                          | a throwing hook no longer fails the turn; hooks call `ctx.cancel()` instead                                                                                                           | `teammate/hooks/fence.ts`, `lib/stops.ts`, `tests/turn-stop.test.ts`                                   |
+| Subagent events          | `subagent.called/started/completed/event`                          | `task.started`, `task.settled`, `agent.started`; `session.agent(started).stream()`                                                                                                    | usage hooks, ops routes, console projections                                                           |
+| Stranded sessions        | silently stuck after an upgrade                                    | `409 session_stranded`; `reset()` ends it; `ctx.session.predecessor` names the old session and `transcriptReducer()` folds its transcript                                             | the watchdog's recover path can now carry the conversation over                                        |
+| Memory capture           | provider `capture` never ran (no history on `turn.completed`)      | restored (0afae69): providers get the settled history                                                                                                                                 | decide whether hooks stay or capture moves back to the provider                                        |
+| Jev                      | `experimental_evaluate` from `ai`                                  | `decide` and `decisionModel` (ai 7.0.128+); eve needs ai 7.0.137+                                                                                                                     | `agent/lib/jev.ts`                                                                                     |
+| Sandbox provider handles | `delete()`, `stop()`, `shutdown()`, `captureState`, `useSessionFn` | `onSandboxStop()`, `onRuntimeShutdown()`, `onSandboxDelete()`, `onSessionEnd()`                                                                                                       | `agent/lib/computer.ts` (`sharedComputer`)                                                             |
+| `bash` output            | `{ exitCode, stdout, stderr }`                                     | `status: "running" \| "completed"`, `exitCode` only when completed; long commands return early with a pid                                                                             | our bash wrappers and the shell fence                                                                  |
+| Connection tools         | `connection_search`, `connection_execute`                          | `eve__search`, `eve__tool`; calls named `<connection>__<tool>`                                                                                                                        | `instructions/connectors.ts`, teammate instructions, `catalog.ts`, the reviewed-reads logic            |
+| Run modes                | child sessions in conversation mode                                | modes removed; every session parks after a turn; `outputSchema` per turn only                                                                                                         | `run_job.ts`, fence comments                                                                           |
+| Local dev                | quarantined runs                                                   | `eve dev` cancels runs whose snapshots are gone and says why                                                                                                                          | D0 gets easier                                                                                         |
+| Compaction               | event log grows for ever                                           | an idle session moves to a fresh run after compaction                                                                                                                                 | long HQ threads                                                                                        |
+| Web search               |                                                                    | `webSearch({ provider: "native" })` uses the vendor's search on Gateway                                                                                                               | optional                                                                                               |
 
 - [x] **E1 (S)** Branch, bump `eve` to 0.78.0, `ai` to 7.0.139, `@agent-browser/eve`
       to 0.39.0, run `npm run typecheck`, list every error by file. Done: the
@@ -217,16 +217,16 @@ What changes for us, from the changelog and the 0.78 docs:
       N jobs", not as wedged; a stranded room recovers with its history.
 - [x] **E5 (S)** Jev on `decide`; sandbox handle hooks in `sharedComputer`;
       bash output `status`; connection tool names in instructions and catalog.
-Landed on 0.79.1 instead of 0.78.0, with these departures from the plan:
-a team-computer sandbox provider (lib/team-computer.ts) replaces
-`sharedComputer`; `run_job` is a resumable task (`serve`) that runs due work
-inside the call and waits idle for later work, waking its room through a
-durable outbox the server flushes by calling itself (lib/outbox.ts,
-lib/self.ts); the fence hook is gone and the model resolver plus `run_job`'s
-abort signal stop a cancelled or halted Bot. Verified live on eve dev and on
-a Vercel preview: a due job, a job scheduled two minutes out (woken on time
-with no console open), a cancel mid-job, a Bot-to-Bot message, and a code
-change with a thread open (no stuck thread).
+      Landed on 0.79.1 instead of 0.78.0, with these departures from the plan:
+      a team-computer sandbox provider (lib/team-computer.ts) replaces
+      `sharedComputer`; `run_job` is a resumable task (`serve`) that runs due work
+      inside the call and waits idle for later work, waking its room through a
+      durable outbox the server flushes by calling itself (lib/outbox.ts,
+      lib/self.ts); the fence hook is gone and the model resolver plus `run_job`'s
+      abort signal stop a cancelled or halted Bot. Verified live on eve dev and on
+      a Vercel preview: a due job, a job scheduled two minutes out (woken on time
+      with no console open), a cancel mid-job, a Bot-to-Bot message, and a code
+      change with a thread open (no stuck thread).
 
 - [x] **E6 (S)** Memory: try provider capture again now that history arrives;
       keep the hooks if the provider still misses job turns. Kept the hooks:
@@ -279,12 +279,12 @@ held one screen per Bot, so the machinery for the other design is there.
       Bot's tab to the front, so the picture is its work. Measured on a
       Vercel preview: first open live in 2.7 s, reopen in 7 ms. No poster
       prefetch: the board already carries each frame's time.
-- [ ] ~~**S3 (L)**~~ *parked: one browser profile per workspace is deliberate, so sign-ins carry across Bots.* A screen per working Bot: its own display and Chrome, the
+- [ ] ~~**S3 (L)**~~ _parked: one browser profile per workspace is deliberate, so sign-ins carry across Bots._ A screen per working Bot: its own display and Chrome, the
       profile seeded from the identity jar at start and exported back at the
       end so sign-ins still carry across. The pool caps concurrency (a fifth
       Bot waits or shares). Done: the Team computer card shows one mini screen
       per working Bot, and takeover opens the right one.
-- [ ] ~~**S4 (S)**~~ *parked with S3.* Resource check for S3 on Vercel Sandbox and Docker: memory
+- [ ] ~~**S4 (S)**~~ _parked with S3._ Resource check for S3 on Vercel Sandbox and Docker: memory
       per Chrome, `BOT_SANDBOX_VCPUS`, what happens at the cap. Written down
       before S3 starts.
 

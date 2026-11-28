@@ -26,6 +26,7 @@ silence when there is not. eve-bot should do the same, without a third-party pus
     a `notify` tool, rate-limited and de-duplicated.
 
   Never: step progress, memory saves, a routine run with nothing new.
+
 - **D4. Per person, with quiet hours.** Each person chooses the kinds, quiet hours in their timezone (only "Needs you"
   breaks them; the rest waits for the morning) and a limit per hour. "Only when I'm away" skips a push for what an
   open, focused console tab already shows.
@@ -33,6 +34,7 @@ silence when there is not. eve-bot should do the same, without a third-party pus
 ## Phases
 
 ### N1. The console installs as an app `[done]`
+
 - A web app manifest for the console (`/bot/manifest.webmanifest`): name, icons (including maskable), `start_url`
   and `scope` `/bot`, standalone display, theme colors. Linked from the console only, with credentials, so a
   deployment behind Vercel Authentication can still be installed.
@@ -45,6 +47,7 @@ silence when there is not. eve-bot should do the same, without a third-party pus
   `/bot`, and signs in. Installed and signed in on iPhone, 20 Oct.
 
 ### N2. Push basics `[done]`
+
 - VAPID keys made once and sealed in the store; the public key served to the console.
 - Subscribe and unsubscribe from the console; subscriptions stored per person and workspace
   (`push/<ws>/<id>.json`), dropped when a push service answers 404 or 410.
@@ -57,6 +60,7 @@ silence when there is not. eve-bot should do the same, without a third-party pus
   it subscribed with. The server now always signs with the stored pair, and a device on another key subscribes again.
 
 ### N3. Needs you and Done `[done]`
+
 - Rules on `record()` (`agent/lib/activity.ts`), the one place every event passes: `input.requested`, approvals,
   `job.blocked`, budget stops, `job.done` (with the files it made), `job.failed` for good.
 - Deep links to the approval, job or thread; a tag per job, so a newer push replaces an older one.
@@ -67,6 +71,7 @@ silence when there is not. eve-bot should do the same, without a third-party pus
   `/bot?thread=<id>`. Checked live 20 Oct: a recorded "needs you" event was shown by a subscribed browser.
 
 ### N4. Proactive `[done]`
+
 - A `notify` tool for HQ and Bots: title, body, link, and a key so the same news is sent once.
 - A per-workspace limit per hour, and a routine option, "tell me only if something changed".
 - A morning brief that pushes only when there is something in it.
@@ -77,11 +82,13 @@ silence when there is not. eve-bot should do the same, without a third-party pus
   with nothing due from listing the queue.
 
 ### N5. Settings → Notifications `[done]`
+
 - Per person: the kinds, quiet hours, "only when I'm away", the devices subscribed (with Remove). As built in
   `agent/lib/push-prefs.ts`; the limit is the workspace's (N4) rather than each person's.
 - Docs: `docs/configuration.md`, and a short section in the README.
 
 ## Not in scope
+
 - Approving or denying from the notification itself (D2).
 - Email or SMS fallbacks; Slack already has its own channel.
 - A native desktop app; the installable console covers what this needs.

@@ -416,7 +416,9 @@ export function Sidebar({
 						</DropdownMenuContent>
 					</DropdownMenu>
 				</ContextMenuTrigger>
-				<ContextMenuContent className="w-auto min-w-56">{menuFor(member, CONTEXT_KIT)}</ContextMenuContent>
+				<ContextMenuContent className="w-auto min-w-56">
+					{menuFor(member, CONTEXT_KIT)}
+				</ContextMenuContent>
 			</ContextMenu>
 		);
 	};
@@ -465,7 +467,9 @@ export function Sidebar({
 		return (
 			<ContextMenu key={member.id}>
 				<ContextMenuTrigger className="select-auto">{face}</ContextMenuTrigger>
-				<ContextMenuContent className="w-auto min-w-56">{menuFor(member, CONTEXT_KIT)}</ContextMenuContent>
+				<ContextMenuContent className="w-auto min-w-56">
+					{menuFor(member, CONTEXT_KIT)}
+				</ContextMenuContent>
 			</ContextMenu>
 		);
 	};
@@ -631,8 +635,12 @@ export function Sidebar({
 										confirm: "Update",
 										onConfirm: async (value) => {
 											try {
-												const response = await api("/bot/v1/profile", { method: "PATCH", body: JSON.stringify({ name: value }) });
-												if (!response.ok) return await errorMessage(response, "Could not set your name.");
+												const response = await api("/bot/v1/profile", {
+													method: "PATCH",
+													body: JSON.stringify({ name: value }),
+												});
+												if (!response.ok)
+													return await errorMessage(response, "Could not set your name.");
 												await onChanged();
 												return null;
 											} catch {

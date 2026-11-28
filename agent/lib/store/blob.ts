@@ -22,10 +22,10 @@ import { KvConflictError, isConflict, type Kv, type KvPutOptions } from "./kv";
  * against the live service, it is a lost race like the others.
  */
 function isBlobConflict(error: unknown, expectedVersion: string | null | undefined): boolean {
-  if (error instanceof BlobPreconditionFailedError) return true;
-  if (!(error instanceof BlobError) || expectedVersion === undefined) return false;
-  if (/conflicting operation/i.test(error.message)) return true;
-  return expectedVersion === null && /already exists/i.test(error.message);
+	if (error instanceof BlobPreconditionFailedError) return true;
+	if (!(error instanceof BlobError) || expectedVersion === undefined) return false;
+	if (/conflicting operation/i.test(error.message)) return true;
+	return expectedVersion === null && /already exists/i.test(error.message);
 }
 
 /**
@@ -40,58 +40,62 @@ const strongEtag = (etag: string) => etag.replace(/^W\//, "");
 const MULTIPART_BYTES = 50 * 1024 * 1024;
 
 export function blobKv(prefix: string): Kv {
-  const pathFor = (key: string) => `${prefix}/${key}`;
+	const pathFor = (key: string) => `${prefix}/${key}`;
 
-  return {
-    name: "vercel-blob",
-    async get(key) {
-      const result = await get(pathFor(key), { access: "private", useCache: false });
-      if (result === null || result.statusCode !== 200) return null;
-      return { value: await new Response(result.stream).text(), version: strongEtag(result.blob.etag) };
-    },
-    async put(key, value, options: KvPutOptions = {}) {
-      const { expectedVersion } = options;
-      try {
-        const result = await put(pathFor(key), value, {
-          access: "private",
-          addRandomSuffix: false,
-          allowOverwrite: expectedVersion !== null,
-          cacheControlMaxAge: 60,
-          contentType: "application/json; charset=utf-8",
-          ...(typeof expectedVersion === "string" ? { ifMatch: expectedVersion } : {}),
-        });
-        return result.etag;
-      } catch (error) {
-        if (isConflict(error) || isBlobConflict(error, expectedVersion)) throw new KvConflictError(key);
-        throw error;
-      }
-    },
-    async delete(key) {
-      await del(pathFor(key));
-    },
-    async putBytes(key, bytes) {
-      await put(pathFor(key), Buffer.from(bytes), {
-        access: "private",
-        addRandomSuffix: false,
-        allowOverwrite: true,
-        contentType: "application/octet-stream",
-        multipart: bytes.byteLength > MULTIPART_BYTES,
-      });
-    },
-    async getBytes(key) {
-      const result = await get(pathFor(key), { access: "private", useCache: false });
-      if (result === null || result.statusCode !== 200) return null;
-      return new Uint8Array(await new Response(result.stream).arrayBuffer());
-    },
-    async list(keyPrefix) {
-      const keys: string[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await list({ prefix: pathFor(keyPrefix), cursor, limit: 1000 });
-        for (const blob of page.blobs) keys.push(blob.pathname.slice(prefix.length + 1));
-        cursor = page.hasMore ? page.cursor : undefined;
-      } while (cursor !== undefined);
-      return keys.sort();
-    },
-  };
+	return {
+		name: "vercel-blob",
+		async get(key) {
+			const result = await get(pathFor(key), { access: "private", useCache: false });
+			if (result === null || result.statusCode !== 200) return null;
+			return {
+				value: await new Response(result.stream).text(),
+				version: strongEtag(result.blob.etag),
+			};
+		},
+		async put(key, value, options: KvPutOptions = {}) {
+			const { expectedVersion } = options;
+			try {
+				const result = await put(pathFor(key), value, {
+					access: "private",
+					addRandomSuffix: false,
+					allowOverwrite: expectedVersion !== null,
+					cacheControlMaxAge: 60,
+					contentType: "application/json; charset=utf-8",
+					...(typeof expectedVersion === "string" ? { ifMatch: expectedVersion } : {}),
+				});
+				return result.etag;
+			} catch (error) {
+				if (isConflict(error) || isBlobConflict(error, expectedVersion))
+					throw new KvConflictError(key);
+				throw error;
+			}
+		},
+		async delete(key) {
+			await del(pathFor(key));
+		},
+		async putBytes(key, bytes) {
+			await put(pathFor(key), Buffer.from(bytes), {
+				access: "private",
+				addRandomSuffix: false,
+				allowOverwrite: true,
+				contentType: "application/octet-stream",
+				multipart: bytes.byteLength > MULTIPART_BYTES,
+			});
+		},
+		async getBytes(key) {
+			const result = await get(pathFor(key), { access: "private", useCache: false });
+			if (result === null || result.statusCode !== 200) return null;
+			return new Uint8Array(await new Response(result.stream).arrayBuffer());
+		},
+		async list(keyPrefix) {
+			const keys: string[] = [];
+			let cursor: string | undefined;
+			do {
+				const page = await list({ prefix: pathFor(keyPrefix), cursor, limit: 1000 });
+				for (const blob of page.blobs) keys.push(blob.pathname.slice(prefix.length + 1));
+				cursor = page.hasMore ? page.cursor : undefined;
+			} while (cursor !== undefined);
+			return keys.sort();
+		},
+	};
 }

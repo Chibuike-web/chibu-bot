@@ -21,13 +21,13 @@ upgrade (track E in [backlog.md](backlog.md)) comes first because D1 edits
 
 ## Test layers used below
 
-| Layer | Runs with | Covers |
-| --- | --- | --- |
-| Unit | `npm test` (vitest, `tests/`) | pure logic: journal, brief, store round trips, lease rules, hands contract against a fake |
-| Turn | `npm test`, `tests/turn-*.test.ts` | one real eve turn against a stub model, as `tests/turn-stop.test.ts` does |
-| QA | `QA_URL=… QA_TOKEN=… npm run qa` (`qa/checks/*.mjs`) | a running deployment driven over its console API; `QA_JOBS=1` runs real jobs |
-| Live | by hand, written down in the task | Vercel Sandbox and Docker, a takeover, a deploy mid-job |
-| Eval | `npm run metrics`, `npm run jev:report`, scripts named per task | numbers: redo ratio, time to re-dispatch, fidelity, cost |
+| Layer | Runs with                                                       | Covers                                                                                    |
+| ----- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Unit  | `npm test` (vitest, `tests/`)                                   | pure logic: journal, brief, store round trips, lease rules, hands contract against a fake |
+| Turn  | `npm test`, `tests/turn-*.test.ts`                              | one real eve turn against a stub model, as `tests/turn-stop.test.ts` does                 |
+| QA    | `QA_URL=… QA_TOKEN=… npm run qa` (`qa/checks/*.mjs`)            | a running deployment driven over its console API; `QA_JOBS=1` runs real jobs              |
+| Live  | by hand, written down in the task                               | Vercel Sandbox and Docker, a takeover, a deploy mid-job                                   |
+| Eval  | `npm run metrics`, `npm run jev:report`, scripts named per task | numbers: redo ratio, time to re-dispatch, fidelity, cost                                  |
 
 Two helpers every track needs, built first:
 
@@ -41,15 +41,15 @@ Two helpers every track needs, built first:
 
 ## Status board
 
-| Track | Status | Tasks done |
-| --- | --- | --- |
-| E. eve upgrade, landed on 0.79.1 (see backlog) | [done] | 5/7, E6 and E7 open |
-| D0. Stranded runs | [done] | 3/3 |
-| D1. The job record as the session log | [done] | 6/6 |
-| D2. A workspace that follows its owner | [done] | 4/4 |
-| D3. Thin hands | [done] for now | 2/4, D3.3 and D3.4 parked |
-| D4. One Workflow world | [done] | 2/2 |
-| D5. Rewind | [done] | 4/4 |
+| Track                                          | Status         | Tasks done                |
+| ---------------------------------------------- | -------------- | ------------------------- |
+| E. eve upgrade, landed on 0.79.1 (see backlog) | [done]         | 5/7, E6 and E7 open       |
+| D0. Stranded runs                              | [done]         | 3/3                       |
+| D1. The job record as the session log          | [done]         | 6/6                       |
+| D2. A workspace that follows its owner         | [done]         | 4/4                       |
+| D3. Thin hands                                 | [done] for now | 2/4, D3.3 and D3.4 parked |
+| D4. One Workflow world                         | [done]         | 2/2                       |
+| D5. Rewind                                     | [done]         | 4/4                       |
 
 ## D0. Stranded runs `[done]`
 
@@ -207,14 +207,15 @@ facts a run produced, written into the job record under the fence.
 - `[done]` D1.4.4 (Docker) Run both checks live with `QA_JOBS=1`, and record the ratio here. Ran 13 Oct 2026 on a scratch store and a separate local computer (`BOT_COMPUTER=local`, `BOT_COMPUTER_NAME=bot-qa`) with the Gateway key in `.env`; an earlier note here said no model credential was available, which was wrong. Vercel Sandbox `[to-do]`: the Vercel OIDC token in `.env.local` expired in September (`npx vercel env pull` refreshes it).
 - **Eval results (Docker, 13 Oct 2026):**
 
-  | Check | Result | Next run started after the crash | Resumed from | File after the job |
-  | --- | --- | --- | --- | --- |
-  | resume, re-run by HQ | passed, 164 s | 5.3 s | step 2 of 5 | `first`, `second` |
-  | resume, picked up by the sweep | passed, 161 s | 4.0 s | step 2 of 5 | `first`, `second` |
+  | Check                          | Result        | Next run started after the crash | Resumed from | File after the job |
+  | ------------------------------ | ------------- | -------------------------------- | ------------ | ------------------ |
+  | resume, re-run by HQ           | passed, 164 s | 5.3 s                            | step 2 of 5  | `first`, `second`  |
+  | resume, picked up by the sweep | passed, 161 s | 4.0 s                            | step 2 of 5  | `first`, `second`  |
 
   `npm run metrics -- --resume`: 2 resumed runs, mean redo ratio 0.00. The ratio only sees
   pages and files the journal recorded, and these runs wrote their file through the shell,
   so the file's contents are the stronger evidence that nothing was redone.
+
 - **Finding:** the first live run showed Bots write files through the shell as often as
   through `write_file`, so the journal sees those files only through the Bot's own progress
   note. The check now waits for that note and judges redo by the file itself. Journaling
@@ -363,7 +364,7 @@ behind one interface with one implementation, then tries a second machine.
   `capabilities`), `agent/channels/ops.ts` (`GET /bot/v1/computer` reports them),
   `src/console/panel.tsx` (the Team computer card).
 - `[done]` D3.2.1 (as built: `{ name, label, capabilities: { screen, browser, handover, shell } }` in `hands/kinds.ts`; the fence mode stays a runtime fact the computer reports, not a property of the kind) A kind is `{ id: "vercel-linux" | "docker-linux" | "microsandbox-linux" | "mac-ssh",
-  capabilities: { screen, browser, handover, fence: "iptables" | "nftables" | "landlock" | "none" } }`.
+capabilities: { screen, browser, handover, fence: "iptables" | "nftables" | "landlock" | "none" } }`.
 - `[done]` D3.2.2 The brief tells the teammate which capabilities its computer has; the
   browser tools refuse with a plain message when `browser` is false, and HQ's assign step
   routes browser work only to a kind that has it (one computer today, so this is a check,

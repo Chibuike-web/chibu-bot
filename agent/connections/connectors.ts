@@ -21,12 +21,14 @@ import { operator } from "../lib/session";
  * also checked against the live record (see `connector-connection.ts`).
  */
 async function resolve(ctx: Parameters<typeof operator>[0] & Parameters<typeof perTurn>[0]) {
-  const { workspaceId } = operator(ctx);
-  // Read once a turn: the records are kept with the session, sealed as they are stored.
-  const entries = (await perTurn(ctx, () => listConnectors(workspaceId)))
-    .map((connector) => [connector.name, connectorConnection(connector, "hq")] as const)
-    .filter((entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => entry[1] !== null);
-  return entries.length === 0 ? null : Object.fromEntries(entries);
+	const { workspaceId } = operator(ctx);
+	// Read once a turn: the records are kept with the session, sealed as they are stored.
+	const entries = (await perTurn(ctx, () => listConnectors(workspaceId)))
+		.map((connector) => [connector.name, connectorConnection(connector, "hq")] as const)
+		.filter(
+			(entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => entry[1] !== null,
+		);
+	return entries.length === 0 ? null : Object.fromEntries(entries);
 }
 
 export default defineDynamic((ctx) => resolve(ctx));

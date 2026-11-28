@@ -30,14 +30,14 @@ stranded.
 Postgres world, alternating between the dev server (a new code generation
 each start) and the built server:
 
-| Hop | Server | Answered | Time to answer | Turns on the stream | Sessions started |
-| --- | --- | --- | --- | --- | --- |
-| 1 | dev | yes | under 15 s (first boot) | 1 | 1 |
-| 2 | built | yes | under 15 s | 2 | 1 |
-| 3 | dev | yes | 5.1 s | 3 | 1 |
-| 4 | built | yes | 5.1 s | 4 | 1 |
-| 5 | dev | yes | 5.1 s | 5 | 1 |
-| 6 | built | yes | 5.1 s | 6 | 1 |
+| Hop | Server | Answered | Time to answer          | Turns on the stream | Sessions started |
+| --- | ------ | -------- | ----------------------- | ------------------- | ---------------- |
+| 1   | dev    | yes      | under 15 s (first boot) | 1                   | 1                |
+| 2   | built  | yes      | under 15 s              | 2                   | 1                |
+| 3   | dev    | yes      | 5.1 s                   | 3                   | 1                |
+| 4   | built  | yes      | 5.1 s                   | 4                   | 1                |
+| 5   | dev    | yes      | 5.1 s                   | 5                   | 1                |
+| 6   | built  | yes      | 5.1 s                   | 6                   | 1                |
 
 Every hop continued the same session (`wrun_01M4VDN5XF34YJFR4ER4MW5RM8`):
 one `session.started` on the stream, one more turn each time. The 5.1 s
@@ -45,10 +45,10 @@ includes the check's one-second polling and the mock model.
 
 Control, default local world, the same dev-to-built hop:
 
-| Hop | Server | Answered | Notes |
-| --- | --- | --- | --- |
-| 1 | dev | yes, 6.3 s | |
-| 2 | built | no, gave up at 240 s | message accepted, no turn; the built server's log shows "Agent workflow failed" (`USER_ERROR`) |
+| Hop | Server | Answered             | Notes                                                                                          |
+| --- | ------ | -------------------- | ---------------------------------------------------------------------------------------------- |
+| 1   | dev    | yes, 6.3 s           |                                                                                                |
+| 2   | built  | no, gave up at 240 s | message accepted, no turn; the built server's log shows "Agent workflow failed" (`USER_ERROR`) |
 
 After six hops the database held 2 workflow runs and 54 events, 9.3 MB
 including the schema. Graphile Worker warns that its pool (10) is smaller
@@ -83,13 +83,13 @@ server, has HQ give the generalist a job that appends the hop's word to
 `/workspace/shared/hop.txt` on the computer, waits for the job to end, stops
 the server, and reads the container and the file.
 
-| Hop | Server | Job | Container | Container started | File after |
-| --- | --- | --- | --- | --- | --- |
-| one | dev | done, 20 s | `eve-sbx-011aa…` | 17:19:38 (created) | `one` |
-| two | built | not run: HQ's model call failed at AI Gateway | same | 17:19:38 | `one` |
-| three | dev | done, 20 s | same | 17:20:29 (restarted) | `one`, `three` |
-| four | built | done, 30 s | same | 17:20:29 (still running) | `one`, `three`, `four` |
-| five | dev | done, 25 s | same | 17:22:55 (restarted) | `one`, `three`, `four`, `five` |
+| Hop   | Server | Job                                           | Container        | Container started        | File after                     |
+| ----- | ------ | --------------------------------------------- | ---------------- | ------------------------ | ------------------------------ |
+| one   | dev    | done, 20 s                                    | `eve-sbx-011aa…` | 17:19:38 (created)       | `one`                          |
+| two   | built  | not run: HQ's model call failed at AI Gateway | same             | 17:19:38                 | `one`                          |
+| three | dev    | done, 20 s                                    | same             | 17:20:29 (restarted)     | `one`, `three`                 |
+| four  | built  | done, 30 s                                    | same             | 17:20:29 (still running) | `one`, `three`, `four`         |
+| five  | dev    | done, 25 s                                    | same             | 17:22:55 (restarted)     | `one`, `three`, `four`, `five` |
 
 - One container served every hop, in either kind of server: a server that
   found it stopped started it again, one that found it running used it.

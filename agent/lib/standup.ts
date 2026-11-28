@@ -23,13 +23,13 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /** The standup's cron, in UTC. `BOT_STANDUP_CRON` overrides it at build time. */
 export function standupCron(env: Env = process.env): string {
-  const named = env.BOT_STANDUP_CRON?.trim();
-  return named === undefined || named === "" ? STANDUP_DEFAULT_CRON : named;
+	const named = env.BOT_STANDUP_CRON?.trim();
+	return named === undefined || named === "" ? STANDUP_DEFAULT_CRON : named;
 }
 
 /** Whether the console's board lists this room, so a person can read what lands in it. */
 export const isBoardRoom = (room: string): boolean =>
-  room === HQ_ROOM || (isRoomName(room) && (botIdForRoom(room) ?? "") !== "");
+	room === HQ_ROOM || (isRoomName(room) && (botIdForRoom(room) ?? "") !== "");
 
 /** Where the standup may go: a room the board lists, or the paired Telegram chat (HQ's desk while none is paired). */
 const isStandupRoom = (room: string): boolean => isBoardRoom(room) || room === TELEGRAM_ROOM;
@@ -40,9 +40,11 @@ const isStandupRoom = (room: string): boolean => isBoardRoom(room) || room === T
  * the schedule confirms the Bot still exists before it posts there.
  */
 export function standupRoom(env: Env = process.env): string {
-  const named = env.BOT_STANDUP_ROOM?.trim();
-  if (named === undefined || named === "") return HQ_ROOM;
-  if (isStandupRoom(named)) return named;
-  console.warn(`[bot] BOT_STANDUP_ROOM="${named}" is not a room the console shows; posting the standup to ${HQ_ROOM}.`);
-  return HQ_ROOM;
+	const named = env.BOT_STANDUP_ROOM?.trim();
+	if (named === undefined || named === "") return HQ_ROOM;
+	if (isStandupRoom(named)) return named;
+	console.warn(
+		`[bot] BOT_STANDUP_ROOM="${named}" is not a room the console shows; posting the standup to ${HQ_ROOM}.`,
+	);
+	return HQ_ROOM;
 }

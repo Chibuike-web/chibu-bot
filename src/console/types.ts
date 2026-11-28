@@ -5,18 +5,18 @@ import type { ActivityEvent } from "../../agent/lib/types";
 export type { ActivityEvent, Board, FileRef, Member, Presence, Routine };
 
 export interface BoardResponse extends Board {
-  readonly user: string;
-  readonly profile?: Profile;
+	readonly user: string;
+	readonly profile?: Profile;
 }
 
 export interface Profile {
-  readonly name: string;
-  readonly avatarUrl: string | null;
-  readonly source: "header" | "workspace" | "none";
+	readonly name: string;
+	readonly avatarUrl: string | null;
+	readonly source: "header" | "workspace" | "none";
 }
 
 /** An avatar the pointer is over, and where to anchor its card. */
 export interface Hover {
-  readonly member: Member;
-  readonly rect: DOMRect;
+	readonly member: Member;
+	readonly rect: DOMRect;
 }
