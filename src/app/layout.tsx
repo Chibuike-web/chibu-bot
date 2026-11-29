@@ -21,7 +21,19 @@ export const viewport: Viewport = {
  * Applies the operator's theme before the first paint: their pick from the
  * console (`src/console/theme.ts`), or else the system's.
  */
-const THEME_SCRIPT = `(function(){var t=null;try{t=localStorage.getItem("bot.theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t)})()`;
+const THEME_SCRIPT = `
+(function () {
+	var saved = null;
+	try {
+		saved = localStorage.getItem("bot.theme");
+	} catch (error) {
+		// Reading localStorage throws when the browser blocks storage.
+	}
+	var systemIsLight = matchMedia("(prefers-color-scheme: light)").matches;
+	var shouldBeDark = saved === "dark" || (saved !== "light" && !systemIsLight);
+	document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
+})();
+`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
 	return (
