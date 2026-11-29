@@ -68,7 +68,7 @@ import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { roomStore } from "./room-store";
-import { type Theme, useTheme } from "./theme";
+import { useThemePreference } from "./theme";
 import type { Board, Hover, Member, Profile } from "./types";
 
 /** The roster: HQ, then pinned Bots, then each section, then the rest; hidden ones folded away. */
@@ -165,7 +165,7 @@ export function Sidebar({
 	health?: Board["health"];
 }) {
 	const [query, setQuery] = useState("");
-	const [theme, setTheme] = useTheme();
+	const [themePreference, changeThemePreference] = useThemePreference();
 	const [prompt, setPrompt] = useState<Prompt | null>(null);
 	const [showHidden, setShowHidden] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -670,8 +670,8 @@ export function Sidebar({
 								</DropdownMenuSubTrigger>
 								<DropdownMenuSubContent className="w-40">
 									<DropdownMenuRadioGroup
-										value={theme}
-										onValueChange={(next: Theme) => setTheme(next)}
+										value={themePreference}
+										onValueChange={changeThemePreference}
 									>
 										<DropdownMenuRadioItem value="system">
 											<MonitorIcon />
