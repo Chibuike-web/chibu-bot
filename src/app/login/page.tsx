@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ChevronRightIcon, KeyRoundIcon, MailIcon, MonitorIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, KeyRoundIcon, MonitorIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -6,9 +6,8 @@ import { Suspense, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 
-import { openAllowed } from "../../../agent/lib/access";
+import { openAllowed, vercelAuthentication } from "../../../agent/lib/access";
 import { SetupCheck } from "./setup-check";
 import { LOGIN } from "./styles";
 
@@ -51,8 +50,14 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 					title="Sign in with a token"
 					detail="Opens one workspace"
 				/>
-				<Way icon={<VercelIcon />} title="Continue with Vercel" detail="Your Vercel account" />
-				<Way icon={<MailIcon />} title="Email and password" detail="Your own account" />
+				{vercelAuthentication() ? (
+					<Way
+						href="/bot"
+						icon={<VercelIcon />}
+						title="Continue with Vercel"
+						detail="Your Vercel account"
+					/>
+				) : null}
 			</ul>
 		</div>
 	);
@@ -106,41 +111,23 @@ function Way({
 	title,
 	detail,
 }: {
-	href?: string;
+	href: string;
 	icon: ReactNode;
 	title: string;
 	detail: string;
 }) {
-	const body = (
-		<>
-			<span className="flex size-9 flex-none items-center justify-center rounded-xl bg-secondary text-muted-foreground [&_svg]:size-4">
-				{icon}
-			</span>
-			<span className="flex min-w-0 flex-1 flex-col">
-				<span className="text-sm text-foreground">{title}</span>
-				<span className="text-xs text-muted-foreground">{detail}</span>
-			</span>
-			{href === undefined ? (
-				<span className="flex-none rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-					Soon
-				</span>
-			) : (
-				<ChevronRightIcon className="size-4 flex-none text-muted-foreground" />
-			)}
-		</>
-	);
-	const row = "flex items-center gap-3 px-4 py-3 no-underline";
 	return (
 		<li className="border-t border-border first:border-t-0">
-			{href === undefined ? (
-				<div className={cn(row, "opacity-60")} aria-disabled="true">
-					{body}
-				</div>
-			) : (
-				<Link href={href} className={cn(row, "hover:bg-accent")}>
-					{body}
-				</Link>
-			)}
+			<Link href={href} className="flex items-center gap-3 px-4 py-3 no-underline hover:bg-accent">
+				<span className="flex size-9 flex-none items-center justify-center rounded-xl bg-secondary text-muted-foreground [&_svg]:size-4">
+					{icon}
+				</span>
+				<span className="flex min-w-0 flex-1 flex-col">
+					<span className="text-sm text-foreground">{title}</span>
+					<span className="text-xs text-muted-foreground">{detail}</span>
+				</span>
+				<ChevronRightIcon className="size-4 flex-none text-muted-foreground" />
+			</Link>
 		</li>
 	);
 }

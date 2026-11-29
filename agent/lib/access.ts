@@ -162,7 +162,7 @@ export function profile(request: Request): Profile {
  * app has confirmed the host is protected (see `protection.ts`).
  * `BOT_CONSOLE_AUTH=token` turns that off and accepts console tokens only.
  */
-const vercelAuthentication = (): boolean =>
+export const vercelAuthentication = (): boolean =>
 	process.env.VERCEL === "1" && process.env.BOT_CONSOLE_AUTH !== "token";
 
 // ---------------------------------------------------------------------------
