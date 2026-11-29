@@ -24,8 +24,8 @@ function getServerSnapshot(): ThemePreference {
 
 /** Light, dark, or the system's. A pick of light or dark is remembered in this browser; system forgets it. */
 export function useThemePreference() {
-	const saved = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-	const [picked, setPicked] = useState<ThemePreference | null>(null);
+	const savedThemePreference = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+	const [themePreference, setThemePreference] = useState<ThemePreference | null>(null);
 
 	const changeThemePreference = (next: ThemePreference) => {
 		try {
@@ -42,8 +42,8 @@ export function useThemePreference() {
 		document.head.append(noTransitions);
 		document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
 		requestAnimationFrame(() => requestAnimationFrame(() => noTransitions.remove()));
-		setPicked(next);
+		setThemePreference(next);
 	};
 
-	return [picked ?? saved, changeThemePreference] as const;
+	return [themePreference ?? savedThemePreference, changeThemePreference] as const;
 }
