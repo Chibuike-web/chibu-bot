@@ -29,8 +29,8 @@ const THEME_SCRIPT = `
 	} catch (error) {
 		// Reading localStorage throws when the browser blocks storage.
 	}
-	var systemIsLight = matchMedia("(prefers-color-scheme: light)").matches;
-	var shouldBeDark = saved === "dark" || (saved !== "light" && !systemIsLight);
+	var shouldBeDark =
+		saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 	document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
 })();
 `;
