@@ -36,7 +36,7 @@ const ctxFor = (
 			},
 			turn: { id: "t", sequence: 1 },
 		},
-		agent: { name: "bot-eve" },
+		agent: { name: "chibu-bot" },
 		channel: {},
 	}) as unknown as HookContext;
 

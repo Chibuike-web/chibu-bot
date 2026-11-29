@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "bot-eve",
+      "name": "chibu-bot",
       "dependencies": {
         "@agent-browser/eve": "^0.40.0",
         "@agent-browser/sandbox": "0.40.0",
