@@ -17,10 +17,6 @@ export const viewport: Viewport = {
 	colorScheme: "dark light",
 };
 
-/**
- * Applies the operator's theme before the first paint: their pick from the
- * console (`src/console/theme.ts`), or else the system's.
- */
 const THEME_SCRIPT = `
 (function () {
 	var saved = null;
@@ -30,14 +26,13 @@ const THEME_SCRIPT = `
 		// Reading localStorage throws when the browser blocks storage.
 	}
 	var shouldBeDark =
-		saved === "dark" || (saved === null && matchMedia("(prefers-color-scheme: dark)").matches);
+		saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 	document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
 })();
 `;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
 	return (
-		// The inline script sets data-theme before React hydrates, so the DOM wins.
 		<html lang="en" suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
