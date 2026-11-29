@@ -30,7 +30,7 @@ const THEME_SCRIPT = `
 		// Reading localStorage throws when the browser blocks storage.
 	}
 	var shouldBeDark =
-		saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+		saved === "dark" || (saved === null && matchMedia("(prefers-color-scheme: dark)").matches);
 	document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
 })();
 `;
