@@ -174,7 +174,7 @@ export async function importFrom(
 		if (manifest === null) {
 			const parsed = JSON.parse(raw) as Manifest;
 			if (parsed.format !== FORMAT)
-				throw new Error(`Not an EVE BOT export (format ${String(parsed.format)}).`);
+				throw new Error(`Not a chibu-bot export (format ${String(parsed.format)}).`);
 			manifest = parsed;
 			continue;
 		}

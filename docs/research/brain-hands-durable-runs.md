@@ -9,7 +9,7 @@ Research notes, 13 Oct 2026. Three properties were put to the project:
    rewind it.
 
 This note says where the ideas come from, what eve 0.58 already gives us,
-what EVE BOT does today, and where the gaps are. It is a reading, not a plan.
+what chibu-bot does today, and where the gaps are. It is a reading, not a plan.
 
 ## Where the three lines come from
 
@@ -98,7 +98,7 @@ eve's execution model is the same split, with the pieces named differently.
   such runs), and a thread from the dev server cannot continue under
   `npm start`.
 
-## What EVE BOT does today
+## What chibu-bot does today
 
 Reading the code against the three lines.
 
@@ -186,7 +186,7 @@ resuming; no rewind.**
 ## Directions worth discussing
 
 Not a plan. Each is a different amount of work, and some of them are
-Anthropic's design choices that eve-bot might not want.
+Anthropic's design choices that chibu-bot might not want.
 
 - **Make the job record the session log.** Write what a run learns as it
   goes (progress, decisions, open tabs, files touched) into the job, and have

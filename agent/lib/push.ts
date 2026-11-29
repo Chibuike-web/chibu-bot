@@ -134,7 +134,7 @@ export function vapidSubject(
 		(env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
 	return /^https:\/\//.test(own)
 		? own.replace(/\/+$/, "")
-		: "https://github.com/Shaivpidadi/eve-bot";
+		: "https://github.com/Chibuike-web/chibu-bot";
 }
 
 export const subscriptionId = (endpoint: string): string =>

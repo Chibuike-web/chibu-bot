@@ -1533,7 +1533,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 		// desktop people can watch and take over; Files move things on and off the computer.
 
 		/** The still frame of a Bot's screen. Never wakes the computer. */
-		/** Which EVE Bot this is, and whether the original has a newer one. */
+		/** Which chibu-bot this is, and whether the original has a newer one. */
 		GET("/bot/v1/version", async (request) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
@@ -1690,7 +1690,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const result = await sendPush(
 				gate.access.workspaceId,
 				{
-					title: "EVE Bot",
+					title: "chibu-bot",
 					body: "Notifications work on this device. A Bot will reach you here when it needs you.",
 					url: "/bot",
 					tag: "test",
@@ -1947,7 +1947,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			console.info(
 				`[export] ${gate.access.user} exported workspace ${gate.access.workspaceId}${secrets ? " with secrets" : ""}: ${manifest.counts.docs} documents, ${manifest.counts.bytes} binary objects`,
 			);
-			const name = `eve-bot-${gate.access.workspaceId}-${manifest.exportedAt.slice(0, 10)}.bot.gz`;
+			const name = `chibu-bot-${gate.access.workspaceId}-${manifest.exportedAt.slice(0, 10)}.bot.gz`;
 			return new Response(Readable.toWeb(Readable.from(Buffer.concat(chunks))) as ReadableStream, {
 				headers: {
 					"content-type": "application/gzip",

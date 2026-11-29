@@ -47,7 +47,7 @@ export interface TokenSet {
 export type Fetcher = typeof fetch;
 
 const TIMEOUT_MS = 12_000;
-const CLIENT_NAME = "EVE Bot";
+const CLIENT_NAME = "chibu-bot";
 
 const INITIALIZE = {
 	jsonrpc: "2.0",
@@ -198,7 +198,7 @@ export async function registerClient(
 		headers: { "content-type": "application/json", accept: "application/json" },
 		body: JSON.stringify({
 			client_name: CLIENT_NAME,
-			client_uri: "https://eve-bot.dev",
+			client_uri: "https://github.com/Chibuike-web/chibu-bot",
 			redirect_uris: [redirectUri],
 			grant_types: ["authorization_code", "refresh_token"],
 			response_types: ["code"],

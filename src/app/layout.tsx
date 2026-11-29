@@ -5,9 +5,9 @@ import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export const metadata: Metadata = {
-	title: { default: "EVE BOT", template: "%s · EVE BOT" },
+	title: { default: "chibu-bot", template: "%s · chibu-bot" },
 	description: "A team of always-on AI teammates with a computer of their own.",
-	applicationName: "EVE BOT",
+	applicationName: "chibu-bot",
 };
 
 export const viewport: Viewport = {

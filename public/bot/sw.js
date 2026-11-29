@@ -20,7 +20,7 @@ self.addEventListener("push", (event) => {
   } catch {
     message = { body: event.data ? event.data.text() : "" };
   }
-  const title = message.title || "EVE Bot";
+  const title = message.title || "chibu-bot";
   const data = { url: message.url || "/bot" };
   const full = {
     body: message.body || "",

@@ -162,7 +162,7 @@ describe("export and import", () => {
 		const { gzipSync } = await import("node:zlib");
 		await expect(
 			transfer.importFrom(inMemoryKv(), Readable.from(gzipSync('{"format":"other"}\n'))),
-		).rejects.toThrow(/Not an EVE BOT export/);
+		).rejects.toThrow(/Not a chibu-bot export/);
 	});
 });
 

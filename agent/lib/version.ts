@@ -2,7 +2,7 @@ import { version as packageVersion } from "../../package.json";
 import { liveEnv } from "./settings/store";
 
 /**
- * Which EVE Bot this is, and whether the original has moved on.
+ * Which chibu-bot this is, and whether the original has moved on.
  *
  * A deployment made with the Vercel button is a copy of the repository, so it
  * does not learn about new releases on its own. The console asks here, this
