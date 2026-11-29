@@ -19,15 +19,19 @@ export const viewport: Viewport = {
 
 const THEME_SCRIPT = `
 (function () {
-	var saved = null;
-	try {
-		saved = localStorage.getItem("bot.theme");
-	} catch (error) {
-		// Reading localStorage throws when the browser blocks storage.
+	var media = matchMedia("(prefers-color-scheme: dark)");
+	function applyTheme() {
+		var saved = null;
+		try {
+			saved = localStorage.getItem("bot.theme");
+		} catch (error) {
+			// Reading localStorage throws when the browser blocks storage.
+		}
+		var shouldBeDark = saved === "dark" || (saved !== "light" && media.matches);
+		document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
 	}
-	var shouldBeDark =
-		saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-	document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
+	applyTheme();
+	media.addEventListener("change", applyTheme);
 })();
 `;
 
