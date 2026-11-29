@@ -11,8 +11,7 @@ const subscribe = () => () => {};
 
 function getSnapshot(): ThemePreference {
 	try {
-		const saved = window.localStorage.getItem(KEY);
-		return saved === "light" || saved === "dark" ? saved : "system";
+		return (window.localStorage.getItem(KEY) as ThemePreference | null) ?? "system";
 	} catch {
 		return "system";
 	}
@@ -22,15 +21,14 @@ function getServerSnapshot(): ThemePreference {
 	return "system";
 }
 
-/** Light, dark, or the system's. A pick of light or dark is remembered in this browser; system forgets it. */
+/** Light, dark, or the system's, remembered in this browser. */
 export function useThemePreference() {
 	const savedThemePreference = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 	const [themePreference, setThemePreference] = useState<ThemePreference | null>(null);
 
 	const changeThemePreference = (next: ThemePreference) => {
 		try {
-			if (next === "system") window.localStorage.removeItem(KEY);
-			else window.localStorage.setItem(KEY, next);
+			window.localStorage.setItem(KEY, next);
 		} catch {
 			// Storage is blocked: the pick lasts for this page only.
 		}
