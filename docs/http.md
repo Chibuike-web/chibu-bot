@@ -32,10 +32,3 @@ curl -X POST localhost:3000/bot/v1/connectors -H 'content-type: application/json
 curl -X POST localhost:3000/bot/v1/connectors/<id>/oauth/start                                                 # the consent URL to open; the server sends the browser back to /bot/v1/oauth/callback
 curl -X POST localhost:3000/bot/v1/connectors/<id>/reviewed-reads -H 'content-type: application/json' -d '{"tools":["list_issues"]}'  # confirm guessed reads for HQ; no "tools" = all of them
 ```
-
-## The front door
-
-The public pages are readable by agents too: `/`, `/about`, `/contact`, and
-`/privacy` answer `Accept: text/markdown` with Markdown, unknown paths answer
-404 the same way, `/llms.txt` says when to reach for Bot, and `/sitemap.xml`
-lists the public pages. The console and `/eve` stay out of all of it.

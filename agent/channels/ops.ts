@@ -16,10 +16,8 @@ import type { SessionAuthContext } from "eve/context";
 
 import {
 	authenticate,
-	hasSignedInCookie,
 	sessionCookie,
 	setStoredName,
-	signedInCookie,
 	tokensConfigured,
 	type Access,
 	type Gate,
@@ -614,11 +612,11 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			}
 			if (token === "" || workspaceForToken(token) === null)
 				return seeOther("/login?error=invalid");
-			return seeOther("/bot", [sessionCookie(token, request), signedInCookie(true, request)]);
+			return seeOther("/bot", [sessionCookie(token, request)]);
 		}),
 
 		POST("/bot/v1/session/end", async (request) =>
-			seeOther("/login", [sessionCookie(null, request), signedInCookie(false, request)]),
+			seeOther("/login", [sessionCookie(null, request)]),
 		),
 
 		/** Reaches the app only when nothing stands in front of it; see `lib/protection.ts`. */
@@ -680,11 +678,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const board = await buildBoard(gate.access.workspaceId, {
 				...(after !== null && !Number.isNaN(Date.parse(after)) ? { after } : {}),
 			});
-			const response = json({ ...board, user: gate.access.user, profile: gate.access.profile });
-			// Someone signed in before the home page knew to send them here gets the marker now (see signedInCookie).
-			if (!hasSignedInCookie(request))
-				response.headers.append("set-cookie", signedInCookie(true, request));
-			return response;
+			return json({ ...board, user: gate.access.user, profile: gate.access.profile });
 		}),
 
 		/**

@@ -3,13 +3,11 @@ import type { ReactNode } from "react";
 
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SITE } from "../site/content";
 
 export const metadata: Metadata = {
-	metadataBase: new URL(SITE.origin),
-	title: { default: SITE.name, template: `%s · ${SITE.name}` },
-	description: SITE.tagline,
-	applicationName: SITE.name,
+	title: { default: "EVE BOT", template: "%s · EVE BOT" },
+	description: "A team of always-on AI teammates with a computer of their own.",
+	applicationName: "EVE BOT",
 };
 
 export const viewport: Viewport = {

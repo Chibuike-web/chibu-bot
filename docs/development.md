@@ -27,7 +27,6 @@ agent/subagents/teammate/   the Bot that does the work: its tools, browser gate,
 agent/lib/                  jobs, runs, budget, actions, memory/, store drivers, computer, pricing, search
 agent/channels/ops.ts       the console API
 src/console/                the console
-src/site/                   the public front door
 scripts/                    setup, build, start, and the Docker wrapper for Chrome's sandbox
 tests/                      vitest
 qa/                         the suite that drives a running deployment

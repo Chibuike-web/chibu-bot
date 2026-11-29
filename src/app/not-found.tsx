@@ -15,8 +15,8 @@ export default function NotFound() {
 					<h1 className="m-0 text-base font-medium">Page not found</h1>
 					<p className="m-0 text-sm text-muted-foreground">There is nothing at this address.</p>
 				</div>
-				<Link href="/" className={buttonVariants()}>
-					Go home
+				<Link href="/bot" className={buttonVariants()}>
+					Open the console
 				</Link>
 			</div>
 		</main>

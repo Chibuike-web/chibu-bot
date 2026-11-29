@@ -1,19 +1,16 @@
 import type { MetadataRoute } from "next";
 
-import { SITE } from "../../../site/content";
-
 /**
  * The console as an installable app (docs/plan/notifications.md, N1): its own
- * window, icon and name, scoped to `/bot` so the public site stays a website.
- * Served here rather than as `app/manifest.ts`, which would make the whole
- * site the app; `app/bot/layout.tsx` links it with credentials, so a
- * deployment behind Vercel Authentication can still be installed.
+ * window, icon and name, scoped to `/bot`. `app/bot/layout.tsx` links it with
+ * credentials, so a deployment behind Vercel Authentication can still be
+ * installed.
  */
 const MANIFEST: MetadataRoute.Manifest = {
 	id: "/bot",
-	name: SITE.name,
+	name: "EVE BOT",
 	short_name: "EVE Bot",
-	description: SITE.tagline,
+	description: "A team of always-on AI teammates with a computer of their own.",
 	start_url: "/bot",
 	scope: "/bot",
 	display: "standalone",
