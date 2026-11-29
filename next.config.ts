@@ -31,10 +31,6 @@ function devOrigins(): string[] {
 const nextConfig: NextConfig = {
 	cacheComponents: true,
 	partialPrefetching: true,
-	experimental: {
-		turbopackFileSystemCacheForDev: false,
-		turbopackFileSystemCacheForBuild: false,
-	},
 	logging: {
 		fetches: { fullUrl: true },
 		browserToTerminal: true,
