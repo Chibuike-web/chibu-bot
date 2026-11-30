@@ -437,7 +437,7 @@ export function Sidebar({
 			<button
 				key={member.id}
 				type="button"
-				className="tile relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]"
+				className="tile relative flex w-21 cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]"
 				aria-current={member.id === selectedId}
 				title={member.title}
 				onClick={() => onSelect(member.id)}
@@ -543,7 +543,7 @@ export function Sidebar({
 				</div>
 			</div>
 			{needle === "" ? (
-				<div className="grid grid-cols-3 gap-1 px-2.5 pb-2">
+				<div className="flex flex-wrap gap-1 px-2.5 pb-2">
 					{groups.hq ? tile(groups.hq) : null}
 					{groups.pinned.map(tile)}
 				</div>
