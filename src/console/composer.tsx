@@ -130,7 +130,7 @@ export function Composer({
 	const picked = Math.min(pick, choices.length - 1);
 
 	return (
-		<div className="flex-none px-4 pt-2 pb-4 md:px-6 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
+		<div className="flex-none px-4 pt-2 pb-4 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
 			<form
 				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-card p-1.5 shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/4%),0_4px_12px_rgb(0_0_0/4%)] transition-shadow duration-150 focus-within:shadow-[0_0_0_1px_rgb(0_0_0/12%),0_1px_2px_rgb(0_0_0/4%),0_6px_20px_rgb(0_0_0/7%)] dark:focus-within:shadow-[0_0_0_1px_rgb(255_255_255/16%),0_1px_2px_rgb(0_0_0/4%),0_6px_20px_rgb(0_0_0/7%)]"
 				autoComplete="off"
@@ -205,8 +205,8 @@ export function Composer({
 					ref={area}
 					rows={1}
 					value={text}
-					className="field-sizing-content max-h-[200px] min-h-0 min-w-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent p-1.5 text-sm leading-6 shadow-none placeholder:text-faint focus-visible:ring-0 md:text-sm dark:bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-					placeholder={`Message ${member.name} · @ to tag a teammate`}
+					className="field-sizing-content max-h-[200px] min-h-0 min-w-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent p-1.5 text-sm leading-6 shadow-none placeholder:truncate placeholder:text-faint focus-visible:ring-0 md:text-sm dark:bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+					placeholder={`Message ${member.name}`}
 					onChange={(event) => {
 						setText(event.target.value);
 						// A thread's first message is on its way: have its session ready by the time it is sent.
