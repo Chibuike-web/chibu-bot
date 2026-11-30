@@ -129,6 +129,11 @@ export function Console() {
 		// Only the address the console opened with carries one.
 	}, []);
 	const narrow = useMediaQuery("(max-width: 1080px)");
+	const [sidebarOpen, setSidebarOpen] = useState(() => read("bot.sidebar") !== "closed");
+	const showSidebar = useCallback((open: boolean) => {
+		setSidebarOpen(open);
+		write("bot.sidebar", open ? "open" : "closed");
+	}, []);
 	const [panelOpen, setPanelOpen] = useState(
 		() => window.innerWidth > 1080 && read("bot.panel") !== "closed",
 	);
@@ -278,7 +283,10 @@ export function Console() {
 		<>
 			<div
 				className={cn(
-					"app grid h-dvh grid-cols-[288px_minmax(0,1fr)_auto] overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
+					"app grid h-dvh overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
+					sidebarOpen
+						? "grid-cols-[288px_minmax(0,1fr)_auto]"
+						: "grid-cols-[minmax(0,1fr)_auto] min-[761px]:[&>.sidebar-slot]:hidden",
 					"max-[760px]:grid-cols-[minmax(0,1fr)]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 					// On a phone the roster and the thread are two screens.
@@ -325,6 +333,8 @@ export function Console() {
 						activity={board.activity}
 						user={board.user}
 						onBack={() => setView("roster")}
+						sidebarOpen={sidebarOpen}
+						onToggleSidebar={() => showSidebar(!sidebarOpen)}
 						onToggleComputer={() => {
 							// The icon opens the panel on the computer, or closes it if that is what it shows.
 							showPanel(!(panelOpen && panelView === "computer"));

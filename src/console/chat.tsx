@@ -48,6 +48,8 @@ export function ChatPane({
 	activity,
 	user,
 	onBack,
+	sidebarOpen,
+	onToggleSidebar,
 	onToggleComputer,
 	onOpenComputer,
 	onHover,
@@ -57,6 +59,8 @@ export function ChatPane({
 	activity: readonly ActivityEvent[];
 	user: string;
 	onBack: () => void;
+	sidebarOpen: boolean;
+	onToggleSidebar: () => void;
 	onToggleComputer: () => void;
 	/** Opens the computer to answer a Bot's request to take over its browser. */
 	onOpenComputer: (requestId: string) => void;
@@ -86,6 +90,34 @@ export function ChatPane({
 						onClick={onBack}
 					>
 						<ChevronLeftIcon />
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="absolute left-3 text-muted-foreground max-[760px]:hidden"
+						aria-label={sidebarOpen ? "Hide Bots" : "Show Bots"}
+						aria-pressed={!sidebarOpen}
+						title={sidebarOpen ? "Hide Bots" : "Show Bots"}
+						onClick={onToggleSidebar}
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="2"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							aria-hidden
+						>
+							<path d="M13 3H11C7.22876 3 5.34315 3 4.17157 4.17157C3 5.34315 3 7.22876 3 11V13C3 16.7712 3 18.6569 4.17157 19.8284C5.34315 21 7.22876 21 11 21H13C16.7712 21 18.6569 21 19.8284 19.8284C21 18.6569 21 16.7712 21 13V11C21 7.22876 21 5.34315 19.8284 4.17157C18.6569 3 16.7712 3 13 3Z" />
+							<path
+								d="M8.5 7.5V16.5"
+								className={cn(
+									"transition-[translate,opacity] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+									!sidebarOpen && "-translate-x-1 opacity-0",
+								)}
+							/>
+						</svg>
 					</Button>
 					<span className="head-chip mx-auto inline-flex h-9 max-w-[60%] items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-[0_0_0_1px_var(--border),0_1px_4px_rgb(0_0_0/5%)]">
 						<Avatar member={member} size={24} onHover={onHover} />

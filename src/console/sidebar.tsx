@@ -437,14 +437,14 @@ export function Sidebar({
 			<button
 				key={member.id}
 				type="button"
-				className="tile relative flex w-full cursor-pointer flex-col items-center gap-2 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]"
+				className="tile relative flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]"
 				aria-current={member.id === selectedId}
 				title={member.title}
 				onClick={() => onSelect(member.id)}
 				onPointerEnter={() => setHovered(member.id)}
 				onPointerLeave={() => setHovered((current) => (current === member.id ? null : current))}
 			>
-				<span className="relative">
+				<span className="relative flex">
 					<LiveAvatar
 						member={member}
 						size={64}
