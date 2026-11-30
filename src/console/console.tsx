@@ -1,5 +1,6 @@
 "use client";
 
+import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
 import { type ReactNode, use, useCallback, useEffect, useState, type CSSProperties } from "react";
 import { browser } from "react-dom";
@@ -26,6 +27,8 @@ import type { Hover, Member } from "./types";
 import { useBoard } from "./use-board";
 
 const HQ_ID = "hq";
+// Keep this array stable across renders, or the Drawer re-snaps the sheet.
+const SHEET_SNAP_POINTS = [0.6, 1];
 
 function read(key: string): string | null {
 	try {
@@ -128,7 +131,8 @@ export function Console() {
 		window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
 		// Only the address the console opened with carries one.
 	}, []);
-	const narrow = useMediaQuery("(max-width: 1080px)");
+	const isTablet = useMediaQuery("(width <= 1080px)");
+	const isMobile = useMediaQuery("(width <= 760px)");
 	const [sidebarOpen, setSidebarOpen] = useState(() => read("bot.sidebar") !== "closed");
 	const showSidebar = useCallback((open: boolean) => {
 		setSidebarOpen(open);
@@ -144,9 +148,8 @@ export function Console() {
 		setPanelViewState(next);
 		write("bot.tab", next);
 	}, []);
-	const [view, setView] = useState<"roster" | "chat">(() =>
-		window.innerWidth > 760 ? "chat" : "roster",
-	);
+	// On a phone the roster is a drawer over the thread.
+	const [rosterOpen, setRosterOpen] = useState(() => window.innerWidth <= 760);
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
 		null,
 	);
@@ -199,7 +202,7 @@ export function Console() {
 		write("bot.selected", id);
 		setComputer(null);
 		setHover(null);
-		setView("chat");
+		setRosterOpen(false);
 	}, []);
 
 	const showPanel = useCallback((open: boolean) => {
@@ -267,15 +270,42 @@ export function Console() {
 			onClose={() => showPanel(false)}
 			onSelect={(id) => {
 				select(id);
-				if (narrow) showPanel(false);
+				if (isTablet) showPanel(false);
 			}}
 			onTakeover={() => {
 				setComputer({ botId: computerFor(member, members).id, requestId: null });
-				if (narrow) showPanel(false);
+				if (isTablet) showPanel(false);
 			}}
 			onChanged={refresh}
 			onHover={setHover}
 			editRequest={editRequest}
+		/>
+	);
+
+	const sidebar = (
+		<Sidebar
+			members={members}
+			selectedId={member.id}
+			user={board.user}
+			profile={board.profile}
+			workspaceId={board.workspaceId}
+			health={board.health}
+			onSelect={select}
+			onHire={() => setHiring(true)}
+			onConnectors={() => openPage("connectors")}
+			onMemory={() => openPage("memory")}
+			onUsage={() => openPage("usage")}
+			onSettings={() => openPage("settings")}
+			onHover={setHover}
+			unread={unread}
+			onUnread={markUnread}
+			onChanged={refresh}
+			onEditProfile={(id) => {
+				select(id);
+				showPanel(true);
+				setPanelView("profile");
+				setEditRequest((count) => count + 1);
+			}}
 		/>
 	);
 
@@ -284,72 +314,48 @@ export function Console() {
 			<div
 				className={cn(
 					"app grid h-dvh overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
-					sidebarOpen
-						? "grid-cols-[288px_minmax(0,1fr)_auto]"
-						: "grid-cols-[minmax(0,1fr)_auto] min-[761px]:[&>.sidebar-slot]:hidden",
+					"transition-[grid-template-columns] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+					sidebarOpen ? "grid-cols-[288px_minmax(0,1fr)_auto]" : "grid-cols-[0px_minmax(0,1fr)_auto]",
 					"max-[760px]:grid-cols-[minmax(0,1fr)]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
-					// On a phone the roster and the thread are two screens.
-					view === "chat"
-						? "max-[760px]:[&>.sidebar-slot]:hidden"
-						: "max-[760px]:[&>.chat-slot]:hidden",
 				)}
 				data-panel={panelOpen ? "open" : "closed"}
-				data-view={view}
 				data-resizing={resizing ? "" : undefined}
 				style={{ "--panel-w": `${panel.width}px` } as CSSProperties}
 			>
-				<div className="sidebar-slot contents">
-					<Sidebar
-						members={members}
-						selectedId={member.id}
-						user={board.user}
-						profile={board.profile}
-						workspaceId={board.workspaceId}
-						health={board.health}
-						onSelect={select}
-						onHire={() => setHiring(true)}
-						onConnectors={() => openPage("connectors")}
-						onMemory={() => openPage("memory")}
-						onUsage={() => openPage("usage")}
-						onSettings={() => openPage("settings")}
-						onHover={setHover}
-						unread={unread}
-						onUnread={markUnread}
-						onChanged={refresh}
-						onEditProfile={(id) => {
-							select(id);
-							showPanel(true);
-							setPanelView("profile");
-							setEditRequest((count) => count + 1);
-						}}
-					/>
-				</div>
-				<div className="chat-slot contents">
-					<ChatPane
-						key={member.room}
-						member={member}
-						members={members}
-						activity={board.activity}
-						user={board.user}
-						onBack={() => setView("roster")}
-						sidebarOpen={sidebarOpen}
-						onToggleSidebar={() => showSidebar(!sidebarOpen)}
-						onToggleComputer={() => {
-							// The icon opens the panel on the computer, or closes it if that is what it shows.
-							showPanel(!(panelOpen && panelView === "computer"));
-							setPanelView("computer");
-						}}
-						onOpenComputer={(requestId) =>
-							setComputer({ botId: computerFor(member, members).id, requestId })
-						}
-						onHover={setHover}
-					/>
-				</div>
+				{isMobile ? null : (
+					<div
+						className={cn(
+							"flex min-h-0 min-w-0 justify-end overflow-hidden transition-[visibility] duration-240",
+							!sidebarOpen && "invisible",
+						)}
+					>
+						{sidebar}
+					</div>
+				)}
+				<ChatPane
+					key={member.room}
+					member={member}
+					members={members}
+					activity={board.activity}
+					user={board.user}
+					onBack={() => setRosterOpen(true)}
+					sidebarOpen={sidebarOpen}
+					onToggleSidebar={() => showSidebar(!sidebarOpen)}
+					onToggleComputer={() => {
+						// The icon opens the panel on the computer, or closes it if that is what it shows.
+						showPanel(!(panelOpen && panelView === "computer"));
+						setPanelView("computer");
+					}}
+					onOpenComputer={(requestId) =>
+						setComputer({ botId: computerFor(member, members).id, requestId })
+					}
+					onHover={setHover}
+				/>
 				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate);
             PANEL_SLIDE_MS in panel-frame.tsx matches. The panel keeps its own width and is clipped by the
-            slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog instead. */}
-				{narrow ? null : (
+            slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog, and on a phone in a bottom sheet. */}
+				{isTablet ? null : (
 					<div
 						className={cn(
 							"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
@@ -374,15 +380,59 @@ export function Console() {
 				)}
 			</div>
 
-			<Dialog open={narrow && panelOpen} onOpenChange={showPanel}>
-				<DialogContent
-					showCloseButton={false}
-					className="h-[min(760px,calc(100dvh-2rem))] w-[min(420px,calc(100%-2rem))] shadow-float sm:max-w-none"
+			{isMobile ? (
+				<Drawer.Root open={rosterOpen} onOpenChange={setRosterOpen} swipeDirection="left">
+					<Drawer.Portal>
+						<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
+							<Drawer.Popup
+								aria-label="Your Bots"
+								className="flex h-full w-[min(84vw,320px)] translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden rounded-r-3xl shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:-translate-x-[calc(100%_+_32px)] data-starting-style:-translate-x-[calc(100%_+_32px)] data-swiping:select-none data-swiping:duration-0"
+							>
+								<Drawer.Content className="flex min-w-0 flex-1 touch-auto">
+									{sidebar}
+								</Drawer.Content>
+							</Drawer.Popup>
+						</Drawer.Viewport>
+					</Drawer.Portal>
+				</Drawer.Root>
+			) : null}
+
+			{isMobile ? (
+				<Drawer.Root
+					open={panelOpen}
+					onOpenChange={showPanel}
+					swipeDirection="down"
+					snapPoints={SHEET_SNAP_POINTS}
 				>
-					<DialogTitle className="sr-only">Details</DialogTitle>
-					{details}
-				</DialogContent>
-			</Dialog>
+					<Drawer.Portal>
+						<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_0.6_*_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
+							<Drawer.Popup
+								aria-label="Details"
+								className="relative flex h-[95dvh] w-full translate-y-[calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[max(0px,calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y)))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-ending-style:pb-0 data-starting-style:translate-y-full data-starting-style:pb-0 data-swiping:select-none data-swiping:duration-0"
+							>
+								<div className="flex h-5 flex-none items-center justify-center" aria-hidden>
+									<span className="h-1 w-9 rounded-full bg-selected" />
+								</div>
+								<Drawer.Content className="relative min-h-0 flex-1 touch-auto">
+									{details}
+								</Drawer.Content>
+							</Drawer.Popup>
+						</Drawer.Viewport>
+					</Drawer.Portal>
+				</Drawer.Root>
+			) : (
+				<Dialog open={isTablet && panelOpen} onOpenChange={showPanel}>
+					<DialogContent
+						showCloseButton={false}
+						className="h-[min(760px,calc(100dvh-2rem))] w-[min(420px,calc(100%-2rem))] shadow-float sm:max-w-none"
+					>
+						<DialogTitle className="sr-only">Details</DialogTitle>
+						{details}
+					</DialogContent>
+				</Dialog>
+			)}
 
 			{banners.length > 0 && computer === null ? (
 				<div

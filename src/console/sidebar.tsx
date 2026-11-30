@@ -515,7 +515,7 @@ export function Sidebar({
 
 	return (
 		<aside
-			className="flex min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
+			className="flex min-h-0 w-72 flex-none flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground max-[760px]:w-full"
 			aria-label="Your Bots"
 		>
 			<div className="flex h-14 flex-none items-center px-2.5">
