@@ -270,7 +270,7 @@ export function RoutineDialog({
 						>
 							Stop routine
 						</Button>
-						<Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+						<Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
 							Cancel
 						</Button>
 						<Button type="submit" disabled={busy}>

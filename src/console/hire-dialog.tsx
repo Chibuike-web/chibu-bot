@@ -236,7 +236,7 @@ export function HireDialog({
 							</section>
 						</DialogBody>
 						<DialogFooter>
-							<Button type="button" variant="ghost" onClick={onClose}>
+							<Button type="button" variant="secondary" onClick={onClose}>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={busy || need.trim().length < 10}>
@@ -274,7 +274,7 @@ export function HireDialog({
 							{error ? <FieldError>{error}</FieldError> : null}
 						</DialogBody>
 						<DialogFooter>
-							<Button type="button" variant="ghost" onClick={onClose}>
+							<Button type="button" variant="secondary" onClick={onClose}>
 								Cancel
 							</Button>
 							<Button
@@ -392,7 +392,7 @@ export function HireDialog({
 							</FieldGroup>
 						</DialogBody>
 						<DialogFooter>
-							<Button type="button" variant="ghost" onClick={onClose}>
+							<Button type="button" variant="secondary" onClick={onClose}>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={busy || clash}>

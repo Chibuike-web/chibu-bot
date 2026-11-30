@@ -327,7 +327,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 													/>
 													<Button
 														type="button"
-														variant="ghost"
+														variant="secondary"
 														onClick={() => setEditingField(null)}
 													>
 														Cancel
@@ -392,7 +392,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 													aria-label="Edit memory"
 													autoFocus
 												/>
-												<Button type="button" variant="ghost" onClick={() => setEditing(null)}>
+												<Button type="button" variant="secondary" onClick={() => setEditing(null)}>
 													Cancel
 												</Button>
 												<Button

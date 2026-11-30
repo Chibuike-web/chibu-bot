@@ -1301,7 +1301,7 @@ function AddForm({
 				{error ? <FieldError>{error}</FieldError> : null}
 			</DialogBody>
 			<DialogFooter>
-				<Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>
+				<Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
 					Cancel
 				</Button>
 				<Button type="submit" disabled={busy}>

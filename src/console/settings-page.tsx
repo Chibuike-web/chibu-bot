@@ -523,7 +523,7 @@ function SecretControl({
 				placeholder="Stored sealed; never shown again"
 				onChange={(event) => setDraft(event.target.value)}
 			/>
-			<Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+			<Button type="button" variant="secondary" onClick={() => setEditing(false)}>
 				Cancel
 			</Button>
 			<Button type="submit" disabled={disabled || draft.trim() === ""}>
