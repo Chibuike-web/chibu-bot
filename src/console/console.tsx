@@ -279,7 +279,7 @@ export function Console() {
 			<div
 				className={cn(
 					"app grid h-dvh grid-cols-[288px_minmax(0,1fr)_auto] overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
-					"max-[1080px]:grid-cols-[256px_minmax(0,1fr)] max-[760px]:grid-cols-[minmax(0,1fr)]",
+					"max-[760px]:grid-cols-[minmax(0,1fr)]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 					// On a phone the roster and the thread are two screens.
 					view === "chat"

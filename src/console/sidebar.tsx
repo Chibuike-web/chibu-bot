@@ -437,7 +437,7 @@ export function Sidebar({
 			<button
 				key={member.id}
 				type="button"
-				className="tile relative flex w-full cursor-pointer flex-col items-center gap-2 rounded-2xl p-2 transition-transform duration-150 hover:bg-sidebar-accent active:scale-[0.97] aria-[current=true]:bg-selected"
+				className="tile relative flex w-full cursor-pointer flex-col items-center gap-2 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]"
 				aria-current={member.id === selectedId}
 				title={member.title}
 				onClick={() => onSelect(member.id)}
@@ -447,7 +447,7 @@ export function Sidebar({
 				<span className="relative">
 					<LiveAvatar
 						member={member}
-						size={48}
+						size={64}
 						alive={hovered === member.id}
 						calling={needsYou}
 						onHover={onHover}
@@ -455,7 +455,7 @@ export function Sidebar({
 					{needsYou || isUnread ? (
 						<span
 							className={cn(
-								"absolute top-0 right-0 size-3 rounded-full ring-2 ring-sidebar",
+								"absolute top-0 right-0 size-3.5 rounded-full ring-2 ring-sidebar",
 								needsYou ? "bg-warning" : "bg-destructive",
 							)}
 							aria-label={needsYou ? "Needs you" : "Unread"}
@@ -543,7 +543,7 @@ export function Sidebar({
 				</div>
 			</div>
 			{needle === "" ? (
-				<div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-1 px-2.5 pb-2">
+				<div className="grid grid-cols-3 gap-1 px-2.5 pb-2">
 					{groups.hq ? tile(groups.hq) : null}
 					{groups.pinned.map(tile)}
 				</div>
