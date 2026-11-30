@@ -86,7 +86,7 @@
 	--border: rgb(255 255 255 / 7%);
 	--input: rgb(255 255 255 / 9%);
 	--ring: #7c7b74;
-	--sidebar: #0f0f0e;
+	--sidebar: #141413;
 	--sidebar-foreground: #f5f5f4;
 	--sidebar-primary: #f5f5f4;
 	--sidebar-primary-foreground: #111111;
@@ -96,7 +96,7 @@
 	--sidebar-ring: #7c7b74;
 
 	--chat: #191918;
-	--panel: #0f0f0e;
+	--panel: #141413;
 	--faint: #7c7b74;
 	--selected: rgb(255 255 255 / 10%);
 	--bubble: #252524;
