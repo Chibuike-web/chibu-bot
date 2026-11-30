@@ -2,14 +2,14 @@ import { ArrowLeftIcon, ChevronRightIcon, KeyRoundIcon, MonitorIcon } from "luci
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { openAllowed, vercelAuthentication } from "../../../agent/lib/access";
+import { openAllowed, tokensConfigured, vercelAuthentication } from "../../../agent/lib/access";
 import { SetupCheck } from "./setup-check";
-import { LOGIN } from "./styles";
 
 export const metadata: Metadata = {
 	title: "Sign in",
@@ -19,7 +19,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default function LoginPage({ searchParams }: { searchParams: SearchParams }) {
 	return (
-		<main className={LOGIN}>
+		<main className="grid min-h-dvh place-items-center px-4 py-6">
 			<Suspense fallback={null}>
 				<SignIn searchParams={searchParams} />
 			</Suspense>
@@ -29,7 +29,10 @@ export default function LoginPage({ searchParams }: { searchParams: SearchParams
 
 async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 	const { error, with: method } = await searchParams;
-	if (error === "unconfigured") return <SetupCheck />;
+	if (error === "unconfigured") {
+		if (tokensConfigured() || openAllowed()) redirect("/bot");
+		return <SetupCheck vercel={process.env.VERCEL === "1"} />;
+	}
 	if (method === "token" || error === "invalid") return <TokenForm failed={error === "invalid"} />;
 
 	return (

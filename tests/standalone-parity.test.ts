@@ -1,14 +1,9 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * A standalone server shows and checks what applies to it: Settings offers only
- * what works on its models and its computer, the sign-in page's setup check
- * asks Docker and the model endpoint, and npm start's worker gets in with the
- * secret it made.
+ * what works on its models and its computer, and npm start's worker gets in
+ * with the secret it made.
  */
 
 type Route = {
@@ -83,44 +78,6 @@ describe("Settings on a standalone server", () => {
 		vi.resetModules();
 		vi.stubEnv("BOT_COMPUTER_LOCAL", "microsandbox");
 		expect((await shown()).has("BOT_SANDBOX_ALLOW_DOMAINS")).toBe(true);
-	});
-});
-
-describe("the setup check", () => {
-	const dirs: string[] = [];
-	afterEach(() => {
-		for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-	});
-	const fakeDocker = (answers: boolean) => {
-		const dir = mkdtempSync(join(tmpdir(), "docker-"));
-		dirs.push(dir);
-		const cli = join(dir, "docker");
-		writeFileSync(cli, answers ? "#!/bin/sh\necho 27.0.1\n" : "#!/bin/sh\nexit 1\n");
-		chmodSync(cli, 0o755);
-		return cli;
-	};
-
-	it.skipIf(process.platform === "win32")("asks Docker whether it answers", async () => {
-		const { dockerReady } = await import("../agent/lib/setup-probe");
-		expect(await dockerReady({ EVE_DOCKER_PATH: fakeDocker(true) })).toBe(true);
-		expect(await dockerReady({ EVE_DOCKER_PATH: fakeDocker(false) })).toBe(false);
-		expect(await dockerReady({ EVE_DOCKER_PATH: join(tmpdir(), "no-such-docker") })).toBe(false);
-	});
-
-	it("asks the model endpoint for its list, and on AI Gateway looks for a credential", async () => {
-		const { modelsReady } = await import("../agent/lib/setup-probe");
-		expect(await modelsReady({})).toEqual({ via: "gateway", ready: false });
-		expect(await modelsReady({ AI_GATEWAY_API_KEY: "k" })).toEqual({ via: "gateway", ready: true });
-		vi.resetModules();
-		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1");
-		const asked: string[] = [];
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async (url: string) => (asked.push(url), new Response("{}", { status: 200 }))),
-		);
-		const probe = await import("../agent/lib/setup-probe");
-		expect(await probe.modelsReady()).toEqual({ via: "endpoint", ready: true });
-		expect(asked).toEqual(["http://localhost:11434/v1/models"]);
 	});
 });
 

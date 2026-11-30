@@ -37,7 +37,7 @@ import {
 	RESERVED_NAME_REFUSAL,
 	retireBot,
 } from "../lib/bots";
-import { computerMode, localComputer, vercelCredentialsError } from "../lib/computer-config";
+import { computerMode, localComputer } from "../lib/computer-config";
 import * as computer from "../lib/computer/http";
 import {
 	clearHandovers,
@@ -87,7 +87,7 @@ import {
 	startOAuth,
 	updateConnector,
 } from "../lib/connectors";
-import { hostIsProtected, PROBE_MARKER, PROBE_PATH, requestHost } from "../lib/protection";
+import { PROBE_MARKER, PROBE_PATH, requestHost } from "../lib/protection";
 import {
 	botIdForRoom,
 	HQ_ROOM,
@@ -128,7 +128,6 @@ import telegram from "./telegram";
 import { ensureTelegramPolling } from "../lib/telegram-poll";
 import { gatewayCatalog } from "../lib/gateway-models";
 import { customEndpoint } from "../lib/models";
-import { dockerReady, modelsReady } from "../lib/setup-probe";
 import {
 	endpointCatalog,
 	modelsEditable,
@@ -631,34 +630,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 					},
 				}),
 		),
-
-		/** What a new deployment still needs, for the setup page. Yes-or-no answers only. */
-		GET("/bot/v1/setup", async (request) => {
-			const onVercel = process.env.VERCEL === "1";
-			const host = requestHost(request);
-			const backend = computerMode();
-			const driver = store().name;
-			return json({
-				platform: onVercel ? "vercel" : "local",
-				protected: onVercel && host !== null ? await hostIsProtected(host) : null,
-				tokens: tokensConfigured(),
-				storage: {
-					driver,
-					ready:
-						driver !== "vercel-blob" ||
-						Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN),
-				},
-				// A local computer is ready when Docker answers (a microsandbox VM needs no daemon); see lib/setup-probe.ts.
-				computer: {
-					backend,
-					ready:
-						backend === "vercel"
-							? vercelCredentialsError() === null
-							: localComputer() !== "docker" || (await dockerReady()),
-				},
-				models: await modelsReady(),
-			});
-		}),
 
 		/** Everything the console needs: the roster with presence, and the feed. */
 		GET("/bot/v1/state", async (request, { attachSession, from, waitUntil, to }) => {
