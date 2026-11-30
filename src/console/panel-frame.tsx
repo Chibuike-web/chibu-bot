@@ -83,9 +83,8 @@ export function PanelResizer({
 	return (
 		<div
 			// A 7px grab strip on the panel's edge with a 2px line that lights up while hovered,
-			// focused or dragged (the app carries data-resizing during a drag). Hidden where the
-			// panel is an overlay rather than a column.
-			className="absolute inset-y-0 left-0 z-5 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-brand focus-visible:after:bg-brand in-data-resizing:after:bg-brand max-[1080px]:hidden"
+			// focused or dragged (the app carries data-resizing during a drag).
+			className="absolute inset-y-0 left-0 z-5 w-2 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-brand focus-visible:after:bg-brand in-data-resizing:after:bg-brand"
 			role="separator"
 			aria-orientation="vertical"
 			aria-label="Resize the panel"

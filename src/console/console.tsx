@@ -6,6 +6,7 @@ import { browser } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { Avatar } from "./avatar";
@@ -127,8 +128,9 @@ export function Console() {
 		window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
 		// Only the address the console opened with carries one.
 	}, []);
+	const narrow = useMediaQuery("(max-width: 1080px)");
 	const [panelOpen, setPanelOpen] = useState(
-		() => (read("bot.panel") ?? (window.innerWidth > 1080 ? "open" : "closed")) === "open",
+		() => window.innerWidth > 1080 && read("bot.panel") !== "closed",
 	);
 	const [panelView, setPanelViewState] = useState<PanelView>(
 		() => (read("bot.tab") as PanelView | null) ?? "activity",
@@ -250,6 +252,28 @@ export function Console() {
 	if (board === null || member === undefined)
 		return <div className="h-dvh bg-background" aria-busy="true" />;
 
+	const details = (
+		<DetailsPanel
+			member={member}
+			members={members}
+			activity={board.activity}
+			view={panelView}
+			onView={setPanelView}
+			onClose={() => showPanel(false)}
+			onSelect={(id) => {
+				select(id);
+				if (narrow) showPanel(false);
+			}}
+			onTakeover={() => {
+				setComputer({ botId: computerFor(member, members).id, requestId: null });
+				if (narrow) showPanel(false);
+			}}
+			onChanged={refresh}
+			onHover={setHover}
+			editRequest={editRequest}
+		/>
+	);
+
 	return (
 		<>
 			<div
@@ -314,49 +338,41 @@ export function Console() {
 				</div>
 				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate);
             PANEL_SLIDE_MS in panel-frame.tsx matches. The panel keeps its own width and is clipped by the
-            slot, so it slides rather than squeezes. Narrower than 1080px it floats over the thread. */}
-				<div
-					className={cn(
-						"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-						panelOpen ? "w-(--panel-w)" : "w-0",
-						"max-[1080px]:fixed max-[1080px]:inset-y-0 max-[1080px]:right-0 max-[1080px]:z-30 max-[1080px]:w-[min(100%,340px)] max-[1080px]:overflow-visible max-[1080px]:transition-[transform,visibility]",
-						!panelOpen &&
-							"max-[1080px]:invisible max-[1080px]:translate-x-full max-[1080px]:delay-[0s,240ms]",
-					)}
-					inert={!panelOpen}
-				>
-					{panelOpen || panelMounted ? (
-						<>
-							<PanelResizer
-								width={panel.width}
-								max={panel.max}
-								onWidth={panel.setWidth}
-								onResizing={setResizing}
-							/>
-							<div className="absolute inset-y-0 right-0 flex w-(--panel-w) flex-col *:min-h-0 *:flex-1 max-[1080px]:w-full max-[1080px]:shadow-float">
-								<DetailsPanel
-									member={member}
-									members={members}
-									activity={board.activity}
-									view={panelView}
-									onView={setPanelView}
-									onClose={() => showPanel(false)}
-									onSelect={(id) => {
-										select(id);
-										if (window.innerWidth <= 1080) showPanel(false);
-									}}
-									onTakeover={() =>
-										setComputer({ botId: computerFor(member, members).id, requestId: null })
-									}
-									onChanged={refresh}
-									onHover={setHover}
-									editRequest={editRequest}
+            slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog instead. */}
+				{narrow ? null : (
+					<div
+						className={cn(
+							"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
+							panelOpen ? "w-(--panel-w)" : "w-0",
+						)}
+						inert={!panelOpen}
+					>
+						{panelOpen || panelMounted ? (
+							<>
+								<PanelResizer
+									width={panel.width}
+									max={panel.max}
+									onWidth={panel.setWidth}
+									onResizing={setResizing}
 								/>
-							</div>
-						</>
-					) : null}
-				</div>
+								<div className="absolute inset-y-0 right-0 flex w-(--panel-w) flex-col *:min-h-0 *:flex-1">
+									{details}
+								</div>
+							</>
+						) : null}
+					</div>
+				)}
 			</div>
+
+			<Dialog open={narrow && panelOpen} onOpenChange={showPanel}>
+				<DialogContent
+					showCloseButton={false}
+					className="h-[min(760px,calc(100dvh-2rem))] w-[min(420px,calc(100%-2rem))] shadow-float sm:max-w-none"
+				>
+					<DialogTitle className="sr-only">Details</DialogTitle>
+					{details}
+				</DialogContent>
+			</Dialog>
 
 			{banners.length > 0 && computer === null ? (
 				<div

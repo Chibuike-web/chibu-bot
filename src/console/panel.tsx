@@ -285,9 +285,9 @@ export function DetailsPanel({
 	const dot = paused ? "paused" : member.presence;
 	return (
 		// The slot in console.tsx clips and slides; the panel keeps its own width inside it,
-		// and fills the slot where it is an overlay (narrow windows).
+		// and fills the dialog it opens in on narrow windows.
 		<aside
-			className="panel absolute inset-y-0 right-0 flex w-(--panel-w,300px) min-w-0 flex-col border-l border-border bg-panel max-[1080px]:w-full max-[1080px]:shadow-float"
+			className="panel absolute inset-y-0 right-0 flex w-(--panel-w,300px) min-w-0 flex-col border-l border-border bg-panel max-[1080px]:w-full max-[1080px]:border-l-0"
 			aria-label="Details"
 		>
 			<div className="flex h-14 flex-none items-center justify-end gap-0.5 px-3">
