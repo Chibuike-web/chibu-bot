@@ -164,7 +164,7 @@ export function HireDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-			<DialogContent className="sm:max-w-[480px]">
+			<DialogContent>
 				{step === "pick" ? (
 					<form
 						className="flex min-h-0 flex-col"

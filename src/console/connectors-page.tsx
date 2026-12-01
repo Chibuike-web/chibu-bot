@@ -685,7 +685,7 @@ export function ConnectorsPage({
 			)}
 
 			<Dialog open={adding !== null} onOpenChange={(open) => (open ? undefined : closeAdding())}>
-				<DialogContent className="sm:max-w-[480px]">
+				<DialogContent>
 					{adding ? (
 						<AddForm
 							adding={adding}

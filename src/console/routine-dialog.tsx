@@ -157,7 +157,7 @@ export function RoutineDialog({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="sm:max-w-[440px]">
+			<DialogContent>
 				<form
 					className="flex min-h-0 flex-col"
 					onSubmit={(event) => {

@@ -331,7 +331,7 @@ function Picker({
 	const defaultId = report.freeOnly ? (report.freeDefault?.id ?? row.default) : row.default;
 	return (
 		<Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-			<DialogContent className="sm:max-w-[560px]">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Model for {ROLES[role].label}</DialogTitle>
 				</DialogHeader>

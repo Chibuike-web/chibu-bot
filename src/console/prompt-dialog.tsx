@@ -45,7 +45,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 
 	return (
 		<Dialog open={prompt !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
-			<DialogContent className="sm:max-w-[400px]">
+			<DialogContent>
 				{shown ? (
 					<form
 						key={shown.title + (shown.defaultValue ?? "")}
