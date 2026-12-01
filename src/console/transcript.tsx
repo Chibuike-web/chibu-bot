@@ -296,23 +296,27 @@ export function Transcript({
 								item.old && OLD,
 							)}
 						>
-							{face === undefined ? (
-								<Glyph
-									className={cn(
-										"size-3.5 flex-none",
-										error ? "text-destructive" : "text-muted-foreground",
-									)}
-								/>
-							) : (
-								<Avatar member={face} size={16} />
-							)}
+							<span className="flex basis-full justify-center">
+								{face === undefined ? (
+									<Glyph
+										className={cn(
+											"size-3.5 flex-none",
+											error ? "text-destructive" : "text-muted-foreground",
+										)}
+									/>
+								) : (
+									<Avatar member={face} size={16} />
+								)}
+							</span>
 							<span>{item.label}</span>
 							{item.detail && error ? (
-								<span
-									className="line-clamp-2 max-w-[560px] basis-full text-muted-foreground [overflow-wrap:anywhere]"
-									title={item.detail}
-								>
-									{item.detail}
+								<span className="basis-full">
+									<span
+										className="mx-auto line-clamp-2 max-w-[560px] text-muted-foreground [overflow-wrap:anywhere]"
+										title={item.detail}
+									>
+										{item.detail}
+									</span>
 								</span>
 							) : null}
 							{item.detail && !error ? (
