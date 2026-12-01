@@ -3,6 +3,7 @@
 import {
 	BellIcon,
 	BrainIcon,
+	CalendarClockIcon,
 	CheckIcon,
 	ChevronDownIcon,
 	ChevronLeftIcon,
@@ -348,7 +349,7 @@ export function DetailsPanel({
 			{shown === "profile" ? (
 				<div
 					key={member.id}
-					className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
+					className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
 				>
 					<SettingsPanel member={member} onChanged={onChanged} editRequest={editRequest} />
 				</div>
@@ -579,29 +580,35 @@ function ShowMore({ onClick }: { onClick: () => void }) {
 	);
 }
 
-/** The member's routines: what it does every day or week, each one a press away from changing. */
+/** The member's routines, each a press away from changing, or a hint while it has none. */
 function UpcomingSection({ member, onChanged }: { member: Member; onChanged: () => Promise<void> }) {
 	const paused = member.status === "paused";
 	const [editing, setEditing] = useState<Routine | null>(null);
-	if (member.routines.length === 0) return null;
 	return (
 		<Section title="Upcoming">
-			<CardList>
-				{member.routines.map((routine) => (
-					<CardRow key={routine.jobId}>
-						<RowText title={routine.title}>{scheduleText(routine, paused)}</RowText>
-						<Button
-							variant="secondary"
-							size="xs"
-							className="rounded-full"
-							onClick={() => setEditing(routine)}
-							title="Change when it runs, or stop it"
-						>
-							Edit
-						</Button>
-					</CardRow>
-				))}
-			</CardList>
+			{member.routines.length === 0 ? (
+				<p className="m-0 flex items-center gap-3 rounded-2xl bg-card p-4 text-sm text-muted-foreground outline outline-1 -outline-offset-1 outline-border">
+					<CalendarClockIcon className="size-4 flex-none" />
+					No routines yet
+				</p>
+			) : (
+				<CardList>
+					{member.routines.map((routine) => (
+						<CardRow key={routine.jobId}>
+							<RowText title={routine.title}>{scheduleText(routine, paused)}</RowText>
+							<Button
+								variant="secondary"
+								size="xs"
+								className="rounded-full"
+								onClick={() => setEditing(routine)}
+								title="Change when it runs, or stop it"
+							>
+								Edit
+							</Button>
+						</CardRow>
+					))}
+				</CardList>
+			)}
 			<RoutineDialog routine={editing} onClose={() => setEditing(null)} onChanged={onChanged} />
 		</Section>
 	);
@@ -931,7 +938,7 @@ function SettingsPanel({
 	if (editing && profile !== null) {
 		return (
 			<form
-				className="flex flex-col gap-3"
+				className="flex flex-1 flex-col gap-3"
 				onSubmit={(event) => {
 					event.preventDefault();
 					void saveProfile(event.currentTarget);
@@ -975,7 +982,8 @@ function SettingsPanel({
 					started with.
 				</p>
 				{error ? <p className="m-0 text-sm text-destructive">{error}</p> : null}
-				<div className="flex justify-end gap-2">
+				{/* The offsets cancel the scroll area's px-4 and pb-6 in DetailsPanel; change them together. */}
+				<div className="sticky -bottom-6 -mx-4 -mb-6 mt-auto flex justify-end gap-2 border-t border-border bg-panel px-4 py-3">
 					<Button
 						type="button"
 						variant="secondary"
