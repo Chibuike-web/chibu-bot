@@ -342,11 +342,8 @@ export function Console() {
 					onBack={() => setRosterOpen(true)}
 					sidebarOpen={sidebarOpen}
 					onToggleSidebar={() => showSidebar(!sidebarOpen)}
-					onToggleComputer={() => {
-						// The icon opens the panel on the computer, or closes it if that is what it shows.
-						showPanel(!(panelOpen && panelView === "computer"));
-						setPanelView("computer");
-					}}
+					panelOpen={panelOpen}
+					onTogglePanel={() => showPanel(!panelOpen)}
 					onOpenComputer={(requestId) =>
 						setComputer({ botId: computerFor(member, members).id, requestId })
 					}

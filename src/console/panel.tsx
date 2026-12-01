@@ -5,11 +5,11 @@ import {
 	BrainIcon,
 	CheckIcon,
 	ChevronDownIcon,
+	ChevronLeftIcon,
 	DotIcon,
 	FileIcon,
 	FolderIcon,
 	HistoryIcon,
-	IdCardIcon,
 	ListIcon,
 	type LucideIcon,
 	MailIcon,
@@ -165,26 +165,23 @@ function RowText({ title, children }: { title: ReactNode; children?: ReactNode }
 	);
 }
 
-/** The panel's tabs. A Bot has all but Team; HQ has Team, Activity and Computer. */
-export type PanelView = "activity" | "routines" | "library" | "computer" | "profile" | "team";
+/** What the panel shows: a tab, or a Bot's profile, which opens from the pencil on its face. */
+export type PanelView = "activity" | "library" | "team" | "profile";
 
-const BOT_TABS: readonly { id: PanelView; label: string; icon: LucideIcon }[] = [
-	{ id: "activity", label: "Activity", icon: ListIcon },
-	{ id: "routines", label: "Routines", icon: HistoryIcon },
-	{ id: "library", label: "Library", icon: FolderIcon },
-	{ id: "computer", label: "Computer", icon: MonitorIcon },
-	{ id: "profile", label: "Profile", icon: IdCardIcon },
-];
-const HQ_TABS: readonly { id: PanelView; label: string; icon: LucideIcon }[] = [
-	{ id: "team", label: "Team", icon: UserIcon },
-	{ id: "activity", label: "Activity", icon: ListIcon },
-	{ id: "computer", label: "Computer", icon: MonitorIcon },
-];
+const BOT_TABS = [
+	{ id: "activity", label: "Activity" },
+	{ id: "library", label: "Library" },
+] as const;
+const HQ_TABS = [
+	{ id: "activity", label: "Activity" },
+	{ id: "team", label: "Team" },
+] as const;
 
-/** The tab a member shows when asked for one it does not have. */
-export function tabFor(member: Pick<Member, "kind">, view: PanelView): PanelView {
+/** The view a member shows when asked for one it does not have. */
+function viewFor(member: Pick<Member, "kind">, view: PanelView): PanelView {
+	if (member.kind === "bot" && view === "profile") return "profile";
 	const tabs = member.kind === "hq" ? HQ_TABS : BOT_TABS;
-	return tabs.some((tab) => tab.id === view) ? view : (tabs[0]?.id ?? "activity");
+	return tabs.some((tab) => tab.id === view) ? view : "activity";
 }
 
 /** Lighter in the morning, darker at night: the Bot's computer keeps its own time. */
@@ -280,7 +277,7 @@ export function DetailsPanel({
 	editRequest?: number;
 }) {
 	const tabs = member.kind === "hq" ? HQ_TABS : BOT_TABS;
-	const tab = tabFor(member, view);
+	const shown = viewFor(member, view);
 	const paused = member.status === "paused";
 	const dot = paused ? "paused" : member.presence;
 	return (
@@ -291,6 +288,18 @@ export function DetailsPanel({
 			aria-label="Details"
 		>
 			<div className="flex h-14 flex-none items-center justify-end gap-0.5 px-3">
+				{shown === "profile" ? (
+					<Button
+						variant="ghost"
+						size="icon"
+						className="mr-auto text-muted-foreground"
+						aria-label="Back"
+						title="Back"
+						onClick={() => onView("activity")}
+					>
+						<ChevronLeftIcon />
+					</Button>
+				) : null}
 				<Button
 					variant="ghost"
 					size="icon"
@@ -336,53 +345,54 @@ export function DetailsPanel({
 					{member.action && !paused ? <span className="truncate"> · {member.action}</span> : null}
 				</p>
 			</div>
-			<Tabs
-				value={tab}
-				onValueChange={(value) => onView(value as PanelView)}
-				className="min-h-0 flex-1 gap-0"
-			>
-				<TabsList
-					aria-label={`${member.name}'s details`}
-					className="mx-3 mb-1 flex w-auto gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
-				>
-					{tabs.map((entry) => (
-						<TabsTrigger
-							key={entry.id}
-							value={entry.id}
-							title={entry.label}
-							className="group/tab h-7 min-w-0 rounded-lg text-xs text-muted-foreground transition-[background-color,color,flex-grow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-active:grow-[2.4] data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:data-active:border-transparent dark:data-active:bg-selected [&_svg:not([class*='size-'])]:size-4"
-						>
-							<entry.icon />
-							<span className="hidden whitespace-nowrap group-data-active/tab:inline">
-								{entry.label}
-							</span>
-						</TabsTrigger>
-					))}
-				</TabsList>
-				<TabsContent
-					value={tab}
-					key={`${member.id}:${tab}`}
+			{shown === "profile" ? (
+				<div
+					key={member.id}
 					className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
 				>
-					{tab === "team" ? (
-						<TeamTab member={member} members={members} onSelect={onSelect} onHover={onHover} />
-					) : null}
-					{tab === "activity" ? <ActivityTab member={member} activity={activity} /> : null}
-					{tab === "routines" ? <RoutinesTab member={member} onChanged={onChanged} /> : null}
-					{tab === "library" ? <LibraryTab member={member} /> : null}
-					{tab === "computer" ? (
-						<ComputerTab member={member} members={members} onTakeover={onTakeover} />
-					) : null}
-					{tab === "profile" ? (
-						<SettingsPanel
-							key={member.id}
-							member={member}
-							onChanged={onChanged}
-							editRequest={editRequest}
-						/>
-					) : null}
-				</TabsContent>
-			</Tabs>
+					<SettingsPanel member={member} onChanged={onChanged} editRequest={editRequest} />
+				</div>
+			) : (
+				<Tabs
+					value={shown}
+					onValueChange={(value) => onView(value as PanelView)}
+					className="min-h-0 flex-1 gap-0"
+				>
+					<TabsList
+						aria-label={`${member.name}'s details`}
+						className="mx-auto mb-1 flex w-fit gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
+					>
+						{tabs.map((entry) => (
+							<TabsTrigger
+								key={entry.id}
+								value={entry.id}
+								className="h-7 rounded-lg px-3 text-xs text-muted-foreground data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:data-active:border-transparent dark:data-active:bg-selected"
+							>
+								{entry.label}
+							</TabsTrigger>
+						))}
+					</TabsList>
+					<TabsContent
+						value={shown}
+						key={`${member.id}:${shown}`}
+						className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
+					>
+						{shown === "activity" ? (
+							<ActivityTab
+								member={member}
+								members={members}
+								activity={activity}
+								onTakeover={onTakeover}
+								onChanged={onChanged}
+							/>
+						) : null}
+						{shown === "library" ? <LibraryTab member={member} /> : null}
+						{shown === "team" ? (
+							<TeamTab member={member} members={members} onSelect={onSelect} onHover={onHover} />
+						) : null}
+					</TabsContent>
+				</Tabs>
+			)}
 		</aside>
 	);
 }
@@ -442,8 +452,23 @@ function dayLabel(at: string): string {
 	return day.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** What the member has been doing, newest first, grouped by day: the feed as a timeline. */
-function ActivityTab({ member, activity }: { member: Member; activity: readonly ActivityEvent[] }) {
+/**
+ * What is coming up, the computer, and what the member has been doing, newest
+ * first and grouped by day.
+ */
+function ActivityTab({
+	member,
+	members,
+	activity,
+	onTakeover,
+	onChanged,
+}: {
+	member: Member;
+	members: readonly Member[];
+	activity: readonly ActivityEvent[];
+	onTakeover: () => void;
+	onChanged: () => Promise<void>;
+}) {
 	const [limit, setLimit] = useState(30);
 	const events = useMemo(() => {
 		const mine = activity.filter((event) =>
@@ -453,19 +478,6 @@ function ActivityTab({ member, activity }: { member: Member; activity: readonly 
 		);
 		return [...mine].sort((left, right) => right.at.localeCompare(left.at));
 	}, [activity, member]);
-	if (events.length === 0) {
-		return (
-			<EmptyTab
-				icon={ListIcon}
-				title="Nothing yet"
-				text={
-					member.kind === "hq"
-						? "Work the team does shows up here."
-						: `What ${member.name} does shows up here.`
-				}
-			/>
-		);
-	}
 	const shown = events.slice(0, limit);
 	const days: { label: string; events: ActivityEvent[] }[] = [];
 	for (const event of shown) {
@@ -475,7 +487,20 @@ function ActivityTab({ member, activity }: { member: Member; activity: readonly 
 		else days.push({ label, events: [event] });
 	}
 	return (
-		<div>
+		<>
+			<UpcomingSection member={member} onChanged={onChanged} />
+			<ComputerSection member={member} members={members} onTakeover={onTakeover} />
+			{events.length === 0 ? (
+				<EmptyTab
+					icon={ListIcon}
+					title="Nothing yet"
+					text={
+						member.kind === "hq"
+							? "Work the team does shows up here."
+							: `What ${member.name} does shows up here.`
+					}
+				/>
+			) : null}
 			{days.map((day) => (
 				<Section key={day.label} title={day.label}>
 					<ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -515,7 +540,7 @@ function ActivityTab({ member, activity }: { member: Member; activity: readonly 
 				</Section>
 			))}
 			{events.length > limit ? <ShowMore onClick={() => setLimit((value) => value + 30)} /> : null}
-		</div>
+		</>
 	);
 }
 
@@ -553,37 +578,31 @@ function ShowMore({ onClick }: { onClick: () => void }) {
 	);
 }
 
-function RoutinesTab({ member, onChanged }: { member: Member; onChanged: () => Promise<void> }) {
+/** The member's routines: what it does every day or week, each one a press away from changing. */
+function UpcomingSection({ member, onChanged }: { member: Member; onChanged: () => Promise<void> }) {
 	const paused = member.status === "paused";
 	const [editing, setEditing] = useState<Routine | null>(null);
+	if (member.routines.length === 0) return null;
 	return (
-		<>
-			{member.routines.length === 0 ? (
-				<EmptyTab
-					icon={HistoryIcon}
-					title="No routines"
-					text={`Ask ${member.name} to do something every day or every week, and it shows up here.`}
-				/>
-			) : (
-				<CardList>
-					{member.routines.map((routine) => (
-						<CardRow key={routine.jobId}>
-							<RowText title={routine.title}>{scheduleText(routine, paused)}</RowText>
-							<Button
-								variant="secondary"
-								size="xs"
-								className="rounded-full"
-								onClick={() => setEditing(routine)}
-								title="Change when it runs, or stop it"
-							>
-								Edit
-							</Button>
-						</CardRow>
-					))}
-				</CardList>
-			)}
+		<Section title="Upcoming">
+			<CardList>
+				{member.routines.map((routine) => (
+					<CardRow key={routine.jobId}>
+						<RowText title={routine.title}>{scheduleText(routine, paused)}</RowText>
+						<Button
+							variant="secondary"
+							size="xs"
+							className="rounded-full"
+							onClick={() => setEditing(routine)}
+							title="Change when it runs, or stop it"
+						>
+							Edit
+						</Button>
+					</CardRow>
+				))}
+			</CardList>
 			<RoutineDialog routine={editing} onClose={() => setEditing(null)} onChanged={onChanged} />
-		</>
+		</Section>
 	);
 }
 
@@ -736,8 +755,13 @@ function TeamRow({
 	);
 }
 
-/** The screen, awake or asleep. Asleep, a press wakes the browser; awake, it opens the computer. */
-function ComputerTab({
+/**
+ * The team's one screen, as a card: what it is doing and a still of it. A press
+ * opens the full computer in its own window, which also wakes a sleeping one.
+ * HQ's desk and every Bot show the same browser, so a sign-in made for one Bot
+ * is there for all.
+ */
+function ComputerSection({
 	member,
 	members,
 	onTakeover,
@@ -746,51 +770,55 @@ function ComputerTab({
 	members: readonly Member[];
 	onTakeover: () => void;
 }) {
-	const asleep = member.computer.browser !== "on" && member.computer.browser !== "starting";
-	const [waking, setWaking] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const wake = async () => {
-		setWaking(true);
-		setError(null);
-		try {
-			const response = await api(
-				`/bot/v1/bots/${encodeURIComponent(member.kind === "hq" ? "hq" : member.id)}/computer/browser`,
-				{ method: "POST" },
-			);
-			if (!response.ok) setError(await errorMessage(response, "Could not wake the computer."));
-		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError("Could not wake the computer.");
-		} finally {
-			setWaking(false);
-		}
-	};
+	const screen = useScreen(member);
+	const working = usingScreen(member, members);
+	const asleep =
+		member.computer.browser !== "on" &&
+		member.computer.browser !== "starting" &&
+		member.computer.control === null &&
+		!member.computer.active;
+	const status =
+		member.computer.control !== null
+			? `${member.computer.control.by} has control`
+			: working !== null
+				? member.kind === "hq"
+					? `${working.name} is working`
+					: "Working"
+				: asleep
+					? "Asleep"
+					: "Awake";
 	return (
-		<>
-			{asleep && member.computer.control === null && !member.computer.active ? (
-				<div className="flex aspect-16/12 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary">
-					<SleepingFace />
-					<b className="text-sm font-medium">Computer is asleep</b>
-					<Button
-						variant="secondary"
-						size="xs"
-						className="rounded-full"
-						disabled={waking}
-						onClick={() => void wake()}
-					>
-						{waking ? "Waking…" : "Wake"}
-					</Button>
-					{error ? <span className="text-xs text-destructive">{error}</span> : null}
-				</div>
-			) : (
-				<ScreenPreview member={member} members={members} onTakeover={onTakeover} />
-			)}
-			<p className="m-0 mt-2 mb-4 text-center text-xs text-muted-foreground">
-				{member.kind === "hq" ? "The team's screen" : `${member.name}'s screen`}
-				{member.computer.kind ? (
-					<span className="text-faint"> · {member.computer.kind}</span>
-				) : null}
-			</p>
-		</>
+		<Section title="Computer">
+			<button
+				type="button"
+				className="flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left outline outline-1 -outline-offset-1 outline-border transition-colors hover:bg-accent"
+				onClick={onTakeover}
+			>
+				<span className="flex min-w-0 flex-1 flex-col">
+					<span className="truncate text-sm font-medium">
+						{member.kind === "hq" ? "Team computer" : `${member.name}'s computer`}
+					</span>
+					<span className="truncate text-xs text-muted-foreground">{status}</span>
+				</span>
+				<span className="relative grid h-12 w-20 flex-none place-items-center overflow-hidden rounded-lg border border-border bg-secondary">
+					{asleep ? (
+						<SleepingFace />
+					) : (
+						<>
+							<Wallpaper />
+							{screen ? (
+								// A live, authenticated, uncached frame: next/image would only get in the way.
+								<img
+									src={screen}
+									alt=""
+									className="absolute inset-0 size-full object-cover object-top"
+								/>
+							) : null}
+						</>
+					)}
+				</span>
+			</button>
+		</Section>
 	);
 }
 
@@ -832,64 +860,6 @@ function SleepingFace() {
 function usingScreen(member: Member, members: readonly Member[]): Member | null {
 	if (member.kind === "bot") return member.computer.active ? member : null;
 	return members.find((entry) => entry.kind === "bot" && entry.computer.active) ?? null;
-}
-
-/**
- * The team's one screen, from any thread: a still of the browser, and the way
- * into the full computer, where it is live. HQ's desk and every Bot's
- * panel show the same browser, so a sign-in made for one Bot is there for all.
- */
-function ScreenPreview({
-	member,
-	members,
-	onTakeover,
-}: {
-	member: Member;
-	members: readonly Member[];
-	onTakeover: () => void;
-}) {
-	// The still frame of this member's own tab, refreshed as it works. The shared
-	// browser has one live picture (the front tab), so a thumbnail per Bot shows
-	// stills instead: that way two Bots working at once each show their own tab.
-	const screen = useScreen(member);
-	const working = usingScreen(member, members);
-
-	return (
-		<>
-			<button
-				type="button"
-				className="relative block aspect-16/10 w-full cursor-zoom-in overflow-hidden rounded-xl border border-border bg-secondary"
-				aria-label="Open the team's computer"
-				onClick={onTakeover}
-			>
-				<Wallpaper />
-				{screen ? (
-					// A live, authenticated, uncached frame: next/image would only get in the way. The frame
-					// is the page at its own shape: fit the whole of it, top-aligned, never cropped.
-					<img
-						src={screen}
-						alt=""
-						className="absolute inset-0 size-full object-contain object-top"
-					/>
-				) : null}
-				{member.computer.control !== null || working !== null ? (
-					<span className="absolute top-2 left-2 flex items-center gap-1 rounded-md bg-black/45 px-1.5 py-0.5 text-[10px] text-white before:size-1.5 before:rounded-full before:bg-brand before:content-['']">
-						{member.computer.control !== null
-							? `${member.computer.control.by} has control`
-							: member.kind === "hq"
-								? `${working?.name ?? "A Bot"} is working`
-								: "Working"}
-					</span>
-				) : null}
-				<span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-md bg-white/35 px-1 py-1 backdrop-blur-[6px]">
-					<Avatar member={member} size={10} />
-					<i className="block size-2.5 rounded-sm bg-white/85" />
-					<i className="block size-2.5 rounded-sm bg-[rgba(40,40,40,0.6)]" />
-					<i className="block size-2.5 rounded-sm bg-white/85" />
-				</span>
-			</button>
-		</>
-	);
 }
 
 function SettingsPanel({
