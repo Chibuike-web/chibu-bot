@@ -61,6 +61,20 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
 	);
 }
 
+/** The active tab's background, sliding from tab to tab; tabs drawn over it need `relative z-1`. */
+function TabsIndicator({ className, ...props }: TabsPrimitive.Indicator.Props) {
+	return (
+		<TabsPrimitive.Indicator
+			data-slot="tabs-indicator"
+			className={cn(
+				"absolute top-(--active-tab-top) left-(--active-tab-left) h-(--active-tab-height) w-(--active-tab-width) transition-[left,width] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+				className,
+			)}
+			{...props}
+		/>
+	);
+}
+
 function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
 	return (
 		<TabsPrimitive.Panel
@@ -71,4 +85,4 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
 	);
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants };
+export { Tabs, TabsList, TabsTrigger, TabsIndicator, TabsContent, tabsListVariants };
