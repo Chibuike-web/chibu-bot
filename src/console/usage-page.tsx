@@ -238,7 +238,7 @@ export function PageError({ children }: { children: ReactNode }) {
 /** A small figure in the Details row. */
 function Stat({ label, value, detail }: { label: ReactNode; value: ReactNode; detail?: string }) {
 	return (
-		<Card className="gap-0.5 rounded-xl px-3 py-2.5 ring-input">
+		<Card className="gap-0.5 rounded-xl px-3 py-2.5">
 			<span className="text-xs text-faint">{label}</span>
 			<b className="text-base font-medium tabular-nums">{value}</b>
 			{detail ? <small className="truncate text-xs text-muted-foreground">{detail}</small> : null}
@@ -532,7 +532,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 					) : null}
 
 					<Card
-						className="gap-0 rounded-xl px-2.5 pt-2 pb-1 ring-input"
+						className="gap-0 rounded-xl px-2.5 pt-2 pb-1"
 						role="img"
 						aria-label={`Daily ${unpriced ? "tokens" : "spend"}, ${range.label.toLowerCase()}`}
 					>

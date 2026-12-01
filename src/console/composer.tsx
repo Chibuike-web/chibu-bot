@@ -132,7 +132,7 @@ export function Composer({
 	return (
 		<div className="flex-none px-4 pt-2 pb-4 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
 			<form
-				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-card p-1.5 shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/4%),0_4px_12px_rgb(0_0_0/4%)] transition-shadow duration-150 focus-within:shadow-[0_0_0_1px_rgb(0_0_0/12%),0_1px_2px_rgb(0_0_0/4%),0_6px_20px_rgb(0_0_0/7%)] dark:focus-within:shadow-[0_0_0_1px_rgb(255_255_255/16%),0_1px_2px_rgb(0_0_0/4%),0_6px_20px_rgb(0_0_0/7%)]"
+				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-card p-1.5 shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/4%),0_4px_12px_rgb(0_0_0/4%)] transition-shadow duration-150 focus-within:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/4%),0_6px_20px_rgb(0_0_0/7%)]"
 				autoComplete="off"
 				onSubmit={(event) => {
 					event.preventDefault();
