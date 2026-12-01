@@ -690,7 +690,10 @@ export function Sidebar({
 							</DropdownMenuSub>
 						</DropdownMenuGroup>
 						<DropdownMenuSeparator />
-						<DropdownMenuItem onClick={() => signOut.current?.requestSubmit()}>
+						<DropdownMenuItem
+							variant="destructive"
+							onClick={() => signOut.current?.requestSubmit()}
+						>
 							<LogOutIcon />
 							Sign out
 						</DropdownMenuItem>
