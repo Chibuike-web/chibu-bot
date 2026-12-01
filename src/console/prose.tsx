@@ -70,7 +70,7 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
 	}
 
 	return (
-		<div className="my-3 overflow-hidden rounded-2xl border border-border bg-secondary">
+		<div className="my-3 overflow-hidden rounded-lg border border-border bg-secondary">
 			<div className="flex items-center justify-between border-b border-border py-1 pr-2 pl-4 text-xs text-muted-foreground">
 				<span>{language ?? "code"}</span>
 				<Button
@@ -84,7 +84,7 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
 					{copied ? "Copied" : "Copy"}
 				</Button>
 			</div>
-			<pre className="m-0 overflow-x-auto px-4 py-3 font-mono text-sm leading-normal [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[length:inherit] [&_code]:leading-[inherit]">
+			<pre className="m-0 overflow-x-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden font-mono text-sm leading-normal [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[length:inherit] [&_code]:leading-[inherit]">
 				{children}
 			</pre>
 		</div>
@@ -106,11 +106,11 @@ function classOf(pre: Element | undefined): string {
 
 /** A two-column table reads as stacked label and body rows on a phone. */
 const KV_ON_PHONE =
-	"max-[760px]:block max-[760px]:[&_thead]:hidden max-[760px]:[&_tbody]:block max-[760px]:[&_tr]:block max-[760px]:[&_td]:block max-[760px]:[&_td]:w-full max-[760px]:[&_td]:border-b-0 max-[760px]:[&_td]:px-2.5 max-[760px]:[&_td]:py-0.5 max-[760px]:[&_td]:bg-transparent! max-[760px]:[&_td:first-child]:pt-2 max-[760px]:[&_td:first-child]:font-medium max-[760px]:[&_td:last-child]:border-b max-[760px]:[&_td:last-child]:pb-2 max-[760px]:[&_tr:last-child>td:last-child]:border-b-0";
+	"max-[760px]:block max-[760px]:[&_thead]:hidden max-[760px]:[&_tbody]:block max-[760px]:[&_tr]:block max-[760px]:[&_td]:block max-[760px]:[&_td]:w-full max-[760px]:[&_td]:border-b-0 max-[760px]:[&_td]:px-2.5 max-[760px]:[&_td]:py-0.5 max-[760px]:[&_td:first-child]:pt-2 max-[760px]:[&_td:first-child]:font-medium max-[760px]:[&_td:last-child]:border-b max-[760px]:[&_td:last-child]:pb-2 max-[760px]:[&_tr:last-child>td:last-child]:border-b-0";
 
 // Headings inside a chat bubble read as bold lead lines, not page titles.
 const Lead = ({ children }: { children?: ReactNode }) => (
-	<p className="m-0 font-medium">{children}</p>
+	<h3 className="m-0 font-medium">{children}</h3>
 );
 
 const components: Components = {
@@ -121,19 +121,28 @@ const components: Components = {
 	h5: Lead,
 	h6: Lead,
 	p: ({ children }) => <p className="m-0">{children}</p>,
-	ul: ({ children }) => (
-		<ul className="my-3 list-disc pl-5 marker:text-muted-foreground">{children}</ul>
+	ul: ({ children, className }) => (
+		<ul
+			className={cn(
+				"my-3 list-disc pl-5 marker:text-muted-foreground",
+				className === "contains-task-list" && "list-none pl-0",
+			)}
+		>
+			{children}
+		</ul>
 	),
 	ol: ({ children }) => (
 		<ol className="my-3 list-decimal pl-6 marker:text-muted-foreground">{children}</ol>
 	),
-	li: ({ children }) => <li className="my-1.5 pl-1 [&>p]:m-0">{children}</li>,
+	li: ({ children }) => (
+		<li className="my-1.5 pl-1 [&>ol]:my-1.5 [&>p]:m-0 [&>ul]:my-1.5">{children}</li>
+	),
 	blockquote: ({ children }) => (
 		<blockquote className="my-3 border-l-2 border-border pl-3 text-muted-foreground">
 			{children}
 		</blockquote>
 	),
-	hr: () => <hr className="my-5 border-0 border-t border-border" />,
+	hr: () => <hr className="my-2 border-0 border-t border-border" />,
 	del: ({ children }) => <del className="text-muted-foreground">{children}</del>,
 	code: ({ children, className }) => (
 		<code className={cn("rounded-md bg-secondary px-1.5 py-0.5 font-mono text-sm", className)}>
@@ -166,7 +175,7 @@ const components: Components = {
 		),
 	pre: ({ node, children }) => <CodeBlock node={node}>{children}</CodeBlock>,
 	table: ({ node, children }) => (
-		<div className="my-1.5 overflow-x-auto rounded-lg border border-border">
+		<div className="my-3 overflow-x-auto rounded-lg border border-border">
 			<table
 				className={cn(
 					"w-full border-collapse text-sm leading-snug",
@@ -187,11 +196,7 @@ const components: Components = {
 			{children}
 		</td>
 	),
-	tr: ({ children }) => (
-		<tr className="even:[&>td]:bg-[rgba(127,127,127,0.05)] [&:last-child>td]:border-b-0">
-			{children}
-		</tr>
-	),
+	tr: ({ children }) => <tr className="[&:last-child>td]:border-b-0">{children}</tr>,
 };
 
 /** A tag in a reply: the teammate's chip, or the plain text if they have left. */
@@ -203,7 +208,7 @@ function Mention({ id, children }: { id: string; children: ReactNode }) {
 export function Prose({ text }: { text: string }) {
 	const team = useTeam();
 	return (
-		<div className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>p+p]:mt-3">
+		<div className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>div:first-child]:mt-1.5 [&>div:last-child]:mb-1.5 [&>p+p]:mt-3 [&>*+h3]:mt-5 [&>h3+*]:mt-1">
 			<Markdown
 				remarkPlugins={remarkPlugins}
 				components={components}
