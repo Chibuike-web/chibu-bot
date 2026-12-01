@@ -288,7 +288,7 @@ export function DetailsPanel({
 			className="panel absolute inset-y-0 right-0 flex w-(--panel-w,300px) min-w-0 flex-col border-l border-border bg-panel max-[1080px]:w-full max-[1080px]:border-l-0"
 			aria-label="Details"
 		>
-			<div className="flex h-14 flex-none items-center justify-end gap-0.5 px-3">
+			<div className="flex h-14 flex-none items-center justify-end gap-0.5 px-3 max-[760px]:h-9">
 				{shown === "profile" ? (
 					<Button
 						variant="ghost"
@@ -581,7 +581,13 @@ function ShowMore({ onClick }: { onClick: () => void }) {
 }
 
 /** The member's routines, each a press away from changing, or a hint while it has none. */
-function UpcomingSection({ member, onChanged }: { member: Member; onChanged: () => Promise<void> }) {
+function UpcomingSection({
+	member,
+	onChanged,
+}: {
+	member: Member;
+	onChanged: () => Promise<void>;
+}) {
 	const paused = member.status === "paused";
 	const [editing, setEditing] = useState<Routine | null>(null);
 	return (

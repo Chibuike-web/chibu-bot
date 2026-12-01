@@ -300,6 +300,7 @@ export function Console() {
 			unread={unread}
 			onUnread={markUnread}
 			onChanged={refresh}
+			onClose={isMobile ? () => setRosterOpen(false) : undefined}
 			onEditProfile={(id) => {
 				select(id);
 				showPanel(true);
@@ -386,7 +387,7 @@ export function Console() {
 						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
 							<Drawer.Popup
 								aria-label="Your Bots"
-								className="flex h-full w-[min(84vw,320px)] translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden rounded-r-3xl shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:-translate-x-[calc(100%_+_32px)] data-starting-style:-translate-x-[calc(100%_+_32px)] data-swiping:select-none data-swiping:duration-0"
+								className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:select-none data-swiping:duration-0"
 							>
 								<Drawer.Content className="flex min-w-0 flex-1 touch-auto">
 									{sidebar}
@@ -411,7 +412,7 @@ export function Console() {
 								aria-label="Details"
 								className="relative flex h-[95dvh] w-full translate-y-[calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[max(0px,calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y)))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-ending-style:pb-0 data-starting-style:translate-y-full data-starting-style:pb-0 data-swiping:select-none data-swiping:duration-0"
 							>
-								<div className="flex h-5 flex-none items-center justify-center" aria-hidden>
+								<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
 									<span className="h-1 w-9 rounded-full bg-selected" />
 								</div>
 								<Drawer.Content className="relative min-h-0 flex-1 touch-auto">

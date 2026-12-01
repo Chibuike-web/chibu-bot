@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon, MonitorIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { MonitorIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { type CSSProperties, useMemo, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -88,10 +88,10 @@ export function ChatPane({
 						variant="ghost"
 						size="icon"
 						className="absolute left-4 hidden text-muted-foreground max-[760px]:inline-flex"
-						aria-label="Back to Bots"
+						aria-label="Show Bots"
 						onClick={onBack}
 					>
-						<ChevronLeftIcon />
+						<PanelLeftOpenIcon />
 					</Button>
 					<Button
 						variant="ghost"

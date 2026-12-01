@@ -28,6 +28,7 @@ import {
 	Trash2Icon,
 	TriangleAlertIcon,
 	UserIcon,
+	XIcon,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -141,6 +142,7 @@ export function Sidebar({
 	onChanged,
 	onEditProfile,
 	health,
+	onClose,
 }: {
 	members: readonly Member[];
 	selectedId: string;
@@ -163,6 +165,7 @@ export function Sidebar({
 	onEditProfile: (id: string) => void;
 	/** Overdue work and dead runs; absent from a server that does not report them. */
 	health?: Board["health"];
+	onClose?: () => void;
 }) {
 	const [query, setQuery] = useState("");
 	const [themePreference, changeThemePreference] = useThemePreference();
@@ -519,6 +522,18 @@ export function Sidebar({
 			aria-label="Your Bots"
 		>
 			<div className="flex h-14 flex-none items-center px-2.5">
+				{onClose === undefined ? null : (
+					<Button
+						variant="ghost"
+						size="icon"
+						className="mr-1.5 text-muted-foreground"
+						aria-label="Close"
+						title="Close"
+						onClick={onClose}
+					>
+						<XIcon />
+					</Button>
+				)}
 				<div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-sidebar-accent pr-1 pl-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
 					<SearchIcon className="size-4 flex-none" />
 					<input
