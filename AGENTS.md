@@ -7,3 +7,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Working with the owner
+
+- Deliberate first. When the owner reports a problem or asks for a change, look into it and explain what you found and what you would change, in plain words, then stop.
+- Write code only on the owner's go-ahead. Reading files, running the app, measuring and testing are fine; editing, committing and pushing wait for a clear "go ahead" (or "yes, do it") for that change.
+- A go-ahead covers only the change it was given for. A new request, or a follow-up idea of your own, needs its own go-ahead.
