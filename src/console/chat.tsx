@@ -1,15 +1,10 @@
 "use client";
 
-import {
-	ChevronLeftIcon,
-	PanelLeftCloseIcon,
-	PanelLeftOpenIcon,
-	PanelRightCloseIcon,
-	PanelRightOpenIcon,
-} from "lucide-react";
+import { ChevronLeftIcon, MonitorIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { type CSSProperties, useMemo, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import { Avatar, memberColor } from "./avatar";
 import { Composer } from "./composer";
@@ -116,13 +111,16 @@ export function ChatPane({
 					<Button
 						variant="ghost"
 						size="icon"
-						className="absolute right-4 text-muted-foreground"
-						aria-label={panelOpen ? "Hide details" : "Show details"}
+						className={cn(
+							"absolute right-4 text-muted-foreground",
+							member.computer.active && "text-brand hover:text-brand",
+						)}
+						aria-label="Team computer"
 						aria-pressed={panelOpen}
-						title={panelOpen ? "Hide details" : "Show details"}
+						title={member.computer.active ? "The team's computer is in use" : "Team computer"}
 						onClick={onTogglePanel}
 					>
-						{panelOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
+						<MonitorIcon />
 					</Button>
 				</header>
 				<Transcript
