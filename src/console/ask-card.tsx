@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, XIcon } from "lucide-react";
+import { CheckIcon, MinusIcon, XIcon } from "lucide-react";
 
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
+import { hasBrand } from "./brands";
 import { humanTool } from "./room-store";
 
 const APPROVAL_OPTIONS: readonly InputOption[] = [
@@ -51,8 +52,27 @@ function subject(request: InputRequest): string {
 		const [lead = ""] = request.prompt.split("\n");
 		return lead.replace(/ needs your sign-off\.$/, "");
 	}
-	if (request.kind === "tool-approval") return humanTool(request.action?.toolName ?? "this");
-	return request.prompt;
+	if (request.kind !== "tool-approval") return request.prompt;
+	const tool = request.action?.toolName ?? "";
+	const [prefix = ""] = tool.split("__");
+	switch (tool.split("__").pop()) {
+		case "page_confirm":
+			return asText(input.action) || "Browser action";
+		case "retire_bot":
+			return `Retire ${asText(input.bot)}`;
+		case "bash":
+			return `Run ${asText(input.command)}`;
+		case "read_file":
+			return `Read ${asText(input.path)}`;
+		case "write_file":
+			return `Write ${asText(input.path)}`;
+		default:
+			break;
+	}
+	// A Bot's own tools carry a prefix too, so only a known connector app's name is shown.
+	return tool.includes("__") && hasBrand(prefix)
+		? `${prefix.charAt(0).toUpperCase()}${prefix.slice(1)}: ${humanTool(tool)}`
+		: humanTool(tool || "this");
 }
 
 /** What the person decided, in a word or two. */
@@ -128,19 +148,24 @@ export function AskCard({
 	onOpenComputer: () => void;
 }) {
 	if (resolution !== undefined) {
-		const yes = resolution.outcome === "approved" || resolution.outcome === "answered";
-		const typed =
-			resolution.response?.optionId === undefined ? (resolution.response?.text ?? "") : "";
+		const chose = resolution.response?.optionId !== undefined;
+		const typed = chose ? "" : (resolution.response?.text ?? "");
+		const note = chose ? (resolution.response?.text ?? "") : "";
 		return (
 			<Card className={cn(CARD, "flex-row items-start gap-2.5 rounded-[20px] px-4 py-2.5")}>
-				{yes ? (
+				{resolution.outcome === "ignored" ? (
+					<MinusIcon className="mt-0.5 size-4 flex-none text-muted-foreground" />
+				) : resolution.outcome === "approved" || resolution.outcome === "answered" ? (
 					<CheckIcon className="mt-0.5 size-4 flex-none text-success" />
 				) : (
 					<XIcon className="mt-0.5 size-4 flex-none text-destructive" />
 				)}
 				{typed === "" ? (
 					<>
-						<span className="min-w-0 flex-1 wrap-anywhere">{subject(request)}</span>
+						<span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+							{subject(request)}
+							{note === "" ? null : <span className="text-muted-foreground">{note}</span>}
+						</span>
 						<span className="max-w-[40%] text-right wrap-anywhere text-muted-foreground">
 							{outcome(request, resolution)}
 						</span>
