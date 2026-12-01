@@ -89,7 +89,7 @@ const OLD = "opacity-45 saturate-50";
 
 /** A chat bubble; who it belongs to adds its side and colour. */
 const BUBBLE =
-	"msg my-1.5 w-fit rounded-3xl px-[18px] py-3 text-sm leading-6 text-pretty wrap-anywhere";
+	"msg my-1.5 w-fit rounded-[20px] px-3.5 py-2 text-sm leading-6 text-pretty wrap-anywhere";
 /** Your side of a thread wears the colour of the one you are talking to. */
 const YOURS =
 	"max-w-[min(75vw,540px)] bg-(--you) text-white whitespace-pre-wrap [&_a]:text-white max-[760px]:max-w-[80vw]";
