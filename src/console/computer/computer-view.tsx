@@ -1,11 +1,12 @@
 "use client";
 
 import type { InputRequest } from "../asks";
-import { EyeIcon, FolderIcon, XIcon } from "lucide-react";
+import { EyeIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage, isRecord, SignedOutError } from "../api";
@@ -81,7 +82,7 @@ export function ComputerView({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [note, setNote] = useState("");
-	const [filesOpen, setFilesOpen] = useState(false);
+	const [tab, setTab] = useState<"screen" | "files">("screen");
 	/** A click on the screen while only watching asks before taking the computer over. */
 	const [asking, setAsking] = useState(false);
 	const controllingNow = useRef(controlling);
@@ -232,199 +233,195 @@ export function ComputerView({
 
 	return (
 		<div
-			className={cn(
-				DARK_SCOPE,
-				"computer fixed inset-0 z-50 flex animate-computer-overlay-in flex-col bg-[rgba(8,8,10,0.78)] text-[#eee] backdrop-blur-[18px] backdrop-saturate-[0.8]",
-			)}
-			role="dialog"
-			aria-modal="true"
-			aria-label="Team computer"
+			className="fixed inset-0 z-50 grid animate-computer-overlay-in place-items-center bg-black/55 max-[760px]:place-items-stretch"
 			onClick={(event) => {
 				// A click on the dimmed app around the window closes it, unless you are in control.
 				if (event.target === event.currentTarget && !controllingNow.current) close();
 			}}
 		>
-			<div className="flex h-11 flex-none items-center gap-2.5 px-3">
-				<Button
-					size="icon"
-					className="size-[26px] rounded-full bg-[#ff5f57] text-black/70 hover:bg-[#ff5f57] hover:brightness-110 [&_svg]:opacity-85 [&_svg]:hover:opacity-100"
-					aria-label="Close"
-					title="Close"
-					onClick={close}
-				>
-					<XIcon strokeWidth={2.2} className="size-3.5" />
-				</Button>
-				<Avatar member={member} size={18} />
-				<b className="text-sm font-medium whitespace-nowrap text-[#eee] max-[760px]:hidden">
-					Team computer
-				</b>
-				<span className="max-w-[60%] min-w-0 flex-1 truncate text-sm text-[#9b9ba2]">{status}</span>
-				{error ? (
-					<span className="max-w-[32%] truncate text-xs text-destructive">{error}</span>
-				) : null}
-				<Button
-					variant="ghost"
-					size="sm"
-					aria-pressed={filesOpen}
-					className="text-[#b5b5bb] hover:bg-[#222225] hover:text-white aria-pressed:bg-[#222225] aria-pressed:text-white"
-					title="Upload to or download from the computer"
-					onClick={() => setFilesOpen((open) => !open)}
-				>
-					<FolderIcon data-icon="inline-start" /> Files
-				</Button>
-			</div>
-
-			<div className="pointer-events-none flex min-h-0 flex-1 gap-3 px-7 pb-[78px] *:pointer-events-auto max-[760px]:flex-col max-[760px]:px-2 max-[760px]:pb-2">
-				<div
-					className={cn(
-						"relative mx-auto aspect-[16/10] max-h-full min-w-0 flex-1 animate-computer-window-in self-center overflow-hidden rounded-xl border border-white/8 bg-[#161618] shadow-[0_12px_40px_rgb(0_0_0/35%)]",
-						// Stacked on a phone: as wide as the screen, as tall as that makes it, centred while the files are closed.
-						"max-[760px]:my-auto max-[760px]:w-full max-[760px]:flex-none",
-						controlling && "shadow-[0_0_0_2px_var(--brand),0_12px_40px_rgb(0_0_0/35%)]",
-					)}
-				>
-					<BrowserApp
-						member={member}
-						controlling={controlling}
-						onControlLost={(reason) => {
-							setControlling(false);
-							setError(`${reason} Take control again to keep going.`);
-						}}
-					/>
-
-					{controlling ? null : (
-						// Watching is view-only, so a click on the picture would otherwise do nothing at all.
-						<div
-							className="absolute inset-0 cursor-default"
-							role="button"
-							tabIndex={-1}
-							aria-label="Take control of the computer"
-							title={heldByOther ? `${control.by} has control` : "Click to take control"}
-							onClick={onScreenClick}
-						/>
-					)}
-
-					{asking && !controlling ? (
-						<HandoverCard
-							className="top-1/2 -translate-y-1/2"
-							role="alertdialog"
-							aria-modal="true"
-							aria-label="Take control?"
-						>
-							<HandoverHead member={member}>
-								{working === null
-									? "Take control of the computer?"
-									: `${working} is working right now`}
-							</HandoverHead>
-							<p className="mt-2 mb-0 [overflow-wrap:anywhere] text-[#e4e4e7]">
-								{working === null
-									? "Your mouse and keyboard go straight to the computer until you return control."
-									: `Taking control pauses ${working}'s browser actions until you return control. Anything you sign in to stays signed in for the team.`}
-							</p>
-							<div className="mt-3 flex gap-2">
-								<Button size="sm" disabled={busy} autoFocus onClick={() => void take()}>
-									Take control
-								</Button>
-								<Button
-									variant="secondary"
-									size="sm"
-									disabled={busy}
-									onClick={() => setAsking(false)}
-								>
-									Keep watching
-								</Button>
-							</div>
-						</HandoverCard>
-					) : null}
-
-					{waiting && !controlling ? (
-						<HandoverCard className="top-[18px]" role="alert">
-							<HandoverHead member={member}>{`${member.name} needs you`}</HandoverHead>
-							{reason ? (
-								<p className="mt-2 mb-0 [overflow-wrap:anywhere] text-[#e4e4e7]">{reason}</p>
-							) : null}
-							<p className="mt-2 mb-0 text-xs text-[#8a8a92]">
-								Take control, do this step on the screen, then return control. What you type goes
-								straight to the page, never into the chat.
-							</p>
-							<div className="mt-3 flex gap-2">
-								<Button size="sm" disabled={busy || heldByOther} onClick={() => void take()}>
-									Take control
-								</Button>
-								{request ? (
-									<Button variant="secondary" size="sm" disabled={busy} onClick={() => void skip()}>
-										Skip
-									</Button>
-								) : null}
-							</div>
-						</HandoverCard>
-					) : null}
-				</div>
-
-				{filesOpen ? (
-					<aside
-						className="flex w-[min(420px,40%)] flex-none flex-col overflow-hidden rounded-xl border border-white/8 bg-[#161618] max-[760px]:h-1/2 max-[760px]:w-auto"
-						aria-label="Files"
-					>
-						<div className="flex h-10 flex-none items-center justify-between border-b border-white/6 pr-2 pl-3 text-sm">
-							<b className="font-medium">Files on the computer</b>
-							<Button
-								variant="ghost"
-								size="icon"
-								className="text-[#aaa] hover:bg-[#222] hover:text-white"
-								aria-label="Close files"
-								onClick={() => setFilesOpen(false)}
-							>
-								<XIcon />
-							</Button>
-						</div>
-						<div className="relative min-h-0 flex-1">
-							<FilesApp />
-						</div>
-					</aside>
-				) : null}
-			</div>
-
 			<div
-				className="absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-[rgba(250,250,252,0.96)] p-1 text-[#1a1a1d] shadow-[0_4px_16px_rgb(0_0_0/20%)]"
-				role="group"
-				aria-label="Control"
-			>
-				{controlling ? (
-					<>
-						<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
-							<i className="size-2 animate-computer-live rounded-full bg-brand" />
-							You&apos;re in control
-						</span>
-						<input
-							className="h-8 w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 text-sm text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
-							value={note}
-							placeholder={
-								waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"
-							}
-							aria-label={`Note for ${member.name}`}
-							onChange={(event) => setNote(event.target.value)}
-							onKeyDown={(event) => event.stopPropagation()}
-						/>
-						<PillAction disabled={busy} onClick={() => void returnControl()}>
-							{returnLabel}
-						</PillAction>
-					</>
-				) : (
-					<>
-						<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
-							<EyeIcon className="size-3.5" />
-							{heldByOther ? `${control.by} has control` : "Watching"}
-						</span>
-						<PillAction
-							disabled={busy || heldByOther}
-							title={heldByOther ? `${control.by} has control` : "Use this computer yourself"}
-							onClick={() => void take()}
-						>
-							Take control
-						</PillAction>
-					</>
+				className={cn(
+					DARK_SCOPE,
+					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#111113] text-[#eee] shadow-[0_24px_64px_rgb(0_0_0/45%)]",
+					"max-[760px]:h-dvh max-[760px]:w-full max-[760px]:rounded-none max-[760px]:border-0",
 				)}
+				role="dialog"
+				aria-modal="true"
+				aria-label="Team computer"
+			>
+				<header className="flex h-14 flex-none items-center gap-3 border-b border-white/6 px-4">
+					<div className="flex min-w-0 flex-1 items-center gap-2.5">
+						<Avatar member={member} size={22} />
+						<b className="text-sm font-medium whitespace-nowrap max-[760px]:hidden">Team computer</b>
+						<span className="min-w-0 truncate text-sm text-[#9b9ba2]">{status}</span>
+					</div>
+					<Tabs
+						value={tab}
+						onValueChange={(value) => setTab(value as "screen" | "files")}
+						className="flex-none"
+					>
+						<TabsList
+							aria-label="View"
+							className="relative gap-0.5 rounded-xl bg-white/6 p-1 group-data-horizontal/tabs:h-9"
+						>
+							<TabsTrigger
+								value="screen"
+								className="relative z-1 h-7 rounded-lg px-3 text-xs text-[#9b9ba2] hover:text-white data-active:bg-transparent data-active:text-white group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
+							>
+								Screen
+							</TabsTrigger>
+							<TabsTrigger
+								value="files"
+								className="relative z-1 h-7 rounded-lg px-3 text-xs text-[#9b9ba2] hover:text-white data-active:bg-transparent data-active:text-white group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
+							>
+								Files
+							</TabsTrigger>
+							<TabsIndicator className="rounded-lg bg-white/12" />
+						</TabsList>
+					</Tabs>
+					<div className="flex min-w-0 flex-1 justify-end">
+						<Button
+							variant="ghost"
+							size="icon"
+							className="text-[#9b9ba2] hover:text-white"
+							aria-label="Close"
+							title="Close"
+							onClick={close}
+						>
+							<XIcon />
+						</Button>
+					</div>
+				</header>
+
+				{error ? (
+					<p className="m-0 flex-none border-b border-white/6 px-4 py-2 text-xs text-destructive">
+						{error}
+					</p>
+				) : null}
+
+				{waiting && !controlling ? (
+					<div
+						className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/6 bg-warning/12 px-4 py-2.5 text-sm"
+						role="alert"
+					>
+						<Avatar member={member} size={20} />
+						<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+							<b className="font-medium">{`${member.name} needs you`}</b>
+							{reason ? <span className="text-[#c9c9ce]"> · {reason}</span> : null}
+						</span>
+						{request ? (
+							<Button variant="secondary" size="sm" disabled={busy} onClick={() => void skip()}>
+								Skip
+							</Button>
+						) : null}
+					</div>
+				) : null}
+
+				<div className="relative min-h-0 flex-1">
+					<div
+						className={cn(
+							"absolute inset-0",
+							tab === "files" && "invisible",
+							controlling && "ring-2 ring-brand ring-inset",
+						)}
+					>
+						<BrowserApp
+							member={member}
+							controlling={controlling}
+							onControlLost={(reason) => {
+								setControlling(false);
+								setError(`${reason} Take control again to keep going.`);
+							}}
+						/>
+
+						{controlling ? null : (
+							// Watching is view-only, so a click on the picture would otherwise do nothing at all.
+							<div
+								className="absolute inset-0 cursor-default"
+								role="button"
+								tabIndex={-1}
+								aria-label="Take control of the computer"
+								title={heldByOther ? `${control.by} has control` : "Click to take control"}
+								onClick={onScreenClick}
+							/>
+						)}
+
+						{asking && !controlling ? (
+							<HandoverCard
+								className="top-1/2 -translate-y-1/2"
+								role="alertdialog"
+								aria-modal="true"
+								aria-label="Take control?"
+							>
+								<HandoverHead member={member}>
+									{working === null ? "Take control of the computer?" : `${working} is working right now`}
+								</HandoverHead>
+								<p className="mt-2 mb-0 [overflow-wrap:anywhere] text-[#e4e4e7]">
+									{working === null
+										? "Your mouse and keyboard go straight to the computer until you return control."
+										: `Taking control pauses ${working}'s browser actions until you return control. Anything you sign in to stays signed in for the team.`}
+								</p>
+								<div className="mt-3 flex gap-2">
+									<Button size="sm" disabled={busy} autoFocus onClick={() => void take()}>
+										Take control
+									</Button>
+									<Button
+										variant="secondary"
+										size="sm"
+										disabled={busy}
+										onClick={() => setAsking(false)}
+									>
+										Keep watching
+									</Button>
+								</div>
+							</HandoverCard>
+						) : null}
+					</div>
+					{tab === "files" ? <FilesApp /> : null}
+
+					<div
+						className={cn(
+							"absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-[rgba(250,250,252,0.96)] p-1 text-[#1a1a1d] shadow-[0_4px_16px_rgb(0_0_0/20%)]",
+							tab === "files" && !controlling && "hidden",
+						)}
+						role="group"
+						aria-label="Control"
+					>
+						{controlling ? (
+							<>
+								<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
+									<i className="size-2 animate-computer-live rounded-full bg-brand" />
+									You&apos;re in control
+								</span>
+								<input
+									className="h-8 w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 text-sm text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
+									value={note}
+									placeholder={waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"}
+									aria-label={`Note for ${member.name}`}
+									onChange={(event) => setNote(event.target.value)}
+									onKeyDown={(event) => event.stopPropagation()}
+								/>
+								<PillAction disabled={busy} onClick={() => void returnControl()}>
+									{returnLabel}
+								</PillAction>
+							</>
+						) : (
+							<>
+								<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
+									<EyeIcon className="size-3.5" />
+									{heldByOther ? `${control.by} has control` : "Watching"}
+								</span>
+								<PillAction
+									disabled={busy || heldByOther}
+									title={heldByOther ? `${control.by} has control` : "Use this computer yourself"}
+									onClick={() => void take()}
+								>
+									Take control
+								</PillAction>
+							</>
+						)}
+					</div>
+				</div>
 			</div>
 		</div>
 	);
@@ -432,7 +429,7 @@ export function ComputerView({
 
 /**
  * The computer is always dark, whatever the console's theme: its own shadcn
- * palette, set on the overlay so every component inside draws dark.
+ * palette, set on the window so every component inside draws dark.
  */
 const DARK_SCOPE =
 	"[color-scheme:dark] [--background:#111113] [--foreground:#eeeeee] [--card:#18181b] [--card-foreground:#eeeeee] [--popover:#1b1b1e] [--popover-foreground:#eeeeee] [--primary:#f1f1f2] [--primary-foreground:#111111] [--secondary:rgb(255_255_255/8%)] [--secondary-foreground:#eeeeee] [--muted:rgb(255_255_255/6%)] [--muted-foreground:#9b9ba2] [--accent:rgb(255_255_255/6%)] [--accent-foreground:#ffffff] [--destructive:#f36b6b] [--border:rgb(255_255_255/6%)] [--input:rgb(255_255_255/9%)] [--ring:#9b7bff]";
