@@ -349,13 +349,13 @@ export function Sidebar({
 				<ContextMenuTrigger className="group/row relative select-auto">
 					<button
 						type="button"
-						className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-sidebar-accent aria-[current=true]:bg-selected"
+						className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-sidebar-accent aria-[current=true]:bg-selected"
 						aria-current={member.id === selectedId}
 						onClick={() => onSelect(member.id)}
 						onPointerEnter={() => setHovered(member.id)}
 						onPointerLeave={() => setHovered((current) => (current === member.id ? null : current))}
 					>
-						<span className="relative flex-none">
+						<span className="relative flex flex-none">
 							<LiveAvatar
 								member={member}
 								size={48}
