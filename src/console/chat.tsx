@@ -1,10 +1,15 @@
 "use client";
 
-import { ChevronLeftIcon, MonitorIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import {
+	ChevronLeftIcon,
+	PanelLeftCloseIcon,
+	PanelLeftOpenIcon,
+	PanelRightCloseIcon,
+	PanelRightOpenIcon,
+} from "lucide-react";
 import { type CSSProperties, useMemo, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 import { Avatar, memberColor } from "./avatar";
 import { Composer } from "./composer";
@@ -50,7 +55,8 @@ export function ChatPane({
 	onBack,
 	sidebarOpen,
 	onToggleSidebar,
-	onToggleComputer,
+	panelOpen,
+	onTogglePanel,
 	onOpenComputer,
 	onHover,
 }: {
@@ -61,7 +67,8 @@ export function ChatPane({
 	onBack: () => void;
 	sidebarOpen: boolean;
 	onToggleSidebar: () => void;
-	onToggleComputer: () => void;
+	panelOpen: boolean;
+	onTogglePanel: () => void;
 	/** Opens the computer to answer a Bot's request to take over its browser. */
 	onOpenComputer: (requestId: string) => void;
 	onHover: (hover: Hover | null) => void;
@@ -109,15 +116,13 @@ export function ChatPane({
 					<Button
 						variant="ghost"
 						size="icon"
-						className={cn(
-							"absolute right-4 text-muted-foreground",
-							member.computer.active && "text-brand hover:text-brand",
-						)}
-						aria-label="Team computer"
-						title={member.computer.active ? "The team's computer is in use" : "Team computer"}
-						onClick={onToggleComputer}
+						className="absolute right-4 text-muted-foreground"
+						aria-label={panelOpen ? "Hide details" : "Show details"}
+						aria-pressed={panelOpen}
+						title={panelOpen ? "Hide details" : "Show details"}
+						onClick={onTogglePanel}
 					>
-						<MonitorIcon />
+						{panelOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
 					</Button>
 				</header>
 				<Transcript
