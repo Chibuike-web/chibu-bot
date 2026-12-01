@@ -587,7 +587,7 @@ function UpcomingSection({ member, onChanged }: { member: Member; onChanged: () 
 	return (
 		<Section title="Upcoming">
 			{member.routines.length === 0 ? (
-				<p className="m-0 flex items-center gap-3 rounded-2xl bg-card p-4 text-sm text-muted-foreground outline outline-1 -outline-offset-1 outline-border">
+				<p className="m-0 flex items-center gap-3 rounded-2xl bg-card px-3 py-4 text-sm text-muted-foreground outline outline-1 -outline-offset-1 outline-border">
 					<CalendarClockIcon className="size-4 flex-none" />
 					No routines yet
 				</p>
