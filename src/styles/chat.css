@@ -6,11 +6,21 @@
 @theme {
 	/* A row that arrives after the thread opened eases up into place (see transcript.tsx). */
 	--animate-arrive: arrive 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+	/* The amber dot on a card that still needs you, glowing outward (see ask-card.tsx). */
+	--animate-ask-glow: ask-glow 1.6s ease-out infinite;
 
 	@keyframes arrive {
 		from {
 			opacity: 0;
 			transform: translateY(6px) scale(0.985);
+		}
+	}
+	@keyframes ask-glow {
+		from {
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--warning) 60%, transparent);
+		}
+		to {
+			box-shadow: 0 0 0 5px color-mix(in srgb, var(--warning) 0%, transparent);
 		}
 	}
 }

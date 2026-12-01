@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckIcon, XIcon } from "lucide-react";
+
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
 import { Button } from "@/components/ui/button";
@@ -40,12 +42,26 @@ function asText(value: unknown): string {
 	return "";
 }
 
-function resolvedText(request: InputRequest, resolution: InputResolution): string {
+/** What a handled card was about, in a few words. */
+function subject(request: InputRequest): string {
+	const input = request.action?.input ?? {};
+	if (isEmail(request)) return `Email to ${asText(input.to)}`;
+	if (isTakeover(request)) return `Browser: ${asText(input.reason)}`;
+	if (isSignoff(request)) {
+		const [lead = ""] = request.prompt.split("\n");
+		return lead.replace(/ needs your sign-off\.$/, "");
+	}
+	if (request.kind === "tool-approval") return humanTool(request.action?.toolName ?? "this");
+	return request.prompt;
+}
+
+/** What the person decided, in a word or two. */
+function outcome(request: InputRequest, resolution: InputResolution): string {
 	const email = isEmail(request);
 	const takeover = isTakeover(request);
 	switch (resolution.outcome) {
 		case "approved":
-			return email ? "Approved to send" : takeover ? "Handed back" : "Approved";
+			return email ? "Sent" : takeover ? "Handed back" : "Approved";
 		case "denied":
 			return email ? "Discarded" : takeover ? "Skipped" : "Denied";
 		case "ignored":
@@ -54,45 +70,43 @@ function resolvedText(request: InputRequest, resolution: InputResolution): strin
 			break;
 	}
 	const chosen = optionsFor(request).find((option) => option.id === resolution.response?.optionId);
-	if (chosen !== undefined) return `You chose ${chosen.label}`;
-	const typed = resolution.response?.text;
-	return typed ? `You answered: ${typed}` : "Answered";
+	if (chosen?.id === "approve") return "Approved";
+	return chosen?.label ?? resolution.response?.text ?? "Answered";
 }
 
 function Field({ label, value }: { label: string; value: string }) {
 	return (
-		<div className="flex gap-2.5 border-t border-border px-3 py-1.5 text-xs">
-			<span className="w-[52px] flex-none text-faint">{label}</span>
+		<div className="flex gap-2.5 border-t border-border px-3 py-1.5 text-sm">
+			<span className="w-15 flex-none text-faint">{label}</span>
 			<span className="min-w-0 wrap-anywhere text-muted-foreground">{value}</span>
 		</div>
 	);
 }
 
-/** The card's top line: what it is, and whether it still needs you (an amber dot) or was handled. */
-function Head({ title, state, done }: { title: string; state: string; done: boolean }) {
+/** The card's top line: what it is, and an amber dot while it needs you. */
+function Head({ title, state }: { title: string; state: string }) {
 	return (
 		<div className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
 			{title}
-			<span
-				className={cn(
-					"ml-auto flex items-center gap-1.5 text-xs font-normal text-muted-foreground before:size-1.5 before:rounded-full before:content-['']",
-					done ? "before:bg-faint" : "before:bg-warning",
-				)}
-			>
+			<span className="ml-auto flex items-center gap-1.5 text-xs font-normal text-muted-foreground before:size-1.5 before:rounded-full before:bg-warning before:content-[''] motion-safe:before:animate-ask-glow">
 				{state}
 			</span>
 		</div>
 	);
 }
 
+// The card's 16px corners are concentric with the buttons': their 6px radius plus FOOT's 10px inset.
+// Whatever sits above FOOT ends in 10px of padding, so the buttons always have 20px above them.
+const CARD = "my-2 w-full max-w-[440px] gap-0 self-start rounded-2xl py-0 text-sm";
 const BODY =
 	"max-h-[280px] overflow-y-auto border-t border-border px-3 py-2.5 text-sm whitespace-pre-wrap wrap-anywhere";
 const LEAD = "block font-medium";
-const FOOT = "flex flex-wrap gap-1.5 px-3 py-2.5";
+const FOOT = "flex flex-wrap justify-end gap-1.5 p-2.5";
 
 /**
  * Something a Bot needs from you, shaped like the thing it is: an email ready to
- * send, a deliverable waiting for sign-off, or a plain question.
+ * send, a deliverable waiting for sign-off, or a plain question. Once answered,
+ * it shrinks to one line: what it was, and what you decided.
  */
 export function AskCard({
 	request,
@@ -113,12 +127,38 @@ export function AskCard({
 	onAnswer: (optionId: string | undefined) => void;
 	onOpenComputer: () => void;
 }) {
-	const done = resolution !== undefined;
+	if (resolution !== undefined) {
+		const yes = resolution.outcome === "approved" || resolution.outcome === "answered";
+		const typed =
+			resolution.response?.optionId === undefined ? (resolution.response?.text ?? "") : "";
+		return (
+			<Card className={cn(CARD, "flex-row items-start gap-2.5 rounded-[20px] px-4 py-2.5")}>
+				{yes ? (
+					<CheckIcon className="mt-0.5 size-4 flex-none text-success" />
+				) : (
+					<XIcon className="mt-0.5 size-4 flex-none text-destructive" />
+				)}
+				{typed === "" ? (
+					<>
+						<span className="min-w-0 flex-1 wrap-anywhere">{subject(request)}</span>
+						<span className="max-w-[40%] text-right wrap-anywhere text-muted-foreground">
+							{outcome(request, resolution)}
+						</span>
+					</>
+				) : (
+					<span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+						<span className="text-muted-foreground">{subject(request)}</span>
+						{typed}
+					</span>
+				)}
+			</Card>
+		);
+	}
+
 	const options = optionsFor(request);
 	const email = isEmail(request);
 	const signoff = isSignoff(request);
 	const input = request.action?.input ?? {};
-	const className = "my-2 w-full max-w-[440px] gap-0 self-start py-0 text-sm";
 
 	const label = (option: InputOption) =>
 		email ? (option.id === "approve" ? "Send email" : "Discard") : option.label;
@@ -129,16 +169,13 @@ export function AskCard({
 				? "destructive"
 				: "secondary";
 
-	const foot = done ? (
-		<div className={FOOT}>
-			<span className="text-xs text-muted-foreground">{resolvedText(request, resolution)}</span>
-		</div>
-	) : (
+	const foot = (
 		<div className={FOOT}>
 			{options.map((option) => (
 				<Button
 					key={option.id}
 					size="sm"
+					className="text-sm"
 					variant={variantOf(option)}
 					disabled={answering}
 					onClick={() => onAnswer(option.id)}
@@ -149,6 +186,7 @@ export function AskCard({
 			{options.length === 0 ? (
 				<Button
 					size="sm"
+					className="text-sm"
 					disabled={answering || note.trim() === ""}
 					onClick={() => onAnswer(undefined)}
 				>
@@ -159,8 +197,8 @@ export function AskCard({
 	);
 
 	const noteBox =
-		!done && (request.allowFreeform === true || options.length === 0) ? (
-			<div className="border-t border-border px-3 pt-2">
+		request.allowFreeform === true || options.length === 0 ? (
+			<div className="px-3 pb-2.5">
 				<Textarea
 					rows={2}
 					value={note}
@@ -174,8 +212,8 @@ export function AskCard({
 	if (email) {
 		const cc = asText(input.cc);
 		return (
-			<Card className={className}>
-				<Head title="New email" state={done ? "Handled" : "Ready to send"} done={done} />
+			<Card className={CARD}>
+				<Head title="New email" state="Ready to send" />
 				<Field label="From" value={user || "you"} />
 				<Field label="To" value={asText(input.to)} />
 				{cc === "" ? null : <Field label="Cc" value={cc} />}
@@ -190,31 +228,28 @@ export function AskCard({
 		const url = asText(input.url);
 		const skip = options.find((option) => option.id !== "approve")?.id ?? "deny";
 		return (
-			<Card className={className}>
-				<Head title="Take over the browser" state={done ? "Handled" : "Needs you"} done={done} />
+			<Card className={CARD}>
+				<Head title="Take over the browser" state="Needs you" />
 				<div className={BODY}>
 					<span className={LEAD}>{asText(input.reason)}</span>
 					{url === "" ? "" : `${url}\n`}
 					Open the computer, take control, do this step in the browser, then hand it back. What you
 					type goes straight to the page, never into the chat.
 				</div>
-				{done ? (
-					foot
-				) : (
-					<div className={FOOT}>
-						<Button size="sm" disabled={answering} onClick={onOpenComputer}>
-							Open computer
-						</Button>
-						<Button
-							size="sm"
-							variant="secondary"
-							disabled={answering}
-							onClick={() => onAnswer(skip)}
-						>
-							Skip
-						</Button>
-					</div>
-				)}
+				<div className={FOOT}>
+					<Button size="sm" className="text-sm" disabled={answering} onClick={onOpenComputer}>
+						Open computer
+					</Button>
+					<Button
+						size="sm"
+						className="text-sm"
+						variant="secondary"
+						disabled={answering}
+						onClick={() => onAnswer(skip)}
+					>
+						Skip
+					</Button>
+				</div>
 			</Card>
 		);
 	}
@@ -222,8 +257,8 @@ export function AskCard({
 	if (signoff) {
 		const [lead = "", ...rest] = request.prompt.split("\n");
 		return (
-			<Card className={className}>
-				<Head title="Sign-off" state={done ? "Handled" : "Ready for review"} done={done} />
+			<Card className={CARD}>
+				<Head title="Sign-off" state="Ready for review" />
 				<div className={BODY}>
 					<span className={LEAD}>{lead}</span>
 					{rest.join("\n").trim()}
@@ -242,11 +277,12 @@ export function AskCard({
 				: "Question";
 
 	return (
-		<Card className={className}>
-			<Head title={title} state={done ? "Handled" : "Needs you"} done={done} />
+		<Card className={CARD}>
+			<Head title={title} state="Needs you" />
 			<div className={BODY}>{request.prompt}</div>
-			{request.kind === "tool-approval"
-				? Object.entries(input)
+			{request.kind === "tool-approval" ? (
+				<div className="pb-1">
+					{Object.entries(input)
 						.slice(0, 6)
 						.map(([key, value]) => (
 							<Field
@@ -254,8 +290,9 @@ export function AskCard({
 								label={key}
 								value={typeof value === "string" ? value : JSON.stringify(value)}
 							/>
-						))
-				: null}
+						))}
+				</div>
+			) : null}
 			{noteBox}
 			{foot}
 		</Card>
