@@ -423,7 +423,7 @@ export function Console() {
 				<Dialog open={isTablet && panelOpen} onOpenChange={showPanel}>
 					<DialogContent
 						showCloseButton={false}
-						className="h-[min(760px,calc(100dvh-2rem))] w-[min(420px,calc(100%-2rem))] shadow-float sm:max-w-none"
+						className="h-[min(760px,calc(100dvh-2rem))] w-[min(550px,calc(100%-2rem))] shadow-float sm:max-w-none"
 					>
 						<DialogTitle className="sr-only">Details</DialogTitle>
 						{details}
