@@ -27,7 +27,7 @@ import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -360,17 +360,18 @@ export function DetailsPanel({
 				>
 					<TabsList
 						aria-label={`${member.name}'s details`}
-						className="mx-auto mb-1 flex w-fit gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
+						className="relative mx-auto mb-1 flex w-fit gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
 					>
 						{tabs.map((entry) => (
 							<TabsTrigger
 								key={entry.id}
 								value={entry.id}
-								className="h-7 rounded-lg px-3 text-xs text-muted-foreground data-active:bg-card data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:data-active:border-transparent dark:data-active:bg-selected"
+								className="relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
 							>
 								{entry.label}
 							</TabsTrigger>
 						))}
+						<TabsIndicator className="rounded-lg bg-card shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:bg-selected dark:shadow-none" />
 					</TabsList>
 					<TabsContent
 						value={shown}
