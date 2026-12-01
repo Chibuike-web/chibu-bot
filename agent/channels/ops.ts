@@ -158,6 +158,7 @@ import { PassThrough, Readable } from "node:stream";
 import { version as appVersion } from "../../package.json";
 import { handsFor } from "../lib/hands";
 import { store } from "../lib/store";
+import { DAYS_KEPT } from "../lib/usage";
 import { usageReport } from "../lib/usage-report";
 import { readPrefs, savePrefs } from "../lib/push-prefs";
 import {
@@ -1849,7 +1850,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
 			await chargeComputerRuntimeSoon();
-			return json(await usageReport(gate.access.workspaceId));
+			return json(await usageReport(gate.access.workspaceId, { days: DAYS_KEPT }));
 		}),
 
 		GET("/bot/v1/recipes", async (request) => {

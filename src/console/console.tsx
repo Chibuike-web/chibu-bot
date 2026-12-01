@@ -315,7 +315,9 @@ export function Console() {
 				className={cn(
 					"app grid h-dvh overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
 					"transition-[grid-template-columns] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
-					sidebarOpen ? "grid-cols-[288px_minmax(0,1fr)_auto]" : "grid-cols-[0px_minmax(0,1fr)_auto]",
+					sidebarOpen
+						? "grid-cols-[288px_minmax(0,1fr)_auto]"
+						: "grid-cols-[0px_minmax(0,1fr)_auto]",
 					"max-[760px]:grid-cols-[minmax(0,1fr)]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
@@ -494,13 +496,15 @@ export function Console() {
 									: "Connectors"
 				}
 			>
-				{page?.page === "usage" ? (
-					<UsagePage onClose={closePage} exportable={board.exportable === true} />
-				) : null}
+				{page?.page === "usage" ? <UsagePage onClose={closePage} /> : null}
 				{page?.page === "memory" ? <MemoryPage onClose={closePage} /> : null}
 				{page?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
 				{page?.page === "settings" ? (
-					<SettingsPage initialArea={page.item} onClose={closePage} />
+					<SettingsPage
+						initialArea={page.item}
+						exportable={board.exportable === true}
+						onClose={closePage}
+					/>
 				) : null}
 				{page?.page === "connectors" ? (
 					<ConnectorsPage initialId={page.item} onClose={closePage} />

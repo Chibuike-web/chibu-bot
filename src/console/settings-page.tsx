@@ -27,7 +27,7 @@ import {
 	type ReactNode,
 } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import {
@@ -128,9 +128,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export function SettingsPage({
 	initialArea,
+	exportable,
 	onClose,
 }: {
 	initialArea: string | null;
+	/** Whether this deployment offers a download of the whole workspace. */
+	exportable: boolean;
 	onClose: () => void;
 }) {
 	const [report, setReport] = useState<Report | null>(null);
@@ -279,6 +282,45 @@ export function SettingsPage({
 											{report.editable ? null : " Read-only on this deployment."}
 										</p>
 									</section>
+									{name === "Data controls" && exportable ? (
+										<section className="flex flex-col gap-2">
+											<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+												<li className="flex items-center gap-4 border-t border-border py-3 pr-2 pl-4 text-sm first:border-t-0">
+													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+														<span>Export workspace</span>
+														<span className="text-xs text-muted-foreground">
+															Your Bots, memory, chats and settings in one file, for a backup or to
+															move. <code className="font-mono">npm run import</code> loads it.
+															Connectors are left out.
+														</span>
+													</div>
+													<a
+														href="/bot/v1/export"
+														download
+														className={buttonVariants({ variant: "secondary", size: "sm" })}
+													>
+														Export
+													</a>
+												</li>
+												<li className="flex items-center gap-4 border-t border-border py-3 pr-2 pl-4 text-sm first:border-t-0">
+													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+														<span>Export with connectors</span>
+														<span className="text-xs text-muted-foreground">
+															Also includes your connectors&apos; sign-ins. Keep this file like a
+															password.
+														</span>
+													</div>
+													<a
+														href="/bot/v1/export?secrets=1"
+														download
+														className={buttonVariants({ variant: "secondary", size: "sm" })}
+													>
+														Export
+													</a>
+												</li>
+											</ul>
+										</section>
+									) : null}
 								</PageBody>
 							)}
 						</TabsContent>
