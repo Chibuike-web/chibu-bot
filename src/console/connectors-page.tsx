@@ -296,7 +296,7 @@ function ConnectorRow({
 		</>
 	);
 	const look = cn(
-		"flex w-full items-center gap-4 py-3 pr-3 pl-4 text-left text-sm",
+		"flex w-full items-center gap-4 py-3 px-4 text-left text-sm",
 		off && "opacity-60",
 	);
 	return (

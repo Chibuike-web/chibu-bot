@@ -41,7 +41,7 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
 };
 
 const CHOICE =
-	"flex min-h-14 w-full cursor-pointer items-center gap-3 border-t border-border py-2 pr-3 pl-4 text-left first:border-t-0 hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none";
+	"flex min-h-14 w-full cursor-pointer items-center gap-3 border-t border-border py-2 px-4 text-left first:border-t-0 hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none";
 
 /**
  * A new Bot, in two steps: pick a starting point, then adjust it. A template

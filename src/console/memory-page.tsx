@@ -119,7 +119,7 @@ const PLACEHOLDER: Readonly<Record<Slot, string>> = {
 	craft: "Export reports from the CRM as CSV; the PDF drops rows",
 };
 
-const ROW = "flex items-center gap-4 border-t border-border py-2 pr-2 pl-4 first:border-t-0";
+const ROW = "flex items-center gap-4 border-t border-border py-2 px-4 first:border-t-0";
 
 const when = (at: string) =>
 	new Date(at).toLocaleString(undefined, {

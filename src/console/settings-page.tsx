@@ -260,7 +260,7 @@ export function SettingsPage({
 									{name === "Models" ? null : <PageHeading title={name} />}
 									{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
 									<section className="flex flex-col gap-2">
-										<ul className="@container m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+										<ul className="@container m-0 list-none overflow-hidden rounded-3xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
 											{report.settings
 												.filter((setting) => setting.area === name)
 												.map((setting) => (
@@ -284,8 +284,8 @@ export function SettingsPage({
 									</section>
 									{name === "Data controls" && exportable ? (
 										<section className="flex flex-col gap-2">
-											<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
-												<li className="flex items-center gap-4 border-t border-border py-3 pr-2 pl-4 text-sm first:border-t-0">
+											<ul className="m-0 list-none overflow-hidden rounded-3xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+												<li className="flex items-center gap-4 border-t border-border p-4 text-sm first:border-t-0">
 													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 														<span>Export workspace</span>
 														<span className="text-xs text-muted-foreground">
@@ -302,7 +302,7 @@ export function SettingsPage({
 														Export
 													</a>
 												</li>
-												<li className="flex items-center gap-4 border-t border-border py-3 pr-2 pl-4 text-sm first:border-t-0">
+												<li className="flex items-center gap-4 border-t border-border p-4 text-sm first:border-t-0">
 													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 														<span>Export with connectors</span>
 														<span className="text-xs text-muted-foreground">
@@ -353,7 +353,7 @@ function Field({
 }) {
 	const disabled = !setting.editable;
 	return (
-		<li className="flex flex-col gap-3 border-t border-border py-3 pr-2 pl-4 text-sm first:border-t-0 @xl:flex-row @xl:items-center @xl:gap-4">
+		<li className="flex flex-col gap-3 border-t border-border p-4 text-sm first:border-t-0 @xl:flex-row @xl:items-center @xl:gap-4">
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<span>{setting.label}</span>
 				{setting.help ? (
