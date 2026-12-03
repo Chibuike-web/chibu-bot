@@ -798,9 +798,11 @@ function ComputerSection({
 				? member.kind === "hq"
 					? `${working.name} is working`
 					: "Working"
-				: asleep
-					? "Asleep"
-					: "Awake";
+				: member.computer.browser === "error"
+					? "Off"
+					: asleep
+						? "Asleep"
+						: "Awake";
 	return (
 		<Section title="Computer">
 			<button

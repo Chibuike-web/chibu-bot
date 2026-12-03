@@ -226,7 +226,11 @@ export async function openBrowser(
 		return control === null ? json({ error: "Take control first." }, 409) : heldBy(control);
 	}
 	const started = await withComputer((hands) => hands.screen.ensure(screen.n, { wait: false }));
-	if (!started.ok) return started.response;
+	if (!started.ok) {
+		const unreachable = started.response.status === 502;
+		if (unreachable && screen.browser.state !== "error") await setBrowserState(screen.n, "error");
+		return started.response;
+	}
 	if (started.value.started || screen.browser.state !== "on") await setBrowserState(screen.n, "on");
 	// Watching this member: bring its tab to the front so the live picture is its work.
 	await activateFor(access.workspaceId, bot.id, screen.n);
