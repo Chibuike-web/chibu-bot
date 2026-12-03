@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 import { SignedOutError } from "../api";
 import type { Member } from "../types";
+import { ComputerState } from "./computer-state";
 import { backoff, botPath, requestConnection, type RelayConnection } from "./connection";
 import { adopt, park, type Parked } from "./parked";
 import { forwardMacShortcuts, PASTE, sendChord } from "./shortcuts";
@@ -18,6 +20,8 @@ type Status =
 	| { readonly kind: "starting"; readonly detail: string }
 	| { readonly kind: "relay"; readonly connection: RelayConnection }
 	| { readonly kind: "error"; readonly message: string };
+
+export type ScreenStatus = Status["kind"];
 
 interface Viewer {
 	viewOnly: boolean;
@@ -40,19 +44,6 @@ export const posterUrl = (member: Member): string | null =>
 	member.computer.posterAt === null
 		? null
 		: `${botPath(member.id, "screen")}?t=${encodeURIComponent(member.computer.posterAt)}`;
-
-function statusText(status: Status): string | null {
-	switch (status.kind) {
-		case "connecting":
-			return "Connecting to the browser…";
-		case "starting":
-			return status.detail;
-		case "error":
-			return status.message;
-		default:
-			return null;
-	}
-}
 
 function usePageVisible(): boolean {
 	const [visible, setVisible] = useState(true);
@@ -79,13 +70,15 @@ export function BrowserApp({
 	member,
 	controlling = false,
 	compact = false,
-	onLive,
+	onStatus,
+	onSettings,
 	onControlLost,
 }: {
 	member: Member;
 	controlling?: boolean;
 	compact?: boolean;
-	onLive?: (live: boolean) => void;
+	onStatus?: (status: ScreenStatus) => void;
+	onSettings?: () => void;
 	/** The computer refused a control connection: the lease lapsed while the picture was down. */
 	onControlLost?: (reason: string) => void;
 }) {
@@ -288,8 +281,8 @@ export function BrowserApp({
 
 	const live = status.kind === "live";
 	useEffect(() => {
-		onLive?.(live);
-	}, [live, onLive]);
+		onStatus?.(status.kind);
+	}, [status.kind, onStatus]);
 	// The still frame stays under the live picture while it fades in, then goes.
 	const [settled, setSettled] = useState(false);
 	useEffect(() => {
@@ -304,10 +297,13 @@ export function BrowserApp({
 	const posterCandidate = posterUrl(member);
 	const poster =
 		posterCandidate !== null && posterCandidate === brokenPoster ? null : posterCandidate;
-	const text = compact ? null : statusText(status);
 	// Nothing to show yet: a placeholder browser stands in until the picture arrives.
-	const loading =
-		!live && (status.kind === "connecting" || status.kind === "starting") && poster === null;
+	const loading = status.kind === "connecting" && poster === null;
+
+	const tryAgain = () => {
+		setStatus({ kind: "connecting" });
+		setAttempt((value) => value + 1);
+	};
 	return (
 		<div
 			className={cn(
@@ -352,18 +348,33 @@ export function BrowserApp({
 				hidden={status.kind === "relay"}
 			/>
 			{status.kind === "relay" ? <RelayFrame connection={status.connection} /> : null}
-			{text ? (
-				<div
-					className={cn(
-						"absolute top-1/2 left-1/2 flex max-w-[min(90%,460px)] -translate-1/2 items-center gap-2 rounded-lg border border-white/8 bg-[rgba(20,20,22,0.9)] px-3.5 py-2 text-sm text-[#d6d6db]",
-						status.kind === "error" && "text-[#f36b6b]",
-					)}
-				>
-					{status.kind === "error" ? null : (
-						<Spinner className="size-3.5 text-[#eee]" aria-hidden="true" />
-					)}
-					{text}
+			{!compact && status.kind === "connecting" ? (
+				<div className="absolute top-1/2 left-1/2 flex -translate-1/2 items-center gap-2 rounded-lg border border-border bg-popover/90 px-3.5 py-2 text-sm">
+					<Spinner className="size-3.5" aria-hidden="true" />
+					Connecting to the browser…
 				</div>
+			) : null}
+			{!compact && status.kind === "starting" ? (
+				<ComputerState
+					loading
+					className="absolute inset-0 bg-background"
+					title="Starting the computer"
+					detail={status.detail}
+				/>
+			) : null}
+			{!compact && status.kind === "error" ? (
+				<ComputerState
+					className="absolute inset-0 bg-background"
+					title="The computer is off"
+					detail={status.message}
+				>
+					<Button size="sm" onClick={tryAgain}>
+						Try again
+					</Button>
+					<Button size="sm" variant="secondary" onClick={onSettings}>
+						Open settings
+					</Button>
+				</ComputerState>
 			) : null}
 		</div>
 	);

@@ -14,7 +14,7 @@ import { Avatar } from "../avatar";
 import { PRESENCE_LABEL } from "../format";
 import { roomStore, type RoomSnapshot } from "../room-store";
 import type { Member } from "../types";
-import { BrowserApp } from "./browser-app";
+import { BrowserApp, type ScreenStatus } from "./browser-app";
 import { botPath } from "./connection";
 import { FilesApp } from "./files-app";
 
@@ -83,6 +83,7 @@ export function ComputerView({
 	const [error, setError] = useState<string | null>(null);
 	const [note, setNote] = useState("");
 	const [tab, setTab] = useState<"screen" | "files">("screen");
+	const [screen, setScreen] = useState<ScreenStatus>("connecting");
 	/** A click on the screen while only watching asks before taking the computer over. */
 	const [asking, setAsking] = useState(false);
 	const controllingNow = useRef(controlling);
@@ -200,6 +201,11 @@ export function ComputerView({
 		onClose();
 	};
 
+	const openSettings = () => {
+		close();
+		window.location.hash = "settings/team-computer";
+	};
+
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			// While in control, Escape belongs to the page.
@@ -212,11 +218,16 @@ export function ComputerView({
 	}, [onClose]);
 
 	const state = member.status === "paused" ? "Paused" : PRESENCE_LABEL[member.presence];
+	const down = screen === "error" || screen === "starting";
 	const status = controlling
 		? "You're in control"
 		: heldByOther
 			? `${control.by} has control`
-			: `${state}${member.action ? ` · ${member.action}` : ""}`;
+			: screen === "error"
+				? "Off"
+				: screen === "starting"
+					? "Starting"
+					: `${state}${member.action ? ` · ${member.action}` : ""}`;
 	const reason =
 		handover?.reason ?? (request ? String(request.action?.input?.reason ?? request.prompt) : null);
 	const returnLabel = member.kind === "hq" ? "Return control" : `Return control to ${member.name}`;
@@ -242,18 +253,30 @@ export function ComputerView({
 			<div
 				className={cn(
 					DARK_SCOPE,
-					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-white/8 bg-[#111113] text-[#eee] shadow-[0_24px_64px_rgb(0_0_0/45%)]",
+					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-white/8 bg-background text-foreground shadow-[0_24px_64px_rgb(0_0_0/45%)]",
 					"max-[760px]:h-dvh max-[760px]:w-full max-[760px]:rounded-none max-[760px]:border-0",
 				)}
 				role="dialog"
 				aria-modal="true"
 				aria-label="Team computer"
 			>
-				<header className="flex h-14 flex-none items-center gap-3 border-b border-white/6 px-4">
+				<header className="flex h-14 flex-none items-center gap-3 border-b border-border px-4">
 					<div className="flex min-w-0 flex-1 items-center gap-2.5">
 						<Avatar member={member} size={22} />
-						<b className="text-sm font-medium whitespace-nowrap max-[760px]:hidden">Team computer</b>
-						<span className="min-w-0 truncate text-sm text-[#9b9ba2]">{status}</span>
+						<b className="text-sm font-medium whitespace-nowrap max-[760px]:hidden">
+							Team computer
+						</b>
+						<span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+							<i
+								className={cn(
+									"size-1.5 flex-none rounded-full bg-muted-foreground/50",
+									screen === "error" && "bg-destructive",
+									screen === "starting" && "bg-warning",
+									(screen === "live" || screen === "relay") && "bg-success",
+								)}
+							/>
+							<span className="truncate">{status}</span>
+						</span>
 					</div>
 					<Tabs
 						value={tab}
@@ -262,17 +285,17 @@ export function ComputerView({
 					>
 						<TabsList
 							aria-label="View"
-							className="relative gap-0.5 rounded-xl bg-white/6 p-1 group-data-horizontal/tabs:h-9"
+							className="relative gap-0.5 rounded-xl bg-muted p-1 group-data-horizontal/tabs:h-9"
 						>
 							<TabsTrigger
 								value="screen"
-								className="relative z-1 h-7 rounded-lg px-3 text-xs text-[#9b9ba2] hover:text-white data-active:bg-transparent data-active:text-white group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
+								className="relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
 							>
 								Screen
 							</TabsTrigger>
 							<TabsTrigger
 								value="files"
-								className="relative z-1 h-7 rounded-lg px-3 text-xs text-[#9b9ba2] hover:text-white data-active:bg-transparent data-active:text-white group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
+								className="relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
 							>
 								Files
 							</TabsTrigger>
@@ -283,7 +306,7 @@ export function ComputerView({
 						<Button
 							variant="ghost"
 							size="icon"
-							className="text-[#9b9ba2] hover:text-white"
+							className="text-muted-foreground hover:text-foreground"
 							aria-label="Close"
 							title="Close"
 							onClick={close}
@@ -328,13 +351,15 @@ export function ComputerView({
 						<BrowserApp
 							member={member}
 							controlling={controlling}
+							onStatus={setScreen}
+							onSettings={openSettings}
 							onControlLost={(reason) => {
 								setControlling(false);
 								setError(`${reason} Take control again to keep going.`);
 							}}
 						/>
 
-						{controlling ? null : (
+						{controlling || down ? null : (
 							// Watching is view-only, so a click on the picture would otherwise do nothing at all.
 							<div
 								className="absolute inset-0 cursor-default"
@@ -346,7 +371,7 @@ export function ComputerView({
 							/>
 						)}
 
-						{asking && !controlling ? (
+						{asking && !controlling && !down ? (
 							<HandoverCard
 								className="top-1/2 -translate-y-1/2"
 								role="alertdialog"
@@ -354,7 +379,9 @@ export function ComputerView({
 								aria-label="Take control?"
 							>
 								<HandoverHead member={member}>
-									{working === null ? "Take control of the computer?" : `${working} is working right now`}
+									{working === null
+										? "Take control of the computer?"
+										: `${working} is working right now`}
 								</HandoverHead>
 								<p className="mt-2 mb-0 [overflow-wrap:anywhere] text-[#e4e4e7]">
 									{working === null
@@ -377,12 +404,12 @@ export function ComputerView({
 							</HandoverCard>
 						) : null}
 					</div>
-					{tab === "files" ? <FilesApp /> : null}
+					{tab === "files" ? <FilesApp onSettings={openSettings} /> : null}
 
 					<div
 						className={cn(
 							"absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-[rgba(250,250,252,0.96)] p-1 text-[#1a1a1d] shadow-[0_4px_16px_rgb(0_0_0/20%)]",
-							tab === "files" && !controlling && "hidden",
+							(tab === "files" || down) && !controlling && "hidden",
 						)}
 						role="group"
 						aria-label="Control"
@@ -396,7 +423,9 @@ export function ComputerView({
 								<input
 									className="h-8 w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 text-sm text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
 									value={note}
-									placeholder={waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"}
+									placeholder={
+										waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"
+									}
 									aria-label={`Note for ${member.name}`}
 									onChange={(event) => setNote(event.target.value)}
 									onKeyDown={(event) => event.stopPropagation()}
@@ -432,7 +461,7 @@ export function ComputerView({
  * palette, set on the window so every component inside draws dark.
  */
 const DARK_SCOPE =
-	"[color-scheme:dark] [--background:#111113] [--foreground:#eeeeee] [--card:#18181b] [--card-foreground:#eeeeee] [--popover:#1b1b1e] [--popover-foreground:#eeeeee] [--primary:#f1f1f2] [--primary-foreground:#111111] [--secondary:rgb(255_255_255/8%)] [--secondary-foreground:#eeeeee] [--muted:rgb(255_255_255/6%)] [--muted-foreground:#9b9ba2] [--accent:rgb(255_255_255/6%)] [--accent-foreground:#ffffff] [--destructive:#f36b6b] [--border:rgb(255_255_255/6%)] [--input:rgb(255_255_255/9%)] [--ring:#9b7bff]";
+	"[color-scheme:dark] [--background:#111113] [--foreground:#eeeeee] [--card:#18181b] [--card-foreground:#eeeeee] [--popover:#1b1b1e] [--popover-foreground:#eeeeee] [--primary:#f1f1f2] [--primary-foreground:#111111] [--secondary:rgb(255_255_255/8%)] [--secondary-foreground:#eeeeee] [--muted:rgb(255_255_255/6%)] [--muted-foreground:#9b9ba2] [--accent:rgb(255_255_255/6%)] [--accent-foreground:#ffffff] [--destructive:#f36b6b] [--success:#34d399] [--warning:#fbbf24] [--border:rgb(255_255_255/6%)] [--input:rgb(255_255_255/9%)] [--ring:#9b7bff]";
 
 /** A card over the screen: a Bot that needs you, or the question before taking control. */
 function HandoverCard({ className, ...props }: React.ComponentProps<"div">) {
