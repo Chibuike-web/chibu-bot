@@ -65,6 +65,41 @@
 	--font:
 		-apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 	color-scheme: light;
+
+	--avatar-1: #7c5cff;
+	--avatar-2: #f5a524;
+	--avatar-3: #2fbf71;
+	--avatar-4: #ef4a4a;
+	--avatar-5: #3b82f6;
+	--avatar-6: #ec4899;
+	--avatar-7: #f97316;
+	--avatar-8: #14b8a6;
+	--avatar-9: #a855f7;
+	--avatar-10: #0ea5e9;
+	--avatar-11: #9a6a47;
+	--avatar-12: #e11d48;
+	--profile-from: #c9a37c;
+	--profile-to: #7d5a44;
+	--soul-from: #e2475b;
+	--soul-to: #a8152b;
+	--playbook-from: #4c63e0;
+	--playbook-to: #222a8a;
+
+	--wallpaper-morning-from: #f3f3f3;
+	--wallpaper-morning-to: #d4d4d4;
+	--wallpaper-morning-band: #8f8f8f;
+	--wallpaper-midday-from: #c4c4c4;
+	--wallpaper-midday-to: #ececec;
+	--wallpaper-midday-band: #ffffff;
+	--wallpaper-evening-from: #9b9b9b;
+	--wallpaper-evening-to: #e2e2e2;
+	--wallpaper-evening-band: #ffffff;
+	--wallpaper-dusk-from: #2d2d2d;
+	--wallpaper-dusk-to: #575757;
+	--wallpaper-dusk-band: #d0d0d0;
+	--wallpaper-night-from: #121212;
+	--wallpaper-night-to: #2a2a2a;
+	--wallpaper-night-band: #9a9a9a;
 }
 
 :root[data-theme="dark"] {
@@ -175,6 +210,12 @@
 	--color-warning: var(--warning);
 	--color-info: var(--info);
 	--shadow-float: var(--shadow);
+	--shadow-raised: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 5%);
+	--shadow-composer: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px rgb(0 0 0 / 4%);
+	--shadow-composer-focus:
+		0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 7%);
+	--shadow-window: 0 24px 64px rgb(0 0 0 / 45%);
+	--shadow-dialog: 0 2rem 2rem -1.25rem rgb(0 0 0 / 25%);
 	--radius-sm: 4px;
 	--radius-md: 6px;
 	--radius-lg: var(--radius);

@@ -9,22 +9,7 @@ import type { Hover, Member, Presence } from "./types";
  * recognise at a glance. The shape and colour come from the Bot's id, so they
  * never change; the motion (see globals.css) shows what it is doing.
  */
-const COLORS = [
-	"#7c5cff",
-	"#f5a524",
-	"#2fbf71",
-	"#ef4a4a",
-	"#3b82f6",
-	"#ec4899",
-	"#f97316",
-	"#14b8a6",
-	"#a855f7",
-	"#0ea5e9",
-	"#9a6a47",
-	"#e11d48",
-] as const;
-
-const HQ_COLOR = "#3b82f6";
+const COLOR_COUNT = 12;
 
 interface Shape {
 	readonly body: ReactNode;
@@ -87,7 +72,8 @@ export function faceOf(member: Pick<Member, "id" | "kind">): {
 
 /** The colour a member is drawn in, for anything that should match its face (its thread's bubbles). */
 export function memberColor(member: Pick<Member, "id" | "kind">): string {
-	return member.kind === "hq" ? HQ_COLOR : (COLORS[hash(member.id) % COLORS.length] ?? HQ_COLOR);
+	const n = member.kind === "hq" ? 5 : (hash(member.id) % COLOR_COUNT) + 1;
+	return `var(--avatar-${n})`;
 }
 
 /**
@@ -124,10 +110,9 @@ export function Avatar({
 	className?: string;
 }) {
 	const seed = hash(member.id);
-	const color = member.kind === "hq" ? HQ_COLOR : (COLORS[seed % COLORS.length] ?? HQ_COLOR);
 	const shape =
 		member.kind === "hq" ? SHAPES[0] : (SHAPES[(seed >>> 7) % SHAPES.length] ?? SHAPES[0]);
-	const style = { "--av": color, width: size, height: size } as CSSProperties;
+	const style = { "--av": memberColor(member), width: size, height: size } as CSSProperties;
 	const id = useId().replaceAll(":", "");
 	// Bots lean a little and look up and to the side; HQ looks straight at you.
 	const gaze = member.kind === "hq" ? "" : " translate(1.2 -0.4) rotate(7 20 20)";
@@ -168,8 +153,8 @@ export function Avatar({
 						<stop offset="1" style={{ stopColor: "color-mix(in srgb, var(--av) 82%, black)" }} />
 					</linearGradient>
 					<radialGradient id={`s${id}`} cx="0.32" cy="0.22" r="0.42">
-						<stop offset="0" stopColor="#fff" stopOpacity="0.55" />
-						<stop offset="1" stopColor="#fff" stopOpacity="0" />
+						<stop offset="0" stopColor="white" stopOpacity="0.55" />
+						<stop offset="1" stopColor="white" stopOpacity="0" />
 					</radialGradient>
 					<clipPath id={`c${id}`}>{shape.body}</clipPath>
 				</defs>

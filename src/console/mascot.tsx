@@ -263,9 +263,10 @@ void main() {
 const BOTTOM = [-0.82, -0.66, -0.75, -0.62, -0.88, -0.76, -0.59] as const;
 const TOP = [0.82, 0.77, 0.69, 0.66, 0.82, 0.76, 0.53] as const;
 
-function hexToRgb(hex: string): [number, number, number] {
-	const value = Number.parseInt(hex.replace("#", ""), 16);
-	return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+/** WebGL takes numbers, so the face's colour token is read back as the canvas's computed colour. */
+function rgbOf(element: HTMLElement): [number, number, number] {
+	const [r = 0, g = 0, b = 0] = getComputedStyle(element).color.match(/\d+/g)?.map(Number) ?? [];
+	return [r / 255, g / 255, b / 255];
 }
 
 type Mood = Presence | "paused";
@@ -382,7 +383,8 @@ export function Mascot({
 			browShow: u("uBrowShow"),
 		};
 		gl.uniform2f(uniforms.res, element.width, element.height);
-		gl.uniform3f(uniforms.color, ...hexToRgb(face.color));
+		element.style.color = face.color;
+		gl.uniform3f(uniforms.color, ...rgbOf(element));
 		gl.uniform1f(uniforms.shape, face.shape);
 		gl.uniform1f(uniforms.eyeY, face.eyes / 20);
 		const bottom = BOTTOM[face.shape] ?? -0.8;

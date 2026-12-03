@@ -104,7 +104,7 @@ export function ChatPane({
 					>
 						{sidebarOpen ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
 					</Button>
-					<span className="head-chip mx-auto inline-flex h-9 max-w-[60%] items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-[0_0_0_1px_var(--border),0_1px_4px_rgb(0_0_0/5%)]">
+					<span className="head-chip mx-auto inline-flex h-9 max-w-[60%] items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-raised">
 						<Avatar member={member} size={24} onHover={onHover} />
 						<span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
 					</span>

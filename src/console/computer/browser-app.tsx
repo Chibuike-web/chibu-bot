@@ -387,7 +387,7 @@ function ScreenSkeleton({ compact }: { compact: boolean }) {
 			className={cn(
 				"@container absolute inset-0 flex flex-col overflow-hidden",
 				compact ? "bg-card/90" : "bg-card",
-				"after:absolute after:inset-0 after:animate-computer-sweep after:bg-[linear-gradient(100deg,transparent_30%,rgba(255,255,255,0.07)_50%,transparent_70%)] after:bg-size-[200%_100%] after:content-['']",
+				"after:absolute after:inset-0 after:animate-computer-sweep after:bg-linear-100 after:from-transparent after:from-30% after:via-foreground/5 after:via-50% after:to-transparent after:to-70% after:bg-size-[200%_100%] after:content-['']",
 			)}
 			aria-hidden="true"
 		>

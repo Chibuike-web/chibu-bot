@@ -187,7 +187,7 @@ const components: Components = {
 		</div>
 	),
 	th: ({ children }) => (
-		<th className="border-b border-border bg-[rgba(127,127,127,0.1)] px-2.5 py-1.5 text-left align-top font-medium whitespace-nowrap [&>p]:m-0">
+		<th className="border-b border-border bg-muted px-2.5 py-1.5 text-left align-top font-medium whitespace-nowrap [&>p]:m-0">
 			{children}
 		</th>
 	),
