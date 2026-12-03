@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Drawer } from "@base-ui/react/drawer";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useMeasure } from "@/hooks/use-measure";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
@@ -69,6 +71,10 @@ export function Composer({
 	const [text, setText] = useState("");
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [suggesting, setSuggesting] = useState(false);
+	const [menuViewRef, menuView] = useMeasure<HTMLDivElement>();
+	const [suggestionsViewRef, suggestionsView] = useMeasure<HTMLDivElement>();
+	const backRef = useRef<HTMLButtonElement>(null);
+	const suggestionsRef = useRef<HTMLButtonElement>(null);
 	const [uploading, setUploading] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [listening, setListening] = useState(false);
@@ -124,17 +130,18 @@ export function Composer({
 		if (message === "") return;
 		setText("");
 		setCaret(0);
-		openMenu(false);
+		setMenuOpen(false);
 		if (!(await store.send(message))) setText(message);
 	};
 
-	const openMenu = (open: boolean) => {
-		setMenuOpen(open);
-		if (!open) setSuggesting(false);
+	// Switching views makes the focused row inert, so focus moves into the view that replaced it.
+	const showSuggestions = (show: boolean, focusTarget: RefObject<HTMLButtonElement | null>) => {
+		flushSync(() => setSuggesting(show));
+		focusTarget.current?.focus();
 	};
 
 	const chooseFiles = () => {
-		openMenu(false);
+		setMenuOpen(false);
 		picker.current?.click();
 	};
 
@@ -210,7 +217,7 @@ export function Composer({
 		/>
 	);
 	const sheetRow =
-		"flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm outline-none active:bg-accent focus-visible:bg-accent [&_svg]:size-4 [&_svg]:flex-none [&_svg]:text-muted-foreground";
+		"flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm outline-none active:bg-accent focus-visible:bg-accent [&_svg]:size-4 [&_svg]:flex-none [&_svg]:text-muted-foreground";
 
 	return (
 		<div className="flex-none px-4 pt-2 pb-4 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -257,7 +264,14 @@ export function Composer({
 					</div>
 				) : null}
 				{isMobile ? (
-					<Drawer.Root open={menuOpen} onOpenChange={openMenu} swipeDirection="down">
+					<Drawer.Root
+						open={menuOpen}
+						onOpenChange={setMenuOpen}
+						onOpenChangeComplete={(open) => {
+							if (!open) setSuggesting(false);
+						}}
+						swipeDirection="down"
+					>
 						<Drawer.Trigger render={plusButton}>
 							{uploading ? <Spinner /> : <PlusIcon />}
 						</Drawer.Trigger>
@@ -266,57 +280,84 @@ export function Composer({
 							<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
 								<Drawer.Popup
 									aria-label={suggesting ? "Suggestions" : "Add to your message"}
-									className="flex max-h-[85dvh] w-full translate-y-(--drawer-swipe-movement-y) touch-none flex-col rounded-t-3xl bg-panel pb-[max(1rem,env(safe-area-inset-bottom))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:select-none data-swiping:duration-0"
+									className="flex max-h-[85dvh] w-full translate-y-[max(0px,var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[max(1rem,env(safe-area-inset-bottom))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:select-none data-swiping:duration-0"
 								>
 									<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
 										<span className="h-1 w-9 rounded-full bg-selected" />
 									</div>
-									<div className="min-h-0 flex-1 touch-auto overflow-y-auto px-2 pt-1">
-										{suggesting ? (
-											<>
-												<button
-													type="button"
-													className={sheetRow}
-													onClick={() => setSuggesting(false)}
+									<div className="min-h-0 flex-1 touch-auto overflow-y-auto">
+										<div
+											className="overflow-clip transition-[height] duration-250 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+											style={{
+												height: (suggesting ? suggestionsView : menuView).height || undefined,
+											}}
+										>
+											<div
+												className={cn(
+													"flex items-start transition-transform duration-400 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+													suggesting && "-translate-x-full",
+												)}
+											>
+												<div
+													ref={menuViewRef}
+													inert={suggesting}
+													className={cn(
+														"w-full shrink-0 px-2 pt-1 transition-opacity duration-400",
+														suggesting && "opacity-0",
+													)}
 												>
-													<ChevronLeftIcon />
-													<span className="font-medium">Suggestions</span>
-												</button>
-												{suggestions.map((suggestion) => (
+													<button type="button" className={sheetRow} onClick={chooseFiles}>
+														<PaperclipIcon />
+														Add files
+													</button>
 													<button
-														key={suggestion}
+														ref={suggestionsRef}
 														type="button"
 														className={sheetRow}
-														onClick={() => void send(suggestion)}
+														onClick={() => showSuggestions(true, backRef)}
 													>
-														{suggestion}
+														<LightbulbIcon />
+														<span className="flex-1">Suggestions</span>
+														<ChevronRightIcon />
 													</button>
-												))}
-											</>
-										) : (
-											<>
-												<button type="button" className={sheetRow} onClick={chooseFiles}>
-													<PaperclipIcon />
-													Add files
-												</button>
-												<button
-													type="button"
-													className={sheetRow}
-													onClick={() => setSuggesting(true)}
+												</div>
+												<div
+													ref={suggestionsViewRef}
+													inert={!suggesting}
+													className={cn(
+														"w-full shrink-0 px-2 pt-1 transition-opacity duration-400",
+														!suggesting && "opacity-0",
+													)}
 												>
-													<LightbulbIcon />
-													<span className="flex-1">Suggestions</span>
-													<ChevronRightIcon />
-												</button>
-											</>
-										)}
+													<button
+														ref={backRef}
+														type="button"
+														className={sheetRow}
+														onClick={() => showSuggestions(false, suggestionsRef)}
+													>
+														<ChevronLeftIcon />
+														<span className="font-medium">Suggestions</span>
+													</button>
+													{suggestions.map((suggestion) => (
+														<button
+															key={suggestion}
+															type="button"
+															className={sheetRow}
+															onClick={() => void send(suggestion)}
+														>
+															{suggestion}
+														</button>
+													))}
+												</div>
+											</div>
+										</div>
 									</div>
 								</Drawer.Popup>
 							</Drawer.Viewport>
 						</Drawer.Portal>
 					</Drawer.Root>
 				) : (
-					<DropdownMenu open={menuOpen} onOpenChange={openMenu}>
+					<DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
 						<DropdownMenuTrigger render={plusButton}>
 							{uploading ? <Spinner /> : <PlusIcon />}
 						</DropdownMenuTrigger>
