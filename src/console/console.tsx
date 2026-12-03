@@ -389,9 +389,7 @@ export function Console() {
 								aria-label="Your Bots"
 								className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:select-none data-swiping:duration-0"
 							>
-								<Drawer.Content className="flex min-w-0 flex-1 touch-auto">
-									{sidebar}
-								</Drawer.Content>
+								<div className="flex min-w-0 flex-1 touch-auto">{sidebar}</div>
 							</Drawer.Popup>
 						</Drawer.Viewport>
 					</Drawer.Portal>
@@ -415,9 +413,7 @@ export function Console() {
 								<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
 									<span className="h-1 w-9 rounded-full bg-selected" />
 								</div>
-								<Drawer.Content className="relative min-h-0 flex-1 touch-auto">
-									{details}
-								</Drawer.Content>
+								<div className="relative min-h-0 flex-1 touch-auto">{details}</div>
 							</Drawer.Popup>
 						</Drawer.Viewport>
 					</Drawer.Portal>
