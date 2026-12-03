@@ -252,8 +252,7 @@ export function ComputerView({
 		>
 			<div
 				className={cn(
-					DARK_SCOPE,
-					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-white/8 bg-background text-foreground shadow-[0_24px_64px_rgb(0_0_0/45%)]",
+					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-[0_24px_64px_rgb(0_0_0/45%)]",
 					"max-[760px]:h-dvh max-[760px]:w-full max-[760px]:rounded-none max-[760px]:border-0",
 				)}
 				role="dialog"
@@ -299,7 +298,7 @@ export function ComputerView({
 							>
 								Files
 							</TabsTrigger>
-							<TabsIndicator className="rounded-lg bg-white/12" />
+							<TabsIndicator className="rounded-lg bg-selected" />
 						</TabsList>
 					</Tabs>
 					<div className="flex min-w-0 flex-1 justify-end">
@@ -317,20 +316,20 @@ export function ComputerView({
 				</header>
 
 				{error ? (
-					<p className="m-0 flex-none border-b border-white/6 px-4 py-2 text-xs text-destructive">
+					<p className="m-0 flex-none border-b border-border px-4 py-2 text-xs text-destructive">
 						{error}
 					</p>
 				) : null}
 
 				{waiting && !controlling ? (
 					<div
-						className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/6 bg-warning/12 px-4 py-2.5 text-sm"
+						className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-warning/12 px-4 py-2.5 text-sm"
 						role="alert"
 					>
 						<Avatar member={member} size={20} />
 						<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
 							<b className="font-medium">{`${member.name} needs you`}</b>
-							{reason ? <span className="text-[#c9c9ce]"> · {reason}</span> : null}
+							{reason ? <span className="text-muted-foreground"> · {reason}</span> : null}
 						</span>
 						{request ? (
 							<Button variant="secondary" size="sm" disabled={busy} onClick={() => void skip()}>
@@ -383,7 +382,7 @@ export function ComputerView({
 										? "Take control of the computer?"
 										: `${working} is working right now`}
 								</HandoverHead>
-								<p className="mt-2 mb-0 [overflow-wrap:anywhere] text-[#e4e4e7]">
+								<p className="mt-2 mb-0 [overflow-wrap:anywhere]">
 									{working === null
 										? "Your mouse and keyboard go straight to the computer until you return control."
 										: `Taking control pauses ${working}'s browser actions until you return control. Anything you sign in to stays signed in for the team.`}
@@ -456,19 +455,12 @@ export function ComputerView({
 	);
 }
 
-/**
- * The computer is always dark, whatever the console's theme: its own shadcn
- * palette, set on the window so every component inside draws dark.
- */
-const DARK_SCOPE =
-	"[color-scheme:dark] [--background:#111113] [--foreground:#eeeeee] [--card:#18181b] [--card-foreground:#eeeeee] [--popover:#1b1b1e] [--popover-foreground:#eeeeee] [--primary:#f1f1f2] [--primary-foreground:#111111] [--secondary:rgb(255_255_255/8%)] [--secondary-foreground:#eeeeee] [--muted:rgb(255_255_255/6%)] [--muted-foreground:#9b9ba2] [--accent:rgb(255_255_255/6%)] [--accent-foreground:#ffffff] [--destructive:#f36b6b] [--success:#34d399] [--warning:#fbbf24] [--border:rgb(255_255_255/6%)] [--input:rgb(255_255_255/9%)] [--ring:#9b7bff]";
-
 /** A card over the screen: a Bot that needs you, or the question before taking control. */
 function HandoverCard({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
 			className={cn(
-				"absolute left-1/2 w-[min(92%,440px)] -translate-x-1/2 rounded-3xl border border-white/8 bg-[rgba(24,24,27,0.96)] p-4 text-sm shadow-[0_12px_32px_rgb(0_0_0/35%)]",
+				"absolute left-1/2 w-[min(92%,440px)] -translate-x-1/2 rounded-3xl border border-border bg-popover/95 p-4 text-sm shadow-[0_12px_32px_rgb(0_0_0/35%)]",
 				className,
 			)}
 			{...props}
