@@ -20,10 +20,10 @@
 	}
 	@keyframes panel-pulse {
 		from {
-			box-shadow: 0 0 0 0 rgb(62 207 115 / 0.5);
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 50%, transparent);
 		}
 		to {
-			box-shadow: 0 0 0 6px rgb(62 207 115 / 0);
+			box-shadow: 0 0 0 6px transparent;
 		}
 	}
 	@keyframes panel-doze {

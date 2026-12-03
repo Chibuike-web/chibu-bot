@@ -317,8 +317,7 @@ const RANGES: readonly Range[] = [
 const quiet = "text-xs text-faint";
 const TRIGGER =
 	"relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent";
-const INDICATOR =
-	"rounded-lg bg-card shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:bg-selected dark:shadow-none";
+const INDICATOR = "rounded-lg bg-card shadow-raised dark:bg-selected dark:shadow-none";
 
 const chartConfig = {
 	value: { label: "Spend", color: "var(--brand)" },

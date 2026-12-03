@@ -510,7 +510,7 @@ export function Sidebar({
 	const avatar = (className: string) => (
 		<UserAvatar className={className}>
 			{profile?.avatarUrl ? <AvatarImage src={profile.avatarUrl} alt="" /> : null}
-			<AvatarFallback className="bg-linear-135 from-[#c9a37c] to-[#7d5a44] text-xs font-medium text-white">
+			<AvatarFallback className="bg-linear-135 from-(--profile-from) to-(--profile-to) text-xs font-medium text-white">
 				{(profile?.name ?? user ?? "You").charAt(0).toUpperCase()}
 			</AvatarFallback>
 		</UserAvatar>

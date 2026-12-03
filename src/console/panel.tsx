@@ -186,17 +186,18 @@ function viewFor(member: Pick<Member, "kind">, view: PanelView): PanelView {
 }
 
 /** Lighter in the morning, darker at night: the Bot's computer keeps its own time. */
-function palette(hour: number): readonly [string, string, string] {
-	if (hour >= 6 && hour < 11) return ["#f3f3f3", "#d4d4d4", "#8f8f8f"];
-	if (hour >= 11 && hour < 16) return ["#c4c4c4", "#ececec", "#ffffff"];
-	if (hour >= 16 && hour < 19) return ["#9b9b9b", "#e2e2e2", "#ffffff"];
-	if (hour >= 19 && hour < 22) return ["#2d2d2d", "#575757", "#d0d0d0"];
-	return ["#121212", "#2a2a2a", "#9a9a9a"];
+function period(hour: number): string {
+	if (hour >= 6 && hour < 11) return "morning";
+	if (hour >= 11 && hour < 16) return "midday";
+	if (hour >= 16 && hour < 19) return "evening";
+	if (hour >= 19 && hour < 22) return "dusk";
+	return "night";
 }
 
 export function Wallpaper() {
 	const id = useId().replaceAll(":", "");
-	const [from, to, band] = palette(new Date().getHours());
+	const time = period(new Date().getHours());
+	const band = `var(--wallpaper-${time}-band)`;
 	const curve = "M-12 -8 C 42 6, 58 52, 92 78 S 150 108, 176 104";
 	return (
 		<svg
@@ -207,8 +208,8 @@ export function Wallpaper() {
 		>
 			<defs>
 				<linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0" stopColor={from} />
-					<stop offset="1" stopColor={to} />
+					<stop offset="0" style={{ stopColor: `var(--wallpaper-${time}-from)` }} />
+					<stop offset="1" style={{ stopColor: `var(--wallpaper-${time}-to)` }} />
 				</linearGradient>
 				<filter id={`b${id}`} x="-30%" y="-30%" width="160%" height="160%">
 					<feGaussianBlur stdDeviation="4" />
@@ -218,12 +219,12 @@ export function Wallpaper() {
 			<path
 				d={curve}
 				fill="none"
-				stroke={band}
+				style={{ stroke: band }}
 				strokeWidth={16}
 				opacity={0.5}
 				filter={`url(#b${id})`}
 			/>
-			<path d={curve} fill="none" stroke={band} strokeWidth={1.4} opacity={0.85} />
+			<path d={curve} fill="none" style={{ stroke: band }} strokeWidth={1.4} opacity={0.85} />
 		</svg>
 	);
 }
@@ -372,7 +373,7 @@ export function DetailsPanel({
 								{entry.label}
 							</TabsTrigger>
 						))}
-						<TabsIndicator className="rounded-lg bg-card shadow-[0_0_0_1px_var(--border),0_1px_2px_rgb(0_0_0/5%)] dark:bg-selected dark:shadow-none" />
+						<TabsIndicator className="rounded-lg bg-card shadow-raised dark:bg-selected dark:shadow-none" />
 					</TabsList>
 					<TabsContent
 						value={shown}
@@ -1131,11 +1132,11 @@ function SoulCard({
 			aria-expanded={open}
 			onClick={onClick}
 			className={cn(
-				"relative flex aspect-[1/0.92] flex-col overflow-hidden rounded-2xl p-3 text-left text-white transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.18)]",
-				"after:pointer-events-none after:absolute after:inset-0 after:bg-[radial-gradient(120%_80%_at_80%_10%,rgba(255,255,255,0.28),transparent_60%)] after:content-['']",
+				"relative flex aspect-[1/0.92] flex-col overflow-hidden rounded-2xl p-3 text-left text-white transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:shadow-float",
+				"after:pointer-events-none after:absolute after:inset-0 after:bg-radial-[120%_80%_at_80%_10%] after:from-white/28 after:to-transparent after:to-60% after:content-['']",
 				tone === "soul"
-					? "bg-[linear-gradient(150deg,#e2475b,#a8152b)]"
-					: "bg-[linear-gradient(150deg,#4c63e0,#222a8a)]",
+					? "bg-linear-150 from-(--soul-from) to-(--soul-to)"
+					: "bg-linear-150 from-(--playbook-from) to-(--playbook-to)",
 				open && "-translate-y-0.5",
 			)}
 		>

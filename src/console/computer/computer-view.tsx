@@ -252,7 +252,7 @@ export function ComputerView({
 		>
 			<div
 				className={cn(
-					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-[0_24px_64px_rgb(0_0_0/45%)]",
+					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-window",
 					"max-[760px]:h-dvh max-[760px]:w-full max-[760px]:rounded-none max-[760px]:border-0",
 				)}
 				role="dialog"
@@ -407,7 +407,7 @@ export function ComputerView({
 
 					<div
 						className={cn(
-							"absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-[rgba(250,250,252,0.96)] p-1 text-[#1a1a1d] shadow-[0_4px_16px_rgb(0_0_0/20%)]",
+							"absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-popover/95 p-1 text-popover-foreground shadow-float",
 							(tab === "files" || down) && !controlling && "hidden",
 						)}
 						role="group"
@@ -415,12 +415,12 @@ export function ComputerView({
 					>
 						{controlling ? (
 							<>
-								<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
+								<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-muted-foreground">
 									<i className="size-2 animate-computer-live rounded-full bg-brand" />
 									You&apos;re in control
 								</span>
 								<input
-									className="h-8 w-[min(300px,28vw)] rounded-full border-0 bg-[#ececef] px-3 text-sm text-[#1a1a1d] placeholder:text-[#8a8a92] focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
+									className="h-8 w-[min(300px,28vw)] rounded-full border-0 bg-secondary px-3 text-sm text-foreground placeholder:text-faint focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
 									value={note}
 									placeholder={
 										waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"
@@ -435,7 +435,7 @@ export function ComputerView({
 							</>
 						) : (
 							<>
-								<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-[#4a4a50]">
+								<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-muted-foreground">
 									<EyeIcon className="size-3.5" />
 									{heldByOther ? `${control.by} has control` : "Watching"}
 								</span>
@@ -460,7 +460,7 @@ function HandoverCard({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
 			className={cn(
-				"absolute left-1/2 w-[min(92%,440px)] -translate-x-1/2 rounded-3xl border border-border bg-popover/95 p-4 text-sm shadow-[0_12px_32px_rgb(0_0_0/35%)]",
+				"absolute left-1/2 w-[min(92%,440px)] -translate-x-1/2 rounded-3xl border border-border bg-popover/95 p-4 text-sm shadow-float",
 				className,
 			)}
 			{...props}
@@ -482,7 +482,7 @@ function PillAction({ className, ...props }: React.ComponentProps<typeof Button>
 	return (
 		<Button
 			className={cn(
-				"h-8 rounded-full bg-[#17171a] px-3.5 text-sm text-white hover:bg-[#17171a] hover:brightness-125 active:scale-96",
+				"h-8 rounded-full bg-primary px-3.5 text-sm text-primary-foreground hover:bg-primary/90 active:scale-96",
 				className,
 			)}
 			{...props}
