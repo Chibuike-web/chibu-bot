@@ -23,7 +23,7 @@ const SHAPES: readonly [Shape, ...Shape[]] = [
 		body: (
 			<path
 				d="M20 4.2 33.7 12.1v15.8L20 35.8 6.3 27.9V12.1Z"
-				stroke="var(--av)"
+				stroke="var(--avatar-color)"
 				strokeWidth={3}
 				strokeLinejoin="round"
 			/>
@@ -112,7 +112,11 @@ export function Avatar({
 	const seed = hash(member.id);
 	const shape =
 		member.kind === "hq" ? SHAPES[0] : (SHAPES[(seed >>> 7) % SHAPES.length] ?? SHAPES[0]);
-	const style = { "--av": memberColor(member), width: size, height: size } as CSSProperties;
+	const style = {
+		"--avatar-color": memberColor(member),
+		width: size,
+		height: size,
+	} as CSSProperties;
 	const id = useId().replaceAll(":", "");
 	// Bots lean a little and look up and to the side; HQ looks straight at you.
 	const gaze = member.kind === "hq" ? "" : " translate(1.2 -0.4) rotate(7 20 20)";
@@ -148,9 +152,15 @@ export function Avatar({
 				<defs>
 					{/* Lit from above: a lighter crown, a deeper base, and a soft sheen. */}
 					<linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1">
-						<stop offset="0" style={{ stopColor: "color-mix(in srgb, var(--av) 72%, white)" }} />
-						<stop offset="0.55" style={{ stopColor: "var(--av)" }} />
-						<stop offset="1" style={{ stopColor: "color-mix(in srgb, var(--av) 82%, black)" }} />
+						<stop
+							offset="0"
+							style={{ stopColor: "color-mix(in srgb, var(--avatar-color) 72%, white)" }}
+						/>
+						<stop offset="0.55" style={{ stopColor: "var(--avatar-color)" }} />
+						<stop
+							offset="1"
+							style={{ stopColor: "color-mix(in srgb, var(--avatar-color) 82%, black)" }}
+						/>
 					</linearGradient>
 					<radialGradient id={`s${id}`} cx="0.32" cy="0.22" r="0.42">
 						<stop offset="0" stopColor="white" stopOpacity="0.55" />
@@ -167,7 +177,7 @@ export function Avatar({
 						<g
 							className={part}
 							fill="none"
-							stroke="var(--eye)"
+							stroke="var(--avatar-eye)"
 							strokeWidth={2.3}
 							strokeLinecap="round"
 						>
@@ -181,7 +191,7 @@ export function Avatar({
 								mood === "blocked" && "scale-y-[0.62]",
 								!paused && EYE_MOTION[mood],
 							)}
-							fill="var(--eye)"
+							fill="var(--avatar-eye)"
 						>
 							<rect x="13.8" y="14.2" width="3.3" height="7.6" rx="1.65" />
 							<rect x="22.9" y="14.2" width="3.3" height="7.6" rx="1.65" />

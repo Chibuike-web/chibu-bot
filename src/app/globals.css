@@ -59,8 +59,8 @@
 	--success: #059669;
 	--warning: #d97706;
 	--info: #2563eb;
-	--eye: #171717;
-	--shadow:
+	--avatar-eye: #171717;
+	--floating-shadow:
 		0 0 0 1px rgb(0 0 0 / 6%), 0 1px 2px -1px rgb(0 0 0 / 6%), 0 8px 24px -4px rgb(0 0 0 / 12%);
 	--font:
 		-apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
@@ -78,8 +78,8 @@
 	--avatar-10: #0ea5e9;
 	--avatar-11: #9a6a47;
 	--avatar-12: #e11d48;
-	--profile-from: #c9a37c;
-	--profile-to: #7d5a44;
+	--account-avatar-from: #c9a37c;
+	--account-avatar-to: #7d5a44;
 	--soul-from: #e2475b;
 	--soul-to: #a8152b;
 	--playbook-from: #4c63e0;
@@ -139,8 +139,8 @@
 	--success: #34d399;
 	--warning: #fbbf24;
 	--info: #60a5fa;
-	--eye: #111111;
-	--shadow:
+	--avatar-eye: #111111;
+	--floating-shadow:
 		0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px -1px rgb(0 0 0 / 30%),
 		0 8px 24px -4px rgb(0 0 0 / 50%);
 	color-scheme: dark;
@@ -209,7 +209,7 @@
 	--color-success: var(--success);
 	--color-warning: var(--warning);
 	--color-info: var(--info);
-	--shadow-float: var(--shadow);
+	--shadow-float: var(--floating-shadow);
 	--shadow-raised: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 5%);
 	--shadow-composer: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px rgb(0 0 0 / 4%);
 	--shadow-composer-focus:

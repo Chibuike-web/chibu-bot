@@ -92,7 +92,7 @@ const BUBBLE =
 	"msg my-1.5 w-fit rounded-[20px] px-3.5 py-2 text-sm leading-6 text-pretty wrap-anywhere";
 /** Your side of a thread wears the colour of the one you are talking to. */
 const YOURS =
-	"max-w-[min(75vw,540px)] bg-(--you) text-white whitespace-pre-wrap [&_a]:text-white max-[760px]:max-w-[80vw]";
+	"max-w-[min(75vw,540px)] bg-(--thread-color) text-white whitespace-pre-wrap [&_a]:text-white max-[760px]:max-w-[80vw]";
 /** A rich reply (a table or code) may take the whole column. */
 const THEIRS =
 	"max-w-[min(80vw,612px)] bg-bubble has-[table]:max-w-full has-[pre]:max-w-full max-[760px]:max-w-[86vw]";

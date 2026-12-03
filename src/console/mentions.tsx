@@ -41,9 +41,9 @@ export function MentionChip({ member, onColor = false }: { member: Member; onCol
 				"mx-0.5 inline-block rounded-md px-1.5 font-medium whitespace-nowrap",
 				onColor
 					? "bg-white/20 text-white"
-					: "bg-[color-mix(in_srgb,var(--mc)_15%,transparent)] text-[color-mix(in_srgb,var(--mc)_78%,var(--foreground))]",
+					: "bg-[color-mix(in_srgb,var(--mention-color)_15%,transparent)] text-[color-mix(in_srgb,var(--mention-color)_78%,var(--foreground))]",
 			)}
-			style={{ "--mc": memberColor(member) } as CSSProperties}
+			style={{ "--mention-color": memberColor(member) } as CSSProperties}
 		>
 			@{member.name}
 		</span>

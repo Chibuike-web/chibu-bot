@@ -286,7 +286,7 @@ export function DetailsPanel({
 		// The slot in console.tsx clips and slides; the panel keeps its own width inside it,
 		// and fills the dialog or bottom sheet it opens in on narrower windows.
 		<aside
-			className="panel absolute inset-y-0 right-0 flex w-(--panel-w,300px) min-w-0 flex-col border-l border-border bg-panel max-[1080px]:w-full max-[1080px]:border-l-0"
+			className="panel absolute inset-y-0 right-0 flex w-(--panel-width,300px) min-w-0 flex-col border-l border-border bg-panel max-[1080px]:w-full max-[1080px]:border-l-0"
 			aria-label="Details"
 		>
 			<div className="flex h-14 flex-none items-center justify-end gap-0.5 px-3 max-[760px]:h-9">

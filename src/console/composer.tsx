@@ -473,7 +473,7 @@ export function Composer({
 					<Button
 						type="button"
 						size="icon"
-						className="bg-(--you) text-white transition-transform hover:bg-(--you) hover:brightness-90 active:scale-92"
+						className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
 						aria-label="Stop"
 						title="Stop"
 						onClick={() => void store.cancel()}
@@ -485,7 +485,7 @@ export function Composer({
 						type="submit"
 						size="icon"
 						disabled={!hasText}
-						className="bg-(--you) text-white transition-transform hover:bg-(--you) hover:brightness-90 active:scale-92"
+						className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
 						aria-label="Send"
 						title="Send (Ctrl+Enter)"
 					>

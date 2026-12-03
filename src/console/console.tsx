@@ -324,7 +324,7 @@ export function Console() {
 				)}
 				data-panel={panelOpen ? "open" : "closed"}
 				data-resizing={resizing ? "" : undefined}
-				style={{ "--panel-w": `${panel.width}px` } as CSSProperties}
+				style={{ "--panel-width": `${panel.width}px` } as CSSProperties}
 			>
 				{isMobile ? null : (
 					<div
@@ -359,7 +359,7 @@ export function Console() {
 					<div
 						className={cn(
 							"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-							panelOpen ? "w-(--panel-w)" : "w-0",
+							panelOpen ? "w-(--panel-width)" : "w-0",
 						)}
 						inert={!panelOpen}
 					>
@@ -371,7 +371,7 @@ export function Console() {
 									onWidth={panel.setWidth}
 									onResizing={setResizing}
 								/>
-								<div className="absolute inset-y-0 right-0 flex w-(--panel-w) flex-col *:min-h-0 *:flex-1">
+								<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col *:min-h-0 *:flex-1">
 									{details}
 								</div>
 							</>
