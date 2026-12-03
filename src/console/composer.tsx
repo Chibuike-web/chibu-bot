@@ -2,13 +2,34 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { Drawer } from "@base-ui/react/drawer";
+import {
+	ArrowUpIcon,
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	LightbulbIcon,
+	MicIcon,
+	PaperclipIcon,
+	PlusIcon,
+	SquareIcon,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
+import { errorMessage, redirectToLogin } from "./api";
 import { Avatar } from "./avatar";
 import { mentionChoices, typedMention, useTeam } from "./mentions";
 import type { RoomStore } from "./room-store";
@@ -47,8 +68,13 @@ export function Composer({
 }) {
 	const [text, setText] = useState("");
 	const [menuOpen, setMenuOpen] = useState(false);
+	const [suggesting, setSuggesting] = useState(false);
+	const [uploading, setUploading] = useState(false);
+	const [notice, setNotice] = useState<string | null>(null);
 	const [listening, setListening] = useState(false);
+	const isMobile = useMediaQuery("(width <= 760px)");
 	const area = useRef<HTMLTextAreaElement>(null);
+	const picker = useRef<HTMLInputElement>(null);
 	const recognition = useRef<Dictation | null>(null);
 	const Recognition = dictationApi();
 	const team = useTeam();
@@ -98,8 +124,52 @@ export function Composer({
 		if (message === "") return;
 		setText("");
 		setCaret(0);
-		setMenuOpen(false);
+		openMenu(false);
 		if (!(await store.send(message))) setText(message);
+	};
+
+	const openMenu = (open: boolean) => {
+		setMenuOpen(open);
+		if (!open) setSuggesting(false);
+	};
+
+	const chooseFiles = () => {
+		openMenu(false);
+		picker.current?.click();
+	};
+
+	const addFiles = async (files: File[]) => {
+		setUploading(true);
+		setNotice(null);
+		const added: string[] = [];
+		try {
+			for (const file of files) {
+				const path = `/workspace/${file.name}`;
+				const response = await fetch(`/bot/v1/computer/files?path=${encodeURIComponent(path)}`, {
+					method: "POST",
+					body: file,
+					credentials: "same-origin",
+					headers: { "content-type": "application/octet-stream" },
+				});
+				if (response.status === 401) {
+					redirectToLogin();
+					return;
+				}
+				if (!response.ok) {
+					setNotice(await errorMessage(response, `Couldn't add ${file.name}.`));
+					break;
+				}
+				added.push(path);
+			}
+		} catch {
+			setNotice("Couldn't add the files.");
+		} finally {
+			setUploading(false);
+			if (added.length > 0) {
+				setText((current) => `${current}${current.trim() === "" ? "" : " "}${added.join(" ")} `);
+				area.current?.focus();
+			}
+		}
 	};
 
 	const dictate = () => {
@@ -128,9 +198,27 @@ export function Composer({
 	const hasText = text.trim() !== "";
 
 	const picked = Math.min(pick, choices.length - 1);
+	const suggestions = suggestionsFor(member);
+	const plusButton = (
+		<Button
+			type="button"
+			variant="ghost"
+			size="icon"
+			className="bg-secondary hover:bg-selected data-popup-open:bg-selected"
+			aria-label="Add files or a suggestion"
+			disabled={uploading}
+		/>
+	);
+	const sheetRow =
+		"flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm outline-none active:bg-accent focus-visible:bg-accent [&_svg]:size-4 [&_svg]:flex-none [&_svg]:text-muted-foreground";
 
 	return (
 		<div className="flex-none px-4 pt-2 pb-4 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
+			{notice ? (
+				<p className="mx-auto mb-2 max-w-[760px] px-3 text-xs text-destructive" role="alert">
+					{notice}
+				</p>
+			) : null}
 			<form
 				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-card p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus"
 				autoComplete="off"
@@ -168,39 +256,106 @@ export function Composer({
 						))}
 					</div>
 				) : null}
-				<Popover open={menuOpen} onOpenChange={setMenuOpen}>
-					<PopoverTrigger
-						render={
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								className="bg-secondary hover:bg-selected data-popup-open:bg-selected"
-								aria-label="Suggestions"
-							/>
-						}
-					>
-						<PlusIcon />
-					</PopoverTrigger>
-					<PopoverContent
-						side="top"
-						align="start"
-						sideOffset={10}
-						className="w-[300px] gap-0 rounded-xl p-1"
-					>
-						<h4 className="px-2 py-1.5 text-xs font-medium text-faint">Suggestions</h4>
-						{suggestionsFor(member).map((suggestion) => (
-							<button
-								key={suggestion}
-								type="button"
-								className="block min-h-8 w-full rounded-lg px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
-								onClick={() => void send(suggestion)}
-							>
-								{suggestion}
-							</button>
-						))}
-					</PopoverContent>
-				</Popover>
+				{isMobile ? (
+					<Drawer.Root open={menuOpen} onOpenChange={openMenu} swipeDirection="down">
+						<Drawer.Trigger render={plusButton}>
+							{uploading ? <Spinner /> : <PlusIcon />}
+						</Drawer.Trigger>
+						<Drawer.Portal>
+							<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+							<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
+								<Drawer.Popup
+									aria-label={suggesting ? "Suggestions" : "Add to your message"}
+									className="flex max-h-[85dvh] w-full translate-y-(--drawer-swipe-movement-y) touch-none flex-col rounded-t-3xl bg-panel pb-[max(1rem,env(safe-area-inset-bottom))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:select-none data-swiping:duration-0"
+								>
+									<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
+										<span className="h-1 w-9 rounded-full bg-selected" />
+									</div>
+									<div className="min-h-0 flex-1 touch-auto overflow-y-auto px-2 pt-1">
+										{suggesting ? (
+											<>
+												<button
+													type="button"
+													className={sheetRow}
+													onClick={() => setSuggesting(false)}
+												>
+													<ChevronLeftIcon />
+													<span className="font-medium">Suggestions</span>
+												</button>
+												{suggestions.map((suggestion) => (
+													<button
+														key={suggestion}
+														type="button"
+														className={sheetRow}
+														onClick={() => void send(suggestion)}
+													>
+														{suggestion}
+													</button>
+												))}
+											</>
+										) : (
+											<>
+												<button type="button" className={sheetRow} onClick={chooseFiles}>
+													<PaperclipIcon />
+													Add files
+												</button>
+												<button
+													type="button"
+													className={sheetRow}
+													onClick={() => setSuggesting(true)}
+												>
+													<LightbulbIcon />
+													<span className="flex-1">Suggestions</span>
+													<ChevronRightIcon />
+												</button>
+											</>
+										)}
+									</div>
+								</Drawer.Popup>
+							</Drawer.Viewport>
+						</Drawer.Portal>
+					</Drawer.Root>
+				) : (
+					<DropdownMenu open={menuOpen} onOpenChange={openMenu}>
+						<DropdownMenuTrigger render={plusButton}>
+							{uploading ? <Spinner /> : <PlusIcon />}
+						</DropdownMenuTrigger>
+						<DropdownMenuContent side="top" align="start" sideOffset={10} className="w-52">
+							<DropdownMenuItem onClick={chooseFiles}>
+								<PaperclipIcon />
+								Add files
+							</DropdownMenuItem>
+							<DropdownMenuSub>
+								<DropdownMenuSubTrigger>
+									<LightbulbIcon />
+									Suggestions
+								</DropdownMenuSubTrigger>
+								<DropdownMenuSubContent className="w-[300px]">
+									{suggestions.map((suggestion) => (
+										<DropdownMenuItem
+											key={suggestion}
+											className="h-auto min-h-8 py-1.5 whitespace-normal"
+											onClick={() => void send(suggestion)}
+										>
+											{suggestion}
+										</DropdownMenuItem>
+									))}
+								</DropdownMenuSubContent>
+							</DropdownMenuSub>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				)}
+				<input
+					ref={picker}
+					type="file"
+					multiple
+					hidden
+					onChange={(event) => {
+						const files = Array.from(event.target.files ?? []);
+						event.target.value = "";
+						if (files.length > 0) void addFiles(files);
+					}}
+				/>
 				<Textarea
 					ref={area}
 					rows={1}
