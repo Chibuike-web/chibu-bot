@@ -57,7 +57,7 @@ email about to go out. Jobs survive restarts, and memory builds on its own.
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/models-dark.png">
-        <img src="docs/images/models-light.png" alt="The model picker for HQ, with free models first.">
+        <img src="docs/images/models-light.png" alt="Models: the model each role uses, with a switch for free models only.">
       </picture>
       <p align="center"><b>Models</b><br>Pick a model per role, free ones first.</p>
     </td>
