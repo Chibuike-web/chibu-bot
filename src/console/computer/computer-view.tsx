@@ -1,7 +1,7 @@
 "use client";
 
 import type { InputRequest } from "../asks";
-import { EyeIcon, XIcon } from "lucide-react";
+import { EyeIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
 
@@ -65,19 +65,26 @@ function pendingTakeover(
  * it watches whichever Bot is at work. When a Bot needs a person for one step,
  * the screen says so; take control, do the step, and return control, and the
  * Bot carries on with the sign-in you made, as does every other Bot.
+ * It docks beside the chat, or above it where the window is narrow, and
+ * expands to fill the app.
  */
 export function ComputerView({
 	member,
 	user,
 	requestId,
+	dock,
 	onClose,
 }: {
 	member: Member;
 	user: string;
 	/** The Bot's takeover request this visit was opened for, if any. */
 	requestId: string | null;
+	dock: "side" | "top";
 	onClose: () => void;
 }) {
+	const [full, setFull] = useState(false);
+	const fullNow = useRef(full);
+	fullNow.current = full;
 	const [controlling, setControlling] = useState(() => member.computer.control?.by === user);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -211,11 +218,11 @@ export function ComputerView({
 			// While in control, Escape belongs to the page.
 			if (event.key !== "Escape" || controllingNow.current) return;
 			if (askingNow.current) setAsking(false);
-			else onClose();
+			else if (fullNow.current) setFull(false);
 		};
 		document.addEventListener("keydown", onKey);
 		return () => document.removeEventListener("keydown", onKey);
-	}, [onClose]);
+	}, []);
 
 	const state = member.status === "paused" ? "Paused" : PRESENCE_LABEL[member.presence];
 	const down = screen === "error" || screen === "starting";
@@ -242,41 +249,40 @@ export function ComputerView({
 		else setAsking(true);
 	};
 
+	const view = full ? tab : "screen";
+	const fills = full || dock === "side";
+
 	return (
 		<div
-			className="fixed inset-0 z-50 grid animate-computer-overlay-in place-items-center bg-black/55 max-[760px]:place-items-stretch"
-			onClick={(event) => {
-				// A click on the dimmed app around the window closes it, unless you are in control.
-				if (event.target === event.currentTarget && !controllingNow.current) close();
-			}}
+			className={cn(
+				"computer flex flex-col overflow-hidden text-foreground",
+				full
+					? "fixed inset-0 z-50 animate-computer-overlay-in bg-background"
+					: dock === "side"
+						? "absolute inset-y-0 right-0 w-(--panel-width) border-l border-border bg-panel"
+						: "mx-4 rounded-3xl bg-panel ring-1 ring-border max-[760px]:mx-3",
+			)}
+			role={full ? "dialog" : "region"}
+			aria-modal={full ? "true" : undefined}
+			aria-label="Team computer"
 		>
-			<div
-				className={cn(
-					"computer flex h-[90dvh] w-[94vw] max-w-[1500px] animate-computer-window-in flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-window",
-					"max-[760px]:h-dvh max-[760px]:w-full max-[760px]:rounded-none max-[760px]:border-0",
-				)}
-				role="dialog"
-				aria-modal="true"
-				aria-label="Team computer"
-			>
-				<header className="flex h-14 flex-none items-center gap-3 border-b border-border px-4">
-					<div className="flex min-w-0 flex-1 items-center gap-2.5">
-						<Avatar member={member} size={22} />
-						<b className="text-sm font-medium whitespace-nowrap max-[760px]:hidden">
-							Team computer
-						</b>
-						<span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-							<i
-								className={cn(
-									"size-1.5 flex-none rounded-full bg-muted-foreground/50",
-									screen === "error" && "bg-destructive",
-									screen === "starting" && "bg-warning",
-									(screen === "live" || screen === "relay") && "bg-success",
-								)}
-							/>
-							<span className="truncate">{status}</span>
-						</span>
-					</div>
+			<header className="flex h-14 flex-none items-center gap-3 border-b border-border pr-3 pl-4 max-[500px]:gap-2">
+				<div className="flex min-w-0 flex-1 items-center gap-2.5">
+					<Avatar member={member} size={24} />
+					<b className="text-sm font-medium whitespace-nowrap max-[500px]:hidden">Team computer</b>
+					<span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+						<i
+							className={cn(
+								"size-1.5 flex-none rounded-full bg-muted-foreground/50",
+								screen === "error" && "bg-destructive",
+								screen === "starting" && "bg-warning",
+								(screen === "live" || screen === "relay") && "bg-success",
+							)}
+						/>
+						<span className="truncate">{status}</span>
+					</span>
+				</div>
+				{full ? (
 					<Tabs
 						value={tab}
 						onValueChange={(value) => setTab(value as "screen" | "files")}
@@ -301,50 +307,77 @@ export function ComputerView({
 							<TabsIndicator className="rounded-lg bg-selected" />
 						</TabsList>
 					</Tabs>
-					<div className="flex min-w-0 flex-1 justify-end">
-						<Button
-							variant="ghost"
-							size="icon"
-							className="text-muted-foreground hover:text-foreground"
-							aria-label="Close"
-							title="Close"
-							onClick={close}
-						>
-							<XIcon />
-						</Button>
-					</div>
-				</header>
-
-				{error ? (
-					<p className="m-0 flex-none border-b border-border px-4 py-2 text-sm text-destructive">
-						{error}
-					</p>
 				) : null}
-
-				{waiting && !controlling ? (
-					<div
-						className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-warning/12 px-4 py-2.5 text-sm"
-						role="alert"
+				<div className={cn("flex min-w-0 justify-end gap-0.5", full ? "flex-1" : "flex-none")}>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+						aria-label={full ? "Back beside the chat" : "Full screen"}
+						title={full ? "Back beside the chat" : "Full screen"}
+						onClick={() => setFull(!full)}
 					>
-						<Avatar member={member} size={20} />
-						<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-							<b className="font-medium">{`${member.name} needs you`}</b>
-							{reason ? <span className="text-muted-foreground"> · {reason}</span> : null}
-						</span>
-						{request ? (
-							<Button variant="secondary" size="sm" disabled={busy} onClick={() => void skip()}>
-								Skip
-							</Button>
-						) : null}
-					</div>
-				) : null}
+						{full ? <Minimize2Icon /> : <Maximize2Icon />}
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
+						aria-label="Close"
+						title="Close"
+						onClick={close}
+					>
+						<XIcon />
+					</Button>
+				</div>
+			</header>
 
-				<div className="relative min-h-0 flex-1">
+			{error ? (
+				<p className="m-0 flex-none border-b border-border px-4 py-2 text-sm text-destructive">
+					{error}
+				</p>
+			) : null}
+
+			{waiting && !controlling ? (
+				<div
+					className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-warning/12 px-4 py-2.5 text-sm"
+					role="alert"
+				>
+					<Avatar member={member} size={20} />
+					<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+						<b className="font-medium">{`${member.name} needs you`}</b>
+						{reason ? <span className="text-muted-foreground"> · {reason}</span> : null}
+					</span>
+					{request ? (
+						<Button variant="secondary" size="sm" disabled={busy} onClick={() => void skip()}>
+							Skip
+						</Button>
+					) : null}
+				</div>
+			) : null}
+
+			<div
+				className={cn(
+					"relative flex min-h-0 flex-col items-center",
+					fills ? "flex-1 justify-center gap-4 [container-type:size]" : "gap-3",
+					full && dock === "side" ? "p-6" : "p-4",
+					!fills && "max-[760px]:p-3",
+					full && "max-[760px]:gap-0 max-[760px]:p-0",
+				)}
+			>
+				<div
+					className={cn(
+						"flex w-full flex-col items-center gap-3",
+						full && "max-[760px]:my-auto max-[760px]:px-3",
+						view === "files" && "invisible",
+					)}
+				>
 					<div
 						className={cn(
-							"absolute inset-0",
-							tab === "files" && "invisible",
-							controlling && "ring-2 ring-brand ring-inset",
+							"relative aspect-[16/10] overflow-hidden rounded-lg",
+							fills ? "w-[min(100%,calc((100cqh-56px)*1.6))]" : "w-full",
+							full && "max-[760px]:w-[min(100%,calc((100cqh-85px)*1.6))]",
+							controlling && "ring-2 ring-brand",
 						)}
 					>
 						<BrowserApp
@@ -403,24 +436,34 @@ export function ComputerView({
 							</HandoverCard>
 						) : null}
 					</div>
-					{tab === "files" ? <FilesApp onSettings={openSettings} /> : null}
+					{full ? (
+						<p className="m-0 hidden text-sm leading-normal text-faint max-[760px]:portrait:block">
+							Turn your phone sideways for a bigger view
+						</p>
+					) : null}
+				</div>
 
+				<div
+					className={cn(
+						"flex max-w-full flex-none justify-center",
+						full &&
+							"max-[760px]:w-full max-[760px]:border-t max-[760px]:border-border max-[760px]:px-3 max-[760px]:pt-3 max-[760px]:pb-[max(20px,env(safe-area-inset-bottom))]",
+						(view === "files" || down) && !controlling && "hidden",
+					)}
+				>
 					<div
-						className={cn(
-							"absolute bottom-[22px] left-1/2 z-[3] flex -translate-x-1/2 animate-computer-pill-in items-center gap-1 rounded-full bg-popover/95 p-1 text-popover-foreground shadow-float",
-							(tab === "files" || down) && !controlling && "hidden",
-						)}
+						className="flex max-w-full animate-computer-pill-in items-center gap-1 rounded-full bg-popover p-1 text-popover-foreground shadow-[0_8px_24px_rgb(0_0_0/40%),0_0_0_1px_var(--border)]"
 						role="group"
 						aria-label="Control"
 					>
 						{controlling ? (
 							<>
-								<span className="inline-flex items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-muted-foreground">
+								<span className="inline-flex flex-none items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-muted-foreground">
 									<i className="size-2 animate-computer-live rounded-full bg-brand" />
 									You&apos;re in control
 								</span>
 								<input
-									className="h-8 w-[min(300px,28vw)] rounded-full border-0 bg-secondary px-3 text-sm text-foreground placeholder:text-faint focus:outline-2 focus:outline-brand max-[760px]:w-[30vw] max-[760px]:min-w-[90px]"
+									className="h-8 w-[220px] min-w-0 rounded-full border-0 bg-secondary px-3 text-sm text-foreground placeholder:text-faint focus:outline-2 focus:outline-brand max-[500px]:hidden"
 									value={note}
 									placeholder={
 										waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"
@@ -429,7 +472,11 @@ export function ComputerView({
 									onChange={(event) => setNote(event.target.value)}
 									onKeyDown={(event) => event.stopPropagation()}
 								/>
-								<PillAction disabled={busy} onClick={() => void returnControl()}>
+								<PillAction
+									className="flex-none"
+									disabled={busy}
+									onClick={() => void returnControl()}
+								>
 									{returnLabel}
 								</PillAction>
 							</>
@@ -450,6 +497,7 @@ export function ComputerView({
 						)}
 					</div>
 				</div>
+				{view === "files" ? <FilesApp onSettings={openSettings} /> : null}
 			</div>
 		</div>
 	);

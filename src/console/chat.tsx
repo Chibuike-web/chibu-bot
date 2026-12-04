@@ -1,7 +1,7 @@
 "use client";
 
 import { MonitorIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
-import { type CSSProperties, useMemo, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -53,6 +53,7 @@ export function ChatPane({
 	panelOpen,
 	onTogglePanel,
 	onOpenComputer,
+	computer,
 	onHover,
 }: {
 	member: Member;
@@ -66,6 +67,7 @@ export function ChatPane({
 	onTogglePanel: () => void;
 	/** Opens the computer to answer a Bot's request to take over its browser. */
 	onOpenComputer: (requestId: string) => void;
+	computer: ReactNode;
 	onHover: (hover: Hover | null) => void;
 }) {
 	const store = roomStore(member.room);
@@ -80,6 +82,7 @@ export function ChatPane({
 		<TeamContext.Provider value={members}>
 			<main
 				className="chat relative flex min-h-0 min-w-0 flex-col bg-chat"
+				data-docked={computer === null ? undefined : ""}
 				style={{ "--thread-color": memberColor(member) } as CSSProperties}
 			>
 				{/* The header floats: a chip with the face and name over the top of the thread, which scrolls beneath it. */}
@@ -123,6 +126,7 @@ export function ChatPane({
 						<MonitorIcon />
 					</Button>
 				</header>
+				{computer === null ? null : <div className="flex-none pt-14">{computer}</div>}
 				<Transcript
 					member={member}
 					room={room}
