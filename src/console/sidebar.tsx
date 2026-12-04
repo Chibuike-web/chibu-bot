@@ -436,11 +436,15 @@ export function Sidebar({
 	const tile = (member: Member) => {
 		const needsYou = member.pending > 0 || member.presence === "waiting";
 		const isUnread = unread.has(member.id) && member.id !== selectedId;
+		const isHq = member.kind === "hq";
 		const face = (
 			<button
 				key={member.id}
 				type="button"
-				className="tile relative flex w-21 cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]"
+				className={cn(
+					"tile relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]",
+					isHq ? "w-24" : "w-21",
+				)}
 				aria-current={member.id === selectedId}
 				title={member.title}
 				onClick={() => onSelect(member.id)}
@@ -450,7 +454,7 @@ export function Sidebar({
 				<span className="relative flex">
 					<LiveAvatar
 						member={member}
-						size={64}
+						size={isHq ? 80 : 64}
 						alive={hovered === member.id}
 						calling={needsYou}
 						onHover={onHover}
@@ -558,7 +562,7 @@ export function Sidebar({
 				</div>
 			</div>
 			{needle === "" ? (
-				<div className="flex flex-wrap gap-1 px-2.5 pb-2">
+				<div className="flex flex-wrap justify-center gap-1 px-2.5 pb-2">
 					{groups.hq ? tile(groups.hq) : null}
 					{groups.pinned.map(tile)}
 				</div>
