@@ -11,22 +11,33 @@ import {
 	MonitorIcon,
 	RefreshCwIcon,
 	SearchIcon,
+	SearchXIcon,
 	SendIcon,
 	ServerIcon,
 	ShieldIcon,
 	UsersIcon,
 	WalletIcon,
 } from "lucide-react";
+import type { AutocompleteRootChangeEventDetails } from "@base-ui/react/autocomplete";
 import {
 	startTransition,
-	useCallback,
 	useEffect,
-	useMemo,
 	useOptimistic,
 	useState,
+	useTransition,
+	type FormEvent,
 	type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 
+import {
+	Autocomplete,
+	AutocompleteContent,
+	AutocompleteEmpty,
+	AutocompleteInput,
+	AutocompleteItem,
+	AutocompleteList,
+} from "@/components/ui/autocomplete";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -104,6 +115,15 @@ const AREAS = [
 	"Telegram",
 ] as const;
 
+type SearchResult =
+	| { readonly kind: "area"; readonly area: (typeof AREAS)[number] }
+	| {
+			readonly kind: "setting";
+			readonly area: (typeof AREAS)[number];
+			readonly env: string;
+			readonly label: string;
+	  };
+
 const slug = (area: string) => area.toLowerCase().replace(/[^a-z]+/g, "-");
 
 const AREA_ICONS: Readonly<Record<(typeof AREAS)[number], LucideIcon>> = {
@@ -138,26 +158,25 @@ export function SettingsPage({
 }) {
 	const [report, setReport] = useState<Report | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [rebuilding, setRebuilding] = useState(false);
-
-	const load = useCallback(async () => {
-		try {
-			const response = await api("/bot/v1/settings");
-			const body: unknown = await response.json().catch(() => null);
-			if (response.ok && isRecord(body) && Array.isArray(body.settings)) {
-				setReport(body as unknown as Report);
-				setError(null);
-			} else setError(await errorMessage(response, "Could not load settings."));
-		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError("Could not load settings.");
-		}
-	}, []);
+	const [rebuilding, startRebuild] = useTransition();
 
 	useEffect(() => {
+		const load = async () => {
+			try {
+				const response = await api("/bot/v1/settings");
+				const body: unknown = await response.json().catch(() => null);
+				if (response.ok && isRecord(body) && Array.isArray(body.settings)) {
+					setReport(body as unknown as Report);
+					setError(null);
+				} else setError(await errorMessage(response, "Could not load settings."));
+			} catch (caught) {
+				if (!(caught instanceof SignedOutError)) setError("Could not load settings.");
+			}
+		};
 		void load();
-	}, [load]);
+	}, []);
 
-	const save = useCallback(async (env: string, value: unknown) => {
+	const save = async (env: string, value: unknown) => {
 		try {
 			const response = await api("/bot/v1/settings", {
 				method: "PUT",
@@ -165,51 +184,87 @@ export function SettingsPage({
 			});
 			const body: unknown = await response.json().catch(() => null);
 			if (response.ok && isRecord(body) && Array.isArray(body.settings)) {
-				setReport(body as unknown as Report);
-				setError(null);
+				startTransition(() => {
+					setReport(body as unknown as Report);
+					setError(null);
+				});
 				return true;
 			}
-			setError(isRecord(body) && typeof body.error === "string" ? body.error : "Could not save.");
+			startTransition(() =>
+				setError(isRecord(body) && typeof body.error === "string" ? body.error : "Could not save."),
+			);
 			return false;
 		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError("Could not save.");
+			if (!(caught instanceof SignedOutError)) startTransition(() => setError("Could not save."));
 			return false;
 		}
-	}, []);
+	};
 
 	const [rebuilt, setRebuilt] = useState<string | null>(null);
-	const rebuild = useCallback(async () => {
-		setRebuilding(true);
-		try {
-			const response = await api("/bot/v1/settings/rebuild", { method: "POST" });
-			if (response.ok) {
-				setRebuilt(
-					"Vercel is building it now. The change applies when that build is live, in a few minutes.",
-				);
-				setError(null);
-			} else setError(await errorMessage(response, "Could not ask for a rebuild."));
-		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError("Could not ask for a rebuild.");
-		} finally {
-			setRebuilding(false);
-		}
-	}, []);
+	const rebuild = () =>
+		startRebuild(async () => {
+			try {
+				const response = await api("/bot/v1/settings/rebuild", { method: "POST" });
+				if (response.ok) {
+					startRebuild(() => {
+						setRebuilt(
+							"Vercel is building it now. The change applies when that build is live, in a few minutes.",
+						);
+						setError(null);
+					});
+				} else {
+					const message = await errorMessage(response, "Could not ask for a rebuild.");
+					startRebuild(() => setError(message));
+				}
+			} catch (caught) {
+				if (!(caught instanceof SignedOutError))
+					startRebuild(() => setError("Could not ask for a rebuild."));
+			}
+		});
 
-	const areas = useMemo(
-		() =>
-			AREAS.filter(
-				(name) =>
-					name === "Models" ||
-					name === "Notifications" ||
-					(name === "Telegram" && report?.owner === true) ||
-					(report?.settings ?? []).some((setting) => setting.area === name),
-			),
-		[report],
+	const areas = AREAS.filter(
+		(name) =>
+			name === "Models" ||
+			name === "Notifications" ||
+			(name === "Telegram" && report?.owner === true) ||
+			(report?.settings ?? []).some((setting) => setting.area === name),
 	);
-	const current = areas.find((name) => slug(name) === initialArea) ?? areas[0] ?? "Models";
+	const [active, setActive] = useState(initialArea);
+	const current = areas.find((name) => slug(name) === active) ?? areas[0] ?? "Models";
 	const wide = useMediaQuery("(width >= 48rem)");
+	const [query, setQuery] = useState("");
+	const areaResults: SearchResult[] = areas.map((area) => ({ kind: "area", area }));
+	const settingResults: SearchResult[] = [];
+	for (const setting of report?.settings ?? []) {
+		const area = areas.find((name) => name === setting.area);
+		if (area === undefined) continue;
+		settingResults.push({ kind: "setting", area, env: setting.env, label: setting.label });
+	}
+	const results = [...areaResults, ...settingResults];
 
-	const showArea = (next: string) => window.history.replaceState(null, "", `#settings/${next}`);
+	const showArea = (next: string) => {
+		setActive(next);
+		window.history.replaceState(null, "", `#settings/${next}`);
+	};
+
+	const handleQueryChange = (value: string, details: AutocompleteRootChangeEventDetails) => {
+		if (details.reason !== "item-press") setQuery(value);
+	};
+
+	const openResult = (result: SearchResult) => {
+		setQuery("");
+		flushSync(() => showArea(slug(result.area)));
+		if (!wide && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+		if (result.kind === "area") return;
+		const row = document.getElementById(`setting-${result.env}`);
+		if (!row) return;
+		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		row.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+		row.animate([{ backgroundColor: "var(--selected)" }, { backgroundColor: "transparent" }], {
+			duration: 1600,
+			easing: "ease-out",
+		});
+	};
 
 	return (
 		<PageFrame title="Settings" label="Settings" onClose={onClose}>
@@ -220,28 +275,77 @@ export function SettingsPage({
 			) : (
 				<Tabs
 					orientation={wide ? "vertical" : "horizontal"}
-					defaultValue={slug(current)}
+					value={slug(current)}
 					onValueChange={showArea}
 					className="h-full gap-0"
 				>
-					<TabsList
-						aria-label="Settings areas"
-						className="h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto rounded-none border-b bg-transparent p-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto md:w-[200px] md:overflow-y-auto md:border-r md:border-b-0 group-data-vertical/tabs:h-full"
-					>
-						{areas.map((name) => {
-							const Icon = AREA_ICONS[name];
-							return (
-								<TabsTrigger
-									key={name}
-									value={slug(name)}
-									className="h-8 flex-none gap-2 rounded-lg border-0 px-2.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-selected data-active:font-medium data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-selected"
-								>
-									<Icon />
-									{name}
-								</TabsTrigger>
-							);
-						})}
-					</TabsList>
+					<div className="flex min-h-0 flex-none flex-col border-b md:w-[200px] md:border-r md:border-b-0">
+						<div className="px-2 pt-2 md:pb-1.5">
+							<Autocomplete
+								items={results}
+								itemToStringValue={(result: SearchResult) =>
+									result.kind === "area" ? result.area : result.label
+								}
+								value={query}
+								onValueChange={handleQueryChange}
+								autoHighlight
+							>
+								<AutocompleteInput placeholder="Search settings" aria-label="Search settings">
+									<SearchIcon />
+								</AutocompleteInput>
+								<AutocompleteContent className="md:w-66">
+									<AutocompleteEmpty>
+										<SearchXIcon className="size-5" />
+										No matching settings
+									</AutocompleteEmpty>
+									<AutocompleteList>
+										{(result: SearchResult) => {
+											const Icon = AREA_ICONS[result.area];
+											return (
+												<AutocompleteItem
+													key={result.kind === "area" ? result.area : result.env}
+													value={result}
+													onClick={() => openResult(result)}
+												>
+													<Icon className="mt-0.5 text-muted-foreground" />
+													{result.kind === "area" ? (
+														<span>
+															<Marked text={result.area} query={query} />
+														</span>
+													) : (
+														<span className="flex min-w-0 flex-col">
+															<span>{result.area}</span>
+															<span className="text-xs text-muted-foreground">
+																<Marked text={result.label} query={query} />
+															</span>
+														</span>
+													)}
+												</AutocompleteItem>
+											);
+										}}
+									</AutocompleteList>
+								</AutocompleteContent>
+							</Autocomplete>
+						</div>
+						<TabsList
+							aria-label="Settings areas"
+							className="h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto rounded-none bg-transparent p-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto md:min-h-0 md:flex-1 md:overflow-y-auto"
+						>
+							{areas.map((name) => {
+								const Icon = AREA_ICONS[name];
+								return (
+									<TabsTrigger
+										key={name}
+										value={slug(name)}
+										className="h-8 flex-none gap-2.5 rounded-lg border-0 px-3.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-selected data-active:font-medium data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-selected"
+									>
+										<Icon />
+										{name}
+									</TabsTrigger>
+								);
+							})}
+						</TabsList>
+					</div>
 					{areas.map((name) => (
 						<TabsContent
 							key={name}
@@ -260,7 +364,7 @@ export function SettingsPage({
 									{name === "Models" ? null : <PageHeading title={name} />}
 									{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
 									<section className="flex flex-col gap-2">
-										<ul className="@container m-0 list-none overflow-hidden rounded-3xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+										<ul className="@container m-0 list-none p-0">
 											{report.settings
 												.filter((setting) => setting.area === name)
 												.map((setting) => (
@@ -284,8 +388,8 @@ export function SettingsPage({
 									</section>
 									{name === "Data controls" && exportable ? (
 										<section className="flex flex-col gap-2">
-											<ul className="m-0 list-none overflow-hidden rounded-3xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
-												<li className="flex items-center gap-4 border-t border-border p-4 text-sm first:border-t-0">
+											<ul className="m-0 list-none p-0">
+												<li className="flex items-center gap-4 border-b border-border px-1.5 py-4 text-sm">
 													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 														<span>Export workspace</span>
 														<span className="text-xs text-muted-foreground">
@@ -302,7 +406,7 @@ export function SettingsPage({
 														Export
 													</a>
 												</li>
-												<li className="flex items-center gap-4 border-t border-border p-4 text-sm first:border-t-0">
+												<li className="flex items-center gap-4 border-b border-border px-1.5 py-4 text-sm">
 													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 														<span>Export with connectors</span>
 														<span className="text-xs text-muted-foreground">
@@ -337,6 +441,33 @@ const TIER_NOTE: Readonly<Record<Setting["tier"], string | null>> = {
 	rebuild: "After a rebuild",
 };
 
+// Warning: these are Base UI's default filter options. If they drift apart, rows show without a highlight.
+const searchCollator = new Intl.Collator(undefined, {
+	usage: "search",
+	sensitivity: "base",
+	ignorePunctuation: true,
+});
+
+function Marked({ text, query }: { text: string; query: string }) {
+	const needle = query.trim();
+	let start = -1;
+	for (let index = 0; needle !== "" && index + needle.length <= text.length; index += 1) {
+		if (searchCollator.compare(text.slice(index, index + needle.length), needle) === 0) {
+			start = index;
+			break;
+		}
+	}
+	if (start === -1) return text;
+	const end = start + needle.length;
+	return (
+		<>
+			{text.slice(0, start)}
+			<mark className="bg-transparent text-brand">{text.slice(start, end)}</mark>
+			{text.slice(end)}
+		</>
+	);
+}
+
 function Field({
 	setting,
 	onSave,
@@ -348,12 +479,15 @@ function Field({
 	rebuild: {
 		readonly busy: boolean;
 		readonly done: string | null;
-		readonly run: () => Promise<void>;
+		readonly run: () => void;
 	} | null;
 }) {
 	const disabled = !setting.editable;
 	return (
-		<li className="flex flex-col gap-3 border-t border-border p-4 text-sm first:border-t-0 @xl:flex-row @xl:items-center @xl:gap-4">
+		<li
+			id={`setting-${setting.env}`}
+			className="flex flex-col gap-3 border-b border-border px-1.5 py-4 text-sm @xl:flex-row @xl:items-center @xl:gap-4"
+		>
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<span>{setting.label}</span>
 				{setting.help ? (
@@ -369,7 +503,7 @@ function Field({
 								type="button"
 								className="ml-1.5 cursor-pointer underline underline-offset-2 hover:text-foreground"
 								disabled={rebuild.busy}
-								onClick={() => void rebuild.run()}
+								onClick={rebuild.run}
 							>
 								Rebuild now
 							</button>
@@ -418,6 +552,43 @@ function SwitchControl({
 	);
 }
 
+function ChoiceControl({
+	setting,
+	options,
+	disabled,
+	onSave,
+}: {
+	setting: Setting;
+	options: readonly { value: string; label: string }[];
+	disabled: boolean;
+	onSave: (value: unknown) => Promise<boolean>;
+}) {
+	const [saving, startSaving] = useTransition();
+	const choose = (next: string | null) =>
+		startSaving(async () => {
+			await onSave(next === "" ? null : next);
+		});
+	return (
+		<Select
+			items={options}
+			value={setting.value ?? ""}
+			disabled={disabled || saving}
+			onValueChange={choose}
+		>
+			<SelectTrigger className="w-full @xl:w-[200px]" aria-label={setting.label}>
+				<SelectValue placeholder={setting.fallback} />
+			</SelectTrigger>
+			<SelectContent>
+				{options.map((option) => (
+					<SelectItem key={option.value} value={option.value}>
+						{option.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	);
+}
+
 function Control({
 	setting,
 	disabled,
@@ -434,25 +605,8 @@ function Control({
 		const options = kind.options.some((option) => option.label === setting.fallback)
 			? kind.options
 			: [{ value: "", label: setting.fallback }, ...kind.options];
-		const choose = (next: string | null) => void onSave(next === "" ? null : next);
 		return (
-			<Select
-				items={options}
-				value={setting.value ?? ""}
-				disabled={disabled}
-				onValueChange={choose}
-			>
-				<SelectTrigger className="w-full @xl:w-[200px]" aria-label={setting.label}>
-					<SelectValue placeholder={setting.fallback} />
-				</SelectTrigger>
-				<SelectContent>
-					{options.map((option) => (
-						<SelectItem key={option.value} value={option.value}>
-							{option.label}
-						</SelectItem>
-					))}
-				</SelectContent>
-			</Select>
+			<ChoiceControl setting={setting} options={options} disabled={disabled} onSave={onSave} />
 		);
 	}
 	if (kind.type === "secret")
@@ -472,9 +626,17 @@ function TextControl({
 }) {
 	const [draft, setDraft] = useState(setting.value ?? "");
 	useEffect(() => setDraft(setting.value ?? ""), [setting.value]);
+	const [saving, startSaving] = useTransition();
 	const kind = setting.kind;
 	const dirty = draft.trim() !== (setting.value ?? "");
 	const unit = kind.type === "number" ? kind.unit : undefined;
+	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (!dirty) return;
+		startSaving(async () => {
+			await onSave(draft.trim() === "" ? null : kind.type === "number" ? Number(draft) : draft);
+		});
+	};
 	const placeholder =
 		kind.type === "text" || kind.type === "list"
 			? (kind.placeholder ?? setting.fallback)
@@ -482,14 +644,7 @@ function TextControl({
 				? setting.fallback.replace(` ${unit}`, "")
 				: setting.fallback;
 	return (
-		<form
-			className="flex w-full items-center gap-2"
-			onSubmit={(event) => {
-				event.preventDefault();
-				if (dirty)
-					void onSave(draft.trim() === "" ? null : kind.type === "number" ? Number(draft) : draft);
-			}}
-		>
+		<form className="flex w-full items-center gap-2" onSubmit={handleSubmit}>
 			<InputGroup className="min-w-0 flex-1">
 				<InputGroupInput
 					value={draft}
@@ -506,7 +661,7 @@ function TextControl({
 				) : null}
 			</InputGroup>
 			{dirty ? (
-				<Button type="submit" disabled={disabled}>
+				<Button type="submit" disabled={disabled || saving}>
 					Save
 				</Button>
 			) : null}
@@ -526,6 +681,23 @@ function SecretControl({
 }) {
 	const [editing, setEditing] = useState(false);
 	const [draft, setDraft] = useState("");
+	const [saving, startSaving] = useTransition();
+	const remove = () =>
+		startSaving(async () => {
+			await onSave(null);
+		});
+	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (draft.trim() === "") return;
+		startSaving(async () => {
+			if (await onSave(draft.trim())) {
+				startSaving(() => {
+					setDraft("");
+					setEditing(false);
+				});
+			}
+		});
+	};
 	if (!editing) {
 		return (
 			<span className="flex items-center gap-2">
@@ -536,7 +708,7 @@ function SecretControl({
 					{setting.isSet ? "Replace" : "Set"}
 				</Button>
 				{setting.source === "setting" ? (
-					<Button variant="ghost" disabled={disabled} onClick={() => void onSave(null)}>
+					<Button variant="ghost" disabled={disabled || saving} onClick={remove}>
 						Remove
 					</Button>
 				) : null}
@@ -544,17 +716,7 @@ function SecretControl({
 		);
 	}
 	return (
-		<form
-			className="flex w-full items-center gap-2"
-			onSubmit={async (event) => {
-				event.preventDefault();
-				if (draft.trim() === "") return;
-				if (await onSave(draft.trim())) {
-					setDraft("");
-					setEditing(false);
-				}
-			}}
-		>
+		<form className="flex w-full items-center gap-2" onSubmit={handleSubmit}>
 			<Input
 				className="min-w-0 flex-1"
 				type="password"
@@ -568,7 +730,7 @@ function SecretControl({
 			<Button type="button" variant="secondary" onClick={() => setEditing(false)}>
 				Cancel
 			</Button>
-			<Button type="submit" disabled={disabled || draft.trim() === ""}>
+			<Button type="submit" disabled={disabled || saving || draft.trim() === ""}>
 				Save
 			</Button>
 		</form>

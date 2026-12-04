@@ -205,9 +205,9 @@ export function ModelsSection() {
 						Changes apply to the next message or job.
 						{report.editable ? null : " Set by this deployment, so read-only here."}
 					</PageHeading>
-					{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
+					{error ? <p className="m-0 px-1.5 text-xs text-destructive">{error}</p> : null}
 					{report.catalog.error ? (
-						<Faint>
+						<Faint className="px-1.5">
 							{report.endpoint === null ? "AI Gateway's" : "Your provider's"} list could not be read
 							({report.catalog.error}){report.catalog.at === null ? "" : "; showing the last one"}.
 							You can still name a model.
@@ -232,7 +232,7 @@ export function ModelsSection() {
 								</Row>
 							</List>
 							{report.freeOnly && report.freeDefault !== null ? (
-								<Faint>
+								<Faint className="px-1.5">
 									Other roles use {byId.get(report.freeDefault.id)?.name ?? report.freeDefault.id},
 									a free model that can see screenshots.
 								</Faint>
@@ -285,7 +285,7 @@ export function ModelsSection() {
 							})}
 						</List>
 						{report.at ? (
-							<Faint>
+							<Faint className="px-1.5">
 								Last changed {new Date(report.at).toLocaleString()}
 								{report.by ? ` by ${report.by}` : ""}.
 							</Faint>
@@ -438,20 +438,16 @@ function Option({
 	);
 }
 
-/** A boxed list of settings rows, as on the Connectors page. */
+/** A list of settings rows, as in Settings. */
 function List({ children }: { children: ReactNode }) {
-	return (
-		<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card">
-			{children}
-		</div>
-	);
+	return <div className="flex flex-col">{children}</div>;
 }
 
 function Row({ className, children }: { className?: string; children: ReactNode }) {
 	return (
 		<div
 			className={cn(
-				"flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm",
+				"flex min-h-12 w-full items-center gap-3 border-b border-border px-1.5 py-4 text-left text-sm",
 				className,
 			)}
 		>

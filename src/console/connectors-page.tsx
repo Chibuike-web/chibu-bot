@@ -211,7 +211,7 @@ function Status({ tone, children }: { tone: "ok" | "bad" | "off"; children: Reac
 	return (
 		<span
 			className={cn(
-				"flex-none rounded-full px-2.5 py-0.5 text-xs font-medium",
+				"flex-none rounded-full px-2.5 py-1 text-xs font-medium",
 				tone === "ok"
 					? "bg-success/12 text-success"
 					: tone === "bad"
@@ -224,24 +224,19 @@ function Status({ tone, children }: { tone: "ok" | "bad" | "off"; children: Reac
 	);
 }
 
-/** A boxed list of settings rows. */
+/** A list of settings rows. */
 function List({ className, children }: { className?: string; children: ReactNode }) {
 	return (
-		<div
-			className={cn(
-				"flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card",
-				className,
-			)}
-		>
+		<div className={cn("flex flex-col divide-y divide-border border-b border-border", className)}>
 			{children}
 		</div>
 	);
 }
 
-const rowCls = "flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm";
+const rowCls = "flex min-h-12 w-full items-center gap-3 px-1.5 py-4 text-left text-sm";
 const rowBtnCls = cn(
 	rowCls,
-	"cursor-pointer text-foreground hover:bg-accent disabled:cursor-default disabled:opacity-60",
+	"relative isolate cursor-pointer before:absolute before:inset-y-0 before:-inset-x-1.5 before:-z-10 before:rounded-lg focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-ring text-foreground hover:before:bg-accent disabled:cursor-default disabled:opacity-60",
 );
 
 function Row({ className, children }: { className?: string; children: ReactNode }) {
@@ -296,7 +291,7 @@ function ConnectorRow({
 		</>
 	);
 	const look = cn(
-		"flex w-full items-center gap-4 py-3 px-4 text-left text-sm",
+		"flex w-full items-center gap-4 px-1.5 py-4 text-left text-sm",
 		off && "opacity-60",
 	);
 	return (
@@ -306,7 +301,10 @@ function ConnectorRow({
 			) : (
 				<button
 					type="button"
-					className={cn(look, "cursor-pointer hover:bg-accent")}
+					className={cn(
+						look,
+						"relative isolate cursor-pointer before:absolute before:inset-y-0 before:-inset-x-1.5 before:-z-10 before:rounded-lg focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-ring hover:before:bg-accent",
+					)}
 					onClick={onClick}
 				>
 					{body}
@@ -539,9 +537,9 @@ export function ConnectorsPage({
 
 					<PageSection title="Connected">
 						{connectors.length === 0 ? (
-							<Faint>Nothing connected yet. Add one below.</Faint>
+							<Faint className="px-1.5">Nothing connected yet. Add one below.</Faint>
 						) : (
-							<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+							<ul className="m-0 list-none border-b border-border p-0">
 								{connectors.map((connector) => {
 									const status = statusOf(connector);
 									const on = connector.check.tools.length - (connector.disabledTools?.length ?? 0);
@@ -587,7 +585,7 @@ export function ConnectorsPage({
 					</PageSection>
 
 					<PageSection title="Available">
-						<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
+						<ul className="m-0 list-none border-b border-border p-0">
 							{available.map((entry) => (
 								<ConnectorRow
 									key={entry.id}
@@ -745,7 +743,7 @@ function ConnectorDetail({
 
 	return (
 		<PageBody>
-			<div className="flex flex-wrap items-center gap-4">
+			<div className="flex flex-wrap items-center gap-4 px-1.5">
 				<Mark
 					label={connector.label}
 					brand={connector.catalog}
@@ -753,7 +751,10 @@ function ConnectorDetail({
 					size={56}
 				/>
 				<div className="flex min-w-40 flex-1 flex-col gap-0.5">
-					<h2 className="m-0 text-lg font-medium">{connector.label}</h2>
+					<div className="flex flex-wrap items-center gap-2">
+						<h2 className="m-0 text-lg font-medium">{connector.label}</h2>
+						<Status tone={status.tone}>{status.text}</Status>
+					</div>
 					<a
 						className={cn(linkCls, "text-sm")}
 						href={source}
@@ -802,7 +803,7 @@ function ConnectorDetail({
 					)}
 				</div>
 			</div>
-			<p className="m-0 -mt-3 text-sm text-muted-foreground">
+			<p className="m-0 -mt-3 px-1.5 text-sm text-muted-foreground">
 				{catalog?.detail ?? connector.description}
 			</p>
 
@@ -833,7 +834,6 @@ function ConnectorDetail({
 								{connector.auth.connected ? "Sign in again" : "Connect"}
 							</Button>
 						) : null}
-						<Status tone={status.tone}>{status.text}</Status>
 					</Row>
 					{signsIn(connector) && connector.auth.connected ? (
 						<button
@@ -899,7 +899,7 @@ function ConnectorDetail({
 
 			{guessed.length > 0 ? (
 				<PageSection title="Reads to confirm">
-					<List className="border-[color-mix(in_srgb,var(--warning)_40%,var(--input))]">
+					<List>
 						<Row>
 							<TriangleAlertIcon className="size-3.5 flex-none text-warning" />
 							<RowMain

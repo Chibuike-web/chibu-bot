@@ -119,7 +119,7 @@ const PLACEHOLDER: Readonly<Record<Slot, string>> = {
 	craft: "Export reports from the CRM as CSV; the PDF drops rows",
 };
 
-const ROW = "flex items-center gap-4 border-t border-border py-2 px-4 first:border-t-0";
+const ROW = "flex items-center gap-4 border-t border-border px-1.5 py-2 first:border-t-0";
 
 const when = (at: string) =>
 	new Date(at).toLocaleString(undefined, {
@@ -241,7 +241,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 			) : (
 				<PageBody className="max-w-[760px]">
 					<div className="flex flex-col gap-2">
-						<div className="flex h-8 items-center gap-2 rounded-full bg-secondary px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+						<div className="flex h-8 items-center gap-2.5 rounded-lg bg-secondary px-3.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
 							<SearchIcon className="size-4 flex-none" />
 							<input
 								type="search"
@@ -721,9 +721,7 @@ function Group({
 				<h3 className="m-0 text-sm font-medium">{title}</h3>
 				{count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}
 			</div>
-			<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
-				{children}
-			</ul>
+			<ul className="m-0 list-none border-b border-border p-0">{children}</ul>
 			<p className="m-0 px-1.5 text-xs text-muted-foreground">{hint}</p>
 		</section>
 	);
@@ -769,7 +767,7 @@ function Folded({ summary, children }: { summary: string; children: ReactNode })
 	return (
 		<li className="border-t border-border first:border-t-0">
 			<Collapsible>
-				<CollapsibleTrigger className="group/fold flex min-h-12 w-full cursor-pointer items-center gap-2 px-4 text-sm text-muted-foreground hover:text-foreground">
+				<CollapsibleTrigger className="group/fold relative isolate flex min-h-12 w-full cursor-pointer items-center gap-2 px-1.5 text-sm text-muted-foreground before:absolute before:inset-y-0 before:-inset-x-1.5 before:-z-10 before:rounded-lg hover:text-foreground focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-ring">
 					<ChevronRightIcon className="size-4 transition-transform group-aria-expanded/fold:rotate-90" />
 					{summary}
 				</CollapsibleTrigger>

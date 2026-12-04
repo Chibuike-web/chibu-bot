@@ -145,12 +145,12 @@ export function TelegramSection() {
 	return (
 		<PageBody className="max-w-[760px]">
 			<PageHeading title="Telegram">Text HQ from your phone and get approvals there.</PageHeading>
-			{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
-			{note ? <p className="m-0 text-xs text-brand">{note}</p> : null}
+			{error ? <p className="m-0 px-1.5 text-xs text-destructive">{error}</p> : null}
+			{note ? <p className="m-0 px-1.5 text-xs text-brand">{note}</p> : null}
 
 			{status === null ? null : !status.connected ? (
-				<div className="flex flex-col gap-3 rounded-2xl border border-input bg-card px-4 py-3 text-sm">
-					<ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-muted-foreground">
+				<div className="flex flex-col gap-3 px-1.5 py-4 text-sm">
+					<ol className="m-0 flex list-decimal list-inside flex-col gap-1 p-0 text-muted-foreground">
 						<li>
 							In Telegram, open{" "}
 							<a
@@ -187,9 +187,9 @@ export function TelegramSection() {
 					</form>
 				</div>
 			) : (
-				<>
-					<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
-						<div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+				<section className="flex flex-col gap-2">
+					<div className="flex flex-col text-sm">
+						<div className="flex flex-col gap-2 border-b border-border px-1.5 py-4 sm:flex-row sm:items-center sm:gap-4">
 							<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 								<b className="font-medium">
 									{status.name} ·{" "}
@@ -220,7 +220,7 @@ export function TelegramSection() {
 							</div>
 						</div>
 						{status.chat === null ? (
-							<div className="flex flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-5">
+							<div className="flex flex-col items-start gap-3 border-b border-border px-1.5 py-4 sm:flex-row sm:items-center sm:gap-5">
 								{qr ? (
 									<div
 										className="flex-none overflow-hidden rounded-md bg-white p-1"
@@ -245,7 +245,7 @@ export function TelegramSection() {
 								</div>
 							</div>
 						) : (
-							<div className="flex items-center gap-4 px-4 py-3">
+							<div className="flex items-center gap-4 border-b border-border px-1.5 py-4">
 								<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 									<b className="font-medium">Paired with {status.chat.name}</b>
 									<span className="text-xs text-muted-foreground">
@@ -258,8 +258,8 @@ export function TelegramSection() {
 							</div>
 						)}
 					</div>
-					<Faint>Alerts follow your Notifications choices.</Faint>
-				</>
+					<Faint className="px-1.5">Alerts follow your Notifications choices.</Faint>
+				</section>
 			)}
 		</PageBody>
 	);

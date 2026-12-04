@@ -337,119 +337,126 @@ export function NotificationsSection() {
 			) : supported === "no" ? (
 				<PageNote>This browser cannot receive push notifications.</PageNote>
 			) : null}
-			{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
-			{note ? <p className="m-0 text-xs text-brand">{note}</p> : null}
-			{heard ? <p className="m-0 text-xs text-muted-foreground">{heard}</p> : null}
+			{error ? <p className="m-0 px-1.5 text-xs text-destructive">{error}</p> : null}
+			{note ? <p className="m-0 px-1.5 text-xs text-brand">{note}</p> : null}
+			{heard ? <p className="m-0 px-1.5 text-xs text-muted-foreground">{heard}</p> : null}
 
-			<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
-				<div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
-					<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-						<b className="font-medium">This device</b>
-						<span className="text-xs text-muted-foreground">
-							{on
-								? "Notifications are on."
-								: permission === "denied"
-									? "Blocked in this browser's settings."
-									: "Notifications are off."}
-						</span>
-					</div>
-					<div className="flex flex-none items-center gap-2">
-						{on ? (
-							<>
-								<Button variant="secondary" disabled={busy} onClick={() => void test()}>
-									<SendIcon /> Send a test
-								</Button>
-								<Button
-									variant="ghost"
-									disabled={busy}
-									title="Shows one from this device alone, to tell a lost push from blocked notifications"
-									onClick={() => void local()}
-								>
-									Show one here
-								</Button>
-								<Button variant="ghost" disabled={busy} onClick={() => void remove(thisDevice!)}>
-									<BellOffIcon /> Turn off
-								</Button>
-							</>
-						) : (
-							<Button
-								disabled={
-									busy || supported !== "yes" || publicKey === null || permission === "denied"
-								}
-								onClick={() => void turnOn()}
-							>
-								<BellIcon /> Turn on
-							</Button>
-						)}
-					</div>
-				</div>
-				{(devices ?? [])
-					.filter((device) => device.id !== thisDevice)
-					.map((device) => (
-						<div key={device.id} className="flex items-center gap-4 px-4 py-3">
-							<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-								<b className="font-medium">{device.device}</b>
-								<span className="text-xs text-muted-foreground">
-									On since {shortWhen(device.at)}
-								</span>
-							</div>
-							<Button variant="ghost" disabled={busy} onClick={() => void remove(device.id)}>
-								Remove
-							</Button>
+			<section className="flex flex-col gap-2">
+				<div className="flex flex-col text-sm">
+					<div className="flex flex-col gap-2 border-b border-border px-1.5 py-4 sm:flex-row sm:items-center sm:gap-4">
+						<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+							<b className="font-medium">This device</b>
+							<span className="text-xs text-muted-foreground">
+								{on
+									? "Notifications are on."
+									: permission === "denied"
+										? "Blocked in this browser's settings."
+										: "Notifications are off."}
+							</span>
 						</div>
-					))}
-			</div>
-			<Faint>Turn on each device from that device.</Faint>
+						<div className="flex flex-none items-center gap-2">
+							{on ? (
+								<>
+									<Button variant="secondary" disabled={busy} onClick={() => void test()}>
+										<SendIcon /> Send a test
+									</Button>
+									<Button
+										variant="ghost"
+										disabled={busy}
+										title="Shows one from this device alone, to tell a lost push from blocked notifications"
+										onClick={() => void local()}
+									>
+										Show one here
+									</Button>
+									<Button variant="ghost" disabled={busy} onClick={() => void remove(thisDevice!)}>
+										<BellOffIcon /> Turn off
+									</Button>
+								</>
+							) : (
+								<Button
+									disabled={
+										busy || supported !== "yes" || publicKey === null || permission === "denied"
+									}
+									onClick={() => void turnOn()}
+								>
+									<BellIcon /> Turn on
+								</Button>
+							)}
+						</div>
+					</div>
+					{(devices ?? [])
+						.filter((device) => device.id !== thisDevice)
+						.map((device) => (
+							<div
+								key={device.id}
+								className="flex items-center gap-4 border-b border-border px-1.5 py-4"
+							>
+								<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+									<b className="font-medium">{device.device}</b>
+									<span className="text-xs text-muted-foreground">
+										On since {shortWhen(device.at)}
+									</span>
+								</div>
+								<Button variant="ghost" disabled={busy} onClick={() => void remove(device.id)}>
+									Remove
+								</Button>
+							</div>
+						))}
+				</div>
+				<Faint className="px-1.5">Turn on each device from that device.</Faint>
+			</section>
 
 			{prefs ? (
 				<>
-					<h3 className="m-0 mt-2 text-sm font-medium">What reaches you</h3>
-					<div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-input bg-card text-sm">
-						<PrefRow label="A Bot needs you" help="Sent at once, even in quiet hours.">
-							<Switch
-								checked={prefs.needsYou}
-								aria-label="A Bot needs you"
-								onCheckedChange={(next) => void change({ needsYou: next })}
-							/>
-						</PrefRow>
-						<PrefRow label="A job ends" help="Finished or failed.">
-							<Switch
-								checked={prefs.done}
-								aria-label="A job ends"
-								onCheckedChange={(next) => void change({ done: next })}
-							/>
-						</PrefRow>
-						<PrefRow label="News from Bots" help="At most 3 an hour.">
-							<Switch
-								checked={prefs.fromBots}
-								aria-label="News from Bots"
-								onCheckedChange={(next) => void change({ fromBots: next })}
-							/>
-						</PrefRow>
-						<PrefRow label="Quiet hours" help="Only urgent ones come through.">
-							<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-								<HourSelect
-									value={prefs.quietFrom}
-									label="Quiet from"
-									onChange={(hour) => void change({ quietFrom: hour })}
+					<h3 className="m-0 mt-2 px-1.5 text-sm font-medium">What reaches you</h3>
+					<section className="flex flex-col gap-2">
+						<div className="flex flex-col text-sm">
+							<PrefRow label="A Bot needs you" help="Sent at once, even in quiet hours.">
+								<Switch
+									checked={prefs.needsYou}
+									aria-label="A Bot needs you"
+									onCheckedChange={(next) => void change({ needsYou: next })}
 								/>
-								to
-								<HourSelect
-									value={prefs.quietTo}
-									label="Quiet until"
-									onChange={(hour) => void change({ quietTo: hour })}
+							</PrefRow>
+							<PrefRow label="A job ends" help="Finished or failed.">
+								<Switch
+									checked={prefs.done}
+									aria-label="A job ends"
+									onCheckedChange={(next) => void change({ done: next })}
 								/>
-							</span>
-						</PrefRow>
-						<PrefRow label="Only when I'm away" help="Quiet while the console is open.">
-							<Switch
-								checked={prefs.onlyWhenAway}
-								aria-label="Only when I'm away"
-								onCheckedChange={(next) => void change({ onlyWhenAway: next })}
-							/>
-						</PrefRow>
-					</div>
-					<Faint>Same start and end means no quiet hours.</Faint>
+							</PrefRow>
+							<PrefRow label="News from Bots" help="At most 3 an hour.">
+								<Switch
+									checked={prefs.fromBots}
+									aria-label="News from Bots"
+									onCheckedChange={(next) => void change({ fromBots: next })}
+								/>
+							</PrefRow>
+							<PrefRow label="Quiet hours" help="Only urgent ones come through.">
+								<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+									<HourSelect
+										value={prefs.quietFrom}
+										label="Quiet from"
+										onChange={(hour) => void change({ quietFrom: hour })}
+									/>
+									to
+									<HourSelect
+										value={prefs.quietTo}
+										label="Quiet until"
+										onChange={(hour) => void change({ quietTo: hour })}
+									/>
+								</span>
+							</PrefRow>
+							<PrefRow label="Only when I'm away" help="Quiet while the console is open.">
+								<Switch
+									checked={prefs.onlyWhenAway}
+									aria-label="Only when I'm away"
+									onCheckedChange={(next) => void change({ onlyWhenAway: next })}
+								/>
+							</PrefRow>
+						</div>
+						<Faint className="px-1.5">Same start and end means no quiet hours.</Faint>
+					</section>
 				</>
 			) : null}
 		</PageBody>
@@ -458,7 +465,7 @@ export function NotificationsSection() {
 
 function PrefRow({ label, help, children }: { label: string; help: string; children: ReactNode }) {
 	return (
-		<div className="flex items-center gap-4 px-4 py-3">
+		<div className="flex items-center gap-4 border-b border-border px-1.5 py-4">
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<b className="font-medium">{label}</b>
 				<span className="text-xs text-muted-foreground">{help}</span>

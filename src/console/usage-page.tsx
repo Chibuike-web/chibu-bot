@@ -193,7 +193,7 @@ export function PageSection({
 }) {
 	return (
 		<section className={cn("flex min-w-0 flex-col gap-2", className)}>
-			<h2 className="m-0 text-xs font-medium text-faint">{title}</h2>
+			<h2 className="m-0 px-1.5 text-xs font-medium text-faint">{title}</h2>
 			{children}
 		</section>
 	);
@@ -481,7 +481,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 									<SelectTrigger size="sm" aria-label="Period">
 										<SelectValue />
 									</SelectTrigger>
-									<SelectContent align="end">
+									<SelectContent>
 										{RANGES.map((option) => (
 											<SelectItem key={option.value} value={option.value}>
 												{option.label}

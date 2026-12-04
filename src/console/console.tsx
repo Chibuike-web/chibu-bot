@@ -498,6 +498,7 @@ export function Console() {
 				{page?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
 				{page?.page === "settings" ? (
 					<SettingsPage
+						key={page.item}
 						initialArea={page.item}
 						exportable={board.exportable === true}
 						onClose={closePage}
