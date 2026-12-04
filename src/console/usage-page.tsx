@@ -675,7 +675,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 								detail={
 									report.total.cacheReadTokens + (report.total.cacheWriteTokens ?? 0) === 0
 										? undefined
-										: `read · ${tokens(report.total.cacheWriteTokens ?? 0)} written`
+										: `${tokens(report.total.cacheReadTokens)} read · ${tokens(report.total.cacheWriteTokens ?? 0)} written`
 								}
 							/>
 							{report.account ? (
