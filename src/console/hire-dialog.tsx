@@ -212,7 +212,7 @@ export function HireDialog({
 												</span>
 												<span className="flex min-w-0 flex-1 flex-col">
 													<span className="text-sm">{entry.title}</span>
-													<span className="truncate text-xs text-muted-foreground">
+													<span className="truncate text-sm text-muted-foreground">
 														{entry.blurb}
 													</span>
 												</span>
@@ -226,7 +226,7 @@ export function HireDialog({
 										</span>
 										<span className="flex min-w-0 flex-1 flex-col">
 											<span className="text-sm">Start from scratch</span>
-											<span className="truncate text-xs text-muted-foreground">
+											<span className="truncate text-sm text-muted-foreground">
 												Write its job and how it works yourself.
 											</span>
 										</span>
@@ -266,7 +266,7 @@ export function HireDialog({
 											<span className="text-sm">
 												{bot.name} <span className="text-muted-foreground">· {bot.role}</span>
 											</span>
-											<span className="text-xs text-muted-foreground">{bot.why}</span>
+											<span className="text-sm text-muted-foreground">{bot.why}</span>
 										</span>
 									</label>
 								))}
@@ -382,7 +382,7 @@ export function HireDialog({
 										}}
 									/>
 									{persona.trim().length > 0 && persona.trim().length < 20 ? (
-										<p className="m-0 text-xs text-muted-foreground">
+										<p className="m-0 text-sm text-muted-foreground">
 											{20 - persona.trim().length} more characters: say how it should sound and what
 											it must never do.
 										</p>

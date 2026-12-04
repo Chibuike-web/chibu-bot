@@ -444,7 +444,7 @@ export function Console() {
 							<span className="flex min-w-0 flex-1 flex-col">
 								<b className="font-medium">{`${bot.name} needs you`}</b>
 								{bot.computer.handover ? (
-									<span className="truncate text-xs text-faint">
+									<span className="truncate text-sm text-faint">
 										{bot.computer.handover.reason}
 									</span>
 								) : null}
@@ -521,7 +521,7 @@ export function Console() {
 
 			{hover ? <HoverCard hover={hover} /> : null}
 			{online ? null : (
-				<div className="fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-float">
+				<div className="fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-float">
 					Reconnecting…
 				</div>
 			)}
@@ -534,7 +534,7 @@ function HoverCard({ hover }: { hover: Hover }) {
 	const { member, rect } = hover;
 	return (
 		<div
-			className="pointer-events-none fixed z-60 max-w-[260px] rounded-lg border border-input bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-float"
+			className="pointer-events-none fixed z-60 max-w-[260px] rounded-lg border border-input bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-float"
 			style={{
 				left: Math.min(rect.right + 8, window.innerWidth - 268),
 				top: Math.max(8, rect.top - 4),

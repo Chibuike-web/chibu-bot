@@ -389,7 +389,7 @@ export function Sidebar({
 										/>
 									) : null}
 								</span>
-								<time className="flex-none text-xs text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible group-data-popup-open/row:invisible">
+								<time className="flex-none text-sm text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible group-data-popup-open/row:invisible">
 									{shortWhen(member.preview?.at)}
 								</time>
 							</span>
@@ -571,7 +571,7 @@ export function Sidebar({
 			<ScrollArea className="min-h-0 flex-1">
 				<nav className="flex flex-col gap-0.5 px-2.5 pt-1 pb-2">
 					{rows.length === 0 ? (
-						<p className="m-0 p-2.5 text-xs text-faint">No Bots match.</p>
+						<p className="m-0 p-2.5 text-sm text-faint">No Bots match.</p>
 					) : (
 						<>
 							{needle === "" ? null : (
@@ -592,7 +592,7 @@ export function Sidebar({
 								<>
 									<Button
 										variant="ghost"
-										className="mt-1.5 h-auto w-full justify-start gap-1.5 px-2 py-2 text-xs font-normal text-faint hover:text-muted-foreground"
+										className="mt-1.5 h-auto w-full justify-start gap-1.5 px-2 py-2 text-sm font-normal text-faint hover:text-muted-foreground"
 										onClick={() => setShowHidden((value) => !value)}
 									>
 										<EyeOffIcon className="size-3" />
@@ -608,7 +608,7 @@ export function Sidebar({
 
 			{notice ? (
 				<p
-					className="mx-2.5 mt-0 mb-1.5 rounded-lg border border-input bg-card px-2 py-1.5 text-xs text-muted-foreground"
+					className="mx-2.5 mt-0 mb-1.5 rounded-lg border border-input bg-card px-2 py-1.5 text-sm text-muted-foreground"
 					role="status"
 				>
 					{notice}
@@ -634,7 +634,7 @@ export function Sidebar({
 						{avatar("size-8")}
 						<span className="flex min-w-0 flex-1 flex-col text-left">
 							<span className="truncate text-sm font-medium">{meName}</span>
-							<span className="truncate text-xs font-normal text-muted-foreground">
+							<span className="truncate text-sm font-normal text-muted-foreground">
 								{workspaceName}
 							</span>
 						</span>
@@ -645,7 +645,7 @@ export function Sidebar({
 							{avatar("size-10")}
 							<span className="flex max-w-full min-w-0 flex-col">
 								<span className="truncate text-sm font-medium">{meName}</span>
-								<span className="truncate text-xs text-muted-foreground">{workspaceName}</span>
+								<span className="truncate text-sm text-muted-foreground">{workspaceName}</span>
 							</span>
 						</div>
 						<DropdownMenuGroup>
@@ -1089,7 +1089,7 @@ function UpdateNote() {
 					</button>
 					{stage.url ? (
 						<a
-							className="flex-none px-1 text-xs text-faint hover:text-foreground"
+							className="flex-none px-1 text-sm text-faint hover:text-foreground"
 							href={stage.url}
 							target="_blank"
 							rel="noopener noreferrer"
@@ -1099,7 +1099,7 @@ function UpdateNote() {
 						</a>
 					) : null}
 				</div>
-				<p className="m-0 px-2 pb-1 text-xs leading-snug text-faint">{stage.error}</p>
+				<p className="m-0 px-2 pb-1 text-sm leading-snug text-faint">{stage.error}</p>
 			</div>
 		);
 	}

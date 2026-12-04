@@ -74,7 +74,7 @@ function FieldRow({
 }) {
 	return (
 		<div className="flex flex-col gap-1.5">
-			<Label htmlFor={htmlFor} className="text-xs font-normal text-muted-foreground">
+			<Label htmlFor={htmlFor} className="text-sm font-normal text-muted-foreground">
 				{label}
 			</Label>
 			{children}
@@ -241,7 +241,7 @@ export function RoutineDialog({
 										</Label>
 									))}
 								</div>
-								<p className="m-0 text-xs text-faint">No days ticked means every day.</p>
+								<p className="m-0 text-sm text-faint">No days ticked means every day.</p>
 								<FieldRow label="Timezone" htmlFor={`${fieldId}-tz`}>
 									<Input
 										id={`${fieldId}-tz`}
@@ -253,7 +253,7 @@ export function RoutineDialog({
 								</FieldRow>
 							</>
 						)}
-						{error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
+						{error ? <p className="m-0 text-sm text-destructive">{error}</p> : null}
 					</DialogBody>
 					<DialogFooter>
 						<Button

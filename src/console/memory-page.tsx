@@ -413,7 +413,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 													{entry.text}
 												</span>
 												<span
-													className="text-xs text-muted-foreground"
+													className="text-sm text-muted-foreground"
 													title={`Confidence ${Math.round(confidenceOf(entry) * 100)}%${entry.lastConfirmedAt ? `, last confirmed ${when(entry.lastConfirmedAt)}` : ""}`}
 												>
 													{entry.kind} · {provenance(entry.source, entry.at)}
@@ -422,7 +422,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 												</span>
 												{entry.history && entry.history.length > 0 ? (
 													<span
-														className="text-xs text-muted-foreground"
+														className="text-sm text-muted-foreground"
 														title={entry.history
 															.map((rev) => `${when(rev.at)}: ${rev.text}`)
 															.join("\n")}
@@ -519,7 +519,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 											<li key={entry.id} className={cn(ROW, "group/entry")}>
 												<span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm [overflow-wrap:anywhere]">
 													<span className="text-muted-foreground">{entry.text}</span>
-													<span className="text-xs text-muted-foreground">
+													<span className="text-sm text-muted-foreground">
 														{entry.kind} · {provenance(entry.source, entry.at)} · left out of recall
 														until brought back
 													</span>
@@ -572,7 +572,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 											<li key={entry.id} className={cn(ROW, "group/entry")}>
 												<span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm [overflow-wrap:anywhere]">
 													<span className="text-muted-foreground line-through">{entry.text}</span>
-													<span className="text-xs text-muted-foreground">
+													<span className="text-sm text-muted-foreground">
 														Retired {when(entry.retired!.at)} · {entry.retired!.reason}
 													</span>
 												</span>
@@ -638,7 +638,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 												{bot.emoji} {bot.name}
 											</span>
 											{lessons.length === 0 ? (
-												<span className="text-xs text-muted-foreground">Nothing learned yet.</span>
+												<span className="text-sm text-muted-foreground">Nothing learned yet.</span>
 											) : (
 												<ul className="m-0 list-disc pl-5 text-muted-foreground">
 													{lessons.map((lesson) => (
@@ -670,7 +670,7 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 										<span>
 											{recipe.name} · {recipe.when}
 										</span>
-										<span className="text-xs text-muted-foreground">
+										<span className="text-sm text-muted-foreground">
 											{recipe.brief.slice(0, 160)}
 											{recipe.brief.length > 160 ? "…" : ""}
 											{recipe.uses > 0 ? ` · used ${recipe.uses}×` : ""}
@@ -719,10 +719,10 @@ function Group({
 		<section className="flex flex-col gap-2">
 			<div className="flex min-h-6 items-center justify-between gap-2 px-1.5">
 				<h3 className="m-0 text-sm font-medium">{title}</h3>
-				{count ? <span className="text-xs text-muted-foreground tabular-nums">{count}</span> : null}
+				{count ? <span className="text-sm text-muted-foreground tabular-nums">{count}</span> : null}
 			</div>
 			<ul className="m-0 list-none border-b border-border p-0">{children}</ul>
-			<p className="m-0 px-1.5 text-xs text-muted-foreground">{hint}</p>
+			<p className="m-0 px-1.5 text-sm text-muted-foreground">{hint}</p>
 		</section>
 	);
 }

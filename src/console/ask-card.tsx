@@ -108,7 +108,7 @@ function Head({ title, state }: { title: string; state: string }) {
 	return (
 		<div className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
 			{title}
-			<span className="ml-auto flex items-center gap-1.5 text-xs font-normal text-muted-foreground before:size-1.5 before:rounded-full before:bg-warning before:content-[''] motion-safe:before:animate-ask-glow">
+			<span className="ml-auto flex items-center gap-1.5 text-sm font-normal text-muted-foreground before:size-1.5 before:rounded-full before:bg-warning before:content-[''] motion-safe:before:animate-ask-glow">
 				{state}
 			</span>
 		</div>

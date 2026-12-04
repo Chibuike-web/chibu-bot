@@ -222,7 +222,7 @@ export function Composer({
 	return (
 		<div className="flex-none px-4 pt-2 pb-4 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
 			{notice ? (
-				<p className="mx-auto mb-2 max-w-[760px] px-3 text-xs text-destructive" role="alert">
+				<p className="mx-auto mb-2 max-w-[760px] px-3 text-sm text-destructive" role="alert">
 					{notice}
 				</p>
 			) : null}
@@ -258,7 +258,7 @@ export function Composer({
 							>
 								<Avatar member={choice} size={20} />
 								<span className="flex-none text-sm">{choice.name}</span>
-								<span className="min-w-0 truncate text-xs text-faint">{choice.title}</span>
+								<span className="min-w-0 truncate text-sm text-faint">{choice.title}</span>
 							</button>
 						))}
 					</div>

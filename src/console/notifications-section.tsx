@@ -337,16 +337,16 @@ export function NotificationsSection() {
 			) : supported === "no" ? (
 				<PageNote>This browser cannot receive push notifications.</PageNote>
 			) : null}
-			{error ? <p className="m-0 px-1.5 text-xs text-destructive">{error}</p> : null}
-			{note ? <p className="m-0 px-1.5 text-xs text-brand">{note}</p> : null}
-			{heard ? <p className="m-0 px-1.5 text-xs text-muted-foreground">{heard}</p> : null}
+			{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
+			{note ? <p className="m-0 px-1.5 text-sm text-brand">{note}</p> : null}
+			{heard ? <p className="m-0 px-1.5 text-sm text-muted-foreground">{heard}</p> : null}
 
 			<section className="flex flex-col gap-2">
 				<div className="flex flex-col text-sm">
 					<div className="flex flex-col gap-2 border-b border-border px-1.5 py-4 sm:flex-row sm:items-center sm:gap-4">
 						<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 							<b className="font-medium">This device</b>
-							<span className="text-xs text-muted-foreground">
+							<span className="text-sm text-muted-foreground">
 								{on
 									? "Notifications are on."
 									: permission === "denied"
@@ -393,7 +393,7 @@ export function NotificationsSection() {
 							>
 								<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 									<b className="font-medium">{device.device}</b>
-									<span className="text-xs text-muted-foreground">
+									<span className="text-sm text-muted-foreground">
 										On since {shortWhen(device.at)}
 									</span>
 								</div>
@@ -433,7 +433,7 @@ export function NotificationsSection() {
 								/>
 							</PrefRow>
 							<PrefRow label="Quiet hours" help="Only urgent ones come through.">
-								<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+								<span className="flex items-center gap-1.5 text-sm text-muted-foreground">
 									<HourSelect
 										value={prefs.quietFrom}
 										label="Quiet from"
@@ -468,7 +468,7 @@ function PrefRow({ label, help, children }: { label: string; help: string; child
 		<div className="flex items-center gap-4 border-b border-border px-1.5 py-4">
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<b className="font-medium">{label}</b>
-				<span className="text-xs text-muted-foreground">{help}</span>
+				<span className="text-sm text-muted-foreground">{help}</span>
 			</div>
 			<div className="flex flex-none items-center">{children}</div>
 		</div>

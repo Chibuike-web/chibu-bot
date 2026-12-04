@@ -71,12 +71,12 @@ function CodeBlock({ node, children }: { node?: Element; children?: ReactNode })
 
 	return (
 		<div className="my-3 overflow-hidden rounded-lg border border-border bg-secondary">
-			<div className="flex items-center justify-between border-b border-border py-1 pr-2 pl-4 text-xs text-muted-foreground">
+			<div className="flex items-center justify-between border-b border-border py-1 pr-2 pl-4 text-sm text-muted-foreground">
 				<span>{language ?? "code"}</span>
 				<Button
 					variant="ghost"
 					size="xs"
-					className="h-5 text-xs text-muted-foreground"
+					className="h-5 text-sm text-muted-foreground"
 					onClick={() => void copy()}
 					aria-label="Copy code"
 				>
