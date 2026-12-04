@@ -481,7 +481,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 									<SelectTrigger size="sm" aria-label="Period">
 										<SelectValue />
 									</SelectTrigger>
-									<SelectContent>
+									<SelectContent align="end">
 										{RANGES.map((option) => (
 											<SelectItem key={option.value} value={option.value}>
 												{option.label}

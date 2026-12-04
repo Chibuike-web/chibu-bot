@@ -493,7 +493,7 @@ function HourSelect({
 			<SelectTrigger className="w-[84px]" aria-label={label}>
 				<SelectValue />
 			</SelectTrigger>
-			<SelectContent>
+			<SelectContent align="end">
 				{HOURS.map((hour) => (
 					<SelectItem key={hour.value} value={hour.value}>
 						{hour.label}

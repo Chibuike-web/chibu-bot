@@ -179,11 +179,13 @@ function GateSelect({
 	disabled,
 	onChange,
 	className,
+	align,
 }: {
 	value: ConnectorGate;
 	disabled?: boolean;
 	onChange: (next: ConnectorGate) => void;
 	className?: string;
+	align?: "start" | "end";
 }) {
 	return (
 		<Select
@@ -195,7 +197,7 @@ function GateSelect({
 			<SelectTrigger className={cn("min-w-0", className)}>
 				<SelectValue />
 			</SelectTrigger>
-			<SelectContent>
+			<SelectContent align={align}>
 				{GATE_ITEMS.map((item) => (
 					<SelectItem key={item.value} value={item.value}>
 						{item.label}
@@ -1067,6 +1069,7 @@ function ConnectorDetail({
 						</RowMain>
 						<GateSelect
 							className="max-w-[46%]"
+							align="end"
 							value={connector.gate}
 							disabled={busy}
 							onChange={(gate) => void onPatch({ gate })}
