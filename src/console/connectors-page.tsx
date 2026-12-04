@@ -213,7 +213,7 @@ function Status({ tone, children }: { tone: "ok" | "bad" | "off"; children: Reac
 	return (
 		<span
 			className={cn(
-				"flex-none rounded-full px-2.5 py-1 text-xs font-medium",
+				"flex-none rounded-full px-2.5 py-1 text-sm font-medium",
 				tone === "ok"
 					? "bg-success/12 text-success"
 					: tone === "bad"
@@ -251,17 +251,17 @@ function RowMain({ title, children }: { title?: ReactNode; children?: ReactNode 
 		<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 			{title ? <b className="font-medium">{title}</b> : null}
 			{children ? (
-				<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+				<span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 			) : null}
 		</span>
 	);
 }
 
 function Code({ children }: { children: ReactNode }) {
-	return <code className="font-mono text-xs text-faint">{children}</code>;
+	return <code className="font-mono text-sm text-faint">{children}</code>;
 }
 
-const linkCls = "text-xs text-muted-foreground no-underline hover:text-foreground";
+const linkCls = "text-sm text-muted-foreground no-underline hover:text-foreground";
 
 /** A connector as a row: its icon, name, a line about it, a quiet detail, and what to do. */
 function ConnectorRow({
@@ -286,8 +286,8 @@ function ConnectorRow({
 			{mark}
 			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<b className="text-sm font-medium">{title}</b>
-				<span className="text-xs text-muted-foreground">{line}</span>
-				{detail ? <span className="text-xs text-faint">{detail}</span> : null}
+				<span className="text-sm text-muted-foreground">{line}</span>
+				{detail ? <span className="text-sm text-faint">{detail}</span> : null}
 			</span>
 			<span className="flex-none">{aside}</span>
 		</>
@@ -1015,7 +1015,7 @@ function ConnectorDetail({
 										<button
 											type="button"
 											className={cn(
-												"flex-none cursor-pointer rounded-full border px-2 py-0.5 text-xs hover:bg-accent disabled:cursor-default disabled:opacity-60",
+												"flex-none cursor-pointer rounded-full border px-2 py-0.5 text-sm hover:bg-accent disabled:cursor-default disabled:opacity-60",
 												effect === "write"
 													? "border-warning/40 text-warning"
 													: "border-input text-muted-foreground",
@@ -1086,7 +1086,7 @@ function ConnectorDetail({
 							["Source", connector.catalog === null ? "Custom MCP server" : "Built in"],
 							[
 								"Called as",
-								<code key="code" className="font-mono text-xs">
+								<code key="code" className="font-mono text-sm">
 									{connector.name}__…
 								</code>,
 							],
@@ -1174,7 +1174,7 @@ function AddForm({
 								{adding.entry.keyHelp}{" "}
 								{adding.entry.keyUrl ? (
 									<a
-										className={cn(linkCls, "text-xs underline")}
+										className={cn(linkCls, "text-sm underline")}
 										href={adding.entry.keyUrl}
 										target="_blank"
 										rel="noopener noreferrer"
@@ -1325,7 +1325,7 @@ const KIND_ITEMS: readonly { value: ConnectorKeyKind; label: string }[] = [
 function FormField({ label, id, children }: { label: string; id: string; children: ReactNode }) {
 	return (
 		<Field className="gap-1.5">
-			<FieldLabel htmlFor={id} className="text-xs font-normal text-muted-foreground">
+			<FieldLabel htmlFor={id} className="text-sm font-normal text-muted-foreground">
 				{label}
 			</FieldLabel>
 			{children}

@@ -85,7 +85,7 @@ function TokenForm({ failed }: { failed: boolean }) {
 					required
 					autoFocus
 				/>
-				{failed ? <p className="m-0 text-xs text-destructive">That token did not work.</p> : null}
+				{failed ? <p className="m-0 text-sm text-destructive">That token did not work.</p> : null}
 				<Button type="submit">Continue</Button>
 			</form>
 			<Link
@@ -127,7 +127,7 @@ function Way({
 				</span>
 				<span className="flex min-w-0 flex-1 flex-col">
 					<span className="text-sm text-foreground">{title}</span>
-					<span className="text-xs text-muted-foreground">{detail}</span>
+					<span className="text-sm text-muted-foreground">{detail}</span>
 				</span>
 				<ChevronRightIcon className="size-4 flex-none text-muted-foreground" />
 			</Link>

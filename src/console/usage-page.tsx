@@ -204,7 +204,7 @@ export function PageHeading({ title, children }: { title: string; children?: Rea
 		<header className="flex flex-col gap-1 px-1.5">
 			<h2 className="m-0 text-base font-medium">{title}</h2>
 			{children ? (
-				<p className="m-0 text-sm text-muted-foreground [&_code]:font-mono [&_code]:text-xs">
+				<p className="m-0 text-sm text-muted-foreground [&_code]:font-mono [&_code]:text-sm">
 					{children}
 				</p>
 			) : null}
@@ -217,7 +217,7 @@ export function PageNote({ className, children }: { className?: string; children
 	return (
 		<p
 			className={cn(
-				"m-0 rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-muted-foreground [&_code]:font-mono [&_code]:text-xs",
+				"m-0 rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-muted-foreground [&_code]:font-mono [&_code]:text-sm",
 				className,
 			)}
 		>
@@ -228,20 +228,20 @@ export function PageNote({ className, children }: { className?: string; children
 
 /** Small, quiet text: hints, counts, empty states. */
 export function Faint({ className, children }: { className?: string; children: ReactNode }) {
-	return <p className={cn("m-0 text-xs text-faint", className)}>{children}</p>;
+	return <p className={cn("m-0 text-sm text-faint", className)}>{children}</p>;
 }
 
 export function PageError({ children }: { children: ReactNode }) {
-	return <p className="m-0 px-4 py-6 text-xs text-destructive">{children}</p>;
+	return <p className="m-0 px-4 py-6 text-sm text-destructive">{children}</p>;
 }
 
 /** A small figure in the Details row. */
 function Stat({ label, value, detail }: { label: ReactNode; value: ReactNode; detail?: string }) {
 	return (
 		<Card className="gap-0.5 rounded-xl px-3 py-2.5">
-			<span className="text-xs text-faint">{label}</span>
+			<span className="text-sm text-faint">{label}</span>
 			<b className="text-base font-medium tabular-nums">{value}</b>
-			{detail ? <small className="truncate text-xs text-muted-foreground">{detail}</small> : null}
+			{detail ? <small className="truncate text-sm text-muted-foreground">{detail}</small> : null}
 		</Card>
 	);
 }
@@ -269,7 +269,7 @@ function ShareRow({
 					{title}
 					{note ? <small className={quiet}> {note}</small> : null}
 					{detail ? (
-						<small className="block truncate text-xs text-muted-foreground">{detail}</small>
+						<small className="block truncate text-sm text-muted-foreground">{detail}</small>
 					) : null}
 				</span>
 				<span className="text-sm tabular-nums">{amount}</span>
@@ -314,9 +314,9 @@ const RANGES: readonly Range[] = [
 	{ value: "all", label: "All time", days: null },
 ];
 
-const quiet = "text-xs text-faint";
+const quiet = "text-sm text-faint";
 const TRIGGER =
-	"relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent";
+	"relative z-1 h-7 rounded-lg px-3 text-sm text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent";
 const INDICATOR = "rounded-lg bg-card shadow-raised dark:bg-selected dark:shadow-none";
 
 const chartConfig = {
@@ -450,7 +450,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 							<div className="flex flex-col gap-1">
 								<b className="text-3xl font-medium tracking-tight tabular-nums">{amount(spent)}</b>
 								{change === null && detail === "" ? null : (
-									<span className="text-xs text-muted-foreground">
+									<span className="text-sm text-muted-foreground">
 										{change === null ? null : (
 											<span
 												className={cn(
@@ -494,7 +494,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 
 						{budget !== undefined && budget.limitUsd !== null ? (
 							<div className="flex flex-col gap-1.5">
-								<div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+								<div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
 									<span className="text-muted-foreground">
 										{`Budget · ${budget.period}: ${usd(budget.spentUsd)} of ${usd(budget.limitUsd)}`}
 									</span>
@@ -712,7 +712,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 						) : null}
 					</PageSection>
 
-					<details className="max-w-[640px] text-xs text-muted-foreground">
+					<details className="max-w-[640px] text-sm text-muted-foreground">
 						<summary className="cursor-pointer hover:text-foreground">How this is counted</summary>
 						<div className="mt-2 flex flex-col gap-2">
 							<p className="m-0">

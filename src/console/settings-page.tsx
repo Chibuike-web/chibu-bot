@@ -315,7 +315,7 @@ export function SettingsPage({
 													) : (
 														<span className="flex min-w-0 flex-col">
 															<span>{result.area}</span>
-															<span className="text-xs text-muted-foreground">
+															<span className="text-sm text-muted-foreground">
 																<Marked text={result.label} query={query} />
 															</span>
 														</span>
@@ -380,7 +380,7 @@ export function SettingsPage({
 													/>
 												))}
 										</ul>
-										<p className="m-0 px-1.5 text-xs text-muted-foreground">
+										<p className="m-0 px-1.5 text-sm text-muted-foreground">
 											Changes apply within 30 seconds.
 											{report.owner || name === "Models" ? null : " The owner sets the rest."}
 											{report.editable ? null : " Read-only on this deployment."}
@@ -392,7 +392,7 @@ export function SettingsPage({
 												<li className="flex items-center gap-4 border-b border-border px-1.5 py-4 text-sm">
 													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 														<span>Export workspace</span>
-														<span className="text-xs text-muted-foreground">
+														<span className="text-sm text-muted-foreground">
 															Your Bots, memory, chats and settings in one file, for a backup or to
 															move. <code className="font-mono">npm run import</code> loads it.
 															Connectors are left out.
@@ -409,7 +409,7 @@ export function SettingsPage({
 												<li className="flex items-center gap-4 border-b border-border px-1.5 py-4 text-sm">
 													<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 														<span>Export with connectors</span>
-														<span className="text-xs text-muted-foreground">
+														<span className="text-sm text-muted-foreground">
 															Also includes your connectors&apos; sign-ins. Keep this file like a
 															password.
 														</span>
@@ -491,12 +491,12 @@ function Field({
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<span>{setting.label}</span>
 				{setting.help ? (
-					<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+					<span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
 						{setting.help}
 					</span>
 				) : null}
 				{setting.pending ? (
-					<span className="text-xs text-warning">
+					<span className="text-sm text-warning">
 						{rebuild?.done ?? "Saved. Applies after a rebuild."}
 						{rebuild !== null && rebuild.done === null ? (
 							<button
@@ -511,9 +511,9 @@ function Field({
 					</span>
 				) : null}
 				<span className="flex flex-wrap items-center gap-x-2">
-					<span className="text-xs text-faint">Default: {setting.fallback}</span>
+					<span className="text-sm text-faint">Default: {setting.fallback}</span>
 					{!setting.pending && TIER_NOTE[setting.tier] ? (
-						<span className="text-xs text-faint">· {TIER_NOTE[setting.tier]}</span>
+						<span className="text-sm text-faint">· {TIER_NOTE[setting.tier]}</span>
 					) : null}
 				</span>
 			</div>
@@ -655,7 +655,7 @@ function TextControl({
 					onChange={(event) => setDraft(event.target.value)}
 				/>
 				{unit ? (
-					<InputGroupAddon align="inline-end" className="text-xs font-normal text-faint">
+					<InputGroupAddon align="inline-end" className="text-sm font-normal text-faint">
 						{unit}
 					</InputGroupAddon>
 				) : null}

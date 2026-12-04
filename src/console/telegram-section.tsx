@@ -145,8 +145,8 @@ export function TelegramSection() {
 	return (
 		<PageBody className="max-w-[760px]">
 			<PageHeading title="Telegram">Text HQ from your phone and get approvals there.</PageHeading>
-			{error ? <p className="m-0 px-1.5 text-xs text-destructive">{error}</p> : null}
-			{note ? <p className="m-0 px-1.5 text-xs text-brand">{note}</p> : null}
+			{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
+			{note ? <p className="m-0 px-1.5 text-sm text-brand">{note}</p> : null}
 
 			{status === null ? null : !status.connected ? (
 				<div className="flex flex-col gap-3 px-1.5 py-4 text-sm">
@@ -202,7 +202,7 @@ export function TelegramSection() {
 										@{status.username}
 									</a>
 								</b>
-								<span className="text-xs text-muted-foreground">
+								<span className="text-sm text-muted-foreground">
 									{status.mode === "webhook"
 										? "Telegram sends messages to this deployment."
 										: "This server asks Telegram for messages, so it needs no public address. It answers while the server runs."}
@@ -230,12 +230,12 @@ export function TelegramSection() {
 								) : null}
 								<div className="flex min-w-0 flex-col gap-1">
 									<b className="font-medium">Pair your phone</b>
-									<span className="text-xs text-muted-foreground">
+									<span className="text-sm text-muted-foreground">
 										Scan the code with your phone&apos;s camera, or open the link, then press Start
 										in Telegram. Only that chat can talk to HQ.
 									</span>
 									<a
-										className="break-all text-xs underline"
+										className="break-all text-sm underline"
 										href={status.pairLink ?? "#"}
 										target="_blank"
 										rel="noreferrer"
@@ -248,7 +248,7 @@ export function TelegramSection() {
 							<div className="flex items-center gap-4 border-b border-border px-1.5 py-4">
 								<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 									<b className="font-medium">Paired with {status.chat.name}</b>
-									<span className="text-xs text-muted-foreground">
+									<span className="text-sm text-muted-foreground">
 										Since {shortWhen(status.chat.at)}. Other chats are refused.
 									</span>
 								</div>

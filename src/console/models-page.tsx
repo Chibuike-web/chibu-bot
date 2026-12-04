@@ -205,7 +205,7 @@ export function ModelsSection() {
 						Changes apply to the next message or job.
 						{report.editable ? null : " Set by this deployment, so read-only here."}
 					</PageHeading>
-					{error ? <p className="m-0 px-1.5 text-xs text-destructive">{error}</p> : null}
+					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
 					{report.catalog.error ? (
 						<Faint className="px-1.5">
 							{report.endpoint === null ? "AI Gateway's" : "Your provider's"} list could not be read
@@ -270,7 +270,7 @@ export function ModelsSection() {
 												<span className="truncate text-sm font-medium">
 													{model?.name ?? row.resolved.id}
 												</span>
-												<span className="truncate text-xs text-muted-foreground">
+												<span className="truncate text-sm text-muted-foreground">
 													{row.resolved.source === "default"
 														? "Default · "
 														: row.resolved.source === "free"
@@ -351,7 +351,7 @@ function Picker({
 									<BrandMark label={typed.split("/")[0] ?? typed} size={22} />
 									<span className="flex min-w-0 flex-1 flex-col">
 										<span className="truncate">Use this model</span>
-										<code className="truncate font-mono text-xs text-faint">{typed}</code>
+										<code className="truncate font-mono text-sm text-faint">{typed}</code>
 									</span>
 								</CommandItem>
 							</CommandGroup>
@@ -367,7 +367,7 @@ function Picker({
 									<span className="truncate">
 										{report.freeOnly ? "The free default" : "The default"}
 									</span>
-									<code className="truncate font-mono text-xs text-faint">{defaultId}</code>
+									<code className="truncate font-mono text-sm text-faint">{defaultId}</code>
 								</span>
 							</CommandItem>
 						</CommandGroup>
@@ -424,9 +424,9 @@ function Option({
 			<BrandMark label={model.provider} size={22} />
 			<span className="flex min-w-0 flex-1 flex-col">
 				<span className="truncate">{model.name}</span>
-				<code className="truncate font-mono text-xs text-faint">{model.id}</code>
+				<code className="truncate font-mono text-sm text-faint">{model.id}</code>
 			</span>
-			<span className="ml-auto flex flex-none items-center gap-2 text-xs text-muted-foreground">
+			<span className="ml-auto flex flex-none items-center gap-2 text-sm text-muted-foreground">
 				{model.vision ? (
 					<EyeIcon className="size-3.5" aria-label="Sees images" />
 				) : needsVision ? (
@@ -461,7 +461,7 @@ function RowMain({ title, children }: { title: ReactNode; children?: ReactNode }
 		<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 			<b className="font-medium">{title}</b>
 			{children ? (
-				<span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
+				<span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
 			) : null}
 		</span>
 	);

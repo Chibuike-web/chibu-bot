@@ -288,13 +288,13 @@ export function ComputerView({
 						>
 							<TabsTrigger
 								value="screen"
-								className="relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
+								className="relative z-1 h-7 rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
 							>
 								Screen
 							</TabsTrigger>
 							<TabsTrigger
 								value="files"
-								className="relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground hover:text-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
+								className="relative z-1 h-7 rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent"
 							>
 								Files
 							</TabsTrigger>
@@ -316,7 +316,7 @@ export function ComputerView({
 				</header>
 
 				{error ? (
-					<p className="m-0 flex-none border-b border-border px-4 py-2 text-xs text-destructive">
+					<p className="m-0 flex-none border-b border-border px-4 py-2 text-sm text-destructive">
 						{error}
 					</p>
 				) : null}

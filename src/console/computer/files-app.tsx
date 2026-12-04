@@ -252,7 +252,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 			</div>
 
 			{notice ? (
-				<p className="m-0 flex-none border-b border-border px-4 py-2 text-xs text-destructive">
+				<p className="m-0 flex-none border-b border-border px-4 py-2 text-sm text-destructive">
 					{notice}
 				</p>
 			) : null}
@@ -312,7 +312,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 										<FileIcon className="size-4" />
 									)}
 									<span className="truncate">{entry.name}</span>
-									<span className="text-right text-xs text-muted-foreground">
+									<span className="text-right text-sm text-muted-foreground">
 										{entry.kind === "directory" ? "" : bytes(entry.bytes)}
 									</span>
 								</button>
@@ -334,11 +334,11 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 					>
 						<div className="border-b border-border px-3 py-2.5">
 							<b className="block font-medium [overflow-wrap:anywhere]">{selected.name}</b>
-							<span className="text-xs text-muted-foreground">{`${bytes(selected.bytes)} · ${shortWhen(selected.modifiedAt)}`}</span>
+							<span className="text-sm text-muted-foreground">{`${bytes(selected.bytes)} · ${shortWhen(selected.modifiedAt)}`}</span>
 						</div>
 						<div className="min-h-0 flex-1 overflow-auto px-3 py-2.5">
 							{preview.kind === "text" ? (
-								<pre className="m-0 font-mono text-xs leading-normal [overflow-wrap:anywhere] whitespace-pre-wrap">
+								<pre className="m-0 font-mono text-sm leading-normal [overflow-wrap:anywhere] whitespace-pre-wrap">
 									{preview.text}
 								</pre>
 							) : null}
@@ -347,10 +347,10 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 								<img className="max-w-full rounded-md" src={preview.url} alt={selected.name} />
 							) : null}
 							{preview.kind === "none" ? (
-								<p className="m-0 text-xs text-muted-foreground">{preview.reason}</p>
+								<p className="m-0 text-sm text-muted-foreground">{preview.reason}</p>
 							) : null}
 							{preview.kind === "loading" ? (
-								<p className="m-0 text-xs text-muted-foreground">Loading…</p>
+								<p className="m-0 text-sm text-muted-foreground">Loading…</p>
 							) : null}
 						</div>
 						<div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2.5">
@@ -362,7 +362,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 								Download
 							</a>
 							<Input
-								className="h-7 min-w-[120px] flex-1 rounded-md bg-muted px-2 text-xs md:text-xs"
+								className="h-7 min-w-[120px] flex-1 rounded-md bg-muted px-2 text-sm md:text-sm"
 								value={confirm}
 								aria-label={`Type ${selected.name} to delete it`}
 								placeholder={`Type ${selected.name} to delete`}

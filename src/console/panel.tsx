@@ -121,7 +121,7 @@ function ListRow({
 			<RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 			<div className="min-w-0">
 				<span className="block text-sm [overflow-wrap:anywhere]">{title}</span>
-				{children ? <span className="block text-xs text-muted-foreground">{children}</span> : null}
+				{children ? <span className="block text-sm text-muted-foreground">{children}</span> : null}
 			</div>
 		</li>
 	);
@@ -158,7 +158,7 @@ function RowText({ title, children }: { title: ReactNode; children?: ReactNode }
 				{title}
 			</b>
 			{children ? (
-				<span className="line-clamp-2 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+				<span className="line-clamp-2 block text-sm text-muted-foreground [overflow-wrap:anywhere]">
 					{children}
 				</span>
 			) : null}
@@ -329,8 +329,8 @@ export function DetailsPanel({
 					) : null}
 				</div>
 				<h2 className="m-0 mt-1 text-base font-medium">{member.name}</h2>
-				<p className="m-0 mt-0.5 max-w-full truncate text-xs text-faint">{member.title}</p>
-				<p className="m-0 mt-1.5 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
+				<p className="m-0 mt-0.5 max-w-full truncate text-sm text-faint">{member.title}</p>
+				<p className="m-0 mt-1.5 inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground">
 					<i
 						className={cn(
 							"size-2 flex-none rounded-full bg-faint",
@@ -368,7 +368,7 @@ export function DetailsPanel({
 							<TabsTrigger
 								key={entry.id}
 								value={entry.id}
-								className="relative z-1 h-7 rounded-lg px-3 text-xs text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
+								className="relative z-1 h-7 rounded-lg px-3 text-sm text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
 							>
 								{entry.label}
 							</TabsTrigger>
@@ -528,11 +528,11 @@ function ActivityTab({
 									<div className="flex min-w-0 flex-col">
 										<span className="text-sm [overflow-wrap:anywhere]">{title}</span>
 										{detail === "" ? null : (
-											<span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+											<span className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
 												{detail}
 											</span>
 										)}
-										<time className="mt-0.5 text-xs text-faint tabular-nums">
+										<time className="mt-0.5 text-sm text-faint tabular-nums">
 											{clock(new Date(event.at))}
 										</time>
 									</div>
@@ -562,7 +562,7 @@ function EmptyTab({
 		<div className="flex flex-col items-center gap-1 px-3 py-7 text-center text-muted-foreground">
 			<TabIcon className="mb-1 size-6 text-muted-foreground" />
 			<b className="text-sm font-medium text-foreground">{title}</b>
-			<span className="max-w-[240px] text-xs">{text}</span>
+			<span className="max-w-[240px] text-sm">{text}</span>
 			{children}
 		</div>
 	);
@@ -573,7 +573,7 @@ function ShowMore({ onClick }: { onClick: () => void }) {
 		<Button
 			variant="ghost"
 			size="xs"
-			className="mx-auto mt-1 flex text-xs font-normal text-muted-foreground"
+			className="mx-auto mt-1 flex text-sm font-normal text-muted-foreground"
 			onClick={onClick}
 		>
 			Show more
@@ -815,7 +815,7 @@ function ComputerSection({
 					<span className="truncate text-sm font-medium">
 						{member.kind === "hq" ? "Team computer" : `${member.name}'s computer`}
 					</span>
-					<span className="truncate text-xs text-muted-foreground">{status}</span>
+					<span className="truncate text-sm text-muted-foreground">{status}</span>
 				</span>
 				<span className="relative grid h-12 w-20 flex-none place-items-center overflow-hidden rounded-lg border border-border bg-secondary">
 					{asleep ? (
@@ -1060,7 +1060,7 @@ function SettingsPanel({
 						<Section title="Playbook" className="motion-safe:animate-panel-in">
 							<ul className="m-0 list-none p-0">
 								{profile.playbook.length === 0 ? (
-									<li className="py-0.5 text-xs text-faint">Nothing learned yet</li>
+									<li className="py-0.5 text-sm text-faint">Nothing learned yet</li>
 								) : (
 									profile.playbook.map((lesson) => (
 										<ListRow key={lesson} icon={BrainIcon} title={lesson} />
@@ -1082,10 +1082,10 @@ function SettingsPanel({
 				<Button variant="secondary" disabled={busy} onClick={() => void toggle()}>
 					{paused ? `Resume ${member.name}` : `Pause ${member.name}`}
 				</Button>
-				{error ? <p className="m-0 mt-1.5 text-xs text-destructive">{error}</p> : null}
+				{error ? <p className="m-0 mt-1.5 text-sm text-destructive">{error}</p> : null}
 			</Section>
 			<UsageSection member={member} />
-			<p className="m-0 text-xs text-faint">{`To retire ${member.name}, ask HQ. It will ask for your approval first.`}</p>
+			<p className="m-0 text-sm text-faint">{`To retire ${member.name}, ask HQ. It will ask for your approval first.`}</p>
 		</>
 	);
 }

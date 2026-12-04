@@ -207,7 +207,7 @@ export function Transcript({
 				rows.push(
 					<div
 						key={`divider:${item.key}`}
-						className="mt-3.5 mb-2.5 text-center text-xs text-faint tabular-nums"
+						className="mt-3.5 mb-2.5 text-center text-sm text-faint tabular-nums"
 					>
 						{dividerWhen(item.at)}
 					</div>,
@@ -259,7 +259,7 @@ export function Transcript({
 						>
 							{sender ? <Avatar member={sender} size={24} /> : null}
 							<div className={cn(BUBBLE, PEERS)}>
-								<span className="mb-0.5 block text-xs font-medium text-muted-foreground">
+								<span className="mb-0.5 block text-sm font-medium text-muted-foreground">
 									{item.from}
 								</span>
 								<Prose text={item.text} />
@@ -278,7 +278,7 @@ export function Transcript({
 							<div
 								key={item.key}
 								className={cn(
-									"-mt-1 mb-1 self-center text-center text-xs text-faint",
+									"-mt-1 mb-1 self-center text-center text-sm text-faint",
 									item.old && OLD,
 								)}
 							>
@@ -291,7 +291,7 @@ export function Transcript({
 						<div
 							key={item.key}
 							className={cn(
-								"my-2.5 flex flex-wrap items-center justify-center gap-1.5 self-center text-center text-xs text-faint",
+								"my-2.5 flex flex-wrap items-center justify-center gap-1.5 self-center text-center text-sm text-faint",
 								error && "text-destructive",
 								item.old && OLD,
 							)}
@@ -392,7 +392,7 @@ export function Transcript({
 			rows.push(
 				<div
 					key="working"
-					className="mx-0.5 my-2 flex max-w-full items-center gap-2 self-start text-xs text-muted-foreground"
+					className="mx-0.5 my-2 flex max-w-full items-center gap-2 self-start text-sm text-muted-foreground"
 				>
 					<Avatar member={member} size={16} presence="thinking" />
 					<span className="truncate shimmer">{room.liveLabel ?? "Thinking"}</span>
@@ -416,7 +416,7 @@ export function Transcript({
 						</TraceTitle>
 					</TraceLine>
 					{bot.action ? (
-						<TraceLine className="pl-8 text-xs text-muted-foreground">
+						<TraceLine className="pl-8 text-sm text-muted-foreground">
 							<TraceTitle>{bot.action}</TraceTitle>
 						</TraceLine>
 					) : null}
@@ -776,7 +776,7 @@ function JournalRow({
 				) : null}
 			</div>
 			{asking && onRewind !== null ? (
-				<div className="flex items-center gap-2 rounded-lg bg-secondary px-2 py-1.5 text-xs text-foreground">
+				<div className="flex items-center gap-2 rounded-lg bg-secondary px-2 py-1.5 text-sm text-foreground">
 					<span className="min-w-0 flex-1">
 						Undo the {undoes} later {undoes === 1 ? "step" : "steps"}, put this job&apos;s files
 						back as they were, and run it again from here? Emails already sent stay sent.

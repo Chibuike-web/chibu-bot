@@ -28,7 +28,7 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
 						Open the console
 					</Link>
 				</div>
-				{digest === null ? null : <p className="m-0 font-mono text-xs text-faint">Ref: {digest}</p>}
+				{digest === null ? null : <p className="m-0 font-mono text-sm text-faint">Ref: {digest}</p>}
 			</div>
 		</main>
 	);
