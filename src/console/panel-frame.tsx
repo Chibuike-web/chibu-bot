@@ -5,7 +5,6 @@ import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "r
 /** How long the details panel takes to slide open or closed; matches the panel slot's transition in console.tsx. */
 export const PANEL_SLIDE_MS = 240;
 
-const KEY = "bot.panel-width";
 export const PANEL_DEFAULT_WIDTH = 300;
 const PANEL_MIN_WIDTH = 280;
 const PANEL_MAX_WIDTH = 900;
@@ -14,18 +13,18 @@ const SIDEBAR_WIDTH = 264;
 const CHAT_MIN_WIDTH = 380;
 const KEY_STEP = 24;
 
-function read(): number | null {
+function read(key: string): number | null {
 	try {
-		const value = Number(window.localStorage.getItem(KEY));
+		const value = Number(window.localStorage.getItem(key));
 		return Number.isFinite(value) && value > 0 ? value : null;
 	} catch {
 		return null;
 	}
 }
 
-function write(width: number): void {
+function write(key: string, width: number): void {
 	try {
-		window.localStorage.setItem(KEY, String(width));
+		window.localStorage.setItem(key, String(width));
 	} catch {
 		// Private browsing: the width lasts for this page only.
 	}
@@ -37,12 +36,12 @@ function subscribeToResize(onResize: () => void): () => void {
 }
 
 /**
- * The details panel's width: what the operator dragged it to, remembered in this
- * browser, and narrowed while the window is too small to fit it beside the chat.
- * `max` is the widest it can be in the window as it is now.
+ * A right-hand pane's width: what the operator dragged it to, remembered in this
+ * browser under `key`, and narrowed while the window is too small to fit it beside
+ * the chat. `max` is the widest it can be in the window as it is now.
  */
-export function usePanelWidth() {
-	const [preferred, setPreferred] = useState(() => read() ?? PANEL_DEFAULT_WIDTH);
+export function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_WIDTH) {
+	const [preferred, setPreferred] = useState(() => read(key) ?? initial);
 	const viewport = useSyncExternalStore(subscribeToResize, () => window.innerWidth);
 	const max = Math.max(
 		PANEL_MIN_WIDTH,
@@ -51,11 +50,16 @@ export function usePanelWidth() {
 	const clamp = (width: number) => Math.round(Math.min(max, Math.max(PANEL_MIN_WIDTH, width)));
 
 	useEffect(() => {
-		const timer = window.setTimeout(() => write(preferred), 250);
+		const timer = window.setTimeout(() => write(key, preferred), 250);
 		return () => window.clearTimeout(timer);
-	}, [preferred]);
+	}, [key, preferred]);
 
-	return { width: clamp(preferred), max, setWidth: (width: number) => setPreferred(clamp(width)) };
+	return {
+		width: clamp(preferred),
+		max,
+		initial,
+		setWidth: (width: number) => setPreferred(clamp(width)),
+	};
 }
 
 /**
@@ -63,16 +67,13 @@ export function usePanelWidth() {
  * or narrower. Arrow keys work too, and a double-click puts it back.
  */
 export function PanelResizer({
-	width,
-	max,
-	onWidth,
+	pane,
 	onResizing,
 }: {
-	width: number;
-	max: number;
-	onWidth: (width: number) => void;
+	pane: ReturnType<typeof usePanelWidth>;
 	onResizing: (resizing: boolean) => void;
 }) {
+	const { width, max, setWidth: onWidth } = pane;
 	const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (event.key === "ArrowLeft") onWidth(width + KEY_STEP);
 		else if (event.key === "ArrowRight") onWidth(width - KEY_STEP);
@@ -105,7 +106,7 @@ export function PanelResizer({
 			}}
 			onLostPointerCapture={() => onResizing(false)}
 			onKeyDown={nudge}
-			onDoubleClick={() => onWidth(PANEL_DEFAULT_WIDTH)}
+			onDoubleClick={() => onWidth(pane.initial)}
 		/>
 	);
 }

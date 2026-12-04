@@ -160,6 +160,7 @@ export function Console() {
 	);
 	const [hover, setHover] = useState<Hover | null>(null);
 	const panel = usePanelWidth();
+	const dock = usePanelWidth("bot.dock-width", 600);
 	const [resizing, setResizing] = useState(false);
 	// The panel slides closed, so what it shows stays until the slide has finished.
 	const [panelMounted, setPanelMounted] = useState(panelOpen);
@@ -282,6 +283,18 @@ export function Console() {
 		/>
 	);
 
+	const computerView =
+		computer !== null && computerMember !== undefined ? (
+			<ComputerView
+				member={computerMember}
+				user={board.user}
+				requestId={computer.requestId}
+				dock={isTablet ? "top" : "side"}
+				onClose={closeComputer}
+			/>
+		) : null;
+	const docked = computerView !== null && !isTablet;
+
 	const sidebar = (
 		<Sidebar
 			members={members}
@@ -324,7 +337,11 @@ export function Console() {
 				)}
 				data-panel={panelOpen ? "open" : "closed"}
 				data-resizing={resizing ? "" : undefined}
-				style={{ "--panel-width": `${panel.width}px` } as CSSProperties}
+				style={
+					{
+						"--panel-width": `${docked ? dock.width : panel.width}px`,
+					} as CSSProperties
+				}
 			>
 				{isMobile ? null : (
 					<div
@@ -350,27 +367,29 @@ export function Console() {
 					onOpenComputer={(requestId) =>
 						setComputer({ botId: computerFor(member, members).id, requestId })
 					}
+					computer={isTablet ? computerView : null}
 					onHover={setHover}
 				/>
 				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate);
             PANEL_SLIDE_MS in panel-frame.tsx matches. The panel keeps its own width and is clipped by the
-            slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog, and on a phone in a bottom sheet. */}
+            slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog, and on a phone in a bottom sheet.
+            The team's computer docks in this slot in the panel's place. */}
 				{isTablet ? null : (
 					<div
 						className={cn(
 							"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-							panelOpen ? "w-(--panel-width)" : "w-0",
+							panelOpen || docked ? "w-(--panel-width)" : "w-0",
 						)}
-						inert={!panelOpen}
+						inert={!panelOpen && !docked}
 					>
-						{panelOpen || panelMounted ? (
+						{docked ? (
 							<>
-								<PanelResizer
-									width={panel.width}
-									max={panel.max}
-									onWidth={panel.setWidth}
-									onResizing={setResizing}
-								/>
+								<PanelResizer pane={dock} onResizing={setResizing} />
+								{computerView}
+							</>
+						) : panelOpen || panelMounted ? (
+							<>
+								<PanelResizer pane={panel} onResizing={setResizing} />
 								<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col *:min-h-0 *:flex-1">
 									{details}
 								</div>
@@ -467,15 +486,6 @@ export function Console() {
 						</div>
 					))}
 				</div>
-			) : null}
-
-			{computer !== null && computerMember !== undefined ? (
-				<ComputerView
-					member={computerMember}
-					user={board.user}
-					requestId={computer.requestId}
-					onClose={closeComputer}
-				/>
 			) : null}
 
 			<PageDialog

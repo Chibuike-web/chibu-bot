@@ -439,7 +439,7 @@ export function Transcript({
 			}}
 		>
 			<div
-				className="transcript mx-auto flex max-w-[760px] flex-col px-5 pt-15 pb-3 motion-safe:*:data-arrived:animate-arrive max-[760px]:px-4 max-[760px]:pb-2.5"
+				className="transcript mx-auto flex max-w-[760px] flex-col px-5 pt-15 pb-3 in-data-docked:pt-3 motion-safe:*:data-arrived:animate-arrive max-[760px]:px-4 max-[760px]:pb-2.5"
 				aria-live="polite"
 			>
 				{body}
