@@ -1,15 +1,30 @@
 "use client";
 
-import { ChevronLeftIcon, FileIcon, FolderIcon, UploadIcon } from "lucide-react";
+import {
+	ChevronRightIcon,
+	DownloadIcon,
+	EllipsisIcon,
+	FileIcon,
+	FolderIcon,
+	Trash2Icon,
+	UploadIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "../api";
 import { bytes, shortWhen } from "../format";
+import { PromptDialog, type Prompt } from "../prompt-dialog";
 import { ComputerState } from "./computer-state";
 
 interface Entry {
@@ -44,23 +59,30 @@ const IMAGE = /\.(png|jpe?g|gif|webp)$/i;
 const TEXT = /\.(txt|md|csv|tsv|json|log|ya?ml|toml|xml|html|css|m?js|tsx?|py|sh|sql|ini)$/i;
 const MAX_PREVIEW_BYTES = 512 * 1024;
 
+const listUrl = (path: string) => `/bot/v1/computer/files?path=${encodeURIComponent(path)}`;
+
 const contentUrl = (path: string, download = false) =>
 	`/bot/v1/computer/files/content?path=${encodeURIComponent(path)}${download ? "&download=1" : ""}`;
 
 const parentOf = (path: string) =>
 	path === ROOT ? ROOT : path.slice(0, path.lastIndexOf("/")) || ROOT;
 
+const indent = (depth: number) => ({ paddingLeft: 8 + depth * 16 });
+
 /**
  * The computer's files: everything under `/workspace` — what Bots made, what
- * they downloaded, and what the team shares.
+ * they downloaded, and what the team shares — as a tree beside a preview.
  */
 export function FilesApp({ onSettings }: { onSettings: () => void }) {
-	const [path, setPath] = useState(ROOT);
-	const [folder, setFolder] = useState<Folder>({ kind: "loading" });
+	const [root, setRoot] = useState<Folder>({ kind: "loading" });
+	const [inside, setInside] = useState<ReadonlyMap<string, Listing | "loading" | "failed">>(
+		new Map(),
+	);
+	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 	const [notice, setNotice] = useState<string | null>(null);
 	const [selected, setSelected] = useState<Entry | null>(null);
 	const [preview, setPreview] = useState<Preview>({ kind: "loading" });
-	const [confirm, setConfirm] = useState("");
+	const [prompt, setPrompt] = useState<Prompt | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [reload, setReload] = useState(0);
 	const picker = useRef<HTMLInputElement>(null);
@@ -70,11 +92,11 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 		let timer: number | undefined;
 		const load = async () => {
 			try {
-				const response = await api(`/bot/v1/computer/files?path=${encodeURIComponent(path)}`);
+				const response = await api(listUrl(ROOT));
 				const body: unknown = await response.json().catch(() => null);
 				if (cancelled) return;
 				if (response.status === 202) {
-					setFolder({
+					setRoot({
 						kind: "starting",
 						detail:
 							isRecord(body) && typeof body.detail === "string"
@@ -85,7 +107,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 					return;
 				}
 				if (response.ok) {
-					setFolder({ kind: "ready", listing: body as Listing });
+					setRoot({ kind: "ready", listing: body as Listing });
 					return;
 				}
 				const message =
@@ -93,28 +115,24 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 						? body.error
 						: "Could not open this folder.";
 				if (isRecord(body) && body.mode === "unavailable") {
-					setFolder({ kind: "off", message });
+					setRoot({ kind: "off", message });
 					timer = window.setTimeout(() => void load(), 8_000);
 				} else {
-					setFolder({ kind: "failed", message });
+					setRoot({ kind: "failed", message });
 				}
 			} catch (caught) {
 				if (!(caught instanceof SignedOutError) && !cancelled)
-					setFolder({ kind: "off", message: "Could not reach the computer." });
+					setRoot({ kind: "off", message: "Could not reach the computer." });
 			}
 		};
-		setSelected(null);
-		setFolder({ kind: "loading" });
-		setNotice(null);
 		void load();
 		return () => {
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [path, reload]);
+	}, [reload]);
 
 	useEffect(() => {
-		setConfirm("");
 		if (selected === null) return;
 		if (IMAGE.test(selected.name)) {
 			setPreview({ kind: "image", url: contentUrl(selected.path) });
@@ -148,13 +166,40 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 		};
 	}, [selected]);
 
-	const reloadFolder = () => setReload((count) => count + 1);
+	const reloadRoot = () => setReload((count) => count + 1);
+
+	const loadInside = async (path: string) => {
+		try {
+			const response = await api(listUrl(path));
+			const listing = response.ok ? ((await response.json()) as Listing) : "failed";
+			setInside((current) => new Map(current).set(path, listing));
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError))
+				setInside((current) => new Map(current).set(path, "failed"));
+		}
+	};
+
+	const refresh = (path: string) => (path === ROOT ? reloadRoot() : void loadInside(path));
+
+	const toggle = (folder: Entry) => {
+		const next = new Set(open);
+		if (next.has(folder.path)) {
+			next.delete(folder.path);
+		} else {
+			next.add(folder.path);
+			if (!inside.has(folder.path)) {
+				setInside((current) => new Map(current).set(folder.path, "loading"));
+				void loadInside(folder.path);
+			}
+		}
+		setOpen(next);
+	};
 
 	const upload = async (file: File) => {
+		const folder = selected === null ? ROOT : parentOf(selected.path);
 		setBusy(true);
 		try {
-			const target = `${listing?.path ?? path}/${file.name}`;
-			const response = await fetch(`/bot/v1/computer/files?path=${encodeURIComponent(target)}`, {
+			const response = await fetch(listUrl(`${folder}/${file.name}`), {
 				method: "POST",
 				body: file,
 				credentials: "same-origin",
@@ -164,7 +209,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 				redirectToLogin();
 				return;
 			}
-			if (response.ok) reloadFolder();
+			if (response.ok) refresh(folder);
 			else setNotice(await errorMessage(response, "Upload failed."));
 		} catch {
 			setNotice("Upload failed.");
@@ -173,213 +218,251 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 		}
 	};
 
-	const remove = async (entry: Entry) => {
-		setBusy(true);
+	const remove = async (entry: Entry): Promise<string | null> => {
 		try {
-			const response = await api(`/bot/v1/computer/files?path=${encodeURIComponent(entry.path)}`, {
+			const response = await api(listUrl(entry.path), {
 				method: "DELETE",
-				body: JSON.stringify({ confirm }),
+				body: JSON.stringify({ confirm: entry.name }),
 			});
-			if (response.ok) reloadFolder();
-			else setNotice(await errorMessage(response, "Could not delete that."));
+			if (!response.ok) return await errorMessage(response, "Could not delete that.");
+			if (selected?.path === entry.path || selected?.path.startsWith(`${entry.path}/`))
+				setSelected(null);
+			refresh(parentOf(entry.path));
+			return null;
 		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setNotice("Could not delete that.");
-		} finally {
-			setBusy(false);
+			return caught instanceof SignedOutError ? null : "Could not delete that.";
 		}
 	};
 
-	const listing = folder.kind === "ready" ? folder.listing : null;
-	const shown = listing?.path ?? path;
-	const crumbs = shown
-		.split("/")
-		.filter((segment) => segment !== "")
-		.map((segment, index, all) => ({
-			label: segment,
-			path: `/${all.slice(0, index + 1).join("/")}`,
-		}));
+	const askDelete = (entry: Entry) =>
+		setPrompt({
+			title: `Delete ${entry.name}?`,
+			description:
+				entry.kind === "directory"
+					? "The folder and everything in it are removed from the team's computer for every Bot, and can't be brought back."
+					: "It's removed from the team's computer for every Bot, and can't be brought back.",
+			confirm: "Delete",
+			danger: true,
+			onConfirm: () => remove(entry),
+		});
 
-	return (
-		<div className="absolute inset-0 flex flex-col bg-card text-sm">
-			<div className="flex h-10 flex-none items-center gap-1.5 border-b border-border px-2.5">
-				<Button
-					variant="ghost"
-					size="icon"
-					className="text-muted-foreground hover:text-foreground disabled:opacity-30"
-					aria-label="Up one folder"
-					disabled={shown === ROOT}
-					onClick={() => setPath(parentOf(shown))}
-				>
-					<ChevronLeftIcon />
-				</Button>
-				<nav
-					className="flex min-w-0 items-center overflow-hidden whitespace-nowrap"
-					aria-label="Folder"
-				>
-					{crumbs.map((crumb, index) => (
-						<span key={crumb.path}>
-							{index === 0 ? null : <span className="text-muted-foreground/50">/</span>}
+	const branch = (entries: readonly Entry[], depth: number) => (
+		<ul className="m-0 flex list-none flex-col gap-px p-0">
+			{entries.map((entry) => {
+				const folder = entry.kind === "directory";
+				const expanded = folder && open.has(entry.path);
+				return (
+					<li key={entry.path}>
+						<div className="group/row relative">
 							<button
 								type="button"
-								className="rounded-md px-1.5 py-1 text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground"
-								disabled={crumb.path.length < ROOT.length}
-								onClick={() => setPath(crumb.path)}
+								className={cn(
+									"flex h-8 w-full items-center gap-1.5 rounded-md pr-2 text-left group-hover/row:bg-accent group-has-data-popup-open/row:bg-accent",
+									selected?.path === entry.path &&
+										"bg-selected group-hover/row:bg-selected group-has-data-popup-open/row:bg-selected",
+								)}
+								style={indent(depth)}
+								aria-expanded={folder ? expanded : undefined}
+								onClick={() => (folder ? toggle(entry) : setSelected(entry))}
 							>
-								{crumb.label}
-							</button>
-						</span>
-					))}
-				</nav>
-				<span className="flex-1" />
-				<Button
-					variant="secondary"
-					size="sm"
-					disabled={busy || listing === null}
-					onClick={() => picker.current?.click()}
-				>
-					<UploadIcon data-icon="inline-start" /> Upload
-				</Button>
-				<input
-					ref={picker}
-					type="file"
-					hidden
-					onChange={(event) => {
-						const file = event.target.files?.[0];
-						event.target.value = "";
-						if (file !== undefined) void upload(file);
-					}}
-				/>
-			</div>
-
-			{notice ? (
-				<p className="m-0 flex-none border-b border-border px-4 py-2 text-sm text-destructive">
-					{notice}
-				</p>
-			) : null}
-
-			<div className="flex min-h-0 flex-1 flex-col">
-				{folder.kind === "loading" ? (
-					<ul className="m-0 flex-1 list-none p-1.5" aria-busy="true" aria-label="Loading folder">
-						{["w-40", "w-64", "w-28", "w-48", "w-32", "w-56"].map((width) => (
-							<li
-								key={width}
-								className="grid grid-cols-[18px_minmax(0,1fr)_64px] items-center gap-2.5 px-2 py-2"
-							>
-								<Skeleton className="size-4" />
-								<Skeleton className={cn("h-2.5 max-w-full", width)} />
-								<Skeleton className="ml-auto h-2.5 w-10" />
-							</li>
-						))}
-					</ul>
-				) : null}
-				{folder.kind === "starting" ? (
-					<ComputerState loading title="Starting the computer" detail={folder.detail} />
-				) : null}
-				{folder.kind === "off" ? (
-					<ComputerState title="The computer is off" detail={folder.message}>
-						<Button size="sm" onClick={reloadFolder}>
-							Try again
-						</Button>
-						<Button size="sm" variant="secondary" onClick={onSettings}>
-							Open settings
-						</Button>
-					</ComputerState>
-				) : null}
-				{folder.kind === "failed" ? (
-					<ComputerState title="Could not open this folder" detail={folder.message}>
-						<Button size="sm" onClick={reloadFolder}>
-							Try again
-						</Button>
-					</ComputerState>
-				) : null}
-				{listing !== null ? (
-					<ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-1.5">
-						{listing.entries.map((entry) => (
-							<li key={entry.path}>
-								<button
-									type="button"
+								<ChevronRightIcon
 									className={cn(
-										"grid w-full grid-cols-[18px_minmax(0,1fr)_64px] items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-accent",
-										selected?.path === entry.path && "bg-secondary hover:bg-secondary",
+										"size-3.5 flex-none text-muted-foreground transition-transform",
+										!folder && "invisible",
+										expanded && "rotate-90",
 									)}
-									onClick={() =>
-										entry.kind === "directory" ? setPath(entry.path) : setSelected(entry)
+								/>
+								{folder ? (
+									<FolderIcon className="size-4 flex-none text-muted-foreground" />
+								) : (
+									<FileIcon className="size-4 flex-none text-muted-foreground" />
+								)}
+								<span className="min-w-0 flex-1 truncate pl-0.5">{entry.name}</span>
+								{folder ? null : (
+									<span className="flex-none text-muted-foreground group-hover/row:invisible group-has-focus-visible/row:invisible group-has-data-popup-open/row:invisible">
+										{bytes(entry.bytes)}
+									</span>
+								)}
+							</button>
+							<DropdownMenu>
+								<DropdownMenuTrigger
+									render={
+										<Button
+											variant="ghost"
+											size="icon"
+											className="absolute top-1/2 right-1 size-6 -translate-y-1/2 rounded-md text-muted-foreground opacity-0 transition-none group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 data-popup-open:bg-selected data-popup-open:text-foreground data-popup-open:opacity-100"
+											aria-label={`Options for ${entry.name}`}
+										/>
 									}
 								>
-									{entry.kind === "directory" ? (
-										<FolderIcon className="size-4" />
-									) : (
-										<FileIcon className="size-4" />
+									<EllipsisIcon />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="end" className="w-44">
+									{folder ? null : (
+										<>
+											<DropdownMenuItem
+												render={<a href={contentUrl(entry.path, true)} download={entry.name} />}
+											>
+												<DownloadIcon /> Download
+											</DropdownMenuItem>
+											<DropdownMenuSeparator />
+										</>
 									)}
-									<span className="truncate">{entry.name}</span>
-									<span className="text-right text-sm text-muted-foreground">
-										{entry.kind === "directory" ? "" : bytes(entry.bytes)}
-									</span>
-								</button>
-							</li>
-						))}
-						{listing.entries.length === 0 ? (
-							<li className="p-2.5 text-muted-foreground">This folder is empty.</li>
-						) : null}
-						{listing.truncated ? (
-							<li className="p-2.5 text-muted-foreground">Showing the first 1,000 items.</li>
-						) : null}
-					</ul>
-				) : null}
+									<DropdownMenuItem variant="destructive" onClick={() => askDelete(entry)}>
+										<Trash2Icon /> Delete
+									</DropdownMenuItem>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						</div>
+						{expanded ? contents(entry.path, depth + 1) : null}
+					</li>
+				);
+			})}
+		</ul>
+	);
 
-				{selected ? (
-					<aside
-						className="flex max-h-[55%] min-h-0 flex-none flex-col border-t border-border"
-						aria-label="Preview"
-					>
-						<div className="border-b border-border px-3 py-2.5">
-							<b className="block font-medium [overflow-wrap:anywhere]">{selected.name}</b>
-							<span className="text-sm text-muted-foreground">{`${bytes(selected.bytes)} · ${shortWhen(selected.modifiedAt)}`}</span>
-						</div>
-						<div className="min-h-0 flex-1 overflow-auto px-3 py-2.5">
-							{preview.kind === "text" ? (
-								<pre className="m-0 font-mono text-sm leading-normal [overflow-wrap:anywhere] whitespace-pre-wrap">
-									{preview.text}
-								</pre>
-							) : null}
-							{/* Served sandboxed from the computer; next/image cannot fetch it with the session. */}
-							{preview.kind === "image" ? (
-								<img className="max-w-full rounded-md" src={preview.url} alt={selected.name} />
-							) : null}
-							{preview.kind === "none" ? (
-								<p className="m-0 text-sm text-muted-foreground">{preview.reason}</p>
-							) : null}
-							{preview.kind === "loading" ? (
-								<p className="m-0 text-sm text-muted-foreground">Loading…</p>
-							) : null}
-						</div>
-						<div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2.5">
-							<a
-								className={buttonVariants({ variant: "secondary", size: "sm" })}
-								href={contentUrl(selected.path, true)}
-								download={selected.name}
-							>
-								Download
-							</a>
-							<Input
-								className="h-7 min-w-[120px] flex-1 rounded-md bg-muted px-2 text-sm md:text-sm"
-								value={confirm}
-								aria-label={`Type ${selected.name} to delete it`}
-								placeholder={`Type ${selected.name} to delete`}
-								onChange={(event) => setConfirm(event.target.value)}
-							/>
+	const contents = (path: string, depth: number) => {
+		const listing = inside.get(path);
+		const hint = "flex h-8 items-center pr-2 text-muted-foreground";
+		if (listing === undefined || listing === "loading")
+			return (
+				<p className={hint} style={indent(depth + 1)}>
+					Loading…
+				</p>
+			);
+		if (listing === "failed")
+			return (
+				<p className={hint} style={indent(depth + 1)}>
+					Could not open this folder.
+				</p>
+			);
+		if (listing.entries.length === 0)
+			return (
+				<p className={hint} style={indent(depth + 1)}>
+					Empty
+				</p>
+			);
+		return branch(listing.entries, depth);
+	};
+
+	const listing = root.kind === "ready" ? root.listing : null;
+
+	return (
+		<div className="absolute inset-0 flex bg-background text-sm max-[760px]:flex-col">
+			{root.kind === "starting" ? (
+				<ComputerState loading title="Starting the computer" detail={root.detail} />
+			) : null}
+			{root.kind === "off" ? (
+				<ComputerState title="The computer is off" detail={root.message}>
+					<Button size="sm" onClick={reloadRoot}>
+						Try again
+					</Button>
+					<Button size="sm" variant="secondary" onClick={onSettings}>
+						Open settings
+					</Button>
+				</ComputerState>
+			) : null}
+			{root.kind === "failed" ? (
+				<ComputerState title="Could not open this folder" detail={root.message}>
+					<Button size="sm" onClick={reloadRoot}>
+						Try again
+					</Button>
+				</ComputerState>
+			) : null}
+
+			{root.kind === "loading" || listing !== null ? (
+				<>
+					<aside className="flex w-80 flex-none flex-col border-r border-border bg-panel max-[760px]:min-h-0 max-[760px]:w-full max-[760px]:flex-1 max-[760px]:border-r-0">
+						<div className="flex h-11 flex-none items-center gap-2 border-b border-border pr-2 pl-4">
+							<span className="flex-1 font-medium">workspace</span>
 							<Button
-								variant="destructive"
-								size="sm"
-								disabled={busy || confirm !== selected.name}
-								onClick={() => void remove(selected)}
+								variant="ghost"
+								size="icon"
+								className="size-7 rounded-lg text-muted-foreground hover:text-foreground"
+								aria-label="Upload"
+								title="Upload"
+								disabled={busy || listing === null}
+								onClick={() => picker.current?.click()}
 							>
-								Delete
+								<UploadIcon />
 							</Button>
+							<input
+								ref={picker}
+								type="file"
+								hidden
+								onChange={(event) => {
+									const file = event.target.files?.[0];
+									event.target.value = "";
+									if (file !== undefined) void upload(file);
+								}}
+							/>
+						</div>
+						{notice ? (
+							<p className="m-0 flex-none border-b border-border px-4 py-2 text-destructive">
+								{notice}
+							</p>
+						) : null}
+						<div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+							{listing === null ? (
+								<ul className="m-0 list-none p-0" aria-busy="true" aria-label="Loading folder">
+									{["w-28", "w-40", "w-24", "w-36", "w-32", "w-44"].map((width) => (
+										<li key={width} className="flex h-8 items-center gap-2.5 px-2">
+											<Skeleton className="size-4" />
+											<Skeleton className={cn("h-2.5", width)} />
+										</li>
+									))}
+								</ul>
+							) : (
+								branch(listing.entries, 0)
+							)}
+							{listing?.entries.length === 0 ? (
+								<p className="p-2.5 text-muted-foreground">This folder is empty.</p>
+							) : null}
+							{listing?.truncated ? (
+								<p className="p-2.5 text-muted-foreground">Showing the first 1,000 items.</p>
+							) : null}
 						</div>
 					</aside>
-				) : null}
-			</div>
+
+					<section
+						className={cn(
+							"flex min-w-0 flex-1 flex-col max-[760px]:max-h-[55%] max-[760px]:flex-none max-[760px]:border-t max-[760px]:border-border",
+							selected === null && "max-[760px]:hidden",
+						)}
+						aria-label="Preview"
+					>
+						{selected === null ? (
+							<p className="m-auto text-muted-foreground">Pick a file to see it here.</p>
+						) : (
+							<>
+								<div className="flex h-11 flex-none items-center gap-3 border-b border-border px-4">
+									<b className="min-w-0 truncate font-medium">{selected.name}</b>
+									<span className="flex-none text-muted-foreground">{`${bytes(selected.bytes)} · ${shortWhen(selected.modifiedAt)}`}</span>
+								</div>
+								<div className="min-h-0 flex-1 overflow-auto px-5 py-4">
+									{preview.kind === "text" ? (
+										<pre className="m-0 font-mono text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap">
+											{preview.text}
+										</pre>
+									) : null}
+									{/* Served sandboxed from the computer; next/image cannot fetch it with the session. */}
+									{preview.kind === "image" ? (
+										<img className="max-w-full rounded-md" src={preview.url} alt={selected.name} />
+									) : null}
+									{preview.kind === "none" ? (
+										<p className="m-0 text-muted-foreground">{preview.reason}</p>
+									) : null}
+									{preview.kind === "loading" ? (
+										<p className="m-0 text-muted-foreground">Loading…</p>
+									) : null}
+								</div>
+							</>
+						)}
+					</section>
+				</>
+			) : null}
+
+			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
 		</div>
 	);
 }
