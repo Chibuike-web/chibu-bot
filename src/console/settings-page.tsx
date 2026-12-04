@@ -578,7 +578,7 @@ function ChoiceControl({
 			<SelectTrigger className="w-full @xl:w-[200px]" aria-label={setting.label}>
 				<SelectValue placeholder={setting.fallback} />
 			</SelectTrigger>
-			<SelectContent>
+			<SelectContent align="end">
 				{options.map((option) => (
 					<SelectItem key={option.value} value={option.value}>
 						{option.label}
