@@ -7,7 +7,7 @@
 	/* The computer fading in to fill the app, and the control pill settling in. */
 	--animate-computer-overlay-in: computer-overlay-in 0.24s cubic-bezier(0.2, 0, 0, 1);
 	--animate-computer-pill-in: computer-window-in 0.3s cubic-bezier(0.2, 0, 0, 1) 0.05s both;
-	/* The purple dot while you are in control. */
+	/* The pulsing dot while you are in control. */
 	--animate-computer-live: computer-live 1.6s ease-out infinite;
 
 	@keyframes computer-overlay-in {
@@ -23,7 +23,7 @@
 	}
 	@keyframes computer-live {
 		from {
-			box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 60%, transparent);
+			box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground) 60%, transparent);
 		}
 		to {
 			box-shadow: 0 0 0 7px transparent;
