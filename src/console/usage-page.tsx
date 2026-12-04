@@ -4,20 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { tokens, usd, type UsageLike } from "../../agent/lib/usage-format";
 import { api, isRecord, SignedOutError } from "./api";
-import {
-	ArrowLeftIcon,
-	BriefcaseIcon,
-	ChartColumnIcon,
-	CpuIcon,
-	type LucideIcon,
-	UsersIcon,
-	XIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ChartColumnIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Bar, BarChart, XAxis } from "recharts";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
 	ChartContainer,
 	ChartTooltip,
@@ -235,14 +226,16 @@ export function PageError({ children }: { children: ReactNode }) {
 	return <p className="m-0 px-4 py-6 text-sm text-destructive">{children}</p>;
 }
 
-/** A small figure in the Details row. */
+/** One figure in Details. */
 function Stat({ label, value, detail }: { label: ReactNode; value: ReactNode; detail?: string }) {
 	return (
-		<Card className="gap-0.5 rounded-xl px-3 py-2.5">
-			<span className="text-sm text-faint">{label}</span>
-			<b className="text-base font-medium tabular-nums">{value}</b>
-			{detail ? <small className="truncate text-sm text-muted-foreground">{detail}</small> : null}
-		</Card>
+		<li className="flex items-center gap-4 border-t border-border px-1.5 py-3.5 text-sm first:border-t-0">
+			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+				{label}
+				{detail ? <span className="truncate text-muted-foreground">{detail}</span> : null}
+			</span>
+			<span className="tabular-nums">{value}</span>
+		</li>
 	);
 }
 
@@ -263,7 +256,7 @@ function ShareRow({
 	whole: number;
 }) {
 	return (
-		<li className="flex flex-col gap-1.5 border-t border-border py-2.5 first:border-t-0">
+		<li className="flex flex-col gap-1.5 border-t border-border px-1.5 py-3.5 first:border-t-0">
 			<div className="flex items-baseline gap-3">
 				<span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
 					{title}
@@ -286,16 +279,6 @@ function ShareRow({
 				</span>
 			) : null}
 		</li>
-	);
-}
-
-/** A breakdown with nothing to list yet, in the same card its rows would sit in. */
-function EmptyBreakdown({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
-	return (
-		<p className="m-0 flex items-center gap-3 rounded-xl bg-card px-3 py-3 text-sm outline outline-1 -outline-offset-1 outline-border">
-			<Icon className="size-4 flex-none text-muted-foreground" />
-			{title}
-		</p>
 	);
 }
 
@@ -445,7 +428,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 
 			{report ? (
 				<PageBody>
-					<section className="flex flex-col gap-4">
+					<section className="flex flex-col gap-4 px-1.5">
 						<div className="flex items-end justify-between gap-4">
 							<div className="flex flex-col gap-1">
 								<b className="text-3xl font-medium tracking-tight tabular-nums">{amount(spent)}</b>
@@ -530,8 +513,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 						</PageNote>
 					) : null}
 
-					<Card
-						className="gap-0 rounded-xl px-2.5 pt-2 pb-1"
+					<div
 						role="img"
 						aria-label={`Daily ${unpriced ? "tokens" : "spend"}, ${range.label.toLowerCase()}`}
 					>
@@ -592,7 +574,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 								</BarChart>
 							</ChartContainer>
 						)}
-					</Card>
+					</div>
 
 					<PageSection title="All time">
 						<Tabs
@@ -616,58 +598,59 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 								<TabsIndicator className={INDICATOR} />
 							</TabsList>
 
-							{breakdown === "who" && report.total.steps === 0 ? (
-								<EmptyBreakdown icon={UsersIcon} title="No spend yet" />
-							) : breakdown === "models" && report.models.length === 0 ? (
-								<EmptyBreakdown icon={CpuIcon} title="No models yet" />
-							) : breakdown === "jobs" && report.jobs.length === 0 ? (
-								<EmptyBreakdown icon={BriefcaseIcon} title="No jobs yet" />
-							) : (
-								<ul className="m-0 list-none rounded-xl bg-card px-3 outline outline-1 -outline-offset-1 outline-border">
-									{breakdown === "who"
-										? who.map((row) => (
-												<ShareRow
-													key={row.key}
-													title={row.name}
-													note={row.note}
-													amount={amount(measure(row.usage))}
-													part={measure(row.usage)}
-													whole={measure(report.total)}
-												/>
-											))
-										: null}
-									{breakdown === "models"
-										? report.models.map((row) => (
-												<ShareRow
-													key={row.model}
-													title={row.model}
-													note={`${row.usage.steps} steps`}
-													amount={amount(measure(row.usage))}
-													part={measure(row.usage)}
-													whole={measure(report.total)}
-												/>
-											))
-										: null}
-									{breakdown === "jobs"
-										? report.jobs.map((job) => (
-												<ShareRow
-													key={job.id}
-													title={job.title}
-													note={job.status}
-													detail={`${job.botName} · ${when(job.at)} · ${modelName(job.usage)}`}
-													amount={amount(measure(job.usage))}
-													part={measure(job.usage)}
-													whole={measure(report.total)}
-												/>
-											))
-										: null}
-								</ul>
-							)}
+							<ul className="m-0 list-none border-b border-border p-0">
+								{breakdown === "who" && report.total.steps === 0 ? (
+									<li className="px-1.5 py-3.5 text-sm text-muted-foreground">No spend yet.</li>
+								) : null}
+								{breakdown === "models" && report.models.length === 0 ? (
+									<li className="px-1.5 py-3.5 text-sm text-muted-foreground">No models yet.</li>
+								) : null}
+								{breakdown === "jobs" && report.jobs.length === 0 ? (
+									<li className="px-1.5 py-3.5 text-sm text-muted-foreground">No jobs yet.</li>
+								) : null}
+								{breakdown === "who" && report.total.steps > 0
+									? who.map((row) => (
+											<ShareRow
+												key={row.key}
+												title={row.name}
+												note={row.note}
+												amount={amount(measure(row.usage))}
+												part={measure(row.usage)}
+												whole={measure(report.total)}
+											/>
+										))
+									: null}
+								{breakdown === "models"
+									? report.models.map((row) => (
+											<ShareRow
+												key={row.model}
+												title={row.model}
+												note={`${row.usage.steps} steps`}
+												amount={amount(measure(row.usage))}
+												part={measure(row.usage)}
+												whole={measure(report.total)}
+											/>
+										))
+									: null}
+								{breakdown === "jobs"
+									? report.jobs.map((job) => (
+											<ShareRow
+												key={job.id}
+												title={job.title}
+												note={job.status}
+												detail={`${job.botName} · ${when(job.at)} · ${modelName(job.usage)}`}
+												amount={amount(measure(job.usage))}
+												part={measure(job.usage)}
+												whole={measure(report.total)}
+											/>
+										))
+									: null}
+							</ul>
 						</Tabs>
 					</PageSection>
 
 					<PageSection title="Details">
-						<div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+						<ul className="m-0 list-none border-b border-border p-0">
 							<Stat
 								label="All time"
 								value={usd(report.total.costUsd)}
@@ -706,13 +689,15 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 									}
 								/>
 							) : null}
-						</div>
+						</ul>
 						{budget !== undefined && budget.limitUsd === null ? (
-							<Faint>No monthly budget is set. Set one in Settings, Spend.</Faint>
+							<Faint className="px-1.5">
+								No monthly budget is set. Set one in Settings, Spend.
+							</Faint>
 						) : null}
 					</PageSection>
 
-					<details className="max-w-[640px] text-sm text-muted-foreground">
+					<details className="max-w-[640px] px-1.5 text-sm text-muted-foreground">
 						<summary className="cursor-pointer hover:text-foreground">How this is counted</summary>
 						<div className="mt-2 flex flex-col gap-2">
 							<p className="m-0">
