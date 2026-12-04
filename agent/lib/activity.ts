@@ -1,5 +1,5 @@
 import { newId, timeKey } from "./ids";
-import { NOTIFYING } from "./notify";
+import { NOTIFYING, notifyFor } from "./notify";
 import { readDoc, store, writeDoc } from "./store";
 import type { ActivityEvent, ActivityKind } from "./types";
 import { liveEnv } from "./settings/store";
@@ -57,8 +57,7 @@ export async function record(input: {
 	if (writes >= PRUNE_EVERY) await pruneActivity(input.workspaceId, retain());
 
 	// A Bot that needs someone, or a job that ended, reaches their devices (see notify.ts); never fails the event.
-	if (NOTIFYING.has(event.kind))
-		await import("./notify").then(({ notifyFor }) => notifyFor(event)).catch(() => undefined);
+	if (NOTIFYING.has(event.kind)) await notifyFor(event).catch(() => undefined);
 	// Work going on is a pass too: pushes held through the night go out with the first of the morning (at most once a minute).
 	void import("./push").then(({ flushPushQueue }) => flushPushQueue()).catch(() => undefined);
 
