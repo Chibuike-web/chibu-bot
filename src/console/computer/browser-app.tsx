@@ -297,8 +297,6 @@ export function BrowserApp({
 	const posterCandidate = posterUrl(member);
 	const poster =
 		posterCandidate !== null && posterCandidate === brokenPoster ? null : posterCandidate;
-	// Nothing to show yet: a placeholder browser stands in until the picture arrives.
-	const loading = status.kind === "connecting" && poster === null;
 
 	const tryAgain = () => {
 		setStatus({ kind: "connecting" });
@@ -334,7 +332,6 @@ export function BrowserApp({
 					onError={() => setBrokenPoster(poster)}
 				/>
 			) : null}
-			{loading ? <ScreenSkeleton compact={compact} /> : null}
 			<div
 				ref={container}
 				className={cn(
@@ -378,39 +375,6 @@ export function BrowserApp({
 			) : null}
 		</div>
 	);
-}
-
-/** The shape of a browser window, shimmering, while the real one is on its way. Sized in container units, so it fits any screen. */
-function ScreenSkeleton({ compact }: { compact: boolean }) {
-	return (
-		<div
-			className={cn(
-				"@container absolute inset-0 flex flex-col overflow-hidden",
-				compact ? "bg-card/90" : "bg-card",
-				"after:absolute after:inset-0 after:animate-computer-sweep after:bg-linear-100 after:from-transparent after:from-30% after:via-foreground/5 after:via-50% after:to-transparent after:to-70% after:bg-size-[200%_100%] after:content-['']",
-			)}
-			aria-hidden="true"
-		>
-			<div className="flex items-center gap-[2.2cqw] bg-secondary px-[3cqw] py-[2.2cqw]">
-				<i className="block size-[2.6cqw] rounded-full bg-input" />
-				<i className="block size-[2.6cqw] rounded-full bg-input" />
-				<i className="block size-[2.6cqw] rounded-full bg-input" />
-				<span className="ml-[2cqw] h-[5cqw] flex-1 rounded-[2.5cqw] bg-input" />
-			</div>
-			<div className="flex flex-1 flex-col gap-[3.4cqw] px-[8cqw] py-[5cqw]">
-				<SkeletonLine width="w-2/5" />
-				<SkeletonLine width="w-9/10" />
-				<SkeletonLine width="w-3/4" />
-				<span className="block h-[22cqw] rounded-[2cqw] bg-secondary" />
-				<SkeletonLine width="w-3/5" />
-				<SkeletonLine width="w-[85%]" />
-			</div>
-		</div>
-	);
-}
-
-function SkeletonLine({ width }: { width: string }) {
-	return <span className={cn("block h-[3cqw] rounded-[1.5cqw] bg-secondary", width)} />;
 }
 
 /** Where live connections are unavailable, a frame refreshed every second or so. */
