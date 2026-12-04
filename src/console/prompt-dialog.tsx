@@ -45,7 +45,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 
 	return (
 		<Dialog open={prompt !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
-			<DialogContent>
+			<DialogContent showCloseButton={false} className="sm:max-w-[400px]">
 				{shown ? (
 					<form
 						key={shown.title + (shown.defaultValue ?? "")}
@@ -65,10 +65,10 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 							}
 						}}
 					>
-						<DialogHeader>
+						<DialogHeader className="h-auto border-b-0 px-4 pt-4 pb-0">
 							<DialogTitle className="truncate">{shown.title}</DialogTitle>
 						</DialogHeader>
-						<DialogBody>
+						<DialogBody className="gap-3 px-4 pt-1 pb-0">
 							{shown.description ? (
 								<DialogDescription>{shown.description}</DialogDescription>
 							) : null}
@@ -90,7 +90,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 							) : null}
 							{error ? <FieldError>{error}</FieldError> : null}
 						</DialogBody>
-						<DialogFooter>
+						<DialogFooter className="border-t-0 p-4">
 							<Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
 								Cancel
 							</Button>
