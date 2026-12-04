@@ -377,7 +377,6 @@ export function ComputerView({
 							"relative aspect-[16/10] overflow-hidden rounded-lg",
 							fills ? "w-[min(100%,calc((100cqh-56px)*1.6))]" : "w-full",
 							full && "max-[760px]:w-[min(100%,calc((100cqh-85px)*1.6))]",
-							controlling && "ring-2 ring-brand",
 						)}
 					>
 						<BrowserApp
@@ -459,11 +458,11 @@ export function ComputerView({
 						{controlling ? (
 							<>
 								<span className="inline-flex flex-none items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-muted-foreground">
-									<i className="size-2 animate-computer-live rounded-full bg-brand" />
+									<i className="size-2 animate-computer-live rounded-full bg-foreground" />
 									You&apos;re in control
 								</span>
 								<input
-									className="h-8 w-[220px] min-w-0 rounded-full border-0 bg-secondary px-3 text-sm text-foreground placeholder:text-faint focus:outline-2 focus:outline-brand max-[500px]:hidden"
+									className="h-8 w-[220px] min-w-0 rounded-full border-0 bg-secondary px-3 text-sm text-foreground placeholder:text-faint focus:outline-2 focus:outline-ring max-[500px]:hidden"
 									value={note}
 									placeholder={
 										waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"

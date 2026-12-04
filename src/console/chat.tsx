@@ -4,7 +4,6 @@ import { MonitorIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react
 import { type CSSProperties, type ReactNode, useMemo, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 import { Avatar, memberColor } from "./avatar";
 import { Composer } from "./composer";
@@ -114,10 +113,7 @@ export function ChatPane({
 					<Button
 						variant="ghost"
 						size="icon"
-						className={cn(
-							"absolute right-4 text-muted-foreground",
-							member.computer.active && "text-brand hover:text-brand",
-						)}
+						className="absolute right-4 text-muted-foreground"
 						aria-label="Team computer"
 						aria-pressed={panelOpen}
 						title={member.computer.active ? "The team's computer is in use" : "Team computer"}
