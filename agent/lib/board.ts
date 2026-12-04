@@ -496,7 +496,11 @@ function presenceOf(
 		return { presence: "blocked", action: outcome.text };
 	}
 	if (outcome?.kind === "job.done" && age < DONE_GLOW_MS) {
-		return { presence: "done", action: outcome.text };
+		const title = outcome.data?.title;
+		return {
+			presence: "done",
+			action: typeof title === "string" ? `Finished "${title}"` : outcome.text,
+		};
 	}
 	return { presence: "idle", action: null };
 }
