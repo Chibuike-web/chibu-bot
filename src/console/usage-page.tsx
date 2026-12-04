@@ -697,17 +697,12 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 							/>
 							{report.account ? (
 								<Stat
-									label={
-										<span className="flex items-baseline justify-between gap-2">
-											Gateway account
-											<span className="truncate">{`${usd(report.account.balanceUsd)} credit left`}</span>
-										</span>
-									}
+									label="Gateway account"
 									value={usd(report.account.totalUsedUsd)}
 									detail={
 										report.total.costUsd === 0
-											? undefined
-											: `This workspace is ${share(report.total.costUsd, report.account.totalUsedUsd)}`
+											? `${usd(report.account.balanceUsd)} credit left`
+											: `${usd(report.account.balanceUsd)} credit left · this workspace is ${share(report.total.costUsd, report.account.totalUsedUsd)}`
 									}
 								/>
 							) : null}
