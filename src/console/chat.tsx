@@ -129,7 +129,6 @@ export function ChatPane({
 						<MonitorIcon />
 					</Button>
 				</header>
-				{computer === null ? null : <div className="flex-none pt-14">{computer}</div>}
 				<Transcript
 					member={member}
 					room={room}
@@ -139,6 +138,7 @@ export function ChatPane({
 					store={store}
 					onOpenComputer={onOpenComputer}
 				/>
+				{computer === null ? null : <div className="absolute inset-x-0 top-14">{computer}</div>}
 				<Composer member={member} live={room.live} store={store} />
 			</main>
 		</TeamContext.Provider>

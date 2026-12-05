@@ -446,7 +446,7 @@ export function ComputerView({
 					)}
 				>
 					<div
-						className="flex max-w-full animate-computer-pill-in items-center gap-1 rounded-full bg-popover p-1 text-popover-foreground shadow-[0_8px_24px_rgb(0_0_0/40%),0_0_0_1px_var(--border)]"
+						className="flex max-w-full animate-computer-pill-in items-center gap-1 rounded-full bg-popover p-1 text-popover-foreground ring-1 ring-border"
 						role="group"
 						aria-label="Control"
 					>
