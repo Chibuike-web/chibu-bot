@@ -299,7 +299,7 @@ export function DetailsPanel({
 	};
 
 	const tabList = (
-		<motion.div layoutId="details-tabs">
+		<motion.div layoutId="details-tabs" layoutDependency={stuck}>
 			<TabsList
 				aria-label={`${member.name}'s details`}
 				className="relative flex w-fit gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
