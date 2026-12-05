@@ -138,8 +138,15 @@ export function ChatPane({
 					store={store}
 					onOpenComputer={onOpenComputer}
 				/>
-				{computer === null ? null : <div className="absolute inset-x-0 top-14">{computer}</div>}
 				<Composer member={member} live={room.live} store={store} />
+				{computer ? (
+					<>
+						<div className="absolute inset-0 z-5 backdrop-blur-sm" />
+						<div className="absolute inset-0 z-5 overflow-y-auto p-4 max-[760px]:p-3">
+							{computer}
+						</div>
+					</>
+				) : null}
 			</main>
 		</TeamContext.Provider>
 	);
