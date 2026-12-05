@@ -203,7 +203,6 @@ export function Console() {
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
-		setEditingId(null);
 	}, []);
 
 	const showPanel = useCallback((open: boolean) => {
