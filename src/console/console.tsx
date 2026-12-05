@@ -185,8 +185,7 @@ export function Console() {
 			return next;
 		});
 	}, []);
-	// Bumped when the roster menu asks to edit a profile; the panel opens its form.
-	const [editRequest, setEditRequest] = useState(0);
+	const [editingId, setEditingId] = useState<string | null>(null);
 	// Opening a room reads it.
 	useEffect(() => {
 		if (selectedId !== null) markUnread(selectedId, false);
@@ -280,7 +279,8 @@ export function Console() {
 			}}
 			onChanged={refresh}
 			onHover={setHover}
-			editRequest={editRequest}
+			editing={editingId === member.id}
+			onEditing={(editing) => setEditingId(editing ? member.id : null)}
 		/>
 	);
 
@@ -319,7 +319,7 @@ export function Console() {
 				select(id);
 				showPanel(true);
 				setPanelView("profile");
-				setEditRequest((count) => count + 1);
+				setEditingId(id);
 			}}
 		/>
 	);

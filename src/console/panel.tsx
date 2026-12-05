@@ -264,7 +264,8 @@ export function DetailsPanel({
 	onTakeover,
 	onChanged,
 	onHover,
-	editRequest = 0,
+	editing,
+	onEditing,
 }: {
 	member: Member;
 	members: readonly Member[];
@@ -276,8 +277,8 @@ export function DetailsPanel({
 	onTakeover: () => void;
 	onChanged: () => Promise<void>;
 	onHover: (hover: Hover | null) => void;
-	/** Bumped by the roster menu's "Edit profile"; the profile tab opens its form. */
-	editRequest?: number;
+	editing: boolean;
+	onEditing: (editing: boolean) => void;
 }) {
 	const tabs = member.kind === "hq" ? HQ_TABS : BOT_TABS;
 	const shown = viewFor(member, view);
@@ -422,7 +423,12 @@ export function DetailsPanel({
 								key={member.id}
 								className="flex flex-1 flex-col px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
 							>
-								<SettingsPanel member={member} onChanged={onChanged} editRequest={editRequest} />
+								<SettingsPanel
+									member={member}
+									onChanged={onChanged}
+									editing={editing}
+									onEditing={onEditing}
+								/>
 							</div>
 						) : (
 							<>
@@ -942,19 +948,16 @@ function usingScreen(member: Member, members: readonly Member[]): Member | null 
 function SettingsPanel({
 	member,
 	onChanged,
-	editRequest,
+	editing,
+	onEditing,
 }: {
 	member: Member;
 	onChanged: () => Promise<void>;
-	editRequest: number;
+	editing: boolean;
+	onEditing: (editing: boolean) => void;
 }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [editing, setEditing] = useState(false);
-	// "Edit profile" from the roster menu lands straight in the form.
-	useEffect(() => {
-		if (editRequest > 0) setEditing(true);
-	}, [editRequest]);
 	const profile = member.profile;
 	const paused = member.status === "paused";
 	const [open, setOpen] = useState<"soul" | "playbook" | null>(null);
@@ -976,7 +979,7 @@ function SettingsPanel({
 			});
 			if (response.ok) {
 				await onChanged();
-				setEditing(false);
+				onEditing(false);
 			} else {
 				setError(await errorMessage(response, "Could not save the profile."));
 			}
@@ -1058,7 +1061,7 @@ function SettingsPanel({
 						variant="secondary"
 						disabled={busy}
 						onClick={() => {
-							setEditing(false);
+							onEditing(false);
 							setError(null);
 						}}
 					>
@@ -1080,7 +1083,7 @@ function SettingsPanel({
 					<Button
 						variant="outline"
 						className="w-full rounded-full bg-card dark:bg-card"
-						onClick={() => setEditing(true)}
+						onClick={() => onEditing(true)}
 					>
 						<PencilIcon data-icon="inline-start" /> Edit
 					</Button>
