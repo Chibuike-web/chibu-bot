@@ -365,6 +365,7 @@ export function Console() {
 					onToggleSidebar={() => showSidebar(!sidebarOpen)}
 					panelOpen={panelOpen}
 					onTogglePanel={() => showPanel(!panelOpen)}
+					onOpenPanel={() => showPanel(true)}
 					onOpenComputer={(requestId) =>
 						setComputer({ botId: computerFor(member, members).id, requestId })
 					}
