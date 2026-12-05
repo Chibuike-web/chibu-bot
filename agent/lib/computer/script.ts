@@ -221,24 +221,30 @@ const OPENBOX = String.raw`<?xml version="1.0" encoding="UTF-8"?>
 </openbox_config>
 `;
 
-/** The dock: a compact bar with Browser, Files, and Terminal, reserving its strip of the screen. */
+/** The dock: a rounded bar with Browser, Files, and Terminal, in a strip it keeps to itself. */
 const TINT2 = String.raw`# Bot computer dock
-# Background 1: the dock
-rounded = 14
-border_width = 1
-border_sides = TBLR
-background_color = #2a2a2e 92
-border_color = #ffffff 14
+# Background 1: the strip. Keep it the same grey as xsetroot in ensure_desktop, or the strip shows as a band.
+rounded = 0
+border_width = 0
+background_color = #3a3a3f 100
 # Background 2: a hovered icon
 rounded = 10
 border_width = 0
 background_color = #ffffff 16
 border_color = #000000 0
+# Background 3: a tooltip
+rounded = 8
+border_width = 0
+background_color = #2a2a2e 100
+# Background 4: the dock
+rounded = 16
+border_width = 0
+background_color = #2a2a2e 100
 
 panel_items = L
-panel_size = 100% 70
-panel_margin = 0 8
-panel_padding = 12 10 12
+panel_size = 100% 88
+panel_margin = 0 0
+panel_padding = 0 10 0
 panel_background_id = 1
 panel_position = bottom center horizontal
 panel_layer = top
@@ -253,8 +259,8 @@ mouse_effects = 1
 mouse_hover_icon_asb = 100 0 10
 mouse_pressed_icon_asb = 100 0 -10
 
-launcher_padding = 2 2 12
-launcher_background_id = 0
+launcher_padding = 10 10 12
+launcher_background_id = 4
 launcher_icon_background_id = 2
 launcher_icon_size = 48
 launcher_icon_asb = 100 0 0
@@ -267,7 +273,7 @@ launcher_item_app = __DESKTOP__/applications/terminal.desktop
 tooltip_show_timeout = 0.3
 tooltip_hide_timeout = 0.1
 tooltip_padding = 6 4
-tooltip_background_id = 1
+tooltip_background_id = 3
 tooltip_font_color = #f2f2f2 100
 `;
 
