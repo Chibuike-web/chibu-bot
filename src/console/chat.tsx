@@ -51,6 +51,7 @@ export function ChatPane({
 	onToggleSidebar,
 	panelOpen,
 	onTogglePanel,
+	onOpenPanel,
 	onOpenComputer,
 	computer,
 	onHover,
@@ -64,6 +65,7 @@ export function ChatPane({
 	onToggleSidebar: () => void;
 	panelOpen: boolean;
 	onTogglePanel: () => void;
+	onOpenPanel: () => void;
 	/** Opens the computer to answer a Bot's request to take over its browser. */
 	onOpenComputer: (requestId: string) => void;
 	computer: ReactNode;
@@ -106,10 +108,15 @@ export function ChatPane({
 					>
 						{sidebarOpen ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
 					</Button>
-					<span className="head-chip mx-auto inline-flex h-9 max-w-[60%] items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-raised">
+					<button
+						type="button"
+						className="head-chip mx-auto inline-flex h-9 max-w-[60%] cursor-pointer items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-raised"
+						aria-label={`Show ${member.name}'s details`}
+						onClick={onOpenPanel}
+					>
 						<Avatar member={member} size={24} onHover={onHover} />
 						<span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
-					</span>
+					</button>
 					<Button
 						variant="ghost"
 						size="icon"
