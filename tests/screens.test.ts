@@ -22,7 +22,6 @@ const screen = (n: number, workspaceId: string, extra: Record<string, unknown> =
 	control: null,
 	posterAt: null,
 	handover: null,
-	handoverNote: null,
 	...extra,
 });
 
@@ -40,23 +39,18 @@ describe("handovers on the team's screen", () => {
 		await writeDoc(TABLE_KEY, {
 			computer: "bot-computer",
 			screens: [
-				screen(1, "default", { handover: handover("job_login"), handoverNote: "Signed in." }),
+				screen(1, "default", { handover: handover("job_login") }),
 				screen(2, "acme", { handover: handover("job_other", "bot_9") }),
 			],
 		});
 
 		await forgetJob("default", "job_unrelated");
-		let table = (
-			await readDoc<{ screens: Array<{ handover: unknown; handoverNote: unknown }> }>(TABLE_KEY)
-		)?.value;
+		let table = (await readDoc<{ screens: Array<{ handover: unknown }> }>(TABLE_KEY))?.value;
 		expect(table?.screens[0]?.handover).not.toBeNull();
 
 		await forgetJob("default", "job_login");
-		table = (
-			await readDoc<{ screens: Array<{ handover: unknown; handoverNote: unknown }> }>(TABLE_KEY)
-		)?.value;
+		table = (await readDoc<{ screens: Array<{ handover: unknown }> }>(TABLE_KEY))?.value;
 		expect(table?.screens[0]?.handover).toBeNull();
-		expect(table?.screens[0]?.handoverNote).toBeNull();
 		// Another workspace's screen is not this workspace's business.
 		expect(table?.screens[1]?.handover).not.toBeNull();
 	});
@@ -71,23 +65,17 @@ describe("handovers on the team's screen", () => {
 		expect(handoverBelongsTo(null, "bot_1")).toBe(false);
 	});
 
-	it("returns what the person said when the Bot resumes, and ends the handover", async () => {
+	it("ends the handover when the Bot resumes", async () => {
 		const { writeDoc, readDoc } = await import("../agent/lib/store/index");
 		const { finishHandover } = await import("../agent/lib/computer/screens");
 		await writeDoc(TABLE_KEY, {
 			computer: "bot-computer",
-			screens: [
-				screen(1, "default", {
-					handover: handover("job_login"),
-					handoverNote: "Done, it asked for a code too.",
-				}),
-			],
+			screens: [screen(1, "default", { handover: handover("job_login") })],
 		});
-		expect(await finishHandover(1)).toBe("Done, it asked for a code too.");
+		await finishHandover(1);
 		expect(
 			(await readDoc<{ screens: Array<{ handover: unknown }> }>(TABLE_KEY))?.value.screens[0]
 				?.handover,
 		).toBeNull();
-		expect(await finishHandover(1)).toBeNull();
 	});
 });

@@ -2390,7 +2390,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 		POST("/bot/v1/bots/:botId/computer/handback", async (request, { params }) => {
 			const gate = await authenticate(request);
 			return gate.ok
-				? computer.releaseControl(gate.access, params.botId, { handBack: true, request })
+				? computer.releaseControl(gate.access, params.botId, { handBack: true })
 				: denied(gate);
 		}),
 

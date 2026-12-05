@@ -52,8 +52,6 @@ export interface ScreenAllocation {
 	/** Whose tab the latest still frame shows, so HQ and idle Bots still have one after runs end. */
 	readonly posterBotId?: string | null;
 	readonly handover?: Handover | null;
-	/** What the person said they did, handed to the Bot when it resumes. */
-	readonly handoverNote?: string | null;
 }
 
 export interface ScreenTable {
@@ -262,7 +260,6 @@ export async function allocateScreen(
 			posterAt: null,
 			posterBotId: null,
 			handover: null,
-			handoverNote: null,
 		};
 		return {
 			...table,
@@ -307,28 +304,16 @@ export function setControl(n: number, control: ScreenControl | null): Promise<vo
 }
 
 export function setHandover(n: number, handover: Handover | null): Promise<void> {
-	return patchScreen(n, (screen) => ({
-		...screen,
-		handover,
-		...(handover === null ? {} : { handoverNote: null }),
-	}));
+	return patchScreen(n, (screen) => ({ ...screen, handover }));
 }
 
-export function setHandoverNote(n: number, note: string | null): Promise<void> {
-	return patchScreen(n, (screen) => ({ ...screen, handoverNote: note }));
-}
-
-/** Ends a handover once the Bot has resumed, returning what the person said. */
-export async function finishHandover(n: number): Promise<string | null> {
-	const outcome: { note: string | null } = { note: null };
+/** Ends a handover once the Bot has resumed. */
+export async function finishHandover(n: number): Promise<void> {
 	await updateDoc<ScreenTable>(TABLE_KEY, (current) => {
 		const screen = current?.screens.find((entry) => entry.n === n);
-		if (current === null || screen === undefined) return null;
-		outcome.note = screen.handoverNote ?? null;
-		if ((screen.handover ?? null) === null && outcome.note === null) return null;
-		return replace(current, { ...screen, handover: null, handoverNote: null });
+		if (current === null || screen === undefined || (screen.handover ?? null) === null) return null;
+		return replace(current, { ...screen, handover: null });
 	});
-	return outcome.note;
 }
 
 /** Clears handovers whose requests were answered. Thread copies of an id carry a task prefix. */
@@ -367,7 +352,7 @@ export async function forgetBot(workspaceId: string, botId: string): Promise<voi
 		if (current === null) return null;
 		const screen = workspaceScreen(current, workspaceId);
 		if (screen === null || !handoverBelongsTo(screen.handover ?? null, botId)) return null;
-		return replace(current, { ...screen, handover: null, handoverNote: null });
+		return replace(current, { ...screen, handover: null });
 	});
 }
 
@@ -381,7 +366,7 @@ export async function forgetJob(workspaceId: string, jobId: string): Promise<voi
 		if (current === null) return null;
 		const screen = workspaceScreen(current, workspaceId);
 		if (screen === null || (screen.handover ?? null)?.jobId !== jobId) return null;
-		return replace(current, { ...screen, handover: null, handoverNote: null });
+		return replace(current, { ...screen, handover: null });
 	});
 }
 
