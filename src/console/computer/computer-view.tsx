@@ -88,7 +88,6 @@ export function ComputerView({
 	const [controlling, setControlling] = useState(() => member.computer.control?.by === user);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [note, setNote] = useState("");
 	const [tab, setTab] = useState<"screen" | "files">("screen");
 	const [screen, setScreen] = useState<ScreenStatus>("connecting");
 	/** A click on the screen while only watching asks before taking the computer over. */
@@ -132,16 +131,12 @@ export function ComputerView({
 		setBusy(true);
 		setError(null);
 		try {
-			const response = await post(
-				"computer/handback",
-				note.trim() === "" ? {} : { note: note.trim() },
-			);
+			const response = await post("computer/handback");
 			if (!response.ok) {
 				setError(await errorMessage(response, "Could not return control."));
 				return;
 			}
 			setControlling(false);
-			setNote("");
 			const body: unknown = await response.json().catch(() => null);
 			const serverId = isRecord(body) && typeof body.requestId === "string" ? body.requestId : null;
 			const target =
@@ -461,16 +456,6 @@ export function ComputerView({
 									<i className="size-2 animate-computer-live rounded-full bg-foreground" />
 									You&apos;re in control
 								</span>
-								<input
-									className="h-8 w-[220px] min-w-0 rounded-full border-0 bg-secondary px-3 text-sm text-foreground placeholder:text-faint focus:outline-2 focus:outline-ring max-[500px]:hidden"
-									value={note}
-									placeholder={
-										waiting ? `Tell ${member.name} what you did` : "Note for the Bot (optional)"
-									}
-									aria-label={`Note for ${member.name}`}
-									onChange={(event) => setNote(event.target.value)}
-									onKeyDown={(event) => event.stopPropagation()}
-								/>
 								<PillAction
 									className="flex-none"
 									disabled={busy}

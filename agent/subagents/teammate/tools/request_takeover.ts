@@ -53,7 +53,7 @@ export default defineTool({
 		});
 		// Returning control releases it; a lock left behind must not stall the Bot.
 		if (screen !== null && liveControl(screen) !== null) await setControl(n, null);
-		const personSaid = await finishHandover(n);
+		await finishHandover(n);
 		try {
 			// Whatever they signed in to goes into the team's jar, which backups carry.
 			await (await toolHands(ctx)).identity.sync(n);
@@ -64,14 +64,10 @@ export default defineTool({
 		// while the person had control. The handover is released and what they
 		// signed in to is kept either way; only the bot's carrying on is refused.
 		const run = await guardSideEffect(ctx);
-		if (!run.ok)
-			return { handedBack: true as const, reason, personSaid, page: null, note: run.message };
+		if (!run.ok) return { handedBack: true as const, reason, page: null, note: run.message };
 		await journal(ctx, {
 			kind: "handover",
-			text: personSaid
-				? `A person handed the browser back and said: ${personSaid.slice(0, 200)}`
-				: "A person handed the browser back.",
-			data: { note: personSaid ?? null },
+			text: "A person handed the browser back.",
 		});
 		// A person may have gone anywhere in the browser while they had control.
 		forgetLook(ctx);
@@ -80,7 +76,6 @@ export default defineTool({
 		return {
 			handedBack: true as const,
 			reason,
-			personSaid,
 			page: page.ok ? page.output : null,
 			note: "Your browser is back. The page may have changed while they worked: read it, confirm the step actually succeeded, and carry on. If it did not, ask again with a clearer reason.",
 		};

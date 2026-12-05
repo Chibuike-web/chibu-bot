@@ -25,7 +25,6 @@ import {
 	readBotTabs,
 	setBrowserState,
 	setControl,
-	setHandoverNote,
 	teamScreen,
 	touchScreen,
 	type ScreenAllocation,
@@ -345,19 +344,12 @@ export async function renewControl(access: Access, botId: string | undefined): P
 export async function releaseControl(
 	access: Access,
 	botId: string | undefined,
-	options: { handBack: boolean; request?: Request },
+	options: { handBack: boolean },
 ): Promise<Response> {
 	const bot = await botFor(access, botId);
 	if (bot === null) return noBot();
 	const screen = await teamScreen(access.workspaceId);
 	const current = screen === null ? null : liveControl(screen);
-	const body = options.request === undefined ? null : await readBody(options.request);
-	const note =
-		typeof body?.note === "string" && body.note.trim() !== ""
-			? body.note.trim().slice(0, 1_000)
-			: null;
-	// What the person did goes to the Bot when it resumes, whether or not they still hold control.
-	if (options.handBack && screen !== null && note !== null) await setHandoverNote(screen.n, note);
 	const handover = screen?.handover ?? null;
 	if (screen === null || current === null) {
 		return json({
