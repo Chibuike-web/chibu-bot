@@ -263,6 +263,7 @@ export function Console() {
 
 	const details = (
 		<DetailsPanel
+			key={member.id}
 			member={member}
 			members={members}
 			activity={board.activity}
