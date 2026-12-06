@@ -365,14 +365,13 @@ function elementWords(element: ElementPrint, selector: string, located?: string)
 	return located === undefined ? `${role} ${selector}` : `${role} found by ${located}`;
 }
 
-/** The one line a person approves: what, on which element, on which page, and why it was flagged. */
+/** The one line a person approves: what, on which element, on which page. */
 export function describeProposal(input: {
 	readonly kind: ActionKind;
 	readonly url: string;
 	readonly selector: string;
 	readonly element: ElementPrint;
 	readonly located?: string;
-	readonly reasons: readonly string[];
 	readonly value?: string;
 	readonly option?: string;
 	readonly files?: readonly string[];
@@ -392,8 +391,19 @@ export function describeProposal(input: {
 							: input.kind === "upload"
 								? `Attach ${(input.files ?? []).join(", ")} to ${what}`
 								: `Type into ${what}`;
-	const why = input.reasons.length === 0 ? "" : ` (flagged: ${input.reasons.join("; ")})`;
-	return `${verb} on ${address(input.url)}${why}`;
+	return `${verb} on ${address(input.url)}`;
+}
+
+function stoppedReasons(stopped: readonly Stopped[]): string[] {
+	const shown = stopped.map((sent) => {
+		try {
+			const parsed = new URL(sent.url);
+			return `${sent.method} ${parsed.host}${middle(parsed.pathname, 100)}`;
+		} catch {
+			return `${sent.method} ${clip(sent.url, 160)}`;
+		}
+	});
+	return [...new Set(shown)].slice(0, 3);
 }
 
 /** Collapses whitespace, so a description copied with a different line wrap still matches. */
@@ -550,12 +560,7 @@ export async function gate(ctx: ToolContext, request: GateRequest): Promise<Gate
 		) => {
 			const reasons =
 				"stopped" in why
-					? why.stopped
-							.slice(0, 3)
-							.map(
-								(sent) =>
-									`it sent ${sent.method} ${clip(sent.url, 160)}, which the guard stopped before it left the browser`,
-							)
+					? stoppedReasons(why.stopped)
 					: [`what it sends could not be watched (${why.unwatched})`];
 			const proposal = await propose(
 				ctx,
@@ -580,9 +585,9 @@ export async function gate(ctx: ToolContext, request: GateRequest): Promise<Gate
 }
 
 const STOPPED_NOTE =
-	"The click was made, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Words alone did not show it, so a person approves it first. If the brief calls for it, call page_confirm with proposal and action exactly as given here, and the click is made again with nothing held back; otherwise take another route.";
+	"The click was made, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Words alone did not show it, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged), and the click is made again with nothing held back; otherwise take another route.";
 const UNWATCHED_NOTE =
-	"Nothing was done: every click is watched for what it sends, and this one could not be. If the brief calls for it, call page_confirm with proposal and action exactly as given here; otherwise take another route.";
+	"Nothing was done: every click is watched for what it sends, and this one could not be. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged); otherwise take another route.";
 
 /**
  * Runs an action the gate let through, with the network guard armed. When the
@@ -636,7 +641,6 @@ async function propose(
 			selector,
 			element: seen.element,
 			...(seen.located === undefined ? {} : { located: seen.located }),
-			reasons: classification.reasons,
 			...(request.value === undefined ? {} : { value: request.value }),
 			...(request.option === undefined ? {} : { option: request.option }),
 			...(request.files === undefined ? {} : { files: request.files }),
@@ -653,9 +657,9 @@ export function proposalResult(proposal: Proposal): Record<string, unknown> {
 	return {
 		needsApproval: true,
 		verdict: proposal.verdict,
-		proposal: { proposal: proposal.id, action: proposal.description },
+		proposal: { proposal: proposal.id, action: proposal.description, flagged: proposal.reasons },
 		page: proposal.url,
-		note: "Nothing was done. This action could send, spend, publish, delete or commit something, so a person approves it first. If the brief calls for it, call page_confirm with proposal and action exactly as given here; otherwise take another route. If this is a payment, a sign-in or anything only a person should do, call request_takeover instead.",
+		note: "Nothing was done. This action could send, spend, publish, delete or commit something, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged); otherwise take another route. If this is a payment, a sign-in or anything only a person should do, call request_takeover instead.",
 		untrusted: UNTRUSTED,
 	};
 }
@@ -841,10 +845,8 @@ export function describeToolCall(
 	tool: Pick<PageTool, "name">,
 	params: Readonly<Record<string, unknown>>,
 	url: string,
-	reasons: readonly string[],
 ): string {
-	const why = reasons.length === 0 ? "" : ` (flagged: ${reasons.join("; ")})`;
-	return `Use the page's tool "${clip(tool.name, 80)}" with ${shownParams(params)} on ${address(url)}${why}`;
+	return `Use the page's tool "${clip(tool.name, 80)}" with ${shownParams(params)} on ${address(url)}`;
 }
 
 async function proposeTool(
@@ -868,7 +870,7 @@ async function proposeTool(
 		element: { tree: null, dom: null },
 		verdict: classification.verdict,
 		reasons: classification.reasons,
-		description: describeToolCall(tool, params, url, classification.reasons),
+		description: describeToolCall(tool, params, url),
 		tool: { name: tool.name, frame: tool.frame, print: toolPrint(tool) },
 		createdAt: new Date(now).toISOString(),
 		expiresAt: new Date(now + PROPOSAL_TTL_MS).toISOString(),
@@ -878,7 +880,7 @@ async function proposeTool(
 }
 
 const TOOL_STOPPED_NOTE =
-	"The page's tool ran, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Its name did not show it, so a person approves it first. If the brief calls for it, call page_confirm with proposal and action exactly as given here, and the tool is called again with nothing held back; otherwise take another route.";
+	"The page's tool ran, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Its name did not show it, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged), and the tool is called again with nothing held back; otherwise take another route.";
 
 export type ToolCalled =
 	| { readonly ok: true; readonly acted: Acted }
@@ -927,15 +929,9 @@ export async function callPageTool(
 		return { ok: false, result: { needsApproval: false, reason: run.reason, error: run.message } };
 	const acted = await act(ctx, invokeArgs(tool, params), { guard: true, keep: true });
 	if (acted.ok && acted.stopped !== undefined && acted.stopped.length > 0) {
-		const reasons = acted.stopped
-			.slice(0, 3)
-			.map(
-				(sent) =>
-					`it sent ${sent.method} ${clip(sent.url, 160)}, which the guard stopped before it left the browser`,
-			);
 		const proposal = await proposeTool(ctx, tool, params, url, {
 			verdict: "consequential",
-			reasons,
+			reasons: stoppedReasons(acted.stopped),
 		});
 		return {
 			ok: false,

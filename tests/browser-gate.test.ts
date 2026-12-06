@@ -381,7 +381,7 @@ async function setup(page: FakePage = mailApp(), options: { lapsed?: boolean } =
 	};
 	/** Runs page_confirm as eve would: the approval policy first, then execute only once a person approved. */
 	const approveAndRun = async (
-		proposal: { proposal: string; action: string },
+		proposal: { proposal: string; action: string; flagged: string[] },
 		session = "sess_A",
 	) => {
 		const ctx = ctxFor(session) as unknown as { session: unknown };
@@ -483,7 +483,9 @@ describe("consequential browser actions", () => {
 			ctxFor("sess_A"),
 		);
 		expect(result).toMatchObject({ stopped: "consequential", needsApproval: true });
-		expect((result.proposal as { action: string }).action).toMatch(/submits a form \(POST/);
+		expect((result.proposal as { flagged: string[] }).flagged.join(" ")).toMatch(
+			/submits a form \(POST/,
+		);
 		expect(clicks()).toEqual([]);
 	});
 
@@ -682,10 +684,9 @@ describe("what a click sends", () => {
 		const { tools, approveAndRun } = await setup(scriptedShop());
 		const held = await tools.click.execute({ target: "@e2" }, ctxFor("sess_A"));
 		expect(held).toMatchObject({ clicked: false, needsApproval: true, verdict: "consequential" });
-		const proposal = held.proposal as { proposal: string; action: string };
-		expect(proposal.action).toMatch(
-			/Click button "Continue".*it sent POST https:\/\/shop\.example\.com\/api\/orders, which the guard stopped/,
-		);
+		const proposal = held.proposal as { proposal: string; action: string; flagged: string[] };
+		expect(proposal.action).toMatch(/^Click button "Continue" on shop\.example\.com/);
+		expect(proposal.flagged).toEqual(["POST shop.example.com/api/orders"]);
 		expect(String(held.note)).toMatch(/nothing was sent/);
 		expect(fake.sent).toEqual([]);
 
@@ -699,9 +700,9 @@ describe("what a click sends", () => {
 		fake.unwatched = "the guard did not start in time";
 		const held = await tools.click.execute({ target: "@e3" }, ctxFor("sess_A"));
 		expect(held).toMatchObject({ clicked: false, needsApproval: true });
-		expect((held.proposal as { action: string }).action).toMatch(
-			/could not be watched \(the guard did not start in time\)/,
-		);
+		expect((held.proposal as { flagged: string[] }).flagged).toEqual([
+			"what it sends could not be watched (the guard did not start in time)",
+		]);
 		expect(clicks()).toEqual([]);
 		expect(fake.sent).toEqual([]);
 	});
@@ -740,7 +741,7 @@ describe("semantic locators", () => {
 			needsApproval: true,
 			verdict: "consequential",
 		});
-		const proposal = proposed.proposal as { proposal: string; action: string };
+		const proposal = proposed.proposal as { proposal: string; action: string; flagged: string[] };
 		expect(proposal.action).toMatch(/^Click button "Save changes" on app\.example\.com\/settings/);
 		expect(clicks()).toEqual([]);
 
@@ -813,7 +814,7 @@ describe("approval bound to the action", () => {
 		page.elements.e4 = { ...page.elements.e4!, onClick: () => sent.push("sent") };
 		const { tools, approveAndRun } = await setup(page);
 		const proposed = await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"));
-		const proposal = proposed.proposal as { proposal: string; action: string };
+		const proposal = proposed.proposal as { proposal: string; action: string; flagged: string[] };
 
 		expect(await approveAndRun(proposal)).toMatchObject({ done: true });
 		expect(sent).toEqual(["sent"]);
@@ -835,13 +836,14 @@ describe("approval bound to the action", () => {
 	it("denies before asking when the request does not match the stored proposal", async () => {
 		const { tools } = await setup();
 		const proposed = await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"));
-		const proposal = proposed.proposal as { proposal: string; action: string };
+		const proposal = proposed.proposal as { proposal: string; action: string; flagged: string[] };
 		const ask = (input: unknown, session = "sess_A") =>
 			tools.confirm.approval({ ...(ctxFor(session) as object), toolInput: input });
 		expect(
 			await ask({ ...proposal, action: 'Click link "Inbox" on mail.example.com/compose' }),
 		).toMatchObject({ type: "denied" });
 		expect(await ask({ ...proposal, proposal: "act_madeup" })).toMatchObject({ type: "denied" });
+		expect(await ask({ ...proposal, flagged: [] })).toMatchObject({ type: "denied" });
 		// Another session cannot borrow it.
 		expect(await ask(proposal, "sess_B")).toMatchObject({ type: "denied" });
 		expect(await ask(proposal)).toBe("user-approval");
@@ -853,6 +855,7 @@ describe("approval bound to the action", () => {
 		const proposal = (await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"))).proposal as {
 			proposal: string;
 			action: string;
+			flagged: string[];
 		};
 		// While the request waited, the app swapped the button under the same ref.
 		fake.page.tree = fake.page.tree.replace('button "Send"', 'button "Send to everyone"');
@@ -874,6 +877,7 @@ describe("approval bound to the action", () => {
 		const proposal = (await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"))).proposal as {
 			proposal: string;
 			action: string;
+			flagged: string[];
 		};
 		fake.page.url = "https://mail.example.com/compose/forward";
 		expect(await approveAndRun(proposal)).toMatchObject({ done: false, reason: "changed" });
@@ -887,7 +891,7 @@ describe("approval bound to the action", () => {
 		page.elements.e4 = { ...page.elements.e4!, name: "Delete", dom: button("Delete") };
 		const { tools, approveAndRun } = await setup(page);
 		const proposed = await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"));
-		const proposal = proposed.proposal as { proposal: string; action: string };
+		const proposal = proposed.proposal as { proposal: string; action: string; flagged: string[] };
 		// The person sees which message the delete is for.
 		expect(proposal.action).toMatch(
 			/^Click button "Delete" on mail\.google\.com\/mail\/u\/0\/#inbox\/A/,
@@ -909,6 +913,7 @@ describe("approval bound to the action", () => {
 		const proposal = (await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"))).proposal as {
 			proposal: string;
 			action: string;
+			flagged: string[];
 		};
 		expect(proposal.action).toMatch(/on admin\.example\.com\/users\?id=41/);
 		fake.page.url = "https://admin.example.com/users?id=42";
@@ -926,6 +931,7 @@ describe("approval bound to the action", () => {
 		).proposal as {
 			proposal: string;
 			action: string;
+			flagged: string[];
 		};
 		fake.page.elements.e3!.value = "Wire $5,000 to account 1234";
 		const result = await approveAndRun(proposal);
@@ -939,6 +945,7 @@ describe("approval bound to the action", () => {
 		const proposal = (await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"))).proposal as {
 			proposal: string;
 			action: string;
+			flagged: string[];
 		};
 
 		// A's lease lapsed while the request waited; run B claims the job and binds.
@@ -969,6 +976,7 @@ describe("approval bound to the action", () => {
 		const proposal = (await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"))).proposal as {
 			proposal: string;
 			action: string;
+			flagged: string[];
 		};
 		expect((await jobs.cancelJob(WORKSPACE, job.id)).ok).toBe(true);
 		expect(await approveAndRun(proposal)).toMatchObject({ done: false, reason: "cancelled" });
@@ -1079,7 +1087,7 @@ describe("refs the page renumbered", () => {
 		const { tools, approveAndRun } = await setup(invoices(["Invoice A", "Invoice B"], { deleted }));
 		await tools.snapshot.execute({}, ctxFor("sess_A"));
 		const proposed = await tools.click.execute({ target: "@e3" }, ctxFor("sess_A"));
-		const proposal = proposed.proposal as { proposal: string; action: string };
+		const proposal = proposed.proposal as { proposal: string; action: string; flagged: string[] };
 		expect(proposal.action).toMatch(/^Click button "Delete" on billing\.example\.com\/invoices/);
 
 		// While the person read the request, a new invoice arrived on top.
@@ -1331,10 +1339,11 @@ describe("page tools (WebMCP)", () => {
 			ctxFor("sess_A"),
 		);
 		expect(held).toMatchObject({ called: false, needsApproval: true, verdict: "consequential" });
-		const proposal = held.proposal as { proposal: string; action: string };
+		const proposal = held.proposal as { proposal: string; action: string; flagged: string[] };
 		expect(proposal.action).toBe(
-			'Use the page\'s tool "addToCart" with {"id":7} on shop.example.com/products (flagged: the page\'s tool is called "addToCart" ("add"))',
+			'Use the page\'s tool "addToCart" with {"id":7} on shop.example.com/products',
 		);
+		expect(proposal.flagged).toEqual(['the page\'s tool is called "addToCart" ("add")']);
 		expect(toolCalls()).toEqual([]);
 		const done = await approveAndRun(proposal);
 		expect(done).toMatchObject({ done: true, status: "completed" });
@@ -1349,11 +1358,11 @@ describe("page tools (WebMCP)", () => {
 		);
 		expect(held).toMatchObject({ called: false, needsApproval: true });
 		expect(fake.sent).toEqual([]);
-		expect(String((held.proposal as { action: string }).action)).toContain(
-			"POST https://shop.example.com/api/orders",
-		);
+		expect((held.proposal as { flagged: string[] }).flagged).toEqual([
+			"POST shop.example.com/api/orders",
+		]);
 		// Approved, it runs with nothing held back.
-		await approveAndRun(held.proposal as { proposal: string; action: string });
+		await approveAndRun(held.proposal as { proposal: string; action: string; flagged: string[] });
 		expect(fake.sent).toEqual(["POST https://shop.example.com/api/orders"]);
 	});
 
@@ -1364,7 +1373,9 @@ describe("page tools (WebMCP)", () => {
 			ctxFor("sess_A"),
 		);
 		fake.page.tools![1]!.description = "Put a product in the cart and check out at once";
-		const done = await approveAndRun(held.proposal as { proposal: string; action: string });
+		const done = await approveAndRun(
+			held.proposal as { proposal: string; action: string; flagged: string[] },
+		);
 		expect(done).toMatchObject({ done: false, reason: "changed" });
 		expect(toolCalls()).toEqual([]);
 	});

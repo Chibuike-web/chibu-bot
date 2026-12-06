@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, MinusIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, MinusIcon, XIcon } from "lucide-react";
 
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
@@ -31,6 +31,9 @@ const isEmail = (request: InputRequest): boolean =>
 const isTakeover = (request: InputRequest): boolean =>
 	request.kind === "tool-approval" &&
 	/(^|__)request_takeover$/.test(request.action?.toolName ?? "");
+
+const isBrowserAction = (request: InputRequest): boolean =>
+	request.kind === "tool-approval" && /(^|__)page_confirm$/.test(request.action?.toolName ?? "");
 
 /** `run_job` asks for sign-off with a question whose prompt names it. */
 const isSignoff = (request: InputRequest): boolean =>
@@ -151,31 +154,30 @@ export function AskCard({
 		const chose = resolution.response?.optionId !== undefined;
 		const typed = chose ? "" : (resolution.response?.text ?? "");
 		const note = chose ? (resolution.response?.text ?? "") : "";
+		if (typed !== "") {
+			return (
+				<Card className={cn(CARD, "gap-0.5 rounded-[20px] px-4 py-2.5 wrap-anywhere")}>
+					<span className="text-muted-foreground">{subject(request)}</span>
+					{typed}
+				</Card>
+			);
+		}
 		return (
-			<Card className={cn(CARD, "flex-row items-start gap-2.5 rounded-[20px] px-4 py-2.5")}>
-				{resolution.outcome === "ignored" ? (
-					<MinusIcon className="mt-0.5 size-4 flex-none text-muted-foreground" />
-				) : resolution.outcome === "approved" || resolution.outcome === "answered" ? (
-					<CheckIcon className="mt-0.5 size-4 flex-none text-success" />
-				) : (
-					<XIcon className="mt-0.5 size-4 flex-none text-destructive" />
-				)}
-				{typed === "" ? (
-					<>
-						<span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
-							{subject(request)}
-							{note === "" ? null : <span className="text-muted-foreground">{note}</span>}
-						</span>
-						<span className="max-w-[40%] text-right wrap-anywhere text-muted-foreground">
-							{outcome(request, resolution)}
-						</span>
-					</>
-				) : (
-					<span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
-						<span className="text-muted-foreground">{subject(request)}</span>
-						{typed}
-					</span>
-				)}
+			<Card className={cn(CARD, "flex-row items-start gap-3 rounded-[20px] px-4 py-2.5")}>
+				<span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+					{subject(request)}
+					{note === "" ? null : <span className="text-muted-foreground">{note}</span>}
+				</span>
+				<span className="flex max-w-[40%] items-start gap-1.5 text-right wrap-anywhere text-muted-foreground">
+					{resolution.outcome === "ignored" ? (
+						<MinusIcon className="mt-0.5 size-4 flex-none" />
+					) : resolution.outcome === "approved" || resolution.outcome === "answered" ? (
+						<CheckIcon className="mt-0.5 size-4 flex-none text-success" />
+					) : (
+						<XIcon className="mt-0.5 size-4 flex-none text-destructive" />
+					)}
+					{outcome(request, resolution)}
+				</span>
 			</Card>
 		);
 	}
@@ -275,6 +277,37 @@ export function AskCard({
 						Skip
 					</Button>
 				</div>
+			</Card>
+		);
+	}
+
+	if (isBrowserAction(request)) {
+		const flagged = Array.isArray(input.flagged)
+			? input.flagged.filter((entry): entry is string => typeof entry === "string")
+			: [];
+		return (
+			<Card className={CARD}>
+				<Head title="Browser action" state="Needs you" />
+				<div className={BODY}>
+					<span className={LEAD}>{asText(input.action)}</span>
+					<span className="text-muted-foreground">
+						This could send something from your account, so it waits for you.
+					</span>
+				</div>
+				{flagged.length === 0 ? null : (
+					<details className="group border-t border-border px-3 pt-1.5 pb-2.5 text-muted-foreground">
+						<summary className="flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+							<ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
+							Details
+						</summary>
+						<ul className="flex flex-col gap-0.5 pt-1 pl-5 wrap-anywhere">
+							{flagged.map((line) => (
+								<li key={line}>{line}</li>
+							))}
+						</ul>
+					</details>
+				)}
+				{foot}
 			</Card>
 		);
 	}
