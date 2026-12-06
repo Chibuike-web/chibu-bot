@@ -23,7 +23,7 @@
 	}
 	@keyframes computer-live {
 		from {
-			box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground) 60%, transparent);
+			box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent);
 		}
 		to {
 			box-shadow: 0 0 0 7px transparent;

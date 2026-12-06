@@ -30,7 +30,14 @@ import {
 	UserIcon,
 	XIcon,
 } from "lucide-react";
-import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type ComponentType,
+	type CSSProperties,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -65,6 +72,7 @@ import { cn } from "@/lib/utils";
 
 import { api, errorMessage, SignedOutError } from "./api";
 import { InstallNote } from "./install-note";
+import { memberColor } from "./avatar";
 import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
@@ -352,7 +360,8 @@ export function Sidebar({
 				<ContextMenuTrigger className="group/row relative select-auto">
 					<button
 						type="button"
-						className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-sidebar-accent aria-[current=true]:bg-selected"
+						className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-sidebar-accent aria-[current=true]:bg-(--row-color)/14"
+						style={{ "--row-color": memberColor(member) } as CSSProperties}
 						aria-current={member.id === selectedId}
 						onClick={() => onSelect(member.id)}
 						onPointerEnter={() => setHovered(member.id)}
