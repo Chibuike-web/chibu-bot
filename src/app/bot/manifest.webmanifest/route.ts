@@ -14,8 +14,8 @@ const MANIFEST: MetadataRoute.Manifest = {
 	start_url: "/bot",
 	scope: "/bot",
 	display: "standalone",
-	background_color: "#191918",
-	theme_color: "#191918",
+	background_color: "#1b1c1f",
+	theme_color: "#1b1c1f",
 	icons: [
 		{ src: "/bot/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
 		{ src: "/bot/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
