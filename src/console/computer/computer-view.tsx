@@ -10,7 +10,7 @@ import { Tabs, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage, isRecord, SignedOutError } from "../api";
-import { Avatar } from "../avatar";
+import { Avatar, memberColor } from "../avatar";
 import { PRESENCE_LABEL } from "../format";
 import { roomStore, type RoomSnapshot } from "../room-store";
 import type { Member } from "../types";
@@ -453,7 +453,10 @@ export function ComputerView({
 						{controlling ? (
 							<>
 								<span className="inline-flex flex-none items-center gap-2 pr-3 pl-2.5 text-sm whitespace-nowrap text-muted-foreground">
-									<i className="size-2 animate-computer-live rounded-full bg-foreground" />
+									<i
+										className="size-2 animate-computer-live rounded-full bg-current"
+										style={{ color: memberColor(member) }}
+									/>
 									You&apos;re in control
 								</span>
 								<PillAction
