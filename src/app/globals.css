@@ -39,7 +39,7 @@
 	--destructive: #dc2626;
 	--border: rgb(0 0 0 / 8%);
 	--input: rgb(0 0 0 / 12%);
-	--ring: #a1a3a9;
+	--ring: var(--brand);
 	--radius: 0.5rem;
 	--sidebar: var(--background);
 	--sidebar-foreground: #101114;
@@ -48,7 +48,7 @@
 	--sidebar-accent: rgb(0 0 0 / 4%);
 	--sidebar-accent-foreground: #101114;
 	--sidebar-border: rgb(0 0 0 / 10%);
-	--sidebar-ring: #a1a3a9;
+	--sidebar-ring: var(--brand);
 
 	--chat: #fbfbfc;
 	--panel: var(--background);
@@ -56,6 +56,7 @@
 	--selected: rgb(0 0 0 / 7%);
 	--bubble: #eff0f2;
 	--brand: #7c5cff;
+	--brand-foreground: #ffffff;
 	--success: #059669;
 	--warning: #d97706;
 	--info: #2563eb;
@@ -120,20 +121,19 @@
 	--destructive: #f87171;
 	--border: rgb(255 255 255 / 8%);
 	--input: rgb(255 255 255 / 12%);
-	--ring: #6d6f76;
 	--sidebar-foreground: #e6e7ea;
 	--sidebar-primary: #e6e7ea;
 	--sidebar-primary-foreground: #101114;
 	--sidebar-accent: rgb(255 255 255 / 6%);
 	--sidebar-accent-foreground: #e6e7ea;
 	--sidebar-border: rgb(255 255 255 / 10%);
-	--sidebar-ring: #6d6f76;
 
 	--chat: #1b1c1f;
 	--faint: #6d6f76;
 	--selected: rgb(255 255 255 / 10%);
 	--bubble: #28292d;
 	--brand: #a48bff;
+	--brand-foreground: #101114;
 	--success: #34d399;
 	--warning: #fbbf24;
 	--info: #60a5fa;
@@ -204,6 +204,7 @@
 	--color-selected: var(--selected);
 	--color-bubble: var(--bubble);
 	--color-brand: var(--brand);
+	--color-brand-foreground: var(--brand-foreground);
 	--color-success: var(--success);
 	--color-warning: var(--warning);
 	--color-info: var(--info);

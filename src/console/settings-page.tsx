@@ -337,7 +337,7 @@ export function SettingsPage({
 									<TabsTrigger
 										key={name}
 										value={slug(name)}
-										className="h-8 flex-none gap-2.5 rounded-lg border-0 px-3.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-selected data-active:font-medium data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-selected"
+										className="h-8 flex-none gap-2.5 rounded-lg border-0 px-3.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-brand/12 data-active:font-medium data-active:text-brand group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-brand/12 dark:data-active:text-brand hover:data-active:bg-brand/12 hover:data-active:text-brand dark:hover:data-active:text-brand"
 									>
 										<Icon />
 										{name}
