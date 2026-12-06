@@ -31,21 +31,29 @@ const inputSchema = z.object({
 		.min(3)
 		.max(1_000)
 		.describe("The proposal's action text, exactly as the browser tool returned it."),
+	flagged: z
+		.array(z.string().max(400))
+		.max(10)
+		.describe("The proposal's flagged list, exactly as the browser tool returned it."),
 });
 
 type Input = z.infer<typeof inputSchema>;
 
 export default defineTool({
 	description:
-		"Ask a person to approve one browser action that another browser tool stopped at because it could send, spend, publish, delete or commit something, and carry it out if they do. Pass the proposal id and its action text exactly as returned. Only use it when the brief calls for that action. If the page changed since, nothing happens and you are asked to propose it again.",
+		"Ask a person to approve one browser action that another browser tool stopped at because it could send, spend, publish, delete or commit something, and carry it out if they do. Pass the proposal's id, action and flagged exactly as returned. Only use it when the brief calls for that action. If the page changed since, nothing happens and you are asked to propose it again.",
 	inputSchema,
 	approval: async ({ session, toolInput }): Promise<ApprovalStatus> => {
 		const input = toolInput as Partial<Input> | undefined;
-		if (typeof input?.proposal !== "string" || typeof input.action !== "string") {
+		if (
+			typeof input?.proposal !== "string" ||
+			typeof input.action !== "string" ||
+			!Array.isArray(input.flagged)
+		) {
 			return {
 				type: "denied",
 				reason:
-					"Pass the proposal id and its action text exactly as the browser tool returned them.",
+					"Pass the proposal's id, action and flagged exactly as the browser tool returned them.",
 			};
 		}
 		const proposal = await loadProposal(
@@ -76,6 +84,16 @@ export default defineTool({
 			return {
 				type: "denied",
 				reason: `The action text must match the proposal exactly. It reads: ${proposal.description}`,
+			};
+		}
+		const flagged = input.flagged;
+		if (
+			flagged.length !== proposal.reasons.length ||
+			!proposal.reasons.every((reason, index) => sameWords(reason, flagged[index] ?? ""))
+		) {
+			return {
+				type: "denied",
+				reason: `The flagged list must match the proposal exactly. It reads: ${JSON.stringify(proposal.reasons)}`,
 			};
 		}
 		// Never "approved": only a person approves.
