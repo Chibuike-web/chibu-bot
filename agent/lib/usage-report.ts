@@ -1,9 +1,9 @@
-import { getBot } from "./bots";
+import { getBot, HQ_BOT_ID } from "./bots";
 import { budgetStatus, type BudgetStatus } from "./budget";
 import { listJobs } from "./jobs";
 import type { Job } from "./types";
 import { gatewayAccount, type GatewayAccount } from "./gateway-account";
-import { dayOf, ledgerTotal, NO_USAGE, readLedger, type Usage } from "./usage";
+import { addUsage, dayOf, ledgerTotal, NO_USAGE, readLedger, type Usage } from "./usage";
 import { readHeartbeat } from "./worker";
 
 /**
@@ -13,6 +13,7 @@ import { readHeartbeat } from "./worker";
  */
 export interface UsageReport {
 	readonly total: Usage;
+	/** HQ's own turns and the jobs it did itself, which the ledger keeps under its worker's Bot id. */
 	readonly hq: Usage;
 	/** Jev's judgements: Gateway calls that belong to no session, so they are their own line. */
 	readonly jev: Usage;
@@ -92,11 +93,12 @@ export async function usageReport(
 
 	return {
 		total: ledgerTotal(ledger),
-		hq: ledger.hq,
+		hq: addUsage(ledger.hq, ledger.bots[HQ_BOT_ID] ?? NO_USAGE),
 		jev: ledger.jev ?? NO_USAGE,
 		memory: ledger.memory ?? NO_USAGE,
 		account,
 		bots: Object.entries(ledger.bots)
+			.filter(([botId]) => botId !== HQ_BOT_ID)
 			.map(([botId, usage]) => ({ botId, ...nameOf(botId), usage }))
 			.sort(byCost),
 		models: Object.entries(ledger.byModel ?? {})
