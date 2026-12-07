@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { tokens, usd, type UsageLike } from "../../agent/lib/usage-format";
 import { api, isRecord, SignedOutError } from "./api";
+import { Avatar } from "./avatar";
+import type { Member } from "./types";
 import { ArrowLeftIcon, ChartColumnIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Bar, BarChart, XAxis } from "recharts";
@@ -43,7 +45,6 @@ interface Report {
 	readonly bots: readonly (Line & {
 		readonly botId: string;
 		readonly name: string;
-		readonly emoji: string | null;
 		readonly retired: boolean;
 	})[];
 	readonly models: readonly (Line & { readonly model: string })[];
@@ -308,7 +309,13 @@ const chartConfig = {
  * job. Figures are the provider's own, so when a provider reports no price the
  * page says so instead of showing $0 as a fact.
  */
-export function UsagePage({ onClose }: { onClose: () => void }) {
+export function UsagePage({
+	onClose,
+	members,
+}: {
+	onClose: () => void;
+	members: readonly Member[];
+}) {
 	const [report, setReport] = useState<Report | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [range, setRange] = useState<Range>(LAST_30_DAYS);
@@ -396,7 +403,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 					{ key: "memory", name: "Memory", note: "", usage: report.memory },
 					...report.bots.map((bot) => ({
 						key: bot.botId,
-						name: `${bot.emoji === null ? "" : `${bot.emoji} `}${bot.name}`,
+						name: bot.name,
 						note: bot.retired ? "retired" : "",
 						usage: bot.usage,
 					})),
@@ -605,16 +612,26 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 									<li className="px-1.5 text-sm text-muted-foreground">No jobs yet.</li>
 								) : null}
 								{breakdown === "who" && report.total.steps > 0
-									? who.map((row) => (
-											<ShareTile
-												key={row.key}
-												title={row.name}
-												note={row.note}
-												amount={amount(measure(row.usage))}
-												part={measure(row.usage)}
-												whole={measure(report.total)}
-											/>
-										))
+									? who.map((row) => {
+											const member = members.find((entry) => entry.id === row.key);
+											return (
+												<ShareTile
+													key={row.key}
+													title={
+														<>
+															{member ? (
+																<Avatar member={member} size={16} className="mr-2 align-middle" />
+															) : null}
+															{row.name}
+														</>
+													}
+													note={row.note}
+													amount={amount(measure(row.usage))}
+													part={measure(row.usage)}
+													whole={measure(report.total)}
+												/>
+											);
+										})
 									: null}
 								{breakdown === "models"
 									? report.models.map((row) => (
