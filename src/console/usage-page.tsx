@@ -229,18 +229,16 @@ export function PageError({ children }: { children: ReactNode }) {
 /** One figure in Details. */
 function Stat({ label, value, detail }: { label: ReactNode; value: ReactNode; detail?: string }) {
 	return (
-		<li className="flex items-center gap-4 border-t border-border px-1.5 py-3.5 text-sm first:border-t-0">
-			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-				{label}
-				{detail ? <span className="truncate text-muted-foreground">{detail}</span> : null}
-			</span>
-			<span className="tabular-nums">{value}</span>
+		<li className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+			<span className="text-muted-foreground">{label}</span>
+			<span className="text-xl font-medium tabular-nums">{value}</span>
+			{detail ? <span className="text-muted-foreground">{detail}</span> : null}
 		</li>
 	);
 }
 
-/** One row of a breakdown: what it is, what it cost, and its share as a bar. */
-function ShareRow({
+/** One tile of a breakdown: what it is, what it cost, and its share as a bar. */
+function ShareTile({
 	title,
 	note,
 	detail,
@@ -256,22 +254,20 @@ function ShareRow({
 	whole: number;
 }) {
 	return (
-		<li className="flex flex-col gap-1.5 border-t border-border px-1.5 py-3.5 first:border-t-0">
-			<div className="flex items-baseline gap-3">
-				<span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
-					{title}
-					{note ? <small className={quiet}> {note}</small> : null}
-					{detail ? (
-						<small className="block truncate text-sm text-muted-foreground">{detail}</small>
-					) : null}
-				</span>
-				<span className="text-sm tabular-nums">{amount}</span>
-				{whole > 0 ? (
-					<small className={cn(quiet, "w-9 text-right tabular-nums")}>{share(part, whole)}</small>
-				) : null}
-			</div>
+		<li className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+			<span className="text-muted-foreground [overflow-wrap:anywhere]">
+				{title}
+				{note ? <span className="text-faint"> {note}</span> : null}
+			</span>
+			<span className="text-xl font-medium tabular-nums">{amount}</span>
 			{whole > 0 ? (
-				<span className="h-1 overflow-hidden rounded-full bg-secondary">
+				<span className="text-muted-foreground tabular-nums">
+					{share(part, whole)} of the total
+				</span>
+			) : null}
+			{detail ? <span className="truncate text-muted-foreground">{detail}</span> : null}
+			{whole > 0 ? (
+				<span className="mt-2.5 h-1 overflow-hidden rounded-full bg-secondary">
 					<span
 						className="block h-full rounded-full bg-brand"
 						style={{ width: `${Math.min(100, (part / whole) * 100)}%` }}
@@ -598,19 +594,19 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 								<TabsIndicator className={INDICATOR} />
 							</TabsList>
 
-							<ul className="m-0 list-none border-b border-border p-0">
+							<ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 p-0">
 								{breakdown === "who" && report.total.steps === 0 ? (
-									<li className="px-1.5 py-3.5 text-sm text-muted-foreground">No spend yet.</li>
+									<li className="px-1.5 text-sm text-muted-foreground">No spend yet.</li>
 								) : null}
 								{breakdown === "models" && report.models.length === 0 ? (
-									<li className="px-1.5 py-3.5 text-sm text-muted-foreground">No models yet.</li>
+									<li className="px-1.5 text-sm text-muted-foreground">No models yet.</li>
 								) : null}
 								{breakdown === "jobs" && report.jobs.length === 0 ? (
-									<li className="px-1.5 py-3.5 text-sm text-muted-foreground">No jobs yet.</li>
+									<li className="px-1.5 text-sm text-muted-foreground">No jobs yet.</li>
 								) : null}
 								{breakdown === "who" && report.total.steps > 0
 									? who.map((row) => (
-											<ShareRow
+											<ShareTile
 												key={row.key}
 												title={row.name}
 												note={row.note}
@@ -622,7 +618,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 									: null}
 								{breakdown === "models"
 									? report.models.map((row) => (
-											<ShareRow
+											<ShareTile
 												key={row.model}
 												title={row.model}
 												note={`${row.usage.steps} steps`}
@@ -634,7 +630,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 									: null}
 								{breakdown === "jobs"
 									? report.jobs.map((job) => (
-											<ShareRow
+											<ShareTile
 												key={job.id}
 												title={job.title}
 												note={job.status}
@@ -650,7 +646,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 					</PageSection>
 
 					<PageSection title="Details">
-						<ul className="m-0 list-none border-b border-border p-0">
+						<ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 p-0">
 							<Stat
 								label="All time"
 								value={usd(report.total.costUsd)}
