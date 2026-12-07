@@ -13,7 +13,6 @@ export interface Bot {
 	name: string;
 	/** One line the operator reads in a roster: "Handles inbound sales follow-up". */
 	role: string;
-	emoji: string;
 	/** The teammate's standing instructions — its personality and its rules. */
 	persona: string;
 	/** Named capabilities the operator expects: "browser", "email", "research". */

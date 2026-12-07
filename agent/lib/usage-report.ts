@@ -24,7 +24,6 @@ export interface UsageReport {
 	readonly bots: readonly {
 		readonly botId: string;
 		readonly name: string;
-		readonly emoji: string | null;
 		readonly retired: boolean;
 		readonly usage: Usage;
 	}[];
@@ -73,20 +72,17 @@ export async function usageReport(
 		...Object.keys(ledger.bots),
 		...jobs.filter((job) => job.usage !== undefined).map((job) => job.botId),
 	]);
-	const names = new Map<string, { name: string; emoji: string | null; retired: boolean }>();
+	const names = new Map<string, { name: string; retired: boolean }>();
 	await Promise.all(
 		[...botIds].map(async (botId) => {
 			const bot = await getBot(workspaceId, botId);
 			names.set(
 				botId,
-				bot === null
-					? { name: "Retired Bot", emoji: null, retired: true }
-					: { name: bot.name, emoji: bot.emoji, retired: false },
+				bot === null ? { name: "Retired Bot", retired: true } : { name: bot.name, retired: false },
 			);
 		}),
 	);
-	const nameOf = (botId: string) =>
-		names.get(botId) ?? { name: "Retired Bot", emoji: null, retired: true };
+	const nameOf = (botId: string) => names.get(botId) ?? { name: "Retired Bot", retired: true };
 
 	const days: { day: string; usage: Usage }[] = [];
 	for (let back = span - 1; back >= 0; back -= 1) {

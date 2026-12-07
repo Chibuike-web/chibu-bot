@@ -13,7 +13,6 @@ export default defineTool({
 		name: z.string().min(1).max(40).optional(),
 		role: z.string().min(1).max(120).optional(),
 		persona: z.string().min(20).max(4_000).optional(),
-		emoji: z.string().max(8).optional(),
 		skills: z.array(z.string().max(40)).max(12).optional(),
 		status: z.enum(["active", "paused"]).optional(),
 		lesson: z
@@ -44,7 +43,6 @@ export default defineTool({
 			name: input.name ?? bot.name,
 			role: input.role ?? bot.role,
 			persona: input.persona ?? bot.persona,
-			emoji: input.emoji ?? bot.emoji,
 			skills: input.skills ?? bot.skills,
 			status: input.status ?? bot.status,
 		}));

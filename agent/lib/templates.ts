@@ -2,8 +2,8 @@
  * Starting points for a new Bot. Each fills in the hiring form, which stays
  * editable, and brings what a person would not think to write: skills the
  * routing reads, and an introduction for the Bot's empty thread. Plain data,
- * read by the console's form and by the hiring route, which takes the skills,
- * emoji and introduction from here rather than from the request.
+ * read by the console's form and by the hiring route, which takes the skills
+ * and introduction from here rather than from the request.
  */
 
 export interface Intro {
@@ -23,7 +23,6 @@ export interface BotTemplate {
 	readonly role: string;
 	readonly persona: string;
 	readonly skills: readonly string[];
-	readonly emoji: string;
 	readonly intro: Intro;
 }
 
@@ -43,7 +42,6 @@ export const TEMPLATES: readonly BotTemplate[] = [
 			RULES,
 		].join("\n"),
 		skills: ["research", "browser", "analysis", "writing"],
-		emoji: "🔎",
 		intro: {
 			hello:
 				"Hi, I'm here to dig things up for you. Give me a question and I'll come back with an answer, the sources, and what I'm not sure about.",
@@ -66,7 +64,6 @@ export const TEMPLATES: readonly BotTemplate[] = [
 			RULES,
 		].join("\n"),
 		skills: ["email", "browser", "writing"],
-		emoji: "📥",
 		intro: {
 			hello:
 				"Hi, I'll keep an eye on your inbox. I'll tell you what needs you, and draft replies you can approve before anything goes out.",
@@ -89,7 +86,6 @@ export const TEMPLATES: readonly BotTemplate[] = [
 			RULES,
 		].join("\n"),
 		skills: ["email", "research", "writing", "browser"],
-		emoji: "🤝",
 		intro: {
 			hello:
 				"Hi, I'll keep your leads warm. Point me at who to follow up with and I'll research them and draft the next message for you to approve.",
@@ -112,7 +108,6 @@ export const TEMPLATES: readonly BotTemplate[] = [
 			RULES,
 		].join("\n"),
 		skills: ["browser", "analysis", "writing"],
-		emoji: "🧪",
 		intro: {
 			hello:
 				"Hi, I'll break things so your users don't have to. Send me a link and a flow, and I'll report what fails with steps to reproduce.",
@@ -135,7 +130,6 @@ export const TEMPLATES: readonly BotTemplate[] = [
 			RULES,
 		].join("\n"),
 		skills: ["browser", "analysis", "shell"],
-		emoji: "📈",
 		intro: {
 			hello:
 				"Hi, I'll watch the things you don't have time to. Tell me where to look and how often, and I'll only bother you when something's off.",

@@ -16,7 +16,6 @@ const line = (n: number, over: Partial<JournalEntry> = {}): JournalEntry => ({
 
 const bot = {
 	name: "Atlas",
-	emoji: "🧭",
 	role: "Generalist",
 	persona: "Careful.",
 	playbook: [],

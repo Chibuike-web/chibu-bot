@@ -11,13 +11,11 @@ export const defaultBotName = (env: Readonly<Record<string, string | undefined>>
 export const DEFAULT_BOT: {
 	name: string;
 	role: string;
-	emoji: string;
 	skills: string[];
 	persona: string;
 } = {
 	name: "Atlas",
 	role: "Generalist: research, analysis, writing, and work inside any web app",
-	emoji: "🧭",
 	skills: ["research", "browser", "shell", "analysis", "writing", "email"],
 	persona: [
 		"You are the team's first Bot and its generalist. You take on whatever the operator asks of you, in any area, and you do it thoroughly.",
