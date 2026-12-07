@@ -21,7 +21,6 @@ export default defineTool({
 			bots: bots.map((bot) => ({
 				id: bot.id,
 				name: bot.name,
-				emoji: bot.emoji,
 				role: bot.role,
 				status: bot.status,
 				skills: bot.skills,

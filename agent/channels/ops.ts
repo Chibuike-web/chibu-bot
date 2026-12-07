@@ -317,7 +317,7 @@ async function sendToRoom(
 
 /**
  * Hires one Bot from what a person filled in: a name, a job and how it works,
- * and optionally a template, which brings its skills, emoji and introduction.
+ * and optionally a template, which brings its skills and introduction.
  * A Bot without a template gets skills from the request (short words only) and
  * its introduction written in the background.
  */
@@ -361,7 +361,6 @@ async function hireFromForm(
 				? { skills }
 				: {}
 			: {
-					emoji: template.emoji,
 					skills: [...new Set([...template.skills, ...skills])],
 					intro: template.intro,
 				}),
@@ -1451,7 +1450,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const bot =
 				(await patchBot(workspaceId, hired.id, (current) => ({
 					...current,
-					emoji: source.emoji,
 					skills: [...source.skills],
 					playbook: [...source.playbook],
 					...(source.section === undefined || source.section === null
@@ -1756,7 +1754,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				playbooks: bots.map((bot) => ({
 					botId: bot.id,
 					name: bot.name,
-					emoji: bot.emoji,
 					playbook: bot.playbook,
 				})),
 			});

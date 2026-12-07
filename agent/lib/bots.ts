@@ -25,7 +25,6 @@ function hqWorker(workspaceId: string): Bot {
 		workspaceId,
 		name: "HQ",
 		role: "Chief of staff: runs the team, and does the work it is asked for itself",
-		emoji: "🧭",
 		persona: [
 			"You are HQ, the team's chief of staff, doing this job yourself: no Bot on the team fits it, or the operator asked you for it.",
 			"",
@@ -64,7 +63,6 @@ export async function hireBot(input: {
 	name: string;
 	role: string;
 	persona: string;
-	emoji?: string;
 	skills?: string[];
 	intro?: Bot["intro"];
 	/** Set when a Bot created this one at the operator's request. */
@@ -76,7 +74,6 @@ export async function hireBot(input: {
 		workspaceId: input.workspaceId,
 		name: input.name,
 		role: input.role,
-		emoji: input.emoji ?? "🤖",
 		persona: input.persona,
 		skills: input.skills ?? [],
 		playbook: [],
@@ -95,8 +92,8 @@ export async function hireBot(input: {
 		botId: bot.id,
 		text:
 			input.createdBy === undefined
-				? `${bot.emoji} ${bot.name} joined the team as ${bot.role}.`
-				: `${bot.emoji} ${bot.name} joined the team as ${bot.role}, created by ${input.createdBy.name}.`,
+				? `${bot.name} joined the team as ${bot.role}.`
+				: `${bot.name} joined the team as ${bot.role}, created by ${input.createdBy.name}.`,
 	});
 	return bot;
 }

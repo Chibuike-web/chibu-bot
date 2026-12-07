@@ -22,7 +22,7 @@ export default defineTool({
 		return {
 			found: true as const,
 			job,
-			bot: bot === null ? null : { id: bot.id, name: bot.name, emoji: bot.emoji },
+			bot: bot === null ? null : { id: bot.id, name: bot.name },
 			timeline: activity.map((event) => ({ at: event.at, kind: event.kind, text: event.text })),
 		};
 	},

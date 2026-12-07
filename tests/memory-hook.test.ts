@@ -461,7 +461,6 @@ describe("learning from outcomes, end to end against the store", () => {
 			workspaceId: "wso",
 			name: "Zed",
 			role: "",
-			emoji: "🧭",
 			persona: "",
 			playbook: [],
 			status: "active",

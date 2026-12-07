@@ -26,7 +26,7 @@ export function renderBrief(
 	},
 ): string {
 	const sections = [
-		`You are ${bot.name} ${bot.emoji}, ${bot.role}.`,
+		`You are ${bot.name}, ${bot.role}.`,
 		bot.persona.trim(),
 		bot.playbook.length > 0
 			? ["## How this team likes things done", ...bot.playbook.map((note) => `- ${note}`)].join(

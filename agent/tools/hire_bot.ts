@@ -19,7 +19,6 @@ export default defineTool({
 			.describe(
 				"Standing instructions: how it works, what it must never do, what good output looks like.",
 			),
-		emoji: z.string().max(8).optional(),
 		skills: z.array(z.string().max(40)).max(12).optional(),
 	}),
 	label: {
@@ -45,7 +44,6 @@ export default defineTool({
 			name: input.name,
 			role: input.role,
 			persona: input.persona,
-			...(input.emoji ? { emoji: input.emoji } : {}),
 			...(input.skills ? { skills: input.skills } : {}),
 			...(creator === null ? {} : { createdBy: { botId: creator.id, name: creator.name } }),
 		});
