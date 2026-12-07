@@ -82,10 +82,6 @@ const when = (at: string) =>
 		hour: "numeric",
 		minute: "2-digit",
 	});
-const modelName = (usage: UsageLike) => {
-	const names = Object.keys(usage.models);
-	return names.length === 0 ? "—" : names.length === 1 ? names[0] : `${names.length} models`;
-};
 const share = (part: number, whole: number) =>
 	whole <= 0
 		? "—"
@@ -256,16 +252,14 @@ function ShareTile({
 }) {
 	return (
 		<li className="flex min-w-0 flex-col gap-0.5 rounded-xl border border-border bg-card px-4 py-3 text-sm">
-			<span className="text-muted-foreground [overflow-wrap:anywhere]">
-				{title}
-				{note ? <span className="text-faint"> {note}</span> : null}
+			<span className="flex items-baseline gap-3 text-muted-foreground">
+				<span className="min-w-0 flex-1 truncate">
+					{title}
+					{note ? <span className="text-faint"> {note}</span> : null}
+				</span>
+				{whole > 0 ? <span className="tabular-nums">{share(part, whole)}</span> : null}
 			</span>
 			<span className="text-xl font-medium tabular-nums">{amount}</span>
-			{whole > 0 ? (
-				<span className="text-muted-foreground tabular-nums">
-					{share(part, whole)} of the total
-				</span>
-			) : null}
 			{detail ? <span className="truncate text-muted-foreground">{detail}</span> : null}
 			{whole > 0 ? (
 				<span className="mt-2.5 h-1 overflow-hidden rounded-full bg-secondary">
@@ -638,7 +632,6 @@ export function UsagePage({
 											<ShareTile
 												key={row.model}
 												title={row.model}
-												note={`${row.usage.steps} steps`}
 												amount={amount(measure(row.usage))}
 												part={measure(row.usage)}
 												whole={measure(report.total)}
@@ -650,8 +643,7 @@ export function UsagePage({
 											<ShareTile
 												key={job.id}
 												title={job.title}
-												note={job.status}
-												detail={`${job.botName} · ${when(job.at)} · ${modelName(job.usage)}`}
+												detail={`${job.botName} · ${new Date(job.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
 												amount={amount(measure(job.usage))}
 												part={measure(job.usage)}
 												whole={measure(report.total)}
