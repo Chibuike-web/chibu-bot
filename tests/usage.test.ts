@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
 	addToLedger,
@@ -149,6 +149,25 @@ describe("Jev on the ledger", () => {
 		expect(ledger.jev?.steps).toBe(1);
 		expect(ledger.hq.steps).toBe(0);
 		expect(Object.keys(ledger.bots)).toEqual([]);
+	});
+});
+
+describe("usage report", () => {
+	it("shows HQ once, with the jobs it did itself", async () => {
+		vi.resetModules();
+		vi.stubEnv("BOT_STORE", "memory");
+		vi.stubEnv("AI_GATEWAY_API_KEY", "");
+		const { recordUsage } = await import("../agent/lib/usage");
+		const { usageReport } = await import("../agent/lib/usage-report");
+		await recordUsage("ws_hq", "hq", step(100, 10, 0.1));
+		await recordUsage("ws_hq", { botId: "hq" }, step(200, 20, 0.2));
+		await recordUsage("ws_hq", { botId: "bot_a" }, step(300, 30, 0.3));
+		const report = await usageReport("ws_hq");
+		expect(report.hq.steps).toBe(2);
+		expect(report.hq.costUsd).toBe(0.3);
+		expect(report.bots.map((bot) => bot.botId)).toEqual(["bot_a"]);
+		expect(report.total.costUsd).toBe(0.6);
+		vi.unstubAllEnvs();
 	});
 });
 
