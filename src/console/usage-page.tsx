@@ -678,11 +678,7 @@ export function UsagePage({ onClose }: { onClose: () => void }) {
 								<Stat
 									label="Gateway account"
 									value={usd(report.account.totalUsedUsd)}
-									detail={
-										report.total.costUsd === 0
-											? `${usd(report.account.balanceUsd)} credit left`
-											: `${usd(report.account.balanceUsd)} credit left · this workspace is ${share(report.total.costUsd, report.account.totalUsedUsd)}`
-									}
+									detail={`${usd(report.account.balanceUsd)} credit left`}
 								/>
 							) : null}
 						</ul>
