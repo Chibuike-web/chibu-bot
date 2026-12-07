@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
+import { Avatar } from "./avatar";
+import type { Member } from "./types";
 import { PageBody, PageError, PageFrame } from "./usage-page";
 
 type Slot = "profile" | "team" | "craft";
@@ -96,7 +98,6 @@ interface SlotView {
 interface Playbook {
 	readonly botId: string;
 	readonly name: string;
-	readonly emoji: string;
 	readonly playbook: readonly string[];
 }
 
@@ -157,7 +158,13 @@ function provenance(source: Source, at: string): string {
  * forms on its own as people talk to HQ and Bots do jobs; here it can be
  * read, searched, pinned, corrected, and forgotten.
  */
-export function MemoryPage({ onClose }: { onClose: () => void }) {
+export function MemoryPage({
+	onClose,
+	members,
+}: {
+	onClose: () => void;
+	members: readonly Member[];
+}) {
 	const [view, setView] = useState<View | null>(null);
 	const [recipes, setRecipes] = useState<readonly RecipeRow[]>([]);
 	const [error, setError] = useState<string | null>(null);
@@ -631,11 +638,13 @@ export function MemoryPage({ onClose }: { onClose: () => void }) {
 							view.playbooks.map((bot) => {
 								const lessons = bot.playbook.filter(matches);
 								if (needle !== "" && lessons.length === 0) return null;
+								const member = members.find((entry) => entry.id === bot.botId);
 								return (
 									<li key={bot.botId} className={cn(ROW, "items-start")}>
 										<span className="flex min-w-0 flex-1 flex-col gap-1 py-1.5 text-sm">
-											<span>
-												{bot.emoji} {bot.name}
+											<span className="flex items-center gap-2">
+												{member ? <Avatar member={member} size={20} /> : null}
+												{bot.name}
 											</span>
 											{lessons.length === 0 ? (
 												<span className="text-sm text-muted-foreground">Nothing learned yet.</span>

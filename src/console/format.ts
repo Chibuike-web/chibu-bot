@@ -9,7 +9,7 @@ export const PRESENCE_LABEL: Readonly<Record<Presence, string>> = {
 	done: "Done",
 };
 
-/** The feed prefixes some lines with a Bot's emoji; the avatar system replaces it in the console. */
+/** Feed lines saved while Bots still had an emoji start with one; the console shows faces instead. */
 export const withoutEmoji = (text: string): string =>
 	text.replace(/^\p{Extended_Pictographic}️?\s*/u, "");
 

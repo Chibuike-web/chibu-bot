@@ -505,8 +505,8 @@ export function Console() {
 									: "Connectors"
 				}
 			>
-				{page?.page === "usage" ? <UsagePage onClose={closePage} /> : null}
-				{page?.page === "memory" ? <MemoryPage onClose={closePage} /> : null}
+				{page?.page === "usage" ? <UsagePage onClose={closePage} members={members} /> : null}
+				{page?.page === "memory" ? <MemoryPage onClose={closePage} members={members} /> : null}
 				{page?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
 				{page?.page === "settings" ? (
 					<SettingsPage
