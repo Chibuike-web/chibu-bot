@@ -56,10 +56,6 @@ export function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_W
 	};
 }
 
-/**
- * The panel's left edge, dragged to make the team's computer and the panel wider
- * or narrower. Arrow keys work too, and a double-click puts it back.
- */
 export function PanelResizer({
 	pane,
 	onResizing,
@@ -67,10 +63,10 @@ export function PanelResizer({
 	pane: ReturnType<typeof usePanelWidth>;
 	onResizing: (resizing: boolean) => void;
 }) {
-	const { width, max, setWidth: onWidth } = pane;
+	const { width, max, initial, setWidth } = pane;
 	const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
-		if (event.key === "ArrowLeft") onWidth(width + KEY_STEP);
-		else if (event.key === "ArrowRight") onWidth(width - KEY_STEP);
+		if (event.key === "ArrowLeft") setWidth(width + KEY_STEP);
+		else if (event.key === "ArrowRight") setWidth(width - KEY_STEP);
 		else return;
 		event.preventDefault();
 	};
@@ -90,17 +86,16 @@ export function PanelResizer({
 			title="Drag to resize"
 			onPointerDown={(event) => {
 				if (event.button !== 0) return;
-				event.preventDefault();
 				event.currentTarget.setPointerCapture(event.pointerId);
 				onResizing(true);
 			}}
 			onPointerMove={(event) => {
 				if (event.currentTarget.hasPointerCapture(event.pointerId))
-					onWidth(window.innerWidth - FRAME_INSET - PANEL_GAP / 2 - event.clientX);
+					setWidth(window.innerWidth - FRAME_INSET - PANEL_GAP / 2 - event.clientX);
 			}}
 			onLostPointerCapture={() => onResizing(false)}
 			onKeyDown={nudge}
-			onDoubleClick={() => onWidth(pane.initial)}
+			onDoubleClick={() => setWidth(initial)}
 		/>
 	);
 }
