@@ -206,8 +206,7 @@ export function Console() {
 					: "Bot";
 	}, [pending, needed]);
 
-	if (board === null || member === undefined)
-		return <div className="h-dvh bg-background" aria-busy="true" />;
+	if (board === null || member === undefined) return null;
 
 	const details = (
 		<DetailsPanel
