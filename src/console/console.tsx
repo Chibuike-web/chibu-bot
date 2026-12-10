@@ -2,8 +2,14 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
-import { type ReactNode, use, useCallback, useEffect, useState, type CSSProperties } from "react";
-import { browser } from "react-dom";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+	type CSSProperties,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -22,6 +28,7 @@ import { ConnectorsPage } from "./connectors-page";
 import { Sidebar } from "./sidebar";
 import { UsagePage } from "./usage-page";
 import { ModelsPage } from "./models-page";
+import { readSaved, save, useSaved } from "./saved";
 import { SettingsPage } from "./settings-page";
 import type { Hover, Member } from "./types";
 import { useBoard } from "./use-board";
@@ -30,19 +37,14 @@ const HQ_ID = "hq";
 // Keep this array stable across renders, or the Drawer re-snaps the sheet.
 const SHEET_SNAP_POINTS = [0.6, 1];
 
-function read(key: string): string | null {
+function savedIds(json: string): Set<string> {
 	try {
-		return window.localStorage.getItem(key);
+		const saved: unknown = JSON.parse(json);
+		return new Set(
+			Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [],
+		);
 	} catch {
-		return null;
-	}
-}
-
-function write(key: string, value: string): void {
-	try {
-		window.localStorage.setItem(key, value);
-	} catch {
-		// Private browsing: the choice is simply not remembered.
+		return new Set();
 	}
 }
 
@@ -112,51 +114,35 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 }
 
 export function Console() {
-	use(
-		browser(
-			"The console reads saved choices from localStorage and the window's size, holds live streams open, and shows times in the viewer's timezone.",
-		),
-	);
 	const { board, online, refresh } = useBoard();
-	// A notification opens a thread by `?thread=<id>` (see agent/lib/notify.ts); otherwise the last one open.
-	const [selectedId, setSelectedId] = useState(
-		() =>
-			new URLSearchParams(window.location.search).get("thread") ?? read("bot.selected") ?? HQ_ID,
-	);
+	const selectedId = useSaved("bot.selected", HQ_ID);
 	useEffect(() => {
 		const url = new URL(window.location.href);
-		if (!url.searchParams.has("thread")) return;
-		write("bot.selected", selectedId);
+		const thread = url.searchParams.get("thread");
+		if (thread === null) return;
+		save("bot.selected", thread);
 		url.searchParams.delete("thread");
 		window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-		// Only the address the console opened with carries one.
 	}, []);
 	const isTablet = useMediaQuery("(width <= 1080px)");
 	const isMobile = useMediaQuery("(width <= 760px)");
-	const [sidebarOpen, setSidebarOpen] = useState(() => read("bot.sidebar") !== "closed");
+	const sidebarOpen = useSaved("bot.sidebar", "open") !== "closed";
 	const showSidebar = useCallback((open: boolean) => {
-		setSidebarOpen(open);
-		write("bot.sidebar", open ? "open" : "closed");
+		save("bot.sidebar", open ? "open" : "closed");
 	}, []);
-	const [panelOpen, setPanelOpen] = useState(
-		() => window.innerWidth > 1080 && read("bot.panel") !== "closed",
-	);
-	const [panelView, setPanelViewState] = useState<PanelView>(
-		() => (read("bot.tab") as PanelView | null) ?? "activity",
-	);
-	const setPanelView = useCallback((next: PanelView) => {
-		setPanelViewState(next);
-		write("bot.tab", next);
-	}, []);
-	// On a phone the roster is a drawer over the thread.
-	const [rosterOpen, setRosterOpen] = useState(() => window.innerWidth <= 760);
+	const savedPanelOpen = useSaved("bot.panel", "open") !== "closed";
+	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
+	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
+	const panelView = useSaved("bot.tab", "activity") as PanelView;
+	const setPanelView = useCallback((next: PanelView) => save("bot.tab", next), []);
+	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
+	const rosterOpen = rosterChoice ?? isMobile;
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
 		null,
 	);
 	const [hiring, setHiring] = useState(false);
-	// Usage, Memory and Connectors are their own screens; the address bar's hash reopens one.
 	const [page, setPage] = useState<{ readonly page: Page; readonly item: string | null } | null>(
-		() => pageInHash(),
+		null,
 	);
 	const [hover, setHover] = useState<Hover | null>(null);
 	const panel = usePanelWidth();
@@ -164,31 +150,18 @@ export function Console() {
 	const [resizing, setResizing] = useState(false);
 	// The panel slides closed, so what it shows stays until the slide has finished.
 	const [panelMounted, setPanelMounted] = useState(panelOpen);
-	// Rooms marked unread from the roster menu, kept in this browser only.
-	const [unread, setUnread] = useState<ReadonlySet<string>>(() => {
-		try {
-			const saved: unknown = JSON.parse(read("bot.unread") ?? "[]");
-			return new Set(
-				Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [],
-			);
-		} catch {
-			return new Set();
-		}
-	});
+	const unreadJson = useSaved("bot.unread", "[]");
+	const unread = useMemo(() => savedIds(unreadJson), [unreadJson]);
 	const markUnread = useCallback((id: string, flag: boolean) => {
-		setUnread((current) => {
-			if (current.has(id) === flag) return current;
-			const next = new Set(current);
-			if (flag) next.add(id);
-			else next.delete(id);
-			write("bot.unread", JSON.stringify([...next]));
-			return next;
-		});
+		const next = savedIds(readSaved("bot.unread") ?? "[]");
+		if (next.has(id) === flag) return;
+		if (flag) next.add(id);
+		else next.delete(id);
+		save("bot.unread", JSON.stringify([...next]));
 	}, []);
 	const [editingId, setEditingId] = useState<string | null>(null);
-	// Opening a room reads it.
 	useEffect(() => {
-		if (selectedId !== null) markUnread(selectedId, false);
+		markUnread(selectedId, false);
 	}, [selectedId, markUnread]);
 
 	const members = board?.members ?? [];
@@ -198,17 +171,19 @@ export function Console() {
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
 
 	const select = useCallback((id: string) => {
-		setSelectedId(id);
-		write("bot.selected", id);
+		save("bot.selected", id);
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
 	}, []);
 
-	const showPanel = useCallback((open: boolean) => {
-		setPanelOpen(open);
-		write("bot.panel", open ? "open" : "closed");
-	}, []);
+	const showPanel = useCallback(
+		(open: boolean) => {
+			if (isTablet) setTabletPanelOpen(open);
+			else save("bot.panel", open ? "open" : "closed");
+		},
+		[isTablet],
+	);
 
 	const closeComputer = useCallback(() => setComputer(null), []);
 
@@ -222,6 +197,7 @@ export function Console() {
 	}, []);
 	useEffect(() => {
 		const onHash = () => setPage(pageInHash());
+		onHash();
 		window.addEventListener("hashchange", onHash);
 		return () => window.removeEventListener("hashchange", onHash);
 	}, []);
