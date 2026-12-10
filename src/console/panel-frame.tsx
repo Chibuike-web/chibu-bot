@@ -4,9 +4,6 @@ import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "r
 
 import { save, useSaved } from "./saved";
 
-/** How long the details panel takes to slide open or closed; matches the panel slot's transition in console.tsx. */
-export const PANEL_SLIDE_MS = 240;
-
 export const PANEL_DEFAULT_WIDTH = 300;
 const PANEL_MIN_WIDTH = 280;
 const PANEL_MAX_WIDTH = 900;

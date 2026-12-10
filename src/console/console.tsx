@@ -16,7 +16,7 @@ import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
 import { MemoryPage } from "./memory-page";
 import { DetailsPanel, type PanelView } from "./panel";
-import { PANEL_SLIDE_MS, PanelResizer, usePanelWidth } from "./panel-frame";
+import { PanelResizer, usePanelWidth } from "./panel-frame";
 import { ConnectorsPage } from "./connectors-page";
 import { Sidebar } from "./sidebar";
 import { UsagePage } from "./usage-page";
@@ -137,8 +137,6 @@ export function Console() {
 	const panel = usePanelWidth();
 	const dock = usePanelWidth("bot.dock-width", 600);
 	const [resizing, setResizing] = useState(false);
-	// The panel slides closed, so what it shows stays until the slide has finished.
-	const [panelMounted, setPanelMounted] = useState(panelOpen);
 	const unreadJson = useSaved("bot.unread", "[]");
 	const unread = useMemo(() => savedIds(unreadJson), [unreadJson]);
 	const markUnread = (id: string, flag: boolean) => {
@@ -207,15 +205,6 @@ export function Console() {
 					? `(${pending}) Bot`
 					: "Bot";
 	}, [pending, needed]);
-
-	useEffect(() => {
-		if (panelOpen) {
-			setPanelMounted(true);
-			return;
-		}
-		const timer = window.setTimeout(() => setPanelMounted(false), PANEL_SLIDE_MS);
-		return () => window.clearTimeout(timer);
-	}, [panelOpen]);
 
 	if (board === null || member === undefined)
 		return <div className="h-dvh bg-background" aria-busy="true" />;
@@ -332,8 +321,8 @@ export function Console() {
 					computer={isTablet ? computerView : null}
 					onHover={setHover}
 				/>
-				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate);
-            PANEL_SLIDE_MS in panel-frame.tsx matches. The panel keeps its own width and is clipped by the
+				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate).
+            The panel keeps its own width and is clipped by the
             slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog, and on a phone in a bottom sheet.
             The team's computer docks in this slot in the panel's place. */}
 				{isTablet ? null : (
@@ -344,19 +333,14 @@ export function Console() {
 						)}
 						inert={!panelOpen && !docked}
 					>
+						<PanelResizer pane={docked ? dock : panel} onResizing={setResizing} />
 						{docked ? (
-							<>
-								<PanelResizer pane={dock} onResizing={setResizing} />
-								{computerView}
-							</>
-						) : panelOpen || panelMounted ? (
-							<>
-								<PanelResizer pane={panel} onResizing={setResizing} />
-								<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-xl border *:min-h-0 *:flex-1">
-									{details}
-								</div>
-							</>
-						) : null}
+							computerView
+						) : (
+							<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-xl border *:min-h-0 *:flex-1">
+								{details}
+							</div>
+						)}
 					</div>
 				)}
 			</div>
