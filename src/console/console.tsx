@@ -2,14 +2,7 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useMemo,
-	useState,
-	type CSSProperties,
-} from "react";
+import { type ReactNode, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -126,15 +119,11 @@ export function Console() {
 	}, []);
 	const isTablet = useMediaQuery("(width <= 1080px)");
 	const isMobile = useMediaQuery("(width <= 760px)");
-	const sidebarOpen = useSaved("bot.sidebar", "open") !== "closed";
-	const showSidebar = useCallback((open: boolean) => {
-		save("bot.sidebar", open ? "open" : "closed");
-	}, []);
-	const savedPanelOpen = useSaved("bot.panel", "open") !== "closed";
+	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
+	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const panelView = useSaved("bot.tab", "activity") as PanelView;
-	const setPanelView = useCallback((next: PanelView) => save("bot.tab", next), []);
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
 	const rosterOpen = rosterChoice ?? isMobile;
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
@@ -152,17 +141,17 @@ export function Console() {
 	const [panelMounted, setPanelMounted] = useState(panelOpen);
 	const unreadJson = useSaved("bot.unread", "[]");
 	const unread = useMemo(() => savedIds(unreadJson), [unreadJson]);
-	const markUnread = useCallback((id: string, flag: boolean) => {
+	const markUnread = (id: string, flag: boolean) => {
 		const next = savedIds(readSaved("bot.unread") ?? "[]");
 		if (next.has(id) === flag) return;
 		if (flag) next.add(id);
 		else next.delete(id);
 		save("bot.unread", JSON.stringify([...next]));
-	}, []);
+	};
 	const [editingId, setEditingId] = useState<string | null>(null);
 	useEffect(() => {
 		markUnread(selectedId, false);
-	}, [selectedId, markUnread]);
+	}, [selectedId]);
 
 	const members = board?.members ?? [];
 	const member =
@@ -170,31 +159,26 @@ export function Console() {
 	const computerMember =
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
 
-	const select = useCallback((id: string) => {
+	const select = (id: string) => {
 		save("bot.selected", id);
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
-	}, []);
+	};
 
-	const showPanel = useCallback(
-		(open: boolean) => {
-			if (isTablet) setTabletPanelOpen(open);
-			else save("bot.panel", open ? "open" : "closed");
-		},
-		[isTablet],
-	);
+	const showPanel = (open: boolean) => {
+		if (isTablet) setTabletPanelOpen(open);
+		else save("bot.panel", open ? "open" : "closed");
+	};
 
-	const closeComputer = useCallback(() => setComputer(null), []);
-
-	const openPage = useCallback((next: Page) => {
+	const openPage = (next: Page) => {
 		setPage({ page: next, item: null });
 		if (window.location.hash !== `#${next}`) window.history.pushState(null, "", `#${next}`);
-	}, []);
-	const closePage = useCallback(() => {
+	};
+	const closePage = () => {
 		setPage(null);
 		if (pageInHash() !== null) window.history.pushState(null, "", window.location.pathname);
-	}, []);
+	};
 	useEffect(() => {
 		const onHash = () => setPage(pageInHash());
 		onHash();
@@ -211,9 +195,9 @@ export function Console() {
 	const banners = needed.filter(
 		(entry) => !dismissed.has(entry.computer.handover?.requestId ?? ""),
 	);
-	const dismiss = useCallback((requestId: string) => {
+	const dismiss = (requestId: string) => {
 		setDismissed((current) => new Set(current).add(requestId));
-	}, []);
+	};
 	useEffect(() => {
 		const first = needed[0];
 		document.title =
@@ -243,7 +227,7 @@ export function Console() {
 			members={members}
 			activity={board.activity}
 			view={panelView}
-			onView={setPanelView}
+			onView={(view) => save("bot.tab", view)}
 			onClose={() => showPanel(false)}
 			onSelect={(id) => {
 				select(id);
@@ -267,7 +251,7 @@ export function Console() {
 				user={board.user}
 				requestId={computer.requestId}
 				dock={isTablet ? "top" : "side"}
-				onClose={closeComputer}
+				onClose={() => setComputer(null)}
 			/>
 		) : null;
 	const docked = computerView !== null && !isTablet;
@@ -294,7 +278,7 @@ export function Console() {
 			onEditProfile={(id) => {
 				select(id);
 				showPanel(true);
-				setPanelView("profile");
+				save("bot.tab", "profile");
 				setEditingId(id);
 			}}
 		/>
@@ -338,7 +322,7 @@ export function Console() {
 					user={board.user}
 					onBack={() => setRosterOpen(true)}
 					sidebarOpen={sidebarOpen}
-					onToggleSidebar={() => showSidebar(!sidebarOpen)}
+					onToggleSidebar={() => save("bot.sidebar", sidebarOpen ? "closed" : "open")}
 					panelOpen={panelOpen}
 					onTogglePanel={() => showPanel(!panelOpen)}
 					onOpenPanel={() => showPanel(true)}
