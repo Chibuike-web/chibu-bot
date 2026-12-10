@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
+import { save, useSaved } from "./saved";
+
 /** How long the details panel takes to slide open or closed; matches the panel slot's transition in console.tsx. */
 export const PANEL_SLIDE_MS = 240;
 
@@ -12,23 +14,6 @@ const PANEL_MAX_WIDTH = 900;
 const SIDEBAR_WIDTH = 264;
 const CHAT_MIN_WIDTH = 380;
 const KEY_STEP = 24;
-
-function read(key: string): number | null {
-	try {
-		const value = Number(window.localStorage.getItem(key));
-		return Number.isFinite(value) && value > 0 ? value : null;
-	} catch {
-		return null;
-	}
-}
-
-function write(key: string, width: number): void {
-	try {
-		window.localStorage.setItem(key, String(width));
-	} catch {
-		// Private browsing: the width lasts for this page only.
-	}
-}
 
 function subscribeToResize(onResize: () => void): () => void {
 	window.addEventListener("resize", onResize);
@@ -41,8 +26,14 @@ function subscribeToResize(onResize: () => void): () => void {
  * the chat. `max` is the widest it can be in the window as it is now.
  */
 export function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_WIDTH) {
-	const [preferred, setPreferred] = useState(() => read(key) ?? initial);
-	const viewport = useSyncExternalStore(subscribeToResize, () => window.innerWidth);
+	const saved = Number(useSaved(key, String(initial)));
+	const [dragged, setDragged] = useState<number | null>(null);
+	const preferred = dragged ?? (Number.isFinite(saved) && saved > 0 ? saved : initial);
+	const viewport = useSyncExternalStore(
+		subscribeToResize,
+		() => window.innerWidth,
+		() => Infinity,
+	);
 	const max = Math.max(
 		PANEL_MIN_WIDTH,
 		Math.min(PANEL_MAX_WIDTH, viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH),
@@ -50,15 +41,16 @@ export function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_W
 	const clamp = (width: number) => Math.round(Math.min(max, Math.max(PANEL_MIN_WIDTH, width)));
 
 	useEffect(() => {
-		const timer = window.setTimeout(() => write(key, preferred), 250);
+		if (dragged === null) return;
+		const timer = window.setTimeout(() => save(key, String(dragged)), 250);
 		return () => window.clearTimeout(timer);
-	}, [key, preferred]);
+	}, [key, dragged]);
 
 	return {
 		width: clamp(preferred),
 		max,
 		initial,
-		setWidth: (width: number) => setPreferred(clamp(width)),
+		setWidth: (width: number) => setDragged(clamp(width)),
 	};
 }
 
