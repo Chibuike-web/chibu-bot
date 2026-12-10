@@ -19,7 +19,7 @@
  * The palette, in shadcn/ui's tokens: light on :root, dark under the console's
  * theme switch (data-theme on <html>, set before first paint in layout.tsx).
  * A few surfaces shadcn has no name for are added the same way (chat, bubble,
- * faint, selected, brand, success, warning, info) and are Tailwind colours too.
+ * ground, faint, selected, brand, success, warning, info) and are Tailwind colours too.
  */
 :root {
 	--background: #fbfbfc;
@@ -39,16 +39,17 @@
 	--destructive: #dc2626;
 	--border: rgb(0 0 0 / 8%);
 	--input: rgb(0 0 0 / 12%);
-	--ring: var(--brand);
+	--ring: var(--faint);
 	--radius: 0.5rem;
-	--sidebar: var(--background);
+	--ground: #eeeef0;
+	--sidebar: var(--ground);
 	--sidebar-foreground: #101114;
 	--sidebar-primary: #101114;
 	--sidebar-primary-foreground: #ffffff;
 	--sidebar-accent: rgb(0 0 0 / 4%);
 	--sidebar-accent-foreground: #101114;
 	--sidebar-border: rgb(0 0 0 / 10%);
-	--sidebar-ring: var(--brand);
+	--sidebar-ring: var(--ring);
 
 	--chat: #fbfbfc;
 	--panel: var(--background);
@@ -104,40 +105,41 @@
 }
 
 :root[data-theme="dark"] {
-	--background: #1b1c1f;
-	--foreground: #e6e7ea;
-	--card: #212226;
-	--card-foreground: #e6e7ea;
-	--popover: #25262a;
-	--popover-foreground: #e6e7ea;
-	--primary: #e6e7ea;
-	--primary-foreground: #101114;
+	--background: #19191a;
+	--foreground: #e5e5e6;
+	--card: #202021;
+	--card-foreground: #e5e5e6;
+	--popover: #242426;
+	--popover-foreground: #e5e5e6;
+	--primary: #e5e5e6;
+	--primary-foreground: #111112;
 	--secondary: rgb(255 255 255 / 6%);
-	--secondary-foreground: #e6e7ea;
+	--secondary-foreground: #e5e5e6;
 	--muted: rgb(255 255 255 / 6%);
-	--muted-foreground: #9fa1a7;
+	--muted-foreground: #a1a1a5;
 	--accent: rgb(255 255 255 / 6%);
-	--accent-foreground: #e6e7ea;
+	--accent-foreground: #e5e5e6;
 	--destructive: #f87171;
 	--border: rgb(255 255 255 / 8%);
 	--input: rgb(255 255 255 / 12%);
-	--sidebar-foreground: #e6e7ea;
-	--sidebar-primary: #e6e7ea;
-	--sidebar-primary-foreground: #101114;
+	--sidebar-foreground: #e5e5e6;
+	--sidebar-primary: #e5e5e6;
+	--sidebar-primary-foreground: #111112;
 	--sidebar-accent: rgb(255 255 255 / 6%);
-	--sidebar-accent-foreground: #e6e7ea;
+	--sidebar-accent-foreground: #e5e5e6;
 	--sidebar-border: rgb(255 255 255 / 10%);
 
-	--chat: #1b1c1f;
-	--faint: #6d6f76;
+	--ground: #111112;
+	--chat: #19191a;
+	--faint: #707074;
 	--selected: rgb(255 255 255 / 10%);
-	--bubble: #28292d;
+	--bubble: #272729;
 	--brand: #a48bff;
-	--brand-foreground: #101114;
+	--brand-foreground: #111112;
 	--success: #34d399;
 	--warning: #fbbf24;
 	--info: #60a5fa;
-	--avatar-eye: #101114;
+	--avatar-eye: #111112;
 	--floating-shadow:
 		0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px -1px rgb(0 0 0 / 30%),
 		0 8px 24px -4px rgb(0 0 0 / 50%);
@@ -198,6 +200,7 @@
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
+	--color-ground: var(--ground);
 	--color-chat: var(--chat);
 	--color-panel: var(--panel);
 	--color-faint: var(--faint);
@@ -212,7 +215,7 @@
 	--shadow-raised: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 5%);
 	--shadow-composer: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px rgb(0 0 0 / 4%);
 	--shadow-composer-focus:
-		0 0 0 1px color-mix(in srgb, var(--thread-color, var(--ring)) 60%, transparent),
+		0 0 0 1px var(--input),
 		0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 7%);
 	--shadow-dialog: 0 2rem 2rem -1.25rem rgb(0 0 0 / 25%);
 	--radius-sm: 4px;

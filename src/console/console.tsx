@@ -304,12 +304,12 @@ export function Console() {
 		<>
 			<div
 				className={cn(
-					"app grid h-dvh overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
-					"transition-[grid-template-columns] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+					"app grid h-dvh overflow-hidden bg-ground p-4 text-sm leading-normal text-foreground antialiased",
+					"transition-[grid-template-columns,padding] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
 					sidebarOpen
-						? "grid-cols-[288px_minmax(0,1fr)_auto]"
+						? "grid-cols-[300px_minmax(0,1fr)_auto] pl-2"
 						: "grid-cols-[0px_minmax(0,1fr)_auto]",
-					"max-[760px]:grid-cols-[minmax(0,1fr)]",
+					"max-[760px]:grid-cols-[minmax(0,1fr)] max-[760px]:p-0",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
 				data-panel={panelOpen ? "open" : "closed"}
@@ -323,7 +323,7 @@ export function Console() {
 				{isMobile ? null : (
 					<div
 						className={cn(
-							"flex min-h-0 min-w-0 justify-end overflow-hidden transition-[visibility] duration-240",
+							"flex min-h-0 min-w-0 justify-end overflow-hidden pr-3 transition-[visibility] duration-240",
 							!sidebarOpen && "invisible",
 						)}
 					>
@@ -356,7 +356,7 @@ export function Console() {
 					<div
 						className={cn(
 							"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-							panelOpen || docked ? "w-(--panel-width)" : "w-0",
+							panelOpen || docked ? "w-[calc(var(--panel-width)+12px)]" : "w-0",
 						)}
 						inert={!panelOpen && !docked}
 					>
@@ -368,7 +368,7 @@ export function Console() {
 						) : panelOpen || panelMounted ? (
 							<>
 								<PanelResizer pane={panel} onResizing={setResizing} />
-								<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col *:min-h-0 *:flex-1">
+								<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-xl border *:min-h-0 *:flex-1">
 									{details}
 								</div>
 							</>

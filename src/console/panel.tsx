@@ -322,7 +322,7 @@ export function DetailsPanel({
 		// The slot in console.tsx clips and slides; the panel keeps its own width inside it,
 		// and fills the dialog or bottom sheet it opens in on narrower windows.
 		<aside
-			className="panel absolute inset-y-0 right-0 flex w-(--panel-width,300px) min-w-0 flex-col border-l border-sidebar-border bg-panel max-[1080px]:w-full max-[1080px]:border-l-0"
+			className="panel absolute inset-y-0 right-0 flex w-(--panel-width,300px) min-w-0 flex-col bg-panel max-[1080px]:w-full"
 			aria-label="Details"
 		>
 			<MotionConfig transition={{ type: "spring", duration: 0.35, bounce: 0 }} reducedMotion="user">
@@ -917,7 +917,7 @@ function SleepingFace() {
 			<path
 				d="M17.5 30.5q2.2 1.8 4.4 0M26.1 30.5q2.2 1.8 4.4 0"
 				fill="none"
-				stroke="var(--sidebar)"
+				stroke="var(--panel)"
 				strokeWidth={2}
 				strokeLinecap="round"
 			/>
