@@ -438,6 +438,8 @@ export function Sidebar({
 		<div className="px-2.5 pt-3 pb-1 text-xs font-medium text-faint">{title}</div>
 	);
 
+	const hoverBrief = (hover: Hover | null) => onHover(hover && { ...hover, brief: true });
+
 	/** HQ, and the pinned Bots in a row that scrolls sideways, above the list: a click away. */
 	const tile = (member: Member) => {
 		const needsYou = member.pending > 0 || member.presence === "waiting";
@@ -463,7 +465,7 @@ export function Sidebar({
 						size={isHq ? 80 : 40}
 						alive={hovered === member.id}
 						calling={needsYou}
-						onHover={onHover}
+						onHover={isHq ? onHover : hoverBrief}
 					/>
 					{needsYou || isUnread ? (
 						<span
@@ -573,7 +575,7 @@ export function Sidebar({
 					{groups.pinned.length > 0 ? (
 						<>
 							<div className="px-2.5">{head("Pinned")}</div>
-							<div className="flex snap-x snap-proximity gap-0.5 overflow-x-auto px-2.5 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_calc(100%-36px),transparent)]">
+							<div className="-my-4 flex snap-x snap-proximity gap-0.5 overflow-x-auto px-2.5 py-4 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_calc(100%-36px),transparent)]">
 								{groups.pinned.map(tile)}
 							</div>
 						</>

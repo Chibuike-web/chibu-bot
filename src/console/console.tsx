@@ -498,7 +498,9 @@ function HoverCard({ hover }: { hover: Hover }) {
 			<b className="block font-medium">
 				{member.name} · {member.status === "paused" ? "Paused" : PRESENCE_LABEL[member.presence]}
 			</b>
-			<span className="text-muted-foreground">{member.action ?? member.title}</span>
+			<span className="text-muted-foreground">
+				{hover.brief ? member.title : (member.action ?? member.title)}
+			</span>
 		</div>
 	);
 }
