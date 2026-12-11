@@ -456,14 +456,13 @@ export function Sidebar({
 	const tile = (member: Member) => {
 		const needsYou = member.pending > 0 || member.presence === "waiting";
 		const isUnread = unread.has(member.id) && member.id !== selectedId;
-		const isHq = member.kind === "hq";
 		const face = (
 			<button
 				key={member.id}
 				type="button"
 				className={cn(
 					"tile relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97] aria-[current=false]:hover:bg-sidebar-accent aria-[current=true]:bg-selected",
-					isHq ? "w-24" : "w-15.5 flex-none snap-start p-1",
+					"w-15.5 flex-none snap-start p-1",
 				)}
 				aria-current={member.id === selectedId}
 				title={member.title}
@@ -474,10 +473,10 @@ export function Sidebar({
 				<span className="relative flex">
 					<LiveAvatar
 						member={member}
-						size={isHq ? 80 : 40}
+						size={40}
 						alive={hovered === member.id}
 						calling={needsYou}
-						onHover={isHq ? onHover : hoverBrief}
+						onHover={hoverBrief}
 					/>
 					{needsYou || isUnread ? (
 						<span
@@ -548,10 +547,10 @@ export function Sidebar({
 
 	return (
 		<aside
-			className="flex min-h-0 w-72 flex-none flex-col bg-sidebar text-sidebar-foreground max-[760px]:w-full"
+			className="flex min-h-0 w-full flex-none sm:w-72 flex-col bg-sidebar text-sidebar-foreground"
 			aria-label="Your Bots"
 		>
-			<div className="flex flex-none items-center px-2.5 pb-2 max-[760px]:pt-3">
+			<div className="flex flex-none items-center px-2.5 pt-3 pb-4 sm:pt-0">
 				{onClose === undefined ? null : (
 					<Button
 						variant="ghost"
@@ -564,7 +563,7 @@ export function Sidebar({
 						<XIcon />
 					</Button>
 				)}
-				<div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-sidebar-accent pr-1 pl-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+				<div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-sidebar-accent pr-1 pl-3 text-muted-foreground focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring">
 					<SearchIcon className="size-4 flex-none" />
 					<input
 						type="search"
@@ -589,15 +588,10 @@ export function Sidebar({
 			</div>
 			{needle === "" ? (
 				<div className="pb-2">
-					{groups.hq ? <div className="flex justify-center px-2.5">{tile(groups.hq)}</div> : null}
-					{groups.pinned.length > 0 ? (
-						<>
-							<div className="px-2.5">{head("Pinned")}</div>
-							<div className="-my-4 flex snap-x snap-proximity gap-0.5 overflow-x-auto px-2.5 py-4 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_calc(100%-36px),transparent)]">
-								{groups.pinned.map(tile)}
-							</div>
-						</>
-					) : null}
+					<div className="-my-4 flex snap-x snap-proximity gap-0.5 overflow-x-auto px-2.5 py-4 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_calc(100%-36px),transparent)]">
+						{groups.hq ? tile(groups.hq) : null}
+						{groups.pinned.map(tile)}
+					</div>
 				</div>
 			) : null}
 
@@ -653,7 +647,7 @@ export function Sidebar({
 				<UpdateNote />
 				<InstallNote />
 			</div>
-			<div className="flex flex-none items-center px-2.5 pt-1 max-[760px]:pb-4">
+			<div className="flex flex-none items-center px-2.5 pt-1 pb-4 sm:pb-0">
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						render={
