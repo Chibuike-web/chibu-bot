@@ -18,6 +18,7 @@ import {
 	driveWanted,
 	ensureDrive,
 } from "./computer-drive";
+import { sandboxIo } from "./computer/runtime";
 import { effectiveEnv, liveEnv } from "./settings/store";
 import { type MachineSandbox, TeamComputer } from "./team-computer";
 
@@ -206,7 +207,6 @@ export async function reconcile(sandbox: MachineSandbox, state: unknown): Promis
 		reconciled.set(name, known);
 	}
 	if (!known.mounted) return;
-	const { sandboxIo } = await import("./computer/runtime");
 	await bindDrive(sandboxIo(sandbox));
 }
 

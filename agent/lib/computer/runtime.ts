@@ -1,10 +1,11 @@
+// Apply built Settings before computer dependencies read the environment.
+import "../settings/built";
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
 import type { SandboxSession } from "eve/sandbox";
 import type { ToolContext } from "eve/tools";
 
-import { computerMode, localComputer } from "../computer-config";
 import { computerKey } from "./keys";
 import {
 	COMPUTER_BIN,

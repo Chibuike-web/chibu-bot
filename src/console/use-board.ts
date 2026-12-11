@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 
 import { api, SignedOutError } from "./api";
 import type { ActivityEvent, BoardResponse, Member, Profile } from "./types";
@@ -33,7 +33,9 @@ export function useBoard(): {
 			const response = await api("/bot/v1/state");
 			if (!response.ok) throw new Error(`state ${response.status}`);
 			const next = (await response.json()) as BoardResponse;
-			setBoard({ ...next, profile: next.profile ?? null, activity: next.activity.toReversed() });
+			startTransition(() => {
+				setBoard({ ...next, profile: next.profile ?? null, activity: next.activity.toReversed() });
+			});
 			setOnline(true);
 		} catch (error) {
 			if (!(error instanceof SignedOutError)) setOnline(false);

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { withEve } from "eve/next";
 import type { NextConfig } from "next";
@@ -29,6 +30,7 @@ function devOrigins(): string[] {
 }
 
 const nextConfig: NextConfig = {
+	turbopack: { root: dirname(fileURLToPath(import.meta.url)) },
 	cacheComponents: true,
 	partialPrefetching: true,
 	reactCompiler: true,

@@ -3,8 +3,8 @@ import "./settings/built";
 import { Drive, Sandbox as VercelSandbox } from "@vercel/sandbox";
 
 import { COMPUTER_NAME } from "./computer";
+import { ensureRuntime, type ComputerIo } from "./computer/runtime";
 import { COMPUTER_SCRIPT } from "./computer/script";
-import type { ComputerIo } from "./hands";
 import { liveEnv } from "./settings/store";
 
 /**
@@ -106,12 +106,6 @@ export interface DriveBinding {
 
 type Runs = Pick<ComputerIo, "run">;
 
-/** Brings the computer's own scripts up to date before using one (see `computer/runtime.ts`). */
-async function currentScripts(io: ComputerIo): Promise<void> {
-	const { ensureRuntime } = await import("./computer/runtime");
-	await ensureRuntime(io);
-}
-
 /**
  * Binds the work folders from the drive, idempotently; null on a machine that
  * has not mounted the drive yet (one made before it, until its next start).
@@ -120,7 +114,7 @@ export async function bindDrive(
 	io: ComputerIo,
 	options: { ensure?: (io: ComputerIo) => Promise<void> } = {},
 ): Promise<DriveBinding | null> {
-	await (options.ensure ?? currentScripts)(io);
+	await (options.ensure ?? ensureRuntime)(io);
 	const result = await io.run(`${COMPUTER_SCRIPT} drive ${DRIVE_MOUNT}`, { timeoutMs: 5 * 60_000 });
 	const line = result.stdout.trim().split("\n").pop() ?? "";
 	const answer = parseAnswer(line);

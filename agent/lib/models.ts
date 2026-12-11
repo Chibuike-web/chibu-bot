@@ -5,7 +5,7 @@ import { defaultSettingsMiddleware, gateway, type LanguageModel, wrapLanguageMod
 
 import { pricedModel } from "./pricing";
 import { steadyModel } from "./steady";
-import { liveEnv } from "./settings/store";
+import { effectiveEnv, liveEnv } from "./settings/store";
 
 /**
  * Which model does a job.
@@ -272,7 +272,6 @@ export function customEndpoint(): ModelEndpoint | null {
  * every platform, and it never ends up in a build.
  */
 export async function endpointKey(): Promise<string | undefined> {
-	const { effectiveEnv } = await import("./settings/store");
 	const env = await effectiveEnv().catch(() => process.env);
 	return env.BOT_MODEL_API_KEY?.trim() || undefined;
 }
