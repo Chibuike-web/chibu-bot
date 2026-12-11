@@ -122,7 +122,15 @@ export function BrandMark({
 				}}
 				aria-hidden="true"
 			>
-				<svg viewBox="0 0 24 24" width={Math.round(size * 0.56)} height={Math.round(size * 0.56)}>
+				{/* Inline, so a menu row's rules for its own icons never resize or mute the mark. */}
+				<svg
+					viewBox="0 0 24 24"
+					style={{
+						width: Math.round(size * 0.56),
+						height: Math.round(size * 0.56),
+						color: known.foreground,
+					}}
+				>
 					{known.path ? <path d={known.path} fill="currentColor" /> : known.glyph}
 				</svg>
 			</span>

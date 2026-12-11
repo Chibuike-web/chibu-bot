@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Drawer } from "@base-ui/react/drawer";
@@ -8,10 +8,12 @@ import {
 	ArrowUpIcon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
+	LayoutGridIcon,
 	LightbulbIcon,
 	MicIcon,
 	PaperclipIcon,
 	PlusIcon,
+	SettingsIcon,
 	SquareIcon,
 } from "lucide-react";
 
@@ -20,19 +22,22 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuSeparator,
 	DropdownMenuSub,
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useMeasure } from "@/hooks/use-measure";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
-import { errorMessage, redirectToLogin } from "./api";
+import { api, errorMessage, redirectToLogin, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
+import { BrandMark } from "./brands";
 import { mentionChoices, typedMention, useTeam } from "./mentions";
 import type { RoomStore } from "./room-store";
 import { suggestionsFor } from "./suggestions";
@@ -50,6 +55,14 @@ interface Dictation {
 	stop(): void;
 }
 type DictationConstructor = new () => Dictation;
+
+interface App {
+	readonly id: string;
+	readonly label: string;
+	readonly catalog: string | null;
+	readonly url: string;
+	readonly enabled: boolean;
+}
 
 function dictationApi(): DictationConstructor | undefined {
 	const scope = window as unknown as {
@@ -70,10 +83,13 @@ export function Composer({
 }) {
 	const [text, setText] = useState("");
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [suggesting, setSuggesting] = useState(false);
+	const [inside, setInside] = useState(false);
+	const [sub, setSub] = useState<"apps" | "suggestions">("suggestions");
+	const [apps, setApps] = useState<readonly App[] | null>(null);
 	const [menuViewRef, menuView] = useMeasure<HTMLDivElement>();
-	const [suggestionsViewRef, suggestionsView] = useMeasure<HTMLDivElement>();
+	const [subViewRef, subView] = useMeasure<HTMLDivElement>();
 	const backRef = useRef<HTMLButtonElement>(null);
+	const appsRef = useRef<HTMLButtonElement>(null);
 	const suggestionsRef = useRef<HTMLButtonElement>(null);
 	const [uploading, setUploading] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -135,9 +151,60 @@ export function Composer({
 	};
 
 	// Switching views makes the focused row inert, so focus moves into the view that replaced it.
-	const showSuggestions = (show: boolean, focusTarget: RefObject<HTMLButtonElement | null>) => {
-		flushSync(() => setSuggesting(show));
-		focusTarget.current?.focus();
+	const openSub = (next: "apps" | "suggestions") => {
+		flushSync(() => {
+			setSub(next);
+			setInside(true);
+		});
+		backRef.current?.focus();
+	};
+	const closeSub = () => {
+		flushSync(() => setInside(false));
+		(sub === "apps" ? appsRef : suggestionsRef).current?.focus();
+	};
+
+	const loadApps = async () => {
+		try {
+			const response = await api("/bot/v1/connectors");
+			const body = (await response.json().catch(() => null)) as { connectors?: App[] } | null;
+			if (response.ok && body?.connectors) setApps(body.connectors);
+			else setNotice("Could not load your apps.");
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setNotice("Could not load your apps.");
+		}
+	};
+
+	const openMenu = (open: boolean) => {
+		setMenuOpen(open);
+		if (open) void loadApps();
+	};
+
+	const switchApp = async (app: App, enabled: boolean) => {
+		const setEnabled = (value: boolean) =>
+			setApps(
+				(current) =>
+					current?.map((entry) => (entry.id === app.id ? { ...entry, enabled: value } : entry)) ??
+					null,
+			);
+		const fallback = `Could not switch ${app.label} ${enabled ? "on" : "off"}.`;
+		setEnabled(enabled);
+		try {
+			const response = await api(`/bot/v1/connectors/${encodeURIComponent(app.id)}`, {
+				method: "PATCH",
+				body: JSON.stringify({ enabled }),
+			});
+			if (response.ok) return;
+			setNotice(await errorMessage(response, fallback));
+		} catch (caught) {
+			if (caught instanceof SignedOutError) return;
+			setNotice(fallback);
+		}
+		setEnabled(!enabled);
+	};
+
+	const manageApps = () => {
+		setMenuOpen(false);
+		window.location.hash = "connectors";
 	};
 
 	const chooseFiles = () => {
@@ -206,13 +273,15 @@ export function Composer({
 
 	const picked = Math.min(pick, choices.length - 1);
 	const suggestions = suggestionsFor(member);
+	const subTitle = sub === "apps" ? "Apps" : "Suggestions";
+	const noApps = apps !== null && apps.length === 0;
 	const plusButton = (
 		<Button
 			type="button"
 			variant="ghost"
 			size="icon"
 			className="bg-secondary hover:bg-selected data-popup-open:bg-selected"
-			aria-label="Add files or a suggestion"
+			aria-label="Add files, apps or a suggestion"
 			disabled={uploading}
 		/>
 	);
@@ -266,9 +335,9 @@ export function Composer({
 				{isMobile ? (
 					<Drawer.Root
 						open={menuOpen}
-						onOpenChange={setMenuOpen}
+						onOpenChange={openMenu}
 						onOpenChangeComplete={(open) => {
-							if (!open) setSuggesting(false);
+							if (!open) setInside(false);
 						}}
 						swipeDirection="down"
 					>
@@ -279,7 +348,7 @@ export function Composer({
 							<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
 							<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
 								<Drawer.Popup
-									aria-label={suggesting ? "Suggestions" : "Add to your message"}
+									aria-label={inside ? subTitle : "Add to your message"}
 									className="flex max-h-[85dvh] w-full translate-y-[max(0px,var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[max(1rem,env(safe-area-inset-bottom))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:select-none data-swiping:duration-0"
 								>
 									<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
@@ -289,21 +358,21 @@ export function Composer({
 										<div
 											className="overflow-clip transition-[height] duration-250 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
 											style={{
-												height: (suggesting ? suggestionsView : menuView).height || undefined,
+												height: (inside ? subView : menuView).height || undefined,
 											}}
 										>
 											<div
 												className={cn(
 													"flex items-start transition-transform duration-400 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
-													suggesting && "-translate-x-full",
+													inside && "-translate-x-full",
 												)}
 											>
 												<div
 													ref={menuViewRef}
-													inert={suggesting}
+													inert={inside}
 													className={cn(
 														"w-full shrink-0 px-2 pt-1 transition-opacity duration-400",
-														suggesting && "opacity-0",
+														inside && "opacity-0",
 													)}
 												>
 													<button type="button" className={sheetRow} onClick={chooseFiles}>
@@ -311,10 +380,20 @@ export function Composer({
 														Add files
 													</button>
 													<button
+														ref={appsRef}
+														type="button"
+														className={sheetRow}
+														onClick={() => openSub("apps")}
+													>
+														<LayoutGridIcon />
+														<span className="flex-1">Apps</span>
+														<ChevronRightIcon />
+													</button>
+													<button
 														ref={suggestionsRef}
 														type="button"
 														className={sheetRow}
-														onClick={() => showSuggestions(true, backRef)}
+														onClick={() => openSub("suggestions")}
 													>
 														<LightbulbIcon />
 														<span className="flex-1">Suggestions</span>
@@ -322,32 +401,64 @@ export function Composer({
 													</button>
 												</div>
 												<div
-													ref={suggestionsViewRef}
-													inert={!suggesting}
+													ref={subViewRef}
+													inert={!inside}
 													className={cn(
 														"w-full shrink-0 px-2 pt-1 transition-opacity duration-400",
-														!suggesting && "opacity-0",
+														!inside && "opacity-0",
 													)}
 												>
 													<button
 														ref={backRef}
 														type="button"
 														className={sheetRow}
-														onClick={() => showSuggestions(false, suggestionsRef)}
+														onClick={closeSub}
 													>
 														<ChevronLeftIcon />
-														<span className="font-medium">Suggestions</span>
+														<span className="font-medium">{subTitle}</span>
 													</button>
-													{suggestions.map((suggestion) => (
-														<button
-															key={suggestion}
-															type="button"
-															className={sheetRow}
-															onClick={() => void send(suggestion)}
-														>
-															{suggestion}
-														</button>
-													))}
+													{sub === "apps" ? (
+														<>
+															{apps?.map((app) => (
+																<label key={app.id} className={cn(sheetRow, "min-h-11")}>
+																	<span
+																		className={cn(
+																			"flex flex-1 items-center gap-3",
+																			!app.enabled && "opacity-50",
+																		)}
+																	>
+																		<BrandMark
+																			brand={app.catalog}
+																			label={app.label}
+																			url={app.url}
+																			size={24}
+																		/>
+																		{app.label}
+																	</span>
+																	<Switch
+																		checked={app.enabled}
+																		onCheckedChange={(enabled) => void switchApp(app, enabled)}
+																	/>
+																</label>
+															))}
+															{apps?.length ? <hr className="my-1 border-border" /> : null}
+															<button type="button" className={sheetRow} onClick={manageApps}>
+																{noApps ? <PlusIcon /> : <SettingsIcon />}
+																{noApps ? "Add an app" : "Manage apps"}
+															</button>
+														</>
+													) : (
+														suggestions.map((suggestion) => (
+															<button
+																key={suggestion}
+																type="button"
+																className={sheetRow}
+																onClick={() => void send(suggestion)}
+															>
+																{suggestion}
+															</button>
+														))
+													)}
 												</div>
 											</div>
 										</div>
@@ -357,7 +468,7 @@ export function Composer({
 						</Drawer.Portal>
 					</Drawer.Root>
 				) : (
-					<DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+					<DropdownMenu open={menuOpen} onOpenChange={openMenu}>
 						<DropdownMenuTrigger render={plusButton}>
 							{uploading ? <Spinner /> : <PlusIcon />}
 						</DropdownMenuTrigger>
@@ -366,6 +477,43 @@ export function Composer({
 								<PaperclipIcon />
 								Add files
 							</DropdownMenuItem>
+							<DropdownMenuSub>
+								<DropdownMenuSubTrigger>
+									<LayoutGridIcon />
+									Apps
+								</DropdownMenuSubTrigger>
+								<DropdownMenuSubContent className="w-60">
+									{apps?.map((app) => (
+										<DropdownMenuItem
+											key={app.id}
+											closeOnClick={false}
+											aria-label={`${app.label}, ${app.enabled ? "on" : "off"}`}
+											onClick={() => void switchApp(app, !app.enabled)}
+										>
+											<span
+												className={cn(
+													"flex flex-1 items-center gap-2",
+													!app.enabled && "opacity-50",
+												)}
+											>
+												<BrandMark brand={app.catalog} label={app.label} url={app.url} size={20} />
+												{app.label}
+											</span>
+											<Switch
+												checked={app.enabled}
+												tabIndex={-1}
+												aria-hidden
+												className="pointer-events-none"
+											/>
+										</DropdownMenuItem>
+									))}
+									{apps?.length ? <DropdownMenuSeparator /> : null}
+									<DropdownMenuItem onClick={manageApps}>
+										{noApps ? <PlusIcon /> : <SettingsIcon />}
+										{noApps ? "Add an app" : "Manage apps"}
+									</DropdownMenuItem>
+								</DropdownMenuSubContent>
+							</DropdownMenuSub>
 							<DropdownMenuSub>
 								<DropdownMenuSubTrigger>
 									<LightbulbIcon />
