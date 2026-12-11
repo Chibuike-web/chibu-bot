@@ -98,7 +98,9 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 								type="submit"
 								variant={shown.danger ? "destructive" : "default"}
 								className={
-									shown.danger ? "bg-destructive text-white hover:bg-destructive/90" : undefined
+									shown.danger
+										? "bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive dark:hover:bg-destructive/90"
+										: undefined
 								}
 								disabled={busy}
 							>
