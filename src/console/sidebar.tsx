@@ -551,7 +551,7 @@ export function Sidebar({
 			className="flex min-h-0 w-72 flex-none flex-col bg-sidebar text-sidebar-foreground max-[760px]:w-full"
 			aria-label="Your Bots"
 		>
-			<div className="flex flex-none items-center px-2.5 pb-2">
+			<div className="flex flex-none items-center px-2.5 pb-2 max-[760px]:pt-3">
 				{onClose === undefined ? null : (
 					<Button
 						variant="ghost"
@@ -653,7 +653,7 @@ export function Sidebar({
 				<UpdateNote />
 				<InstallNote />
 			</div>
-			<div className="flex flex-none items-center px-2.5 pt-1">
+			<div className="flex flex-none items-center px-2.5 pt-1 max-[760px]:pb-4">
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						render={
