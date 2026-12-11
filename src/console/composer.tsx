@@ -35,6 +35,7 @@ import { useMeasure } from "@/hooks/use-measure";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
+import type { CatalogEntry } from "../../agent/lib/catalog";
 import { api, errorMessage, redirectToLogin, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
 import { BrandMark } from "./brands";
@@ -86,6 +87,7 @@ export function Composer({
 	const [inside, setInside] = useState(false);
 	const [sub, setSub] = useState<"apps" | "suggestions">("suggestions");
 	const [apps, setApps] = useState<readonly App[] | null>(null);
+	const [catalog, setCatalog] = useState<readonly CatalogEntry[]>([]);
 	const [menuViewRef, menuView] = useMeasure<HTMLDivElement>();
 	const [subViewRef, subView] = useMeasure<HTMLDivElement>();
 	const backRef = useRef<HTMLButtonElement>(null);
@@ -166,9 +168,14 @@ export function Composer({
 	const loadApps = async () => {
 		try {
 			const response = await api("/bot/v1/connectors");
-			const body = (await response.json().catch(() => null)) as { connectors?: App[] } | null;
-			if (response.ok && body?.connectors) setApps(body.connectors);
-			else setNotice("Could not load your apps.");
+			const body = (await response.json().catch(() => null)) as {
+				connectors?: App[];
+				catalog?: CatalogEntry[];
+			} | null;
+			if (response.ok && body?.connectors) {
+				setApps(body.connectors);
+				setCatalog(body.catalog ?? []);
+			} else setNotice("Could not load your apps.");
 		} catch (caught) {
 			if (!(caught instanceof SignedOutError)) setNotice("Could not load your apps.");
 		}
@@ -275,6 +282,10 @@ export function Composer({
 	const suggestions = suggestionsFor(member);
 	const subTitle = sub === "apps" ? "Apps" : "Suggestions";
 	const noApps = apps !== null && apps.length === 0;
+	const offered =
+		apps === null
+			? []
+			: catalog.filter((entry) => !apps.some((app) => app.catalog === entry.id)).slice(0, 3);
 	const plusButton = (
 		<Button
 			type="button"
@@ -441,6 +452,19 @@ export function Composer({
 																	/>
 																</label>
 															))}
+															{offered.length > 0 ? <hr className="my-1 border-border" /> : null}
+															{offered.map((entry) => (
+																<button
+																	key={entry.id}
+																	type="button"
+																	className={cn(sheetRow, "min-h-11")}
+																	onClick={manageApps}
+																>
+																	<BrandMark brand={entry.id} label={entry.label} size={24} />
+																	<span className="flex-1">{entry.label}</span>
+																	<span className="text-muted-foreground">Connect</span>
+																</button>
+															))}
 															{apps?.length ? <hr className="my-1 border-border" /> : null}
 															<button type="button" className={sheetRow} onClick={manageApps}>
 																{noApps ? <PlusIcon /> : <SettingsIcon />}
@@ -505,6 +529,16 @@ export function Composer({
 												aria-hidden
 												className="pointer-events-none"
 											/>
+										</DropdownMenuItem>
+									))}
+									{offered.length > 0 ? <DropdownMenuSeparator /> : null}
+									{offered.map((entry) => (
+										<DropdownMenuItem key={entry.id} onClick={manageApps}>
+											<span className="flex flex-1 items-center gap-2">
+												<BrandMark brand={entry.id} label={entry.label} size={20} />
+												{entry.label}
+											</span>
+											<span className="text-muted-foreground">Connect</span>
 										</DropdownMenuItem>
 									))}
 									{apps?.length ? <DropdownMenuSeparator /> : null}
