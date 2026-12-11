@@ -18,7 +18,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="The console: the team on the left, a conversation with HQ in the middle, and HQ's activity on the right.">
+  <img src="docs/images/overview-light.png" alt="The console: the team on the left, a conversation with HQ in the middle, and the activity panel on the right, where HQ is labeled Chief of Staff.">
 </picture>
 
 chibu-bot is a fork of [eve-bot](https://github.com/Shaivpidadi/eve-bot) by
