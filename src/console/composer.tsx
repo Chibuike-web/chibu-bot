@@ -209,9 +209,9 @@ export function Composer({
 		setEnabled(!enabled);
 	};
 
-	const manageApps = () => {
+	const openConnectors = (entry?: CatalogEntry) => {
 		setMenuOpen(false);
-		window.location.hash = "connectors";
+		window.location.assign(entry === undefined ? "#connectors" : `#connectors/add/${entry.id}`);
 	};
 
 	const chooseFiles = () => {
@@ -458,7 +458,7 @@ export function Composer({
 																	key={entry.id}
 																	type="button"
 																	className={cn(sheetRow, "min-h-11")}
-																	onClick={manageApps}
+																	onClick={() => openConnectors(entry)}
 																>
 																	<BrandMark brand={entry.id} label={entry.label} size={24} />
 																	<span className="flex-1">{entry.label}</span>
@@ -466,7 +466,11 @@ export function Composer({
 																</button>
 															))}
 															{apps?.length ? <hr className="my-1 border-border" /> : null}
-															<button type="button" className={sheetRow} onClick={manageApps}>
+															<button
+																type="button"
+																className={sheetRow}
+																onClick={() => openConnectors()}
+															>
 																{noApps ? <PlusIcon /> : <SettingsIcon />}
 																{noApps ? "Add an app" : "Manage apps"}
 															</button>
@@ -533,7 +537,7 @@ export function Composer({
 									))}
 									{offered.length > 0 ? <DropdownMenuSeparator /> : null}
 									{offered.map((entry) => (
-										<DropdownMenuItem key={entry.id} onClick={manageApps}>
+										<DropdownMenuItem key={entry.id} onClick={() => openConnectors(entry)}>
 											<span className="flex flex-1 items-center gap-2">
 												<BrandMark brand={entry.id} label={entry.label} size={20} />
 												{entry.label}
@@ -542,7 +546,7 @@ export function Composer({
 										</DropdownMenuItem>
 									))}
 									{apps?.length ? <DropdownMenuSeparator /> : null}
-									<DropdownMenuItem onClick={manageApps}>
+									<DropdownMenuItem onClick={() => openConnectors()}>
 										{noApps ? <PlusIcon /> : <SettingsIcon />}
 										{noApps ? "Add an app" : "Manage apps"}
 									</DropdownMenuItem>

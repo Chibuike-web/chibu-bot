@@ -13,7 +13,16 @@ import {
 	TerminalIcon,
 	TriangleAlertIcon,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import {
+	type FormEvent,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useId,
+	useRef,
+	useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -450,10 +459,68 @@ export function ConnectorsPage({
 		if (added) closeAdding();
 	};
 
+	const connect = async (entry: CatalogEntry) => {
+		if (entry.key.kind === "none") {
+			void act(
+				entry.id,
+				() =>
+					api("/bot/v1/connectors", {
+						method: "POST",
+						body: JSON.stringify({ catalog: entry.id }),
+					}),
+				`Could not connect ${entry.label}.`,
+			);
+		} else if (entry.key.kind === "oauth") {
+			setBusy(entry.id);
+			setError(null);
+			try {
+				const response = await api("/bot/v1/connectors", {
+					method: "POST",
+					body: JSON.stringify({ catalog: entry.id }),
+				});
+				const body: unknown = await response.json().catch(() => null);
+				const id =
+					response.ok &&
+					isRecord(body) &&
+					isRecord(body.connector) &&
+					typeof body.connector.id === "string"
+						? body.connector.id
+						: null;
+				if (id === null) {
+					setError(await errorMessage(response, `Could not add ${entry.label}.`));
+					return;
+				}
+				const failed = await signIn(id);
+				if (failed !== null) {
+					setError(failed);
+					await load();
+				}
+			} catch (caught) {
+				if (!(caught instanceof SignedOutError)) setError(`Could not connect ${entry.label}.`);
+			} finally {
+				setBusy(null);
+			}
+		} else setAdding({ kind: "catalog", entry });
+	};
+
 	const selected = connectors?.find((connector) => connector.id === selectedId) ?? null;
 	const available = catalog.filter(
 		(entry) => !connectors?.some((connector) => connector.catalog === entry.id),
 	);
+
+	const startConnect = useEffectEvent((entry: CatalogEntry) => void connect(entry));
+	const wanted = useRef(initialId?.startsWith("add/") ? initialId.slice(4) : null);
+	useEffect(() => {
+		if (wanted.current === null || connectors === null) return;
+		const entry = catalog.find(
+			(candidate) =>
+				candidate.id === wanted.current &&
+				!connectors.some((connector) => connector.catalog === candidate.id),
+		);
+		wanted.current = null;
+		window.history.replaceState(null, "", "#connectors");
+		if (entry !== undefined) startConnect(entry);
+	}, [connectors, catalog]);
 
 	return (
 		<PageFrame
@@ -595,55 +662,7 @@ export function ConnectorsPage({
 									title={entry.label}
 									line={entry.detail}
 									aside={
-										<Button
-											disabled={busy === entry.id}
-											onClick={async () => {
-												if (entry.key.kind === "none") {
-													void act(
-														entry.id,
-														() =>
-															api("/bot/v1/connectors", {
-																method: "POST",
-																body: JSON.stringify({ catalog: entry.id }),
-															}),
-														`Could not connect ${entry.label}.`,
-													);
-												} else if (entry.key.kind === "oauth") {
-													setBusy(entry.id);
-													setError(null);
-													try {
-														const response = await api("/bot/v1/connectors", {
-															method: "POST",
-															body: JSON.stringify({ catalog: entry.id }),
-														});
-														const body: unknown = await response.json().catch(() => null);
-														const id =
-															response.ok &&
-															isRecord(body) &&
-															isRecord(body.connector) &&
-															typeof body.connector.id === "string"
-																? body.connector.id
-																: null;
-														if (id === null) {
-															setError(
-																await errorMessage(response, `Could not add ${entry.label}.`),
-															);
-															return;
-														}
-														const failed = await signIn(id);
-														if (failed !== null) {
-															setError(failed);
-															await load();
-														}
-													} catch (caught) {
-														if (!(caught instanceof SignedOutError))
-															setError(`Could not connect ${entry.label}.`);
-													} finally {
-														setBusy(null);
-													}
-												} else setAdding({ kind: "catalog", entry });
-											}}
-										>
+										<Button disabled={busy === entry.id} onClick={() => void connect(entry)}>
 											{busy === entry.id
 												? "Connecting…"
 												: entry.key.kind === "oauth"
