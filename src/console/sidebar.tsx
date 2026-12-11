@@ -30,13 +30,7 @@ import {
 	UserIcon,
 	XIcon,
 } from "lucide-react";
-import {
-	type ComponentType,
-	type ReactNode,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -226,126 +220,132 @@ export function Sidebar({
 		if (problem !== null) setNotice(problem);
 	};
 
-	const menuFor = (member: Member, kit: MenuKit) => (
-		<RowMenuItems
-			kit={kit}
-			member={member}
-			sections={sectionNames}
-			isUnread={unread.has(member.id)}
-			onPin={(target) =>
-				void act(patch(target, { pinned: !target.pinned }, "Could not pin the Bot."))
-			}
-			onSection={(target, section) =>
-				void act(patch(target, { section }, "Could not move the Bot."))
-			}
-			onNewSection={(target) =>
-				setPrompt({
-					title: "New section",
-					description: `${target.name} moves into it. Sections group Bots in the roster.`,
-					label: "Section name",
-					placeholder: "Sales",
-					maxLength: 40,
-					confirm: "Create",
-					onConfirm: (value) => patch(target, { section: value }, "Could not create the section."),
+	const pin = (member: Member) =>
+		void act(patch(member, { pinned: !member.pinned }, "Could not pin the Bot."));
+
+	const moveToSection = (member: Member, section: string | null) =>
+		void act(patch(member, { section }, "Could not move the Bot."));
+
+	const newSection = (member: Member) =>
+		setPrompt({
+			title: "New section",
+			description: `${member.name} moves into it. Sections group Bots in the roster.`,
+			label: "Section name",
+			placeholder: "Sales",
+			maxLength: 40,
+			confirm: "Create",
+			onConfirm: (value) => patch(member, { section: value }, "Could not create the section."),
+		});
+
+	const markUnread = (member: Member) => onUnread(member.id, !unread.has(member.id));
+
+	const rename = (member: Member) =>
+		setPrompt({
+			title: "Rename Bot",
+			description:
+				"Bots are addressed by name in every thread, so pick one the team will recognise.",
+			label: "Name",
+			defaultValue: member.name,
+			maxLength: 40,
+			confirm: "Rename",
+			onConfirm: (value) => patch(member, { name: value }, "Could not rename the Bot."),
+		});
+
+	const editProfile = (member: Member) => onEditProfile(member.id);
+
+	const duplicate = (member: Member) =>
+		void act(
+			(async () => {
+				try {
+					const response = await api(`/bot/v1/bots/${encodeURIComponent(member.id)}/duplicate`, {
+						method: "POST",
+					});
+					if (!response.ok) return await errorMessage(response, "Could not duplicate the Bot.");
+					const created = (await response.json()) as { bot: { id: string } };
+					await onChanged();
+					// The copy opens with its profile in edit, since a copy is made to be changed.
+					onEditProfile(created.bot.id);
+					return null;
+				} catch (caught) {
+					return caught instanceof SignedOutError ? null : "Could not duplicate the Bot.";
+				}
+			})(),
+		);
+
+	const clearChat = (member: Member) =>
+		setPrompt({
+			title: `Clear chat with ${member.name}?`,
+			description:
+				member.kind === "hq"
+					? "HQ's desk starts over: the conversation is cleared and its open one-off jobs are cancelled. The roster, finished work, and memory stay."
+					: `${member.name}'s thread starts over: the conversation is cleared and its open one-off jobs are cancelled. ${member.name}, its finished work, and what it learned stay.`,
+			confirm: "Clear chat",
+			danger: true,
+			onConfirm: async () => {
+				try {
+					const response = await api(`/bot/v1/rooms/${encodeURIComponent(member.room)}/reset`, {
+						method: "POST",
+					});
+					if (!response.ok) return await errorMessage(response, "Could not clear the chat.");
+					// The open transcript, if it is this one, empties at once rather than on the next poll.
+					roomStore(member.room).restart();
+					onUnread(member.id, false);
+					await onChanged();
+					return null;
+				} catch (caught) {
+					return caught instanceof SignedOutError ? null : "Could not clear the chat.";
+				}
+			},
+		});
+
+	const copyId = (member: Member) =>
+		void act(
+			navigator.clipboard
+				.writeText(member.room)
+				.then(() => {
+					setNotice(`Copied ${member.room}`);
+					return null;
 				})
-			}
-			onUnread={(target) => onUnread(target.id, !unread.has(target.id))}
-			onRename={(target) =>
-				setPrompt({
-					title: "Rename Bot",
-					description:
-						"Bots are addressed by name in every thread, so pick one the team will recognise.",
-					label: "Name",
-					defaultValue: target.name,
-					maxLength: 40,
-					confirm: "Rename",
-					onConfirm: (value) => patch(target, { name: value }, "Could not rename the Bot."),
-				})
-			}
-			onEditProfile={(target) => onEditProfile(target.id)}
-			onDuplicate={(target) =>
-				void act(
-					(async () => {
-						try {
-							const response = await api(
-								`/bot/v1/bots/${encodeURIComponent(target.id)}/duplicate`,
-								{ method: "POST" },
-							);
-							if (!response.ok) return await errorMessage(response, "Could not duplicate the Bot.");
-							const created = (await response.json()) as { bot: { id: string } };
-							await onChanged();
-							// The copy opens with its profile in edit, since a copy is made to be changed.
-							onEditProfile(created.bot.id);
-							return null;
-						} catch (caught) {
-							return caught instanceof SignedOutError ? null : "Could not duplicate the Bot.";
-						}
-					})(),
-				)
-			}
-			onClearChat={(target) =>
-				setPrompt({
-					title: `Clear chat with ${target.name}?`,
-					description:
-						target.kind === "hq"
-							? "HQ's desk starts over: the conversation is cleared and its open one-off jobs are cancelled. The roster, finished work, and memory stay."
-							: `${target.name}'s thread starts over: the conversation is cleared and its open one-off jobs are cancelled. ${target.name}, its finished work, and what it learned stay.`,
-					confirm: "Clear chat",
-					danger: true,
-					onConfirm: async () => {
-						try {
-							const response = await api(`/bot/v1/rooms/${encodeURIComponent(target.room)}/reset`, {
-								method: "POST",
-							});
-							if (!response.ok) return await errorMessage(response, "Could not clear the chat.");
-							// The open transcript, if it is this one, empties at once rather than on the next poll.
-							roomStore(target.room).restart();
-							onUnread(target.id, false);
-							await onChanged();
-							return null;
-						} catch (caught) {
-							return caught instanceof SignedOutError ? null : "Could not clear the chat.";
-						}
-					},
-				})
-			}
-			onCopyId={(target) =>
-				void act(
-					navigator.clipboard
-						.writeText(target.room)
-						.then(() => {
-							setNotice(`Copied ${target.room}`);
-							return null;
-						})
-						.catch(() => `Could not copy. The conversation id is ${target.room}.`),
-				)
-			}
-			onHide={(target) =>
-				void act(patch(target, { hidden: !target.hidden }, "Could not hide the Bot."))
-			}
-			onDelete={(target) =>
-				setPrompt({
-					title: `Delete ${target.name}?`,
-					description: `${target.name} leaves the team for good: its open jobs are cancelled and what it learned is discarded. Its thread stays readable. Pausing keeps everything if you might want it back.`,
-					confirm: "Delete",
-					danger: true,
-					onConfirm: async () => {
-						try {
-							const response = await api(`/bot/v1/bots/${encodeURIComponent(target.id)}`, {
-								method: "DELETE",
-							});
-							if (!response.ok) return await errorMessage(response, "Could not delete the Bot.");
-							await onChanged();
-							if (target.id === selectedId) onSelect("hq");
-							return null;
-						} catch (caught) {
-							return caught instanceof SignedOutError ? null : "Could not delete the Bot.";
-						}
-					},
-				})
-			}
-		/>
-	);
+				.catch(() => `Could not copy. The conversation id is ${member.room}.`),
+		);
+
+	const hide = (member: Member) =>
+		void act(patch(member, { hidden: !member.hidden }, "Could not hide the Bot."));
+
+	const remove = (member: Member) =>
+		setPrompt({
+			title: `Delete ${member.name}?`,
+			description: `${member.name} leaves the team for good: its open jobs are cancelled and what it learned is discarded. Its thread stays readable. Pausing keeps everything if you might want it back.`,
+			confirm: "Delete",
+			danger: true,
+			onConfirm: async () => {
+				try {
+					const response = await api(`/bot/v1/bots/${encodeURIComponent(member.id)}`, {
+						method: "DELETE",
+					});
+					if (!response.ok) return await errorMessage(response, "Could not delete the Bot.");
+					await onChanged();
+					if (member.id === selectedId) onSelect("hq");
+					return null;
+				} catch (caught) {
+					return caught instanceof SignedOutError ? null : "Could not delete the Bot.";
+				}
+			},
+		});
+
+	const actions: RowActions = {
+		pin,
+		moveToSection,
+		newSection,
+		markUnread,
+		rename,
+		editProfile,
+		duplicate,
+		clearChat,
+		copyId,
+		hide,
+		remove,
+	};
 
 	const row = (member: Member) => {
 		const preview = withoutEmoji(member.preview?.text ?? member.title);
@@ -423,12 +423,24 @@ export function Sidebar({
 							<EllipsisIcon />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" className="w-auto min-w-56">
-							{menuFor(member, DROPDOWN_KIT)}
+							<RowMenuItems
+								kit={DROPDOWN_KIT}
+								member={member}
+								sections={sectionNames}
+								isUnread={unread.has(member.id)}
+								actions={actions}
+							/>
 						</DropdownMenuContent>
 					</DropdownMenu>
 				</ContextMenuTrigger>
 				<ContextMenuContent className="w-auto min-w-56">
-					{menuFor(member, CONTEXT_KIT)}
+					<RowMenuItems
+						kit={CONTEXT_KIT}
+						member={member}
+						sections={sectionNames}
+						isUnread={unread.has(member.id)}
+						actions={actions}
+					/>
 				</ContextMenuContent>
 			</ContextMenu>
 		);
@@ -485,7 +497,13 @@ export function Sidebar({
 			<ContextMenu key={member.id}>
 				<ContextMenuTrigger className="select-auto">{face}</ContextMenuTrigger>
 				<ContextMenuContent className="w-auto min-w-56">
-					{menuFor(member, CONTEXT_KIT)}
+					<RowMenuItems
+						kit={CONTEXT_KIT}
+						member={member}
+						sections={sectionNames}
+						isUnread={unread.has(member.id)}
+						actions={actions}
+					/>
 				</ContextMenuContent>
 			</ContextMenu>
 		);
@@ -780,128 +798,122 @@ const CONTEXT_KIT: MenuKit = {
 	SubContent: ContextMenuSubContent,
 };
 
+type RowActions = {
+	pin: (member: Member) => void;
+	moveToSection: (member: Member, section: string | null) => void;
+	newSection: (member: Member) => void;
+	markUnread: (member: Member) => void;
+	rename: (member: Member) => void;
+	editProfile: (member: Member) => void;
+	duplicate: (member: Member) => void;
+	clearChat: (member: Member) => void;
+	copyId: (member: Member) => void;
+	hide: (member: Member) => void;
+	remove: (member: Member) => void;
+};
+
 /** The row menu: what you can do to a Bot without opening its thread. */
 function RowMenuItems({
-	kit: { Item, Separator, Group, Label, Sub, SubTrigger, SubContent },
+	kit,
 	member,
 	sections,
 	isUnread,
-	onPin,
-	onSection,
-	onNewSection,
-	onUnread,
-	onRename,
-	onEditProfile,
-	onDuplicate,
-	onCopyId,
-	onClearChat,
-	onHide,
-	onDelete,
+	actions,
 }: {
 	kit: MenuKit;
 	member: Member;
 	sections: readonly string[];
 	isUnread: boolean;
-	onPin: (member: Member) => void;
-	onSection: (member: Member, section: string | null) => void;
-	onNewSection: (member: Member) => void;
-	onUnread: (member: Member) => void;
-	onRename: (member: Member) => void;
-	onEditProfile: (member: Member) => void;
-	onDuplicate: (member: Member) => void;
-	onCopyId: (member: Member) => void;
-	onClearChat: (member: Member) => void;
-	onHide: (member: Member) => void;
-	onDelete: (member: Member) => void;
+	actions: RowActions;
 }) {
 	const bot = member.kind === "bot";
 	const others = sections.filter((name) => name !== member.section);
 	return (
 		<>
-			<Group>
+			<kit.Group>
 				{bot ? (
-					<Item onClick={() => onPin(member)}>
+					<kit.Item onClick={() => actions.pin(member)}>
 						<PinIcon />
 						{member.pinned ? "Unpin" : "Pin"}
-					</Item>
+					</kit.Item>
 				) : null}
 				{bot ? (
-					<Sub>
-						<SubTrigger>
+					<kit.Sub>
+						<kit.SubTrigger>
 							<FolderIcon />
 							{others.length > 0 || member.section !== null
 								? "Move to section"
 								: "Move to new section"}
-						</SubTrigger>
-						<SubContent className="w-auto min-w-48">
-							<Group>
-								{others.length > 0 ? <Label>Move to</Label> : null}
+						</kit.SubTrigger>
+						<kit.SubContent className="w-auto min-w-48">
+							<kit.Group>
+								{others.length > 0 ? <kit.Label>Move to</kit.Label> : null}
 								{others.map((name) => (
-									<Item key={name} onClick={() => onSection(member, name)}>
+									<kit.Item key={name} onClick={() => actions.moveToSection(member, name)}>
 										<FolderIcon />
 										{name}
-									</Item>
+									</kit.Item>
 								))}
-								<Item onClick={() => onNewSection(member)}>
+								<kit.Item onClick={() => actions.newSection(member)}>
 									<FolderPlusIcon />
 									New section…
-								</Item>
+								</kit.Item>
 								{member.section ? (
-									<Item onClick={() => onSection(member, null)}>
+									<kit.Item onClick={() => actions.moveToSection(member, null)}>
 										<FolderMinusIcon />
 										{`Remove from ${member.section}`}
-									</Item>
+									</kit.Item>
 								) : null}
-							</Group>
-						</SubContent>
-					</Sub>
+							</kit.Group>
+						</kit.SubContent>
+					</kit.Sub>
 				) : null}
-				<Item onClick={() => onUnread(member)}>
+				<kit.Item onClick={() => actions.markUnread(member)}>
 					{isUnread ? <MailOpenIcon /> : <MailIcon />}
 					{isUnread ? "Mark as read" : "Mark as unread"}
-				</Item>
-				<Item onClick={() => onClearChat(member)}>
+				</kit.Item>
+				<kit.Item onClick={() => actions.clearChat(member)}>
 					<EraserIcon />
 					Clear chat
-				</Item>
-			</Group>
+				</kit.Item>
+			</kit.Group>
 			{bot ? (
 				<>
-					<Separator />
-					<Group>
-						<Item onClick={() => onRename(member)}>
+					<kit.Separator />
+					<kit.Group>
+						<kit.Item onClick={() => actions.rename(member)}>
 							<PencilIcon />
 							Rename Bot
-						</Item>
-						<Item onClick={() => onEditProfile(member)}>
+						</kit.Item>
+						<kit.Item onClick={() => actions.editProfile(member)}>
 							<UserIcon />
 							Edit profile
-						</Item>
-						<Item onClick={() => onDuplicate(member)}>
+						</kit.Item>
+						<kit.Item onClick={() => actions.duplicate(member)}>
 							<CopyIcon />
 							Duplicate
-						</Item>
-					</Group>
+						</kit.Item>
+					</kit.Group>
 				</>
 			) : null}
-			<Separator />
-			<Item onClick={() => onCopyId(member)}>
+			<kit.Separator />
+			<kit.Item onClick={() => actions.copyId(member)}>
 				<CopyIcon />
 				Copy conversation ID
-			</Item>
+			</kit.Item>
 			{bot ? (
 				<>
-					<Separator />
-					<Group>
-						<Item onClick={() => onHide(member)}>
+					<kit.Separator />
+					<kit.Group>
+						<kit.Item onClick={() => actions.hide(member)}>
 							<EyeOffIcon />
 							{member.hidden ? "Show in sidebar" : "Hide from sidebar"}
-						</Item>
-						<Item variant="destructive" onClick={() => onDelete(member)}>
+						</kit.Item>
+						<kit.Item variant="destructive" onClick={() => actions.remove(member)}>
 							<Trash2Icon />
 							Delete
-						</Item>
-					</Group>
+						</kit.Item>
+					</kit.Group>
 				</>
 			) : null}
 		</>
