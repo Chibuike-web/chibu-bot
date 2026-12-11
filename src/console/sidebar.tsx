@@ -450,7 +450,7 @@ export function Sidebar({
 				key={member.id}
 				type="button"
 				className={cn(
-					"tile relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]",
+					"tile relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97] aria-[current=false]:hover:bg-sidebar-accent aria-[current=true]:bg-selected",
 					isHq ? "w-24" : "w-15.5 flex-none snap-start p-1",
 				)}
 				aria-current={member.id === selectedId}
