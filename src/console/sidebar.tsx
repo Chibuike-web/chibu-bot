@@ -438,7 +438,7 @@ export function Sidebar({
 		<div className="px-2.5 pt-3 pb-1 text-xs font-medium text-faint">{title}</div>
 	);
 
-	/** HQ and pinned Bots, as tiles above the list: the ones used most, a click away. */
+	/** HQ, and the pinned Bots in a row that scrolls sideways, above the list: a click away. */
 	const tile = (member: Member) => {
 		const needsYou = member.pending > 0 || member.presence === "waiting";
 		const isUnread = unread.has(member.id) && member.id !== selectedId;
@@ -449,7 +449,7 @@ export function Sidebar({
 				type="button"
 				className={cn(
 					"tile relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2 transition-transform duration-150 active:scale-[0.97]",
-					isHq ? "w-24" : "w-21",
+					isHq ? "w-24" : "w-15.5 flex-none snap-start p-1",
 				)}
 				aria-current={member.id === selectedId}
 				title={member.title}
@@ -460,7 +460,7 @@ export function Sidebar({
 				<span className="relative flex">
 					<LiveAvatar
 						member={member}
-						size={isHq ? 80 : 64}
+						size={isHq ? 80 : 40}
 						alive={hovered === member.id}
 						calling={needsYou}
 						onHover={onHover}
@@ -568,9 +568,16 @@ export function Sidebar({
 				</div>
 			</div>
 			{needle === "" ? (
-				<div className="flex flex-wrap justify-center gap-1 px-2.5 pb-2">
-					{groups.hq ? tile(groups.hq) : null}
-					{groups.pinned.map(tile)}
+				<div className="pb-2">
+					{groups.hq ? <div className="flex justify-center px-2.5">{tile(groups.hq)}</div> : null}
+					{groups.pinned.length > 0 ? (
+						<>
+							<div className="px-2.5">{head("Pinned")}</div>
+							<div className="flex snap-x snap-proximity gap-0.5 overflow-x-auto px-2.5 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_calc(100%-36px),transparent)]">
+								{groups.pinned.map(tile)}
+							</div>
+						</>
+					) : null}
 				</div>
 			) : null}
 
