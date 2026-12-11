@@ -117,8 +117,8 @@ export function Console() {
 		url.searchParams.delete("thread");
 		window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
 	}, []);
-	const isTablet = useMediaQuery("(width <= 1080px)");
-	const isMobile = useMediaQuery("(width <= 760px)");
+	const isTablet = useMediaQuery("(width < 64rem)");
+	const isMobile = useMediaQuery("(width < 40rem)");
 	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
 	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
@@ -276,12 +276,12 @@ export function Console() {
 		<>
 			<div
 				className={cn(
-					"app grid h-dvh overflow-hidden bg-ground p-4 text-sm leading-normal text-foreground antialiased",
+					"app grid h-dvh overflow-hidden bg-ground text-sm leading-normal text-foreground antialiased",
 					"transition-[grid-template-columns,padding] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+					"grid-cols-[minmax(0,1fr)] p-0 sm:p-4",
 					sidebarOpen
-						? "grid-cols-[300px_minmax(0,1fr)_auto] pl-2"
-						: "grid-cols-[0px_minmax(0,1fr)_auto]",
-					"max-[760px]:grid-cols-[minmax(0,1fr)] max-[760px]:p-0",
+						? "sm:grid-cols-[300px_minmax(0,1fr)_auto] sm:pl-2"
+						: "sm:grid-cols-[0px_minmax(0,1fr)_auto]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
 				data-panel={panelOpen ? "open" : "closed"}
@@ -322,7 +322,7 @@ export function Console() {
 				/>
 				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate).
             The panel keeps its own width and is clipped by the
-            slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog, and on a phone in a bottom sheet.
+            slot, so it slides rather than squeezes. Narrower than 1024px it opens in a dialog, and on a phone in a bottom sheet.
             The team's computer docks in this slot in the panel's place. */}
 				{isTablet ? null : (
 					<div

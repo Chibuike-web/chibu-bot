@@ -322,7 +322,7 @@ export function DetailsPanel({
 		// The slot in console.tsx clips and slides; the panel keeps its own width inside it,
 		// and fills the dialog or bottom sheet it opens in on narrower windows.
 		<aside
-			className="panel absolute inset-y-0 right-0 flex w-(--panel-width,300px) min-w-0 flex-col bg-panel max-[1080px]:w-full"
+			className="panel absolute inset-y-0 right-0 flex min-w-0 flex-col bg-panel w-full lg:w-(--panel-width,300px)"
 			aria-label="Details"
 		>
 			<MotionConfig transition={{ type: "spring", duration: 0.35, bounce: 0 }} reducedMotion="user">
@@ -333,7 +333,7 @@ export function DetailsPanel({
 				>
 					<div
 						className={cn(
-							"grid h-14 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 border-b px-3 transition-colors duration-200 max-[760px]:h-12",
+							"grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 border-b px-3 transition-colors duration-200 sm:h-14",
 							stuck ? "border-border" : "border-transparent",
 						)}
 					>
