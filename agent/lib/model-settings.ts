@@ -10,6 +10,7 @@ import {
 	customEndpoint,
 	defaultModelFor,
 	effortRole,
+	endpointKey,
 	isModelRole,
 	type JobEffort,
 	levelOf,
@@ -124,7 +125,6 @@ export async function endpointCatalog(): Promise<Catalog> {
 		return endpointList.catalog;
 	let catalog: Catalog;
 	try {
-		const { endpointKey } = await import("./models");
 		const key = await endpointKey();
 		const response = await fetch(`${endpoint.baseURL}/models`, {
 			headers: key === undefined ? {} : { authorization: `Bearer ${key}` },

@@ -1,3 +1,6 @@
+import { getBot } from "./bot-record";
+import { getJob } from "./job-record";
+import { TELEGRAM_ROOM } from "./rooms";
 import type { ActivityEvent, ActivityKind } from "./types";
 
 /**
@@ -206,10 +209,8 @@ export async function shownInTelegram(
 ): Promise<boolean> {
 	const data = event.data ?? {};
 	if (data.takeover === true) return false;
-	const { TELEGRAM_ROOM } = await import("./rooms");
 	if (typeof data.room === "string") return data.room === TELEGRAM_ROOM;
 	if (event.jobId === null) return false;
-	const { getJob } = await import("./jobs");
 	return (await getJob(event.workspaceId, event.jobId).catch(() => null))?.room === TELEGRAM_ROOM;
 }
 
@@ -252,7 +253,6 @@ async function toTelegram(workspaceId: string, alert: Alert): Promise<number> {
 export async function notifyFor(event: ActivityEvent): Promise<void> {
 	if (!NOTIFYING.has(event.kind)) return;
 	try {
-		const { getBot } = await import("./bots");
 		const bot =
 			event.botId === null ? null : await getBot(event.workspaceId, event.botId).catch(() => null);
 		const alert = alertFor(event, event.botId === null ? null : (bot?.name ?? "A Bot"));

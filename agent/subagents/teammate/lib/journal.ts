@@ -4,6 +4,7 @@ import { sessionBinding } from "../../../lib/computer/screens";
 import { getBot } from "../../../lib/bots";
 import { takeGeneration } from "../../../lib/generations";
 import { toolHands } from "../../../lib/hands";
+import { getJob } from "../../../lib/job-record";
 import { appendJournal } from "../../../lib/jobs";
 import type { NewEntry } from "../../../lib/journal";
 import { operator } from "../../../lib/session";
@@ -40,7 +41,6 @@ export async function markPoint(ctx: ToolContext, jobId?: string, reason = "poin
 		const { workspaceId } = operator(ctx);
 		const target = jobId ?? (await sessionBinding(workspaceId, ctx.session.id))?.jobId;
 		if (target === undefined || target === null) return;
-		const { getJob } = await import("../../../lib/jobs");
 		const job = await getJob(workspaceId, target);
 		if (job === null || job.lease?.session !== ctx.session.id) return;
 		const bot = await getBot(workspaceId, job.botId);

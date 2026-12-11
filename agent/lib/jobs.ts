@@ -1,16 +1,17 @@
 import { record } from "./activity";
 import { buildId } from "./build";
 import { newId } from "./ids";
+import { getJob, jobRecordKey as key } from "./job-record";
 import { appended, journalOf, type NewEntry } from "./journal";
 import { getBot, patchBot } from "./bots";
 import { DEFAULT_EFFORT, type JobEffort } from "./models";
 import { describeSchedule, nextRun, type Schedule } from "./schedule";
-import { createDoc, deleteDoc, listDocs, readDoc, store, updateDoc } from "./store";
+import { createDoc, deleteDoc, listDocs, store, updateDoc } from "./store";
 import type { Job, JobArtifact, JobLease, JobResult, JobStatus } from "./types";
 import { worldIsLocal } from "./world";
 import { describeUsage } from "./usage";
 
-export const key = (workspaceId: string, jobId: string) => `jobs/${workspaceId}/${jobId}.json`;
+export { getJob, jobRecordKey as key } from "./job-record";
 
 /**
  * Every unfinished job has a marker under this prefix, so the minute tick reads
@@ -187,10 +188,6 @@ export function nextRunAt(
 	if (job.schedule !== undefined && job.schedule !== null)
 		return nextRun(job.schedule, from).toISOString();
 	return new Date(from.getTime() + (job.everyMinutes ?? 0) * 60_000).toISOString();
-}
-
-export async function getJob(workspaceId: string, jobId: string): Promise<Job | null> {
-	return (await readDoc<Job>(key(workspaceId, jobId)))?.value ?? null;
 }
 
 export async function listJobs(
