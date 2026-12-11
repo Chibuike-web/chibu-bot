@@ -70,7 +70,14 @@ email about to go out. Jobs survive restarts, and memory builds on its own.
     </td>
   </tr>
   <tr>
-    <td colspan="2">
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/usage-dark.png">
+        <img src="docs/images/usage-light.png" alt="Usage with a daily spending chart, cost by Bot, token totals, and prompt cache usage.">
+      </picture>
+      <p align="center"><b>Usage</b><br>Track spending by Bot, model, or job.</p>
+    </td>
+    <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/login-dark.png">
         <img src="docs/images/login-light.png" alt="The sign-in screen with one row per way in.">
