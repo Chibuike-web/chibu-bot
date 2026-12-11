@@ -18,7 +18,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="The console: the team on the left, a conversation with HQ in the middle, and HQ's activity on the right.">
+  <img src="docs/images/overview-light.png" alt="The console: the team on the left, a conversation with HQ in the middle, and the activity panel on the right, where HQ is labeled Chief of Staff.">
 </picture>
 
 chibu-bot is a fork of [eve-bot](https://github.com/Shaivpidadi/eve-bot) by
@@ -70,7 +70,14 @@ email about to go out. Jobs survive restarts, and memory builds on its own.
     </td>
   </tr>
   <tr>
-    <td colspan="2">
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/usage-dark.png">
+        <img src="docs/images/usage-light.png" alt="Usage with a daily spending chart, cost by Bot, token totals, and prompt cache usage.">
+      </picture>
+      <p align="center"><b>Usage</b><br>Track spending by Bot, model, or job.</p>
+    </td>
+    <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/login-dark.png">
         <img src="docs/images/login-light.png" alt="The sign-in screen with one row per way in.">
