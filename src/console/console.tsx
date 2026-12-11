@@ -336,7 +336,7 @@ export function Console() {
 						{docked ? (
 							computerView
 						) : (
-							<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-xl border *:min-h-0 *:flex-1">
+							<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-3xl border *:min-h-0 *:flex-1">
 								{details}
 							</div>
 						)}

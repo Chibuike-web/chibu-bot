@@ -254,7 +254,7 @@ export function ComputerView({
 				full
 					? "fixed inset-0 z-50 animate-computer-overlay-in bg-background"
 					: dock === "side"
-						? "absolute inset-y-0 right-0 w-(--panel-width) rounded-xl border bg-panel"
+						? "absolute inset-y-0 right-0 w-(--panel-width) rounded-3xl border bg-panel"
 						: "rounded-3xl bg-panel ring-1 ring-border",
 			)}
 			role={full ? "dialog" : "region"}
