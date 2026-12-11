@@ -82,7 +82,7 @@ export function ChatPane({
 	return (
 		<TeamContext.Provider value={members}>
 			<main
-				className="chat relative flex min-h-0 min-w-0 flex-col bg-chat"
+				className="chat relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-chat max-[760px]:rounded-none max-[760px]:border-0"
 				style={{ "--thread-color": memberColor(member) } as CSSProperties}
 			>
 				{/* The header floats: a chip with the face and name over the top of the thread, which scrolls beneath it. */}

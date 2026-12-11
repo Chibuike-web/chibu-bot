@@ -2,8 +2,7 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
-import { type ReactNode, use, useCallback, useEffect, useState, type CSSProperties } from "react";
-import { browser } from "react-dom";
+import { type ReactNode, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -17,11 +16,12 @@ import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
 import { MemoryPage } from "./memory-page";
 import { DetailsPanel, type PanelView } from "./panel";
-import { PANEL_SLIDE_MS, PanelResizer, usePanelWidth } from "./panel-frame";
+import { PanelResizer, usePanelWidth } from "./panel-frame";
 import { ConnectorsPage } from "./connectors-page";
 import { Sidebar } from "./sidebar";
 import { UsagePage } from "./usage-page";
 import { ModelsPage } from "./models-page";
+import { readSaved, save, useSaved } from "./saved";
 import { SettingsPage } from "./settings-page";
 import type { Hover, Member } from "./types";
 import { useBoard } from "./use-board";
@@ -30,19 +30,14 @@ const HQ_ID = "hq";
 // Keep this array stable across renders, or the Drawer re-snaps the sheet.
 const SHEET_SNAP_POINTS = [0.6, 1];
 
-function read(key: string): string | null {
+function savedIds(json: string): Set<string> {
 	try {
-		return window.localStorage.getItem(key);
+		const saved: unknown = JSON.parse(json);
+		return new Set(
+			Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [],
+		);
 	} catch {
-		return null;
-	}
-}
-
-function write(key: string, value: string): void {
-	try {
-		window.localStorage.setItem(key, value);
-	} catch {
-		// Private browsing: the choice is simply not remembered.
+		return new Set();
 	}
 }
 
@@ -112,84 +107,49 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 }
 
 export function Console() {
-	use(
-		browser(
-			"The console reads saved choices from localStorage and the window's size, holds live streams open, and shows times in the viewer's timezone.",
-		),
-	);
 	const { board, online, refresh } = useBoard();
-	// A notification opens a thread by `?thread=<id>` (see agent/lib/notify.ts); otherwise the last one open.
-	const [selectedId, setSelectedId] = useState(
-		() =>
-			new URLSearchParams(window.location.search).get("thread") ?? read("bot.selected") ?? HQ_ID,
-	);
+	const selectedId = useSaved("bot.selected", HQ_ID);
 	useEffect(() => {
 		const url = new URL(window.location.href);
-		if (!url.searchParams.has("thread")) return;
-		write("bot.selected", selectedId);
+		const thread = url.searchParams.get("thread");
+		if (thread === null) return;
+		save("bot.selected", thread);
 		url.searchParams.delete("thread");
 		window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-		// Only the address the console opened with carries one.
 	}, []);
 	const isTablet = useMediaQuery("(width <= 1080px)");
 	const isMobile = useMediaQuery("(width <= 760px)");
-	const [sidebarOpen, setSidebarOpen] = useState(() => read("bot.sidebar") !== "closed");
-	const showSidebar = useCallback((open: boolean) => {
-		setSidebarOpen(open);
-		write("bot.sidebar", open ? "open" : "closed");
-	}, []);
-	const [panelOpen, setPanelOpen] = useState(
-		() => window.innerWidth > 1080 && read("bot.panel") !== "closed",
-	);
-	const [panelView, setPanelViewState] = useState<PanelView>(
-		() => (read("bot.tab") as PanelView | null) ?? "activity",
-	);
-	const setPanelView = useCallback((next: PanelView) => {
-		setPanelViewState(next);
-		write("bot.tab", next);
-	}, []);
-	// On a phone the roster is a drawer over the thread.
-	const [rosterOpen, setRosterOpen] = useState(() => window.innerWidth <= 760);
+	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
+	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
+	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
+	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
+	const panelView = useSaved("bot.tab", "activity") as PanelView;
+	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
+	const rosterOpen = rosterChoice ?? isMobile;
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
 		null,
 	);
 	const [hiring, setHiring] = useState(false);
-	// Usage, Memory and Connectors are their own screens; the address bar's hash reopens one.
 	const [page, setPage] = useState<{ readonly page: Page; readonly item: string | null } | null>(
-		() => pageInHash(),
+		null,
 	);
 	const [hover, setHover] = useState<Hover | null>(null);
 	const panel = usePanelWidth();
 	const dock = usePanelWidth("bot.dock-width", 600);
 	const [resizing, setResizing] = useState(false);
-	// The panel slides closed, so what it shows stays until the slide has finished.
-	const [panelMounted, setPanelMounted] = useState(panelOpen);
-	// Rooms marked unread from the roster menu, kept in this browser only.
-	const [unread, setUnread] = useState<ReadonlySet<string>>(() => {
-		try {
-			const saved: unknown = JSON.parse(read("bot.unread") ?? "[]");
-			return new Set(
-				Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [],
-			);
-		} catch {
-			return new Set();
-		}
-	});
-	const markUnread = useCallback((id: string, flag: boolean) => {
-		setUnread((current) => {
-			if (current.has(id) === flag) return current;
-			const next = new Set(current);
-			if (flag) next.add(id);
-			else next.delete(id);
-			write("bot.unread", JSON.stringify([...next]));
-			return next;
-		});
-	}, []);
+	const unreadJson = useSaved("bot.unread", "[]");
+	const unread = useMemo(() => savedIds(unreadJson), [unreadJson]);
+	const markUnread = (id: string, flag: boolean) => {
+		const next = savedIds(readSaved("bot.unread") ?? "[]");
+		if (next.has(id) === flag) return;
+		if (flag) next.add(id);
+		else next.delete(id);
+		save("bot.unread", JSON.stringify([...next]));
+	};
 	const [editingId, setEditingId] = useState<string | null>(null);
-	// Opening a room reads it.
 	useEffect(() => {
-		if (selectedId !== null) markUnread(selectedId, false);
-	}, [selectedId, markUnread]);
+		markUnread(selectedId, false);
+	}, [selectedId]);
 
 	const members = board?.members ?? [];
 	const member =
@@ -197,31 +157,29 @@ export function Console() {
 	const computerMember =
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
 
-	const select = useCallback((id: string) => {
-		setSelectedId(id);
-		write("bot.selected", id);
+	const select = (id: string) => {
+		save("bot.selected", id);
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
-	}, []);
+	};
 
-	const showPanel = useCallback((open: boolean) => {
-		setPanelOpen(open);
-		write("bot.panel", open ? "open" : "closed");
-	}, []);
+	const showPanel = (open: boolean) => {
+		if (isTablet) setTabletPanelOpen(open);
+		else save("bot.panel", open ? "open" : "closed");
+	};
 
-	const closeComputer = useCallback(() => setComputer(null), []);
-
-	const openPage = useCallback((next: Page) => {
+	const openPage = (next: Page) => {
 		setPage({ page: next, item: null });
 		if (window.location.hash !== `#${next}`) window.history.pushState(null, "", `#${next}`);
-	}, []);
-	const closePage = useCallback(() => {
+	};
+	const closePage = () => {
 		setPage(null);
 		if (pageInHash() !== null) window.history.pushState(null, "", window.location.pathname);
-	}, []);
+	};
 	useEffect(() => {
 		const onHash = () => setPage(pageInHash());
+		onHash();
 		window.addEventListener("hashchange", onHash);
 		return () => window.removeEventListener("hashchange", onHash);
 	}, []);
@@ -235,9 +193,9 @@ export function Console() {
 	const banners = needed.filter(
 		(entry) => !dismissed.has(entry.computer.handover?.requestId ?? ""),
 	);
-	const dismiss = useCallback((requestId: string) => {
+	const dismiss = (requestId: string) => {
 		setDismissed((current) => new Set(current).add(requestId));
-	}, []);
+	};
 	useEffect(() => {
 		const first = needed[0];
 		document.title =
@@ -248,17 +206,7 @@ export function Console() {
 					: "Bot";
 	}, [pending, needed]);
 
-	useEffect(() => {
-		if (panelOpen) {
-			setPanelMounted(true);
-			return;
-		}
-		const timer = window.setTimeout(() => setPanelMounted(false), PANEL_SLIDE_MS);
-		return () => window.clearTimeout(timer);
-	}, [panelOpen]);
-
-	if (board === null || member === undefined)
-		return <div className="h-dvh bg-background" aria-busy="true" />;
+	if (board === null || member === undefined) return null;
 
 	const details = (
 		<DetailsPanel
@@ -267,7 +215,7 @@ export function Console() {
 			members={members}
 			activity={board.activity}
 			view={panelView}
-			onView={setPanelView}
+			onView={(view) => save("bot.tab", view)}
 			onClose={() => showPanel(false)}
 			onSelect={(id) => {
 				select(id);
@@ -291,7 +239,7 @@ export function Console() {
 				user={board.user}
 				requestId={computer.requestId}
 				dock={isTablet ? "top" : "side"}
-				onClose={closeComputer}
+				onClose={() => setComputer(null)}
 			/>
 		) : null;
 	const docked = computerView !== null && !isTablet;
@@ -318,7 +266,7 @@ export function Console() {
 			onEditProfile={(id) => {
 				select(id);
 				showPanel(true);
-				setPanelView("profile");
+				save("bot.tab", "profile");
 				setEditingId(id);
 			}}
 		/>
@@ -328,12 +276,12 @@ export function Console() {
 		<>
 			<div
 				className={cn(
-					"app grid h-dvh overflow-hidden bg-background text-sm leading-normal text-foreground antialiased",
-					"transition-[grid-template-columns] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+					"app grid h-dvh overflow-hidden bg-ground p-4 text-sm leading-normal text-foreground antialiased",
+					"transition-[grid-template-columns,padding] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
 					sidebarOpen
-						? "grid-cols-[288px_minmax(0,1fr)_auto]"
+						? "grid-cols-[300px_minmax(0,1fr)_auto] pl-2"
 						: "grid-cols-[0px_minmax(0,1fr)_auto]",
-					"max-[760px]:grid-cols-[minmax(0,1fr)]",
+					"max-[760px]:grid-cols-[minmax(0,1fr)] max-[760px]:p-0",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
 				data-panel={panelOpen ? "open" : "closed"}
@@ -347,7 +295,7 @@ export function Console() {
 				{isMobile ? null : (
 					<div
 						className={cn(
-							"flex min-h-0 min-w-0 justify-end overflow-hidden transition-[visibility] duration-240",
+							"flex min-h-0 min-w-0 justify-end overflow-hidden pr-3 transition-[visibility] duration-240",
 							!sidebarOpen && "invisible",
 						)}
 					>
@@ -362,7 +310,7 @@ export function Console() {
 					user={board.user}
 					onBack={() => setRosterOpen(true)}
 					sidebarOpen={sidebarOpen}
-					onToggleSidebar={() => showSidebar(!sidebarOpen)}
+					onToggleSidebar={() => save("bot.sidebar", sidebarOpen ? "closed" : "open")}
 					panelOpen={panelOpen}
 					onTogglePanel={() => showPanel(!panelOpen)}
 					onOpenPanel={() => showPanel(true)}
@@ -372,31 +320,26 @@ export function Console() {
 					computer={isTablet ? computerView : null}
 					onHover={setHover}
 				/>
-				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate);
-            PANEL_SLIDE_MS in panel-frame.tsx matches. The panel keeps its own width and is clipped by the
+				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate).
+            The panel keeps its own width and is clipped by the
             slot, so it slides rather than squeezes. Narrower than 1080px it opens in a dialog, and on a phone in a bottom sheet.
             The team's computer docks in this slot in the panel's place. */}
 				{isTablet ? null : (
 					<div
 						className={cn(
 							"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-							panelOpen || docked ? "w-(--panel-width)" : "w-0",
+							panelOpen || docked ? "w-[calc(var(--panel-width)+12px)]" : "w-0",
 						)}
 						inert={!panelOpen && !docked}
 					>
+						<PanelResizer pane={docked ? dock : panel} onResizing={setResizing} />
 						{docked ? (
-							<>
-								<PanelResizer pane={dock} onResizing={setResizing} />
-								{computerView}
-							</>
-						) : panelOpen || panelMounted ? (
-							<>
-								<PanelResizer pane={panel} onResizing={setResizing} />
-								<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col *:min-h-0 *:flex-1">
-									{details}
-								</div>
-							</>
-						) : null}
+							computerView
+						) : (
+							<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-xl border *:min-h-0 *:flex-1">
+								{details}
+							</div>
+						)}
 					</div>
 				)}
 			</div>

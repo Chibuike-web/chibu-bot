@@ -12,7 +12,7 @@ import {
 	SearchIcon,
 	ShuffleIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,7 +70,7 @@ export function HireDialog({
 	const [persona, setPersona] = useState("");
 	const [skip, setSkip] = useState(0);
 	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
+	const [busy, startBusy] = useTransition();
 
 	useEffect(() => {
 		if (!open) return;
@@ -91,56 +91,83 @@ export function HireDialog({
 	};
 	const clash = taken.some((other) => other.toLowerCase() === name.trim().toLowerCase());
 
-	const propose = async () => {
-		setBusy(true);
-		setError(null);
-		try {
-			const response = await api("/bot/v1/bots/propose", {
-				method: "POST",
-				body: JSON.stringify({ need: need.trim() }),
-			});
-			if (!response.ok) {
-				setError(await errorMessage(response, "Could not propose a team."));
-				return;
+	const propose = () =>
+		startBusy(async () => {
+			setError(null);
+			try {
+				const response = await api("/bot/v1/bots/propose", {
+					method: "POST",
+					body: JSON.stringify({ need: need.trim() }),
+				});
+				if (!response.ok) {
+					setError(await errorMessage(response, "Could not propose a team."));
+					return;
+				}
+				const { bots } = (await response.json()) as { bots: ProposedBot[] };
+				setProposed(bots);
+				setKeep(new Set(bots.map((_, index) => index)));
+				setStep("team");
+			} catch (caught) {
+				if (!(caught instanceof SignedOutError)) setError("Could not propose a team.");
 			}
-			const { bots } = (await response.json()) as { bots: ProposedBot[] };
-			setProposed(bots);
-			setKeep(new Set(bots.map((_, index) => index)));
-			setStep("team");
-		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError("Could not propose a team.");
-		} finally {
-			setBusy(false);
-		}
-	};
+		});
 
-	const hireTeam = async () => {
-		setBusy(true);
-		setError(null);
-		try {
-			const bots = proposed
-				.filter((_, index) => keep.has(index))
-				.map((bot) => ({ ...bot, ...(bot.template === "none" ? {} : { template: bot.template }) }));
-			const response = await api("/bot/v1/bots/batch", {
-				method: "POST",
-				body: JSON.stringify({ bots }),
-			});
-			const result = (await response.json().catch(() => null)) as {
-				hired?: { id: string }[];
-				skipped?: { name: string; error: string }[];
-			} | null;
-			const first = result?.hired?.[0];
-			if (first === undefined) {
-				setError(result?.skipped?.[0]?.error ?? "Could not hire the team.");
-				return;
+	const hireTeam = () =>
+		startBusy(async () => {
+			setError(null);
+			try {
+				const bots = proposed
+					.filter((_, index) => keep.has(index))
+					.map((bot) => ({
+						...bot,
+						...(bot.template === "none" ? {} : { template: bot.template }),
+					}));
+				const response = await api("/bot/v1/bots/batch", {
+					method: "POST",
+					body: JSON.stringify({ bots }),
+				});
+				const result = (await response.json().catch(() => null)) as {
+					hired?: { id: string }[];
+					skipped?: { name: string; error: string }[];
+				} | null;
+				const first = result?.hired?.[0];
+				if (first === undefined) {
+					setError(result?.skipped?.[0]?.error ?? "Could not hire the team.");
+					return;
+				}
+				onClose();
+				await onHired(first.id);
+			} catch (caught) {
+				if (!(caught instanceof SignedOutError)) setError("Could not hire the team.");
 			}
-			onClose();
-			await onHired(first.id);
-		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError("Could not hire the team.");
-		} finally {
-			setBusy(false);
-		}
+		});
+
+	const create = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (clash) return;
+		startBusy(async () => {
+			setError(null);
+			try {
+				const response = await api("/bot/v1/bots", {
+					method: "POST",
+					body: JSON.stringify({
+						name: name.trim(),
+						role: role.trim(),
+						persona: persona.trim(),
+						...(template === null ? {} : { template: template.id }),
+					}),
+				});
+				if (!response.ok) {
+					setError(await errorMessage(response, "Could not create the Bot."));
+					return;
+				}
+				const created = (await response.json()) as { bot: { id: string } };
+				onClose();
+				await onHired(created.bot.id);
+			} catch (caught) {
+				if (!(caught instanceof SignedOutError)) setError("Could not create the Bot.");
+			}
+		});
 	};
 
 	const header = (title: string, canGoBack: boolean) => (
@@ -170,7 +197,7 @@ export function HireDialog({
 						className="flex min-h-0 flex-col"
 						onSubmit={(event) => {
 							event.preventDefault();
-							if (need.trim().length >= 10) void propose();
+							if (need.trim().length >= 10) propose();
 						}}
 					>
 						{header("New Bot", false)}
@@ -190,7 +217,7 @@ export function HireDialog({
 											(event.metaKey || event.ctrlKey) &&
 											need.trim().length >= 10
 										)
-											void propose();
+											propose();
 									}}
 								/>
 								{error ? <FieldError>{error}</FieldError> : null}
@@ -277,47 +304,13 @@ export function HireDialog({
 							<Button type="button" variant="secondary" onClick={onClose}>
 								Cancel
 							</Button>
-							<Button
-								type="button"
-								disabled={busy || keep.size === 0}
-								onClick={() => void hireTeam()}
-							>
+							<Button type="button" disabled={busy || keep.size === 0} onClick={hireTeam}>
 								{keep.size === 1 ? "Hire 1 Bot" : `Hire ${keep.size} Bots`}
 							</Button>
 						</DialogFooter>
 					</div>
 				) : (
-					<form
-						className="flex min-h-0 flex-col"
-						onSubmit={async (event) => {
-							event.preventDefault();
-							if (clash) return;
-							setBusy(true);
-							setError(null);
-							try {
-								const response = await api("/bot/v1/bots", {
-									method: "POST",
-									body: JSON.stringify({
-										name: name.trim(),
-										role: role.trim(),
-										persona: persona.trim(),
-										...(template === null ? {} : { template: template.id }),
-									}),
-								});
-								if (!response.ok) {
-									setError(await errorMessage(response, "Could not create the Bot."));
-									return;
-								}
-								const created = (await response.json()) as { bot: { id: string } };
-								onClose();
-								await onHired(created.bot.id);
-							} catch (caught) {
-								if (!(caught instanceof SignedOutError)) setError("Could not create the Bot.");
-							} finally {
-								setBusy(false);
-							}
-						}}
-					>
+					<form className="flex min-h-0 flex-col" onSubmit={create}>
 						{header(template === null ? "New Bot" : `New ${template.title.toLowerCase()}`, true)}
 						<DialogBody>
 							<FieldGroup className="gap-4">
