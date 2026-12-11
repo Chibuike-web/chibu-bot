@@ -96,7 +96,7 @@ export function Composer({
 	const [uploading, setUploading] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [listening, setListening] = useState(false);
-	const isMobile = useMediaQuery("(width <= 760px)");
+	const isMobile = useMediaQuery("(width < 40rem)");
 	const area = useRef<HTMLTextAreaElement>(null);
 	const picker = useRef<HTMLInputElement>(null);
 	const recognition = useRef<Dictation | null>(null);
@@ -138,7 +138,7 @@ export function Composer({
 	};
 
 	useEffect(() => {
-		if (window.innerWidth > 760) area.current?.focus({ preventScroll: true });
+		if (window.innerWidth >= 640) area.current?.focus({ preventScroll: true });
 	}, []);
 
 	useEffect(() => () => recognition.current?.stop(), []);
@@ -300,14 +300,14 @@ export function Composer({
 		"flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm outline-none active:bg-accent focus-visible:bg-accent [&_svg]:size-4 [&_svg]:flex-none [&_svg]:text-muted-foreground";
 
 	return (
-		<div className="flex-none px-4 pt-2 pb-4 max-[760px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
+		<div className="flex-none">
 			{notice ? (
 				<p className="mx-auto mb-2 max-w-[760px] px-3 text-sm text-destructive" role="alert">
 					{notice}
 				</p>
 			) : null}
 			<form
-				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-card p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus"
+				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-transparent p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus"
 				autoComplete="off"
 				onSubmit={(event) => {
 					event.preventDefault();

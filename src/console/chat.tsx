@@ -82,7 +82,7 @@ export function ChatPane({
 	return (
 		<TeamContext.Provider value={members}>
 			<main
-				className="chat relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl border bg-chat max-[760px]:rounded-none max-[760px]:border-0"
+				className="chat relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-none border-0 bg-chat sm:rounded-3xl sm:border"
 				style={{ "--thread-color": memberColor(member) } as CSSProperties}
 			>
 				{/* The header floats: a chip with the face and name over the top of the thread, which scrolls beneath it. */}
@@ -90,7 +90,7 @@ export function ChatPane({
 					<Button
 						variant="ghost"
 						size="icon"
-						className="absolute left-4 hidden text-muted-foreground max-[760px]:inline-flex"
+						className="absolute left-4 text-muted-foreground sm:hidden"
 						aria-label="Show Bots"
 						onClick={onBack}
 					>
@@ -99,7 +99,7 @@ export function ChatPane({
 					<Button
 						variant="ghost"
 						size="icon"
-						className="absolute left-4 text-muted-foreground max-[760px]:hidden"
+						className="absolute left-4 hidden text-muted-foreground sm:inline-flex"
 						aria-label={sidebarOpen ? "Hide Bots" : "Show Bots"}
 						aria-pressed={!sidebarOpen}
 						title={sidebarOpen ? "Hide Bots" : "Show Bots"}
@@ -137,13 +137,13 @@ export function ChatPane({
 					store={store}
 					onOpenComputer={onOpenComputer}
 				/>
-				<Composer member={member} live={room.live} store={store} />
+				<div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] before:absolute before:inset-0 before:-z-10 before:bg-chat after:absolute after:inset-x-0 after:bottom-full after:-z-10 after:h-12 after:bg-chat after:[mask-image:linear-gradient(to_top,#000,rgb(0_0_0/0.987)_8.1%,rgb(0_0_0/0.951)_15.5%,rgb(0_0_0/0.896)_22.5%,rgb(0_0_0/0.825)_29%,rgb(0_0_0/0.741)_35.3%,rgb(0_0_0/0.648)_41.2%,rgb(0_0_0/0.55)_47.1%,rgb(0_0_0/0.45)_52.9%,rgb(0_0_0/0.352)_58.8%,rgb(0_0_0/0.259)_64.7%,rgb(0_0_0/0.175)_71%,rgb(0_0_0/0.104)_77.5%,rgb(0_0_0/0.049)_84.5%,rgb(0_0_0/0.013)_91.9%,transparent)] sm:pb-4 [&>*]:pointer-events-auto">
+					<Composer member={member} live={room.live} store={store} />
+				</div>
 				{computer ? (
 					<>
 						<div className="absolute inset-0 z-5 backdrop-blur-sm" />
-						<div className="absolute inset-0 z-5 overflow-y-auto p-4 max-[760px]:p-3">
-							{computer}
-						</div>
+						<div className="absolute inset-0 z-5 overflow-y-auto p-3 sm:p-4">{computer}</div>
 					</>
 				) : null}
 			</main>
