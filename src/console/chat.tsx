@@ -142,8 +142,8 @@ export function ChatPane({
 				</div>
 				{computer ? (
 					<>
-						<div className="absolute inset-0 z-5 backdrop-blur-sm" />
-						<div className="absolute inset-0 z-5 overflow-y-auto p-3 sm:p-4">{computer}</div>
+						<div className="fixed inset-0 z-50 backdrop-blur-sm" />
+						<div className="fixed inset-0 z-50 flex overflow-y-auto p-3 sm:p-4">{computer}</div>
 					</>
 				) : null}
 			</main>
