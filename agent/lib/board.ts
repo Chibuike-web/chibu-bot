@@ -305,7 +305,7 @@ function hqMember(
 		kind: "hq",
 		room: HQ_ROOM,
 		name: "HQ",
-		title: "Runs the team",
+		title: "Chief of Staff",
 		status: "active",
 		// What HQ itself is doing: its own jobs, or the conversation.
 		presence: pending.length > 0 ? "waiting" : own.presence,
