@@ -63,7 +63,7 @@
 	--info: #2563eb;
 	--avatar-eye: #101114;
 	--floating-shadow:
-		0 0 0 1px rgb(0 0 0 / 6%), 0 1px 2px -1px rgb(0 0 0 / 6%), 0 8px 24px -4px rgb(0 0 0 / 12%);
+		0 0 0 1px rgb(0 0 0 / 6%), 0 1px 2px -1px rgb(0 0 0 / 4%), 0 4px 12px -2px rgb(0 0 0 / 8%);
 	--font:
 		-apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 	color-scheme: light;
@@ -141,8 +141,8 @@
 	--info: #60a5fa;
 	--avatar-eye: #111112;
 	--floating-shadow:
-		0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px -1px rgb(0 0 0 / 30%),
-		0 8px 24px -4px rgb(0 0 0 / 50%);
+		0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px -1px rgb(0 0 0 / 20%),
+		0 4px 12px -2px rgb(0 0 0 / 30%);
 	color-scheme: dark;
 }
 
@@ -215,8 +215,7 @@
 	--shadow-raised: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 5%);
 	--shadow-composer: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px rgb(0 0 0 / 4%);
 	--shadow-composer-focus:
-		0 0 0 1px var(--input),
-		0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 7%);
+		0 0 0 1px var(--input), 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 7%);
 	--shadow-dialog: 0 2rem 2rem -1.25rem rgb(0 0 0 / 25%);
 	--radius-sm: 4px;
 	--radius-md: 6px;
