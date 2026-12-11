@@ -348,7 +348,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 	const listing = root.kind === "ready" ? root.listing : null;
 
 	return (
-		<div className="absolute inset-0 flex bg-background text-sm max-[760px]:flex-col">
+		<div className="absolute inset-0 flex bg-background text-sm flex-col sm:flex-row">
 			{root.kind === "starting" ? (
 				<ComputerState loading title="Starting the computer" detail={root.detail} />
 			) : null}
@@ -372,7 +372,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 
 			{root.kind === "loading" || listing !== null ? (
 				<>
-					<aside className="flex w-80 flex-none flex-col border-r border-border bg-panel max-[760px]:min-h-0 max-[760px]:w-full max-[760px]:flex-1 max-[760px]:border-r-0">
+					<aside className="flex min-h-0 w-full flex-1 flex-col border-r-0 border-border bg-panel sm:min-h-auto sm:w-80 sm:flex-none sm:border-r">
 						<div className="flex h-11 flex-none items-center gap-2 border-b border-border pr-2 pl-4">
 							<span className="flex-1 font-medium">workspace</span>
 							<Button
@@ -426,8 +426,8 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 
 					<section
 						className={cn(
-							"flex min-w-0 flex-1 flex-col max-[760px]:max-h-[55%] max-[760px]:flex-none max-[760px]:border-t max-[760px]:border-border",
-							selected === null && "max-[760px]:hidden",
+							"flex max-h-[55%] min-w-0 flex-none flex-col border-t border-border sm:max-h-none sm:flex-1 sm:border-t-0",
+							selected === null && "hidden sm:flex",
 						)}
 						aria-label="Preview"
 					>

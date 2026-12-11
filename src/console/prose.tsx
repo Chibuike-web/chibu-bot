@@ -106,7 +106,7 @@ function classOf(pre: Element | undefined): string {
 
 /** A two-column table reads as stacked label and body rows on a phone. */
 const KV_ON_PHONE =
-	"max-[760px]:block max-[760px]:[&_thead]:hidden max-[760px]:[&_tbody]:block max-[760px]:[&_tr]:block max-[760px]:[&_td]:block max-[760px]:[&_td]:w-full max-[760px]:[&_td]:border-b-0 max-[760px]:[&_td]:px-2.5 max-[760px]:[&_td]:py-0.5 max-[760px]:[&_td:first-child]:pt-2 max-[760px]:[&_td:first-child]:font-medium max-[760px]:[&_td:last-child]:border-b max-[760px]:[&_td:last-child]:pb-2 max-[760px]:[&_tr:last-child>td:last-child]:border-b-0";
+	"block [&_thead]:hidden [&_tbody]:block [&_tr]:block [&_td]:block [&_td]:w-full [&_td]:border-b-0 [&_td]:px-2.5 [&_td]:py-0.5 [&_td:first-child]:pt-2 [&_td:first-child]:font-medium [&_td:last-child]:border-b [&_td:last-child]:pb-2 [&_tr:last-child>td:last-child]:border-b-0 sm:table sm:[&_thead]:table-header-group sm:[&_tbody]:table-row-group sm:[&_tr]:table-row sm:[&_td]:table-cell sm:[&_td]:w-auto sm:[&_td]:border-b sm:[&_td]:py-1.5 sm:[&_td:first-child]:pt-1.5 sm:[&_td:first-child]:font-normal sm:[&_td:last-child]:pb-1.5 sm:[&_tr:last-child>td]:border-b-0";
 
 // Headings inside a chat bubble read as bold lead lines, not page titles.
 const Lead = ({ children }: { children?: ReactNode }) => (

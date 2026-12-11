@@ -14,6 +14,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Write code only on the owner's go-ahead. Reading files, running the app, measuring and testing are fine; editing, committing and pushing wait for a clear "go ahead" (or "yes, do it") for that change.
 - A go-ahead covers only the change it was given for. A new request, or a follow-up idea of your own, needs its own go-ahead.
 
+# Responsive design
+
+- Mobile first. Write the phone layout as the base classes and add larger screens with `sm:`, `lg:` and so on.
+- Never use `max-` variants (`max-sm:`, `max-[760px]:`) for responsive layout, and no arbitrary pixel breakpoints.
+- Use Tailwind's own breakpoints. `sm` (640px) is where the console switches from the phone layout to the desktop one, so keep script breakpoints (`useMediaQuery`) on the same width, `(width < 40rem)`.
+
 <!-- BEGIN:nextjs-agent-upgrade -->
 
 ## Next.js upgrade reminders

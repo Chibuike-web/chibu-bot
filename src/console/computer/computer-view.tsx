@@ -261,10 +261,10 @@ export function ComputerView({
 			aria-modal={full ? "true" : undefined}
 			aria-label="Team computer"
 		>
-			<header className="flex h-14 flex-none items-center gap-3 border-b border-border pr-3 pl-4 max-[500px]:gap-2">
+			<header className="flex h-14 flex-none items-center gap-3 border-b border-border pr-3 pl-4 gap-2 sm:gap-3">
 				<div className="flex min-w-0 flex-1 items-center gap-2.5">
 					<Avatar member={member} size={24} />
-					<b className="text-sm font-medium whitespace-nowrap max-[500px]:hidden">Team computer</b>
+					<b className="text-sm font-medium whitespace-nowrap hidden sm:inline">Team computer</b>
 					<span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
 						<i
 							className={cn(
@@ -354,24 +354,34 @@ export function ComputerView({
 			<div
 				className={cn(
 					"relative flex min-h-0 flex-col items-center",
-					fills ? "flex-1 justify-center gap-4 [container-type:size]" : "gap-3",
-					full && dock === "side" ? "p-6" : "p-4",
-					!fills && "max-[760px]:p-3",
-					full && "max-[760px]:gap-0 max-[760px]:p-0",
+					fills && "flex-1 justify-center [container-type:size]",
+					full
+						? cn(
+								"gap-0 p-0",
+								fills ? "sm:gap-4" : "sm:gap-3",
+								dock === "side" ? "sm:p-6" : "sm:p-4",
+							)
+						: cn(fills ? "gap-4 p-4" : "gap-3 p-3 sm:p-4"),
 				)}
 			>
 				<div
 					className={cn(
 						"flex w-full flex-col items-center gap-3",
-						full && "max-[760px]:my-auto max-[760px]:px-3",
+						full && "my-auto px-3 sm:my-0 sm:px-0",
 						view === "files" && "invisible",
 					)}
 				>
 					<div
 						className={cn(
 							"relative aspect-[16/10] overflow-hidden rounded-lg",
-							fills ? "w-[min(100%,calc((100cqh-56px)*1.6))]" : "w-full",
-							full && "max-[760px]:w-[min(100%,calc((100cqh-85px)*1.6))]",
+							full
+								? cn(
+										"w-[min(100%,calc((100cqh-85px)*1.6))]",
+										fills ? "sm:w-[min(100%,calc((100cqh-56px)*1.6))]" : "sm:w-full",
+									)
+								: fills
+									? "w-[min(100%,calc((100cqh-56px)*1.6))]"
+									: "w-full",
 						)}
 					>
 						<BrowserApp
@@ -431,7 +441,7 @@ export function ComputerView({
 						) : null}
 					</div>
 					{full ? (
-						<p className="m-0 hidden text-sm leading-normal text-faint max-[760px]:portrait:block">
+						<p className="m-0 hidden text-sm leading-normal text-faint portrait:block portrait:sm:hidden">
 							Turn your phone sideways for a bigger view
 						</p>
 					) : null}
@@ -441,7 +451,7 @@ export function ComputerView({
 					className={cn(
 						"flex max-w-full flex-none justify-center",
 						full &&
-							"max-[760px]:w-full max-[760px]:border-t max-[760px]:border-border max-[760px]:px-3 max-[760px]:pt-3 max-[760px]:pb-[max(20px,env(safe-area-inset-bottom))]",
+							"w-full border-t border-border px-3 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] sm:w-auto sm:border-t-0 sm:px-0 sm:pt-0 sm:pb-0",
 						(view === "files" || down) && !controlling && "hidden",
 					)}
 				>
