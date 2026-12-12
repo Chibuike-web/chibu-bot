@@ -47,8 +47,7 @@ export type SettingArea =
 
 /**
  * Where a setting means anything: everywhere, on Vercel's computer, on a local
- * one, with the background worker deployed on, on a copy Vercel builds from
- * its own GitHub repository (which can update itself), on any Vercel
+ * one, with the background worker deployed on, on any Vercel
  * deployment, on a standalone server, with models on AI Gateway, with models on your own endpoint, or
  * on a computer that can fence its network (Vercel Sandbox; not
  * Docker, which can only allow everything or nothing).
@@ -58,7 +57,6 @@ export type SettingWhere =
 	| "vercel-computer"
 	| "local-computer"
 	| "worker"
-	| "copy"
 	| "vercel"
 	| "standalone"
 	| "gateway"
@@ -987,28 +985,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		kind: { type: "secret" },
 		fallback: "Not set: changes apply with your next deploy",
 		where: "vercel",
-		sensitive: true,
-	},
-	{
-		env: "BOT_UPDATE_CHECK",
-		area: "Updates",
-		label: "Check for updates",
-		help: "",
-		scope: "deployment",
-		tier: "live",
-		kind: SWITCH,
-		fallback: "On",
-	},
-	{
-		env: "BOT_UPDATE_TOKEN",
-		area: "Updates",
-		label: "GitHub token for updates",
-		help: "Needs write access to this repo.",
-		scope: "deployment",
-		tier: "live",
-		kind: { type: "secret" },
-		fallback: "Not set",
-		where: "copy",
 		sensitive: true,
 	},
 ];
