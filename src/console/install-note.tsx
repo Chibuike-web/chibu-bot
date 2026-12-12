@@ -1,7 +1,7 @@
 "use client";
 
 import { MonitorDownIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -19,12 +19,6 @@ interface InstallPrompt extends Event {
 	readonly userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-type Way =
-	| { kind: "prompt"; event: InstallPrompt }
-	| { kind: "ios" }
-	| { kind: "mac-safari" }
-	| null;
-
 const DISMISSED = "bot.install-dismissed";
 
 const installed = () =>
@@ -39,38 +33,42 @@ function dismissed(): boolean {
 	}
 }
 
+const subscribe = () => () => {};
+
 /** Safari, which installs only by hand: from the Share sheet on iPhone and iPad, from the File menu on a Mac. */
-function safariWay(): Way {
+function safariWay(): "ios" | "mac-safari" | null {
+	if (installed() || dismissed()) return null;
 	const agent = navigator.userAgent;
 	const safari = /Safari\//.test(agent) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|Edg\//.test(agent);
 	const ios =
 		/iPhone|iPad|iPod/.test(agent) ||
 		(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-	if (ios && safari) return { kind: "ios" };
-	if (safari && /Macintosh/.test(agent)) return { kind: "mac-safari" };
+	if (ios && safari) return "ios";
+	if (safari && /Macintosh/.test(agent)) return "mac-safari";
 	return null;
 }
 
 export function InstallNote() {
-	const [way, setWay] = useState<Way>(null);
+	const safari = useSyncExternalStore(subscribe, safariWay, () => null);
+	const [offer, setOffer] = useState<InstallPrompt | null>(null);
+	const [closed, setClosed] = useState(false);
 
 	useEffect(() => {
 		if (installed() || dismissed()) return;
-		setWay(safariWay());
-		const offer = (event: Event) => {
+		const offered = (event: Event) => {
 			event.preventDefault();
-			setWay({ kind: "prompt", event: event as InstallPrompt });
+			setOffer(event as InstallPrompt);
 		};
-		const done = () => setWay(null);
-		window.addEventListener("beforeinstallprompt", offer);
+		const done = () => setClosed(true);
+		window.addEventListener("beforeinstallprompt", offered);
 		window.addEventListener("appinstalled", done);
 		return () => {
-			window.removeEventListener("beforeinstallprompt", offer);
+			window.removeEventListener("beforeinstallprompt", offered);
 			window.removeEventListener("appinstalled", done);
 		};
 	}, []);
 
-	if (way === null) return null;
+	if (closed || (offer === null && safari === null)) return null;
 
 	const dismiss = () => {
 		try {
@@ -78,7 +76,7 @@ export function InstallNote() {
 		} catch {
 			// Shown again next time; nothing worse.
 		}
-		setWay(null);
+		setClosed(true);
 	};
 	const row =
 		"flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground";
@@ -91,16 +89,16 @@ export function InstallNote() {
 
 	return (
 		<div className="flex w-full items-center">
-			{way.kind === "prompt" ? (
+			{offer ? (
 				<button
 					type="button"
 					className={`${row} cursor-pointer`}
 					title="Its own window and icon, and notifications when a Bot needs you"
 					onClick={async () => {
-						await way.event.prompt();
-						await way.event.userChoice;
+						await offer.prompt();
+						await offer.userChoice;
 						// A prompt can be raised once; installed or not, the browser's own menu is the way from here.
-						setWay(null);
+						setClosed(true);
 					}}
 				>
 					{label}
@@ -109,7 +107,7 @@ export function InstallNote() {
 				<Popover>
 					<PopoverTrigger className={`${row} cursor-pointer`}>{label}</PopoverTrigger>
 					<PopoverContent side="top" align="start" className="w-64 text-sm leading-snug">
-						{way.kind === "ios" ? (
+						{safari === "ios" ? (
 							<p className="m-0">
 								Tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>. The app opens in its own
 								window, and on iPhone it is also how a Bot can send you notifications.
