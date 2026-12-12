@@ -1,11 +1,21 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { archivePaths, type ComputerIo } from "../agent/lib/computer/runtime";
+
+// Windows' bash.exe can be a WSL launcher with no Linux shell installed.
+function bashPath() {
+	if (process.platform !== "win32") return "bash";
+	const gitExec = execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim();
+	const gitBash = join(gitExec, "../../../bin/bash.exe");
+	return existsSync(gitBash) ? gitBash : "bash";
+}
+
+const bash = bashPath();
 
 /**
  * A rewind point archives the job's paths, and a Bot's folder is its name:
@@ -19,21 +29,19 @@ afterEach(() => {
 });
 
 function scratchComputer() {
-	const root = mkdtempSync(join(tmpdir(), "archive-paths-"));
+	const root = mkdtempSync(join(tmpdir(), "archive-paths with spaces-"));
 	roots.push(root);
 	const args = join(root, "tar-args");
 	const io: ComputerIo = {
 		run: async (command) => {
 			const script = [
-				`tar() { printf '%s\\n' "$@" > ${JSON.stringify(args)}; }`,
-				command
-					.replaceAll('"/$p"', `"${root}/$p"`)
-					.replaceAll("/tmp/bot-computer", join(root, "tmp")),
+				`tar() { printf '%s\\n' "$@" > tar-args; }`,
+				command.replaceAll('"/$p"', '"./$p"').replaceAll("/tmp/bot-computer", "./tmp"),
 			].join("\n");
 			try {
 				return {
 					exitCode: 0,
-					stdout: execFileSync("bash", ["-c", script], { encoding: "utf8" }),
+					stdout: execFileSync(bash, ["-c", script], { cwd: root, encoding: "utf8" }),
 					stderr: "",
 				};
 			} catch (error) {
@@ -52,7 +60,12 @@ function scratchComputer() {
 		mkdirSync(join(root, path), { recursive: true });
 		writeFileSync(join(root, path, "a.txt"), "a");
 	};
-	return { io, make, archived: () => readFileSync(args, "utf8").trim().split("\n").slice(-2) };
+	return {
+		root,
+		io,
+		make,
+		archived: () => readFileSync(args, "utf8").trim().split("\n").slice(-2),
+	};
 }
 
 describe("archivePaths", () => {
@@ -72,5 +85,6 @@ describe("archivePaths", () => {
 	it("says there is nothing to archive when none of the paths exist", async () => {
 		const computer = scratchComputer();
 		expect(await archivePaths(computer.io, ["/workspace/bots/Nobody here"])).toBeNull();
+		expect(existsSync(join(computer.root, "tmp"))).toBe(true);
 	});
 });
