@@ -1,7 +1,7 @@
 /**
  * How a `run_job` run waits on its bot, and how a cancelled bot stops.
  *
- * A cancel reaches the bot, not the run: the teammate's `fence` hook fails
+ * A cancel reaches the bot, not the run: the teammate's `refuseStoppedRun` fails
  * the bot's turn before its next model call once its job is cancelled, which
  * settles the run's wait, and the run then finds the job cancelled and stops
  * without recording anything. The cancel also kills the run's shell commands
@@ -17,7 +17,7 @@
  * no store, budget or runtime import.
  */
 
-/** Why a cancelled job's Bot session fails its turn (the teammate's `fence` hook). */
+/** Why a cancelled job's Bot session fails its turn. */
 export const CANCELLED_STOP_REASON =
 	"The job was cancelled; this session makes no further model calls for it.";
 

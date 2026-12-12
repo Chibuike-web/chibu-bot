@@ -12,9 +12,9 @@ import {
 } from "./shell-helper";
 
 /**
- * The software that turns the team's computer into Grok Bot's "Agent Computer":
- * a screen per Bot that people can watch and take over, with a browser, a file
- * manager, and a terminal on it.
+ * The software that turns the team's machine into its computer: a screen
+ * people can watch and take over, with a browser, a file manager, and a
+ * terminal on it.
  *
  * Small programs and settings are written onto the computer; the programs are
  * idempotent and report one JSON line on stdout:
@@ -788,9 +788,6 @@ cmd_identity() {
   esac
 }
 
-# settle: stop an install that is still running and leave dpkg consistent, so a
-# snapshot taken now (a template) has no half-unpacked package in it. Whatever
-# it did not finish is installed when the computer is first used.
 # recorder: ffmpeg, which agent-browser records a tab through. It is large and
 # only wanted where recording is on, so it is installed the first time it is
 # asked for, in the background; ready is true once it is there.
@@ -818,6 +815,9 @@ install_recorder() {
   $apt install --no-install-recommends ffmpeg >>"$log" 2>&1 || fail recorder "could not install ffmpeg: $(tail -n 5 "$log")"
 }
 
+# settle: stop an install that is still running and leave dpkg consistent, so a
+# snapshot taken now (a template) has no half-unpacked package in it. Whatever
+# it did not finish is installed when the computer is first used.
 cmd_settle() {
   stop_process installer "$INSTALLER_PATTERN"
   stop_process recorder "$RECORDER_PATTERN"

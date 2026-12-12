@@ -7,10 +7,6 @@ import type { ActivityEvent, Job, JobCompletion } from "./types";
  * with fewer interruptions, faster. None of that is knowable from a demo, and
  * "it feels better" has been wrong before. The jobs and the activity feed
  * already hold the answer; this reads it back.
- *
- * A note on what is *not* here: cost per job. Nothing records what a job's
- * model steps cost today — eve enforces a budget without writing the spend
- * into the feed — so an honest report leaves it out rather than inventing it.
  */
 
 export interface JobOutcome {

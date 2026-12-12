@@ -157,10 +157,6 @@ function vercelIo(sandbox: VercelSandbox): ComputerIo {
 	};
 }
 
-/**
- * A computer in a microsandbox VM. The console cannot reach inside one yet, so
- * it says so instead of failing obscurely; Docker is the local backend it can.
- */
 function vmControl(): ComputerControl {
 	const unavailable =
 		"The console cannot open a microsandbox computer yet. Choose Docker as the local computer, or Vercel Sandbox as where it runs, in Settings, Team computer.";

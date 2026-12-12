@@ -35,8 +35,8 @@ const DEFAULT_MODELS: Readonly<Record<JobEffort, string>> = {
 };
 
 /**
- * What each level is for, in words HQ reads when it rates a job
- * when it rates one instead (see `tools/assign_job.ts`).
+ * What each level is for, in words HQ reads when it rates a job (see
+ * `tools/assign_job.ts`).
  */
 export const EFFORT_DESCRIPTIONS: Readonly<Record<JobEffort, string>> = {
 	quick:

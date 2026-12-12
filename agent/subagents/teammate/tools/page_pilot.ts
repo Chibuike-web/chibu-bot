@@ -20,10 +20,7 @@ import { effectiveEnv } from "../../../lib/settings/store";
 /**
  * A few browser steps, driven without a model turn for each one.
  *
- * It needs a decision model to choose each step (see `lib/jev.ts`). Where one
- * cannot be reached — a standalone server on your own models, with no Gateway
- * key — the first call says so and the bot carries on with page_click and
- * page_fill, which is how every bot worked before this existed.
+ * It needs a decision model to choose each step (see `lib/jev.ts`).
  *
  * Navigation only. Nothing the model passes can let it take a step that could
  * send, spend, publish, delete or commit: every click is checked by the gate

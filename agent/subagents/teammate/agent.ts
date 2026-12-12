@@ -64,9 +64,8 @@ const endpoint = customEndpoint();
 /**
  * A run that was cancelled or halted by the budget makes no further model
  * call: eve evaluates the model before every model call, and a throw here
- * fails the turn before it pays for one (the `fence` and `usage` hooks stop
- * the model request itself). Loaded
- * lazily, so the store stays out of whatever loads the agent's definition.
+ * fails the turn before it pays for one. Loaded lazily, so the store stays out
+ * of whatever loads the agent's definition.
  */
 async function refuseStoppedRun(ctx: DynamicModelContext): Promise<void> {
 	const [{ stopReason }, { operator }] = await Promise.all([

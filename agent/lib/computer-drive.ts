@@ -20,7 +20,7 @@ import { liveEnv } from "./settings/store";
  * team's sign-ins survive with the profiles.
  *
  * One machine mounts the drive read-write at a time, which is the one shared
- * computer. Vercel only: Docker and microsandbox keep the tar backups.
+ * computer. Vercel only: Docker keeps the tar backups.
  */
 export const DRIVE_MOUNT = "/team";
 

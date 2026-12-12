@@ -41,9 +41,7 @@ import {
  * the core (pinned entries and identity facts) and the entries relevant to
  * what was just said. Tools let the model remember and forget on request.
  *
- * Capture, the remembering nobody asked for, lives in `hook.ts`: eve 0.58's
- * harness emits `turn.completed` without the history, so a provider's capture
- * handler is never dispatched, while hooks see every message as it happens.
+ * Capture, the remembering nobody asked for, lives in `hook.ts`.
  *
  * The whole workspace shares each slot, so HQ and every Bot read the same
  * documents.

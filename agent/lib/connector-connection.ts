@@ -281,7 +281,6 @@ export function connectorConnection(
 		// An OAuth connector's token is read and refreshed per connection (through Vercel Connect, fetched from it); without a sign-in, eve is told to ask for one.
 		...(connector.auth.kind === "oauth" || connector.auth.kind === "connect"
 			? {
-					// eve 0.58 accepts only getToken here; any other key fails the connection, and the session, at start.
 					auth: {
 						getToken: async () => {
 							const live = await usable();

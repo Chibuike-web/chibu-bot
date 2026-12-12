@@ -49,7 +49,7 @@ export type JobCancellation =
  *    side effects are refused, its parent's heartbeat fails, and nothing can
  *    close the job as done, blocked or sent back.
  * 2. The bot, for every caller: its next model call fails its turn (the
- *    teammate's `fence` hook finds the job cancelled), which ends the
+ *    teammate's `refuseStoppedRun` finds the job cancelled), which ends the
  *    `run_job` run's wait; the run then stops without recording anything.
  *    A bot parked on a card is noticed at the run's next heartbeat, within a
  *    minute (see `run-stop.ts`).

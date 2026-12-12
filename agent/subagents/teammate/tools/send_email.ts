@@ -51,8 +51,8 @@ const staleAfterMs = () => timeoutMs() + 60_000;
  *   finds the first attempt's record and returns its receipt instead of sending.
  *   An identical email asked for twice in one run is sent once.
  * - The relay receives the id as `Idempotency-Key`, and must dedupe on it (see
- *   README, "Outbound email relay"). That covers the gap the ledger cannot: the relay
- *   accepted, then the reply or the receipt write was lost.
+ *   docs/configuration.md, "Outbound email relay"). That covers the gap the
+ *   ledger cannot: the relay accepted, then the reply or the receipt write was lost.
  * - An attempt whose outcome is unknown (timeout, dropped connection, 5xx, a
  *   crash mid-send) is recorded `delivery_unknown` and is never resent from
  *   here; a person reconciles it.

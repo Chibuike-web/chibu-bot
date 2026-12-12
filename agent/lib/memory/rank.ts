@@ -6,8 +6,7 @@ import { confidenceOf, type MemoryEntry } from "./store";
  * A slot can hold hundreds of entries; a turn should see a few. Two groups go
  * in: the core, which is every pinned entry and the identity facts, and the
  * entries most relevant to what was just said, ranked by shared words with the
- * common ones weighted down. No embeddings: the store is small and the words a
- * person uses for a preference are the words they use when it matters.
+ * common ones weighted down.
  */
 
 const STOP = new Set(
