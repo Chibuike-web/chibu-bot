@@ -30,30 +30,16 @@ export function LiveAvatar({
 	onHover?: (hover: Hover | null) => void;
 }) {
 	const alive = hovered || calling;
-	// A short pause before waking it, so sweeping the pointer down the list doesn't
-	// start and stop a canvas per row.
-	const [awake, setAwake] = useState(false);
-	const [ready, setReady] = useState(false);
-	useEffect(() => {
-		if (!alive) {
-			setAwake(false);
-			setReady(false);
-			return;
-		}
-		const timer = window.setTimeout(() => setAwake(true), 90);
-		return () => window.clearTimeout(timer);
-	}, [alive]);
-
 	return (
 		<span
-			className="live-av relative inline-grid flex-none place-items-center"
+			className="group/face live-av relative inline-grid flex-none place-items-center"
 			style={{ width: size, height: size }}
 		>
 			<Avatar
 				member={member}
 				size={size}
-				className={ready ? "opacity-0" : undefined}
-				{...(onHover === undefined ? {} : { onHover })}
+				className="group-has-data-ready/face:opacity-0"
+				onHover={onHover}
 			/>
 			{calling ? (
 				<>
@@ -67,11 +53,27 @@ export function LiveAvatar({
 					/>
 				</>
 			) : null}
-			{awake ? (
-				<span className="pointer-events-none absolute inset-0 grid place-items-center">
-					<Mascot member={member} size={size} interactive={false} onReady={() => setReady(true)} />
-				</span>
-			) : null}
+			{alive ? <LiveFace member={member} size={size} /> : null}
 		</span>
 	);
+}
+
+function LiveFace({ member, size }: { member: Member; size: number }) {
+	// A short pause before waking it, so sweeping the pointer down the list doesn't
+	// start and stop a canvas per row.
+	const [awake, setAwake] = useState(false);
+	const [ready, setReady] = useState(false);
+	useEffect(() => {
+		const timer = window.setTimeout(() => setAwake(true), 90);
+		return () => window.clearTimeout(timer);
+	}, []);
+
+	return awake ? (
+		<span
+			data-ready={ready || undefined}
+			className="pointer-events-none absolute inset-0 grid place-items-center"
+		>
+			<Mascot member={member} size={size} interactive={false} onReady={() => setReady(true)} />
+		</span>
+	) : null;
 }
