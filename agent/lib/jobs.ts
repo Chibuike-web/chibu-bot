@@ -14,7 +14,7 @@ import { describeUsage } from "./usage";
 export { getJob, jobRecordKey as key } from "./job-record";
 
 /**
- * Every unfinished job has a marker under this prefix, so the minute tick reads
+ * Every unfinished job has a marker under this prefix, so the tick reads
  * the open work instead of the whole job history. Markers are a superset of the
  * open jobs: written before a job can be picked up, removed only after it closes.
  */
@@ -53,7 +53,7 @@ export function leaseStranded(
 	return lease.build !== (world.build ?? buildId());
 }
 
-/** Statuses the minute tick hands to HQ. */
+/** Statuses the tick hands to HQ. */
 const DISPATCHABLE: readonly JobStatus[] = ["scheduled", "queued", "dispatched", "running"];
 /** Statuses an explicit run may start from, including a retry of a failed or sent-back job. */
 const RUNNABLE: readonly JobStatus[] = [...DISPATCHABLE, "blocked", "failed"];

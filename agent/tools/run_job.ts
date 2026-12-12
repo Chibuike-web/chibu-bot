@@ -115,16 +115,6 @@ function cycleReport(title: string, jobId: string, result: JobResult, nextRunAt:
 /**
  * Puts a bot to work.
  *
- * This is a durable background workflow, which is what makes a bot "always on":
- * the operator's conversation continues immediately, the run survives deploys
- * and restarts, and a sign-off request can sit unanswered for a day without
- * holding any compute. One run carries a job through waiting for its start
- * time, the work, revisions a person asks for, and, for a routine, every cycle
- * after that.
- */
-/**
- * Puts a bot to work.
- *
  * A durable workflow, which is what makes a bot "always on": the run survives
  * deploys and restarts, and a sign-off request can sit unanswered for a day
  * without holding any compute. Each call is one resumable task (eve 0.79):

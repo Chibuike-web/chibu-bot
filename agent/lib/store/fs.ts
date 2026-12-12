@@ -98,7 +98,7 @@ export function fileKv(root: string): Kv {
 		},
 		async list(prefix) {
 			// Walk only the directory the prefix names, not the whole store: the tick
-			// lists the open-job index every minute and must not pay for history.
+			// lists the open-job index on every run and must not pay for history.
 			const cut = prefix.lastIndexOf("/");
 			const base = cut < 0 ? root : join(root, encode(prefix.slice(0, cut)));
 			const keys: string[] = [];

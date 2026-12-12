@@ -9,8 +9,8 @@ import { operator } from "../lib/session";
  * Cancels a job from a thread, through the same `cancelJobRun` the console
  * uses. The cancel lands in one write, after which every job write and guarded
  * action the bot tries is refused, and the bot's session, which a tool has no
- * handle on in eve 0.58, makes no further model call (the teammate's `fence`
- * hook), which also ends its `run_job` run. The note says exactly what
+ * handle on, makes no further model call (see `lib/stops.ts`), which also ends
+ * its `run_job` run. The note says exactly what
  * happened rather than promising more.
  */
 export default defineTool({

@@ -16,7 +16,7 @@ import { type ComputerProviderName, readMachineRecord, writeMachineRecord } from
  * eve gives every durable session a sandbox of its own. Bot wants the opposite:
  * HQ, every Bot's thread and every teammate at work share one machine, so the
  * files a Bot leaves behind are there for the next job. This provider wraps one
- * of eve's built-in providers (Vercel, Docker, microsandbox) and points every
+ * of eve's built-in providers (Vercel, Docker) and points every
  * session at the same native machine:
  *
  * - The first session ever creates it through the built-in provider, as if it

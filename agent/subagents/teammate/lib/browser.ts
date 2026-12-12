@@ -52,9 +52,6 @@ import { effectiveEnv } from "../../../lib/settings/store";
  * app usable by a model: it reads the page the way a screen reader does and acts
  * on named elements rather than pixel coordinates. Every navigation, click and
  * keystroke happens in the visible browser.
- *
- * Screens belong to Bots, not runs (see `lib/computer/screens.ts`), so a Bot's
- * next job finds its tabs and sign-ins where it left them.
  */
 
 const preparedDirectories = sessionState<true>();
@@ -68,7 +65,6 @@ const preparedDirectories = sessionState<true>();
  */
 const runSessionName = (ctx: ToolContext) => sessionNameOf(ctx.session.id);
 
-/** Runs opened with their tab ready, so the label lookup happens once per run. */
 /**
  * The tool context as agent-browser's helper wants it. The helper passes its
  * abort signal to `sandbox.run` as `abortSignal`, which eve 0.84 renamed

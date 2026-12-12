@@ -730,11 +730,6 @@ export type Confirmed =
 	  };
 
 /**
- * Carries out an approved proposal, once, if the run still owns its job and the
- * page still shows what was approved. Called from `page_confirm` after eve's
- * approval; every refusal uses the proposal up, so the next try asks again.
- */
-/**
  * Marks a stored proposal used, once: true for the one use that claimed it.
  * A write whose answer was lost (see docs/decisions/0001-state-store.md) is
  * retried by the store and finds this use's own mark, which is a claim, not a

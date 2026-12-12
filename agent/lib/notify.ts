@@ -6,13 +6,14 @@ import type { ActivityEvent, ActivityKind } from "./types";
 /**
  * Which events reach a person's devices, and when (docs/plan/notifications.md, N3).
  *
- * Every event passes through `record()`; only two kinds ever become a push:
+ * Every event passes through `record()`, and only these become a push:
  *
  * - **Needs you:** a Bot asks for an approval or an answer, or a job waits on
  *   a person (a sign-off, a question, a note to act on). Sent at once, even in
  *   quiet hours, and kept on screen until seen.
- * - **Done:** a job finished, or failed for good. Held through quiet hours
- *   (22:00 to 08:00 in the workspace's timezone) and sent at their end.
+ * - **Done:** a job finished, or failed for good. Held through their quiet
+ *   hours and sent at their end.
+ * - **News:** a Bot's own, sent by `nudge`.
  *
  * Everything else (steps, memory, a routine with nothing new) stays silent.
  * A push is a link: pressing it opens the Bot's thread, where the approval

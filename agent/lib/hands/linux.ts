@@ -28,9 +28,9 @@ import type { Hands } from "./types";
 /**
  * The Linux computer: an X display per screen, Google Chrome over DevTools,
  * websockify for the live view, and a shell fenced off from the browser
- * (iptables, nftables or Landlock). It runs on Vercel Sandbox, Docker, or a
- * microsandbox VM; `computer/runtime.ts` and `computer/script.ts` are its
- * implementation, and nothing outside `hands/` should need them.
+ * (iptables, nftables or Landlock). It runs on Vercel Sandbox or Docker;
+ * `computer/runtime.ts` and `computer/script.ts` are its implementation, and
+ * nothing outside `hands/` should need them.
  */
 export function linuxHands(io: ComputerIo): Hands {
 	return {

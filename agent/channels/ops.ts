@@ -182,7 +182,7 @@ import {
  * from the caller's token, never from the request.
  *
  * `receive` is what makes this channel a valid target for schedules: it is how
- * the dispatcher wakes a room every minute without a human in the loop.
+ * the dispatcher wakes a room without a human in the loop.
  */
 
 const MAX_MESSAGE_CHARS = 20_000;
@@ -204,12 +204,6 @@ const denied = (gate: Extract<Gate, { ok: false }>) => json({ error: gate.error 
 
 const POLICY_TOOLS = 200;
 
-/**
- * Corrections to what a connector's tools do, from the console.
- *
- * Only "read" and "write" are accepted, and only for plausible tool names, so
- * a typo cannot quietly become a third kind of permission nothing checks.
- */
 /** `{ toolName: true | false }`, or null when the body carries nothing usable. */
 function toolsPatch(value: unknown): Record<string, boolean> | null {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -219,6 +213,12 @@ function toolsPatch(value: unknown): Record<string, boolean> | null {
 	return Object.keys(out).length === 0 ? null : out;
 }
 
+/**
+ * Corrections to what a connector's tools do, from the console.
+ *
+ * Only "read" and "write" are accepted, and only for plausible tool names, so
+ * a typo cannot quietly become a third kind of permission nothing checks.
+ */
 function policyPatch(value: unknown): Record<string, "read" | "write"> | null {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
 	const patch: Record<string, "read" | "write"> = {};
@@ -424,7 +424,6 @@ function publicOrigin(request: Request): string {
 const SWEEP_EVERY_MS = 60_000;
 let lastSweepAt = 0;
 
-/** The app itself, acting in a room: what a schedule sends as. */
 /**
  * Hands the runtime's message to a room (a teammate's note, a due job's
  * wake-up), as the runtime (see `teammail.ts`). The Telegram room is the
@@ -1470,10 +1469,9 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return json({ removed: true, bot: { id: bot.id, name: bot.name }, cancelledJobs: cancelled });
 		}),
 
-		// The team's computer (see lib/computer/http.ts). Each Bot has a screen with a
+		// The team's computer (see lib/computer/http.ts). The team shares one screen with a
 		// desktop people can watch and take over; Files move things on and off the computer.
 
-		/** The still frame of a Bot's screen. Never wakes the computer. */
 		/**
 		 * Telegram (see lib/telegram.ts): whether a bot is connected, its pairing
 		 * link, and the chat it talks to. Owner only: the bot speaks for HQ.
@@ -1763,7 +1761,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				: json({ error: outcome.error }, outcome.status);
 		}),
 
-		/** The recipes this team saved: briefs that worked, for HQ to reuse. */
 		/** What the workspace has spent on models: totals, by Bot, by model, by day, and by job. */
 		GET("/bot/v1/usage", async (request) => {
 			const gate = await authenticate(request);
@@ -1785,7 +1782,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return removed ? json({ removed: true }) : json({ error: "no such recipe" }, 404);
 		}),
 
-		/** A routine, changed from the console: a new interval or clock schedule, or a new title. */
 		/** One job as stored, with its journal: what the console's job card and the QA suite read. */
 		GET("/bot/v1/jobs/:jobId", async (request, { params }) => {
 			const gate = await authenticate(request);
