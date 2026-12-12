@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 
@@ -7,6 +7,20 @@ import { KvConflictError, type Kv, type KvPutOptions } from "./kv";
 const encode = (key: string) => key.split("/").map(encodeURIComponent).join(sep);
 const decode = (path: string) => path.split(sep).map(decodeURIComponent).join("/");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 32);
+
+async function writeAtomic(path: string, value: string | Uint8Array) {
+	await mkdir(dirname(path), { recursive: true });
+	// Each writer owns its staging file, even when binary writes overlap.
+	const staging = `${path}.${randomUUID()}.tmp`;
+	try {
+		await writeFile(staging, value);
+		await rename(staging, path);
+	} catch (error) {
+		// Preserve the original write error if cleanup also fails.
+		await rm(staging, { force: true }).catch(() => undefined);
+		throw error;
+	}
+}
 
 /**
  * Runs one key's writes one at a time. A conditional put reads the version and
@@ -64,22 +78,15 @@ export function fileKv(root: string): Kv {
 							: current?.version === options.expectedVersion;
 					if (!matches) throw new KvConflictError(key);
 				}
-				await mkdir(dirname(path), { recursive: true });
-				const staging = `${path}.${process.pid}.${hash(value)}.tmp`;
-				await writeFile(staging, value, "utf8");
-				await rename(staging, path);
+				await writeAtomic(path, value);
 				return hash(value);
 			});
 		},
 		delete(key) {
 			return serial(key, () => rm(pathFor(key), { force: true }));
 		},
-		async putBytes(key, bytes) {
-			const path = pathFor(key);
-			await mkdir(dirname(path), { recursive: true });
-			const staging = `${path}.${process.pid}.${Date.now()}.tmp`;
-			await writeFile(staging, bytes);
-			await rename(staging, path);
+		putBytes(key, bytes) {
+			return writeAtomic(pathFor(key), bytes);
 		},
 		async getBytes(key) {
 			try {
