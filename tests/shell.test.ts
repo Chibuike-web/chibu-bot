@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * the computer: every command, read and write goes through the helper as the
  * `bot` user, never as the computer's own user, and when the fence cannot be
  * set up nothing runs at all. The fence itself is exercised for real against
- * Docker (see the PR); here the generated helper is at least compiled and its
+ * Docker; here the generated helper is at least compiled and its
  * firewall rules read back.
  */
 

@@ -7,7 +7,7 @@ import { vi } from "vitest";
 
 /**
  * An in-process stand-in for the Vercel Blob service, spoken to over real HTTP
- * by the real @vercel/blob 2.8.0 SDK.
+ * by the real @vercel/blob SDK.
  *
  * The SDK sends API calls (put, head, list, delete) to `https://vercel.com/api/blob`
  * and reads a private blob's bytes straight from
@@ -20,7 +20,7 @@ import { vi } from "vitest";
  * that would have reached the network fails instead.
  *
  * What it reproduces, from the SDK's own request building and error mapping
- * (`node_modules/@vercel/blob/dist/chunk-YYMLUMXS.js`, `index.js`):
+ * (`node_modules/@vercel/blob/dist`):
  *
  * - `PUT /api/blob/?pathname=` with `x-allow-overwrite` (absent = no overwrite,
  *   the v2 default) and `x-if-match`. A stale or missing `x-if-match` is 412

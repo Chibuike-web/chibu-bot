@@ -1,5 +1,4 @@
 #!/bin/bash
-# hop.sh <dev|start> <label> : start one server, send one message to desk, report session id, turns, time to turn.started, stop it.
 set -u
 # The D4 spike (docs/research/shared-world.md), kept so it can be run again.
 # Needs: an env file at $SPIKE_ENV exporting BOT_WORKFLOW_WORLD, WORKFLOW_POSTGRES_URL,

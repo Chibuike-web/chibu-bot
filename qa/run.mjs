@@ -4,7 +4,7 @@
  *
  *   QA_URL=https://staging.example QA_TOKEN=… npm run qa
  *
- * Checks that cost model tokens (a real job, a real routine) are off unless
+ * Checks that cost model tokens (a real job) are off unless
  * QA_JOBS=1, so the default run is free and fast enough to sit in front of a
  * deploy. Evidence for anything that fails is written under .qa/.
  * QA_ONLY=resume,stranded runs only the checks whose names contain those words.
