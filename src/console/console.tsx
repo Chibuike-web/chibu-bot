@@ -111,6 +111,16 @@ export function Console({ children }: { children: ReactNode }) {
 		save("bot.unread", JSON.stringify([...next]));
 	};
 	const profileEditor = useProfileEditor();
+	// Notifications sent before Bot names were in the address link to /bot?thread=<id>.
+	const loaded = board !== null;
+	useEffect(() => {
+		const url = new URL(window.location.href);
+		const id = url.searchParams.get("thread");
+		if (id === null || !loaded) return;
+		url.searchParams.delete("thread");
+		const name = members.find((entry) => entry.id === id)?.name ?? null;
+		router.replace(threadUrl(name) + url.search + url.hash, { scroll: false });
+	}, [loaded, router]);
 
 	const computerMember =
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
