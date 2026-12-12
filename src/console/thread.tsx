@@ -1,6 +1,9 @@
 "use client";
 
-import { useContext } from "react";
+import { useRouter } from "next/navigation";
+import { useContext, useEffect, useState } from "react";
+
+import { threadUrl } from "../../agent/lib/thread-url";
 
 import { ChatPane } from "./chat";
 import { ConsoleContext } from "./console-context";
@@ -26,12 +29,25 @@ function computerFor(member: Member, members: readonly Member[]): Member {
 
 export function Thread({ name }: { name: string }) {
 	const thread = useContext(ConsoleContext);
-	if (thread === null) return null;
+	const router = useRouter();
+	const members = thread?.board.members;
+	const named = members?.find((entry) => entry.name.toLowerCase() === name.toLowerCase());
+	const [openId, setOpenId] = useState<string>();
+	if (named && named.id !== openId) setOpenId(named.id);
+	const member = named ?? members?.find((entry) => entry.id === openId);
+
+	// Effects run only while this page is visible: Next keeps hidden pages mounted.
+	const path = members && threadUrl(member?.name ?? null);
+	useEffect(() => {
+		if (path === undefined || window.location.pathname === path) return;
+		router.replace(path + window.location.search + window.location.hash, { scroll: false });
+	}, [router, path]);
+	useEffect(() => {
+		if (member) thread?.activate(member.id);
+	}, [member?.id]);
+
+	if (thread === null || member === undefined) return null;
 	const { board, isTablet, isMobile, showPanel, computerView } = thread;
-	// During a rename the URL still has the old name, so fall back to the open Bot.
-	const member =
-		board.members.find((entry) => entry.name.toLowerCase() === name.toLowerCase()) ??
-		thread.member;
 
 	return (
 		<>

@@ -3,13 +3,12 @@
 import { createContext, type ReactNode } from "react";
 
 import type { useProfileEditor } from "./panel";
-import type { Hover, Member } from "./types";
+import type { Hover } from "./types";
 import type { BoardState } from "./use-board";
 
 export type Page = "usage" | "memory" | "connectors" | "models" | "settings";
 
 export const ConsoleContext = createContext<{
-	member: Member;
 	board: BoardState;
 	isTablet: boolean;
 	isMobile: boolean;
@@ -22,6 +21,7 @@ export const ConsoleContext = createContext<{
 	openComputer: (botId: string, requestId: string | null) => void;
 	computerView: ReactNode;
 	select: (id: string, name?: string) => void;
+	activate: (id: string) => void;
 	editProfile: (id: string, name: string) => void;
 	hire: () => void;
 	openPage: (page: Page) => void;

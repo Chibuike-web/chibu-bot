@@ -1,7 +1,8 @@
 "use client";
 
 import { XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -21,10 +22,8 @@ import { readSaved, save, useSaved } from "./saved";
 import { SettingsPage } from "./settings-page";
 import { ConsoleContext, type Page } from "./console-context";
 import type { Hover } from "./types";
+import { threadUrl } from "../../agent/lib/thread-url";
 import { useBoard } from "./use-board";
-import { useSelectedBot } from "./use-selected-bot";
-
-const HQ_ID = "hq";
 
 function savedIds(json: string): Set<string> {
 	try {
@@ -83,8 +82,8 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 export function Console({ children }: { children: ReactNode }) {
 	const { board, online, refresh } = useBoard();
 	const members = board?.members ?? [];
-	const { member, selectBot } = useSelectedBot(members);
-	const selectedId = member?.id;
+	const router = useRouter();
+	const { bot } = useParams<{ bot?: string }>();
 	const isTablet = useMediaQuery("(width < 64rem)");
 	const isMobile = useMediaQuery("(width < 40rem)");
 	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
@@ -92,7 +91,7 @@ export function Console({ children }: { children: ReactNode }) {
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
-	const rosterOpen = rosterChoice ?? (isMobile && selectedId === HQ_ID);
+	const rosterOpen = rosterChoice ?? (isMobile && bot === undefined);
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
 		null,
 	);
@@ -112,9 +111,6 @@ export function Console({ children }: { children: ReactNode }) {
 		save("bot.unread", JSON.stringify([...next]));
 	};
 	const profileEditor = useProfileEditor();
-	useEffect(() => {
-		if (selectedId) markUnread(selectedId, false);
-	}, [selectedId]);
 
 	const computerMember =
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
@@ -125,14 +121,18 @@ export function Console({ children }: { children: ReactNode }) {
 		setRosterOpen(false);
 	};
 
-	const [previousId, setPreviousId] = useState(selectedId);
-	if (previousId !== selectedId) {
-		setPreviousId(selectedId);
-		if (previousId) closeThreadOverlays();
-	}
+	// Called by the visible thread only; a rename keeps the id, so overlays stay open.
+	const activeId = useRef<string | null>(null);
+	const activate = (id: string) => {
+		markUnread(id, false);
+		if (activeId.current !== null && activeId.current !== id) closeThreadOverlays();
+		activeId.current = id;
+	};
 
 	const select = (id: string, name = members.find((entry) => entry.id === id)?.name) => {
-		if (name) selectBot(name);
+		const path = threadUrl(name ?? null);
+		if (path !== window.location.pathname)
+			router.push(path + window.location.search + window.location.hash, { scroll: false });
 		closeThreadOverlays();
 	};
 
@@ -180,7 +180,7 @@ export function Console({ children }: { children: ReactNode }) {
 	}, [pending, needed]);
 
 	// The page must render even while loading, or Next cannot validate instant navigation.
-	if (board === null || member === undefined)
+	if (board === null)
 		return <ConsoleContext value={null}>{children}</ConsoleContext>;
 
 	const computerView =
@@ -211,7 +211,6 @@ export function Console({ children }: { children: ReactNode }) {
 			>
 				<ConsoleContext
 					value={{
-						member,
 						board,
 						isTablet,
 						isMobile,
@@ -224,6 +223,7 @@ export function Console({ children }: { children: ReactNode }) {
 						openComputer: (botId, requestId) => setComputer({ botId, requestId }),
 						computerView,
 						select,
+						activate,
 						editProfile: (id, name) => {
 							select(id, name);
 							showPanel(true);

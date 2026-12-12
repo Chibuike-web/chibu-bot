@@ -1,6 +1,7 @@
 "use client";
 
 import { Drawer } from "@base-ui/react/drawer";
+import { useParams } from "next/navigation";
 import {
 	BlocksIcon,
 	BrainIcon,
@@ -170,7 +171,6 @@ export function Sidebar() {
 
 function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> }) {
 	const {
-		member: { id: selectedId },
 		board: { members, user, profile, workspaceId, health },
 		unread,
 		select: onSelect,
@@ -183,6 +183,9 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		isMobile,
 		setRosterOpen,
 	} = app;
+	const { bot } = useParams<{ bot?: string }>();
+	const openName = decodeURIComponent(bot ?? "hq").toLowerCase();
+	const selectedId = members.find((member) => member.name.toLowerCase() === openName)?.id;
 	const [query, setQuery] = useState("");
 	const [themePreference, changeThemePreference] = useThemePreference();
 	const [prompt, setPrompt] = useState<Prompt | null>(null);
