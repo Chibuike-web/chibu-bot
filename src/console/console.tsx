@@ -10,20 +10,19 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { Avatar } from "./avatar";
-import { ChatPane } from "./chat";
 import { ComputerView } from "./computer/computer-view";
 import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
 import { MemoryPage } from "./memory-page";
-import { DetailsPanel, useProfileEditor } from "./panel";
-import { PanelFrame } from "./panel-frame";
+import { useProfileEditor } from "./panel";
 import { ConnectorsPage } from "./connectors-page";
 import { Sidebar } from "./sidebar";
 import { UsagePage } from "./usage-page";
 import { ModelsPage } from "./models-page";
 import { readSaved, save, useSaved } from "./saved";
 import { SettingsPage } from "./settings-page";
-import type { Hover, Member } from "./types";
+import { ThreadContext } from "./thread";
+import type { Hover } from "./types";
 import { useBoard } from "./use-board";
 import { useSelectedBot } from "./use-selected-bot";
 
@@ -38,22 +37,6 @@ function savedIds(json: string): Set<string> {
 	} catch {
 		return new Set();
 	}
-}
-
-/**
- * Whose thread the team's computer opens from. The screen is the same for
- * everyone; in a Bot's own thread it is that Bot's, and from HQ's desk it is the
- * Bot at work that is waiting on you, or HQ's own view when nobody is.
- */
-function computerFor(member: Member, members: readonly Member[]): Member {
-	if (member.kind === "bot") return member;
-	const bots = members.filter((entry) => entry.kind === "bot");
-	return (
-		bots.find((bot) => bot.computer.active && bot.presence === "waiting") ??
-		bots.find((bot) => bot.computer.active) ??
-		bots.find((bot) => bot.presence === "waiting") ??
-		member
-	);
 }
 
 type Page = "usage" | "memory" | "connectors" | "models" | "settings";
@@ -101,7 +84,7 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 	return { page, item: rest.length === 0 ? null : decodeURIComponent(rest.join("/")) };
 }
 
-export function Console() {
+export function Console({ children }: { children: ReactNode }) {
 	const { board, online, refresh } = useBoard();
 	const members = board?.members ?? [];
 	const { member, selectBot } = useSelectedBot(members);
@@ -200,28 +183,9 @@ export function Console() {
 					: "Bot";
 	}, [pending, needed]);
 
-	if (board === null || member === undefined) return null;
-
-	const details = (
-		<DetailsPanel
-			key={member.id}
-			member={member}
-			members={members}
-			activity={board.activity}
-			onClose={() => showPanel(false)}
-			onSelect={(id) => {
-				select(id);
-				if (isTablet) showPanel(false);
-			}}
-			onTakeover={() => {
-				setComputer({ botId: computerFor(member, members).id, requestId: null });
-				if (isTablet) showPanel(false);
-			}}
-			onChanged={refresh}
-			onHover={setHover}
-			profileEditor={profileEditor}
-		/>
-	);
+	// The page must render even while loading, or Next cannot validate instant navigation.
+	if (board === null || member === undefined)
+		return <ThreadContext value={null}>{children}</ThreadContext>;
 
 	const computerView =
 		computer !== null && computerMember !== undefined ? (
@@ -286,33 +250,28 @@ export function Console() {
 						{sidebar}
 					</div>
 				)}
-				<ChatPane
-					key={member.room}
-					member={member}
-					members={members}
-					activity={board.activity}
-					user={board.user}
-					onBack={() => setRosterOpen(true)}
-					sidebarOpen={sidebarOpen}
-					onToggleSidebar={() => save("bot.sidebar", sidebarOpen ? "closed" : "open")}
-					panelOpen={panelOpen}
-					onTogglePanel={() => showPanel(!panelOpen)}
-					onOpenPanel={() => showPanel(true)}
-					onOpenComputer={(requestId) =>
-						setComputer({ botId: computerFor(member, members).id, requestId })
-					}
-					computer={isTablet ? computerView : null}
-					onHover={setHover}
-				/>
-				<PanelFrame
-					mode={isMobile ? "sheet" : isTablet ? "dialog" : "side"}
-					open={panelOpen}
-					onOpenChange={showPanel}
-					onResizing={setResizing}
-					computer={computerView}
+				<ThreadContext
+					value={{
+						member,
+						board,
+						isTablet,
+						isMobile,
+						sidebarOpen,
+						toggleSidebar: () => save("bot.sidebar", sidebarOpen ? "closed" : "open"),
+						openRoster: () => setRosterOpen(true),
+						panelOpen,
+						showPanel,
+						openComputer: (botId, requestId) => setComputer({ botId, requestId }),
+						computerView,
+						select,
+						refresh,
+						profileEditor,
+						setHover,
+						setResizing,
+					}}
 				>
-					{details}
-				</PanelFrame>
+					{children}
+				</ThreadContext>
 			</div>
 
 			{isMobile ? (

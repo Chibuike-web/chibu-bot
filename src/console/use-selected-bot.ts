@@ -6,9 +6,9 @@ import { threadUrl } from "../../agent/lib/thread-url";
 import type { Member } from "./types";
 
 export function useSelectedBot(members: readonly Member[]) {
-	const { thread } = useParams<{ thread?: string }>();
+	const { bot } = useParams<{ bot?: string }>();
 	const router = useRouter();
-	const segment = thread ? decodeURIComponent(thread).toLowerCase() : "hq";
+	const segment = bot ? decodeURIComponent(bot).toLowerCase() : "hq";
 
 	const named = members.find((entry) => entry.name.toLowerCase() === segment);
 	const [openId, setOpenId] = useState<string>();
@@ -18,7 +18,7 @@ export function useSelectedBot(members: readonly Member[]) {
 	useEffect(() => {
 		if (!members.length || window.location.pathname === path) return;
 		router.replace(path + window.location.search + window.location.hash, { scroll: false });
-	}, [members.length, path, router, thread]);
+	}, [members.length, path, router, bot]);
 
 	const selectBot = (name: string) => {
 		const next = threadUrl(name);

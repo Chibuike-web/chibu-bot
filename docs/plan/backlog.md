@@ -111,7 +111,7 @@ thinking, a set mouth working, worried brows and an "o" when it needs you, a
 frown blocked, a grin done, a line asleep), eased so moods blend (A3);
 speaking (A5) — the mouth moves while a reply streams in (`voice.ts`); and
 needs-you (A7) — the sidebar face comes alive with an amber ring that pulses.
-`/bot/mascots?mood=…&speaking=1` shows them all. The rest (A1, A4, A6, A8,
+`/mascots?mood=…&speaking=1` shows them all. The rest (A1, A4, A6, A8,
 A9) is already covered by the mascot or no longer needed.
 
 Research (13 Oct 2026): "Muse" is Meta's assistant, relaunched with a plush
