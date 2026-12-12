@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -204,8 +204,18 @@ describe("fileKv compare-and-set semantics", () => {
 		const kv = fileKv(root);
 		await Promise.all(Array.from({ length: 8 }, (_, i) => kv.put(`k/${i % 2}`, `v${i}`)));
 		expect(await kv.list("k/")).toEqual(["k/0", "k/1"]);
-		const { readdir } = await import("node:fs/promises");
 		expect((await readdir(join(root, "k"))).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+	});
+
+	it("cleans up failed text and binary writes without removing the destination", async () => {
+		const kv = fileKv(root);
+		// A directory cannot be replaced by a file, so both renames must fail.
+		await mkdir(join(root, "blocked"));
+		await expect(kv.put("blocked", "data")).rejects.toMatchObject({ syscall: "rename" });
+		await expect(kv.putBytes("blocked", new Uint8Array([1]))).rejects.toMatchObject({
+			syscall: "rename",
+		});
+		expect(await readdir(root)).toEqual(["blocked"]);
 	});
 
 	it("enforces create-if-absent only while the key exists: delete re-opens it", async () => {
