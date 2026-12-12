@@ -131,7 +131,7 @@ export function BrandMark({
 						color: known.foreground,
 					}}
 				>
-					{known.path ? <path d={known.path} fill="currentColor" /> : known.glyph}
+					{known.path ? <path d={known.path} fill={known.foreground} /> : known.glyph}
 				</svg>
 			</span>
 		);

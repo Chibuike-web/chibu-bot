@@ -286,6 +286,8 @@ export function Composer({
 		apps === null
 			? []
 			: catalog.filter((entry) => !apps.some((app) => app.catalog === entry.id)).slice(0, 3);
+	const hasConnectedApps = Boolean(apps?.length);
+	const hasOfferedApps = offered.length > 0;
 	const plusButton = (
 		<Button
 			type="button"
@@ -452,7 +454,9 @@ export function Composer({
 																	/>
 																</label>
 															))}
-															{offered.length > 0 ? <hr className="my-1 border-border" /> : null}
+															{hasConnectedApps && hasOfferedApps ? (
+																<hr className="my-1 border-border" />
+															) : null}
 															{offered.map((entry) => (
 																<button
 																	key={entry.id}
@@ -465,7 +469,9 @@ export function Composer({
 																	<span className="text-muted-foreground">Connect</span>
 																</button>
 															))}
-															{apps?.length ? <hr className="my-1 border-border" /> : null}
+															{hasConnectedApps || hasOfferedApps ? (
+																<hr className="my-1 border-border" />
+															) : null}
 															<button
 																type="button"
 																className={sheetRow}
@@ -510,7 +516,13 @@ export function Composer({
 									<LayoutGridIcon />
 									Apps
 								</DropdownMenuSubTrigger>
-								<DropdownMenuSubContent className="w-60">
+								{/* The trigger is inset 4px. Leave 6px between menus and align their bottom edges. */}
+								<DropdownMenuSubContent
+									className="w-60"
+									sideOffset={10}
+									align="end"
+									alignOffset={-36}
+								>
 									{apps?.map((app) => (
 										<DropdownMenuItem
 											key={app.id}
@@ -535,7 +547,7 @@ export function Composer({
 											/>
 										</DropdownMenuItem>
 									))}
-									{offered.length > 0 ? <DropdownMenuSeparator /> : null}
+									{hasConnectedApps && hasOfferedApps ? <DropdownMenuSeparator /> : null}
 									{offered.map((entry) => (
 										<DropdownMenuItem key={entry.id} onClick={() => openConnectors(entry)}>
 											<span className="flex flex-1 items-center gap-2">
@@ -545,7 +557,7 @@ export function Composer({
 											<span className="text-muted-foreground">Connect</span>
 										</DropdownMenuItem>
 									))}
-									{apps?.length ? <DropdownMenuSeparator /> : null}
+									{hasConnectedApps || hasOfferedApps ? <DropdownMenuSeparator /> : null}
 									<DropdownMenuItem onClick={() => openConnectors()}>
 										{noApps ? <PlusIcon /> : <SettingsIcon />}
 										{noApps ? "Add an app" : "Manage apps"}
@@ -557,7 +569,12 @@ export function Composer({
 									<LightbulbIcon />
 									Suggestions
 								</DropdownMenuSubTrigger>
-								<DropdownMenuSubContent className="w-[300px]">
+								<DropdownMenuSubContent
+									className="w-[300px]"
+									sideOffset={10}
+									align="end"
+									alignOffset={-4}
+								>
 									{suggestions.map((suggestion) => (
 										<DropdownMenuItem
 											key={suggestion}
