@@ -9,8 +9,8 @@
  * Vercel env), so on a Vercel-linked checkout it reads Vercel Blob. What it
  * writes is gzipped NDJSON (see agent/lib/store/transfer.ts). Connector keys
  * and OAuth tokens are included sealed, with the computer access key they are
- * sealed with, so treat the file like a password. --no-secrets leaves all
- * three out; connectors then need reconnecting after the import.
+ * sealed with, so treat the file like a password. --no-secrets leaves those
+ * out, and also pending sign-ins, saved settings and push subscriptions.
  */
 import { createWriteStream } from "node:fs";
 

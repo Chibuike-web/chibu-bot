@@ -1,10 +1,3 @@
-/**
- * Waiting, written once.
- *
- * Every check that follows a job does the same thing: read, look, sleep, read
- * again, give up at a deadline and say what it last saw. These keep that out
- * of the checks so they read like prose.
- */
 const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**

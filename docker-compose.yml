@@ -8,7 +8,7 @@
 # The team's computer is a sibling container that the server starts on this
 # machine's Docker daemon through /var/run/docker.sock; its live view is
 # published on 127.0.0.1:16080 of this machine, so open the console from here
-# (or see BOT_COMPUTER_LOCAL_BIND in the README for other devices).
+# (or see BOT_COMPUTER_LOCAL_BIND in docs/configuration.md for other devices).
 #
 # In .env, address other services by name rather than localhost: a model
 # server on this machine is http://host.docker.internal:11434/v1, the Ollama

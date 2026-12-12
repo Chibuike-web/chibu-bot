@@ -7,8 +7,7 @@ import type { Hands } from "../agent/lib/hands/types";
  * The hands contract: every operation the app needs from a machine reaches
  * it as the command that machine understands, and answers come back typed.
  * The Linux implementation is driven against a fake machine that records
- * what it was asked and answers like the computer script does. A second kind
- * of machine runs the same `contract` against its own fake.
+ * what it was asked and answers like the computer script does.
  */
 
 const SCRIPT = "/workspace/.computer/bin/bot-computer";

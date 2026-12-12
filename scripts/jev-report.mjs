@@ -1,11 +1,6 @@
 #!/usr/bin/env node
 /**
  * `npm run jev:report`: what Jev would have decided, against what happened.
- *
- * Every Jev judgement runs in shadow first (see `agent/lib/jev-watch.ts`).
- * This reads those records back so the question "should this be allowed to
- * decide anything?" is answered with this deployment's own jobs rather than
- * with a hunch.
  */
 import nextEnv from "@next/env";
 

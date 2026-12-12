@@ -14,9 +14,6 @@ import nextEnv from "@next/env";
 
 import { overlaySettings, savedSettings } from "./settings.mjs";
 
-// eve build does not read .env on its own, and the agent decides a few things
-// (which web_search, which model endpoint) when its modules load, so the build
-// must see the same environment the server will. Next.js loads .env itself.
 if (!process.env.VERCEL) nextEnv.loadEnvConfig(process.cwd(), false);
 
 // Caps and the computer's backend saved in Settings win over the

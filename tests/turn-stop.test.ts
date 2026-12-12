@@ -4,17 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * A stopped Bot (its job cancelled, or its run halted by the budget) makes no
  * further model call. The check is the teammate's dynamic model (agent.ts via
  * lib/stops.ts): eve evaluates it before every ordinary model call, and an
- * error there fails the turn before the call is made (eve 0.84's dynamic
- * capabilities; see node_modules/eve/docs/guides/dynamic-capabilities.md,
- * "Errors and recovery"). run_job also cancels the Bot's turn when it sees the
- * job stopped.
- *
- * Before eve 0.84 this file drove eve's own turn loop from its dist; that loop
- * no longer evaluates dynamic values itself, so the guarantee is held here at
- * the boundary eve documents: the model is refused for a stopped run, and
- * chosen for a live one. Since 0.84, compaction's summarising call does not
- * evaluate dynamic values, so a stopped run's history can still be compacted
- * once; its next model call is refused.
+ * error there fails the turn before the call is made. run_job also cancels the
+ * Bot's turn when it sees the job stopped. Compaction's summarising call does
+ * not evaluate dynamic values, so a stopped run's history can still be
+ * compacted once.
  */
 
 const WS = "default";

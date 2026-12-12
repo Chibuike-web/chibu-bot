@@ -1,12 +1,8 @@
 /**
  * Bots testing Bots: the runner.
  *
- * `npm test` covers the pure plumbing, and the parts of this product that
- * actually break — a job that closes without doing the work, an approval that
- * does not hold, a cancelled job that comes back — are not pure and are not
- * covered by anything. This drives a running deployment over its own console
- * API, asserts the things that must be exact, and keeps the evidence when one
- * of them is not.
+ * This drives a running deployment over its own console API, asserts the
+ * things that must be exact, and keeps the evidence when one of them is not.
  *
  * It never runs against the machine you work on by accident: it needs QA_URL
  * and QA_TOKEN, and it refuses a URL it was not pointed at deliberately.

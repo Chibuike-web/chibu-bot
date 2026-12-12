@@ -8,9 +8,8 @@
  * - `.data` (or BOT_DATA_DIR): roster, jobs, activity, memory, screens, and
  *   the computer's manifest and backups.
  *
- * The team's computer itself is left alone: a Docker container named
- * BOT_COMPUTER_NAME is found again by name and keeps its browser and
- * sign-ins. Pass --computer to remove it too, for a fresh machine.
+ * The team's computer itself is left alone. Pass --computer to remove it too,
+ * for a fresh machine.
  *
  * Refuses while `npm run dev` or `npm start` is running, since both hold the
  * session store open. On Vercel none of this applies; there, new values for
