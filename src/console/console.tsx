@@ -2,7 +2,7 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,8 +15,8 @@ import { ComputerView } from "./computer/computer-view";
 import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
 import { MemoryPage } from "./memory-page";
-import { DetailsPanel, type PanelView } from "./panel";
-import { PanelResizer, usePanelWidth } from "./panel-frame";
+import { DetailsPanel, useProfileEditor } from "./panel";
+import { PanelFrame } from "./panel-frame";
 import { ConnectorsPage } from "./connectors-page";
 import { Sidebar } from "./sidebar";
 import { UsagePage } from "./usage-page";
@@ -27,8 +27,6 @@ import type { Hover, Member } from "./types";
 import { useBoard } from "./use-board";
 
 const HQ_ID = "hq";
-// Keep this array stable across renders, or the Drawer re-snaps the sheet.
-const SHEET_SNAP_POINTS = [0.6, 1];
 
 function savedIds(json: string): Set<string> {
 	try {
@@ -123,7 +121,6 @@ export function Console() {
 	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
-	const panelView = useSaved("bot.tab", "activity") as PanelView;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
 	const rosterOpen = rosterChoice ?? isMobile;
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
@@ -134,8 +131,6 @@ export function Console() {
 		null,
 	);
 	const [hover, setHover] = useState<Hover | null>(null);
-	const panel = usePanelWidth();
-	const dock = usePanelWidth("bot.dock-width", 600);
 	const [resizing, setResizing] = useState(false);
 	const unreadJson = useSaved("bot.unread", "[]");
 	const unread = useMemo(() => savedIds(unreadJson), [unreadJson]);
@@ -146,7 +141,7 @@ export function Console() {
 		else next.delete(id);
 		save("bot.unread", JSON.stringify([...next]));
 	};
-	const [editingId, setEditingId] = useState<string | null>(null);
+	const profileEditor = useProfileEditor();
 	useEffect(() => {
 		markUnread(selectedId, false);
 	}, [selectedId]);
@@ -214,8 +209,6 @@ export function Console() {
 			member={member}
 			members={members}
 			activity={board.activity}
-			view={panelView}
-			onView={(view) => save("bot.tab", view)}
 			onClose={() => showPanel(false)}
 			onSelect={(id) => {
 				select(id);
@@ -227,8 +220,7 @@ export function Console() {
 			}}
 			onChanged={refresh}
 			onHover={setHover}
-			editing={editingId === member.id}
-			onEditing={(editing) => setEditingId(editing ? member.id : null)}
+			profileEditor={profileEditor}
 		/>
 	);
 
@@ -242,7 +234,6 @@ export function Console() {
 				onClose={() => setComputer(null)}
 			/>
 		) : null;
-	const docked = computerView !== null && !isTablet;
 
 	const sidebar = (
 		<Sidebar
@@ -266,8 +257,7 @@ export function Console() {
 			onEditProfile={(id) => {
 				select(id);
 				showPanel(true);
-				save("bot.tab", "profile");
-				setEditingId(id);
+				profileEditor.edit(id);
 			}}
 		/>
 	);
@@ -286,11 +276,6 @@ export function Console() {
 				)}
 				data-panel={panelOpen ? "open" : "closed"}
 				data-resizing={resizing ? "" : undefined}
-				style={
-					{
-						"--panel-width": `${docked ? dock.width : panel.width}px`,
-					} as CSSProperties
-				}
 			>
 				{isMobile ? null : (
 					<div
@@ -320,28 +305,15 @@ export function Console() {
 					computer={isTablet ? computerView : null}
 					onHover={setHover}
 				/>
-				{/* The panel slides by animating its slot's width (grid columns sized in fr do not animate).
-            The panel keeps its own width and is clipped by the
-            slot, so it slides rather than squeezes. Narrower than 1024px it opens in a dialog, and on a phone in a bottom sheet.
-            The team's computer docks in this slot in the panel's place. */}
-				{isTablet ? null : (
-					<div
-						className={cn(
-							"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-							panelOpen || docked ? "w-[calc(var(--panel-width)+12px)]" : "w-0",
-						)}
-						inert={!panelOpen && !docked}
-					>
-						<PanelResizer pane={docked ? dock : panel} onResizing={setResizing} />
-						{docked ? (
-							computerView
-						) : (
-							<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-3xl border *:min-h-0 *:flex-1">
-								{details}
-							</div>
-						)}
-					</div>
-				)}
+				<PanelFrame
+					mode={isMobile ? "sheet" : isTablet ? "dialog" : "side"}
+					open={panelOpen}
+					onOpenChange={showPanel}
+					onResizing={setResizing}
+					computer={computerView}
+				>
+					{details}
+				</PanelFrame>
 			</div>
 
 			{isMobile ? (
@@ -359,40 +331,6 @@ export function Console() {
 					</Drawer.Portal>
 				</Drawer.Root>
 			) : null}
-
-			{isMobile ? (
-				<Drawer.Root
-					open={panelOpen}
-					onOpenChange={showPanel}
-					swipeDirection="down"
-					snapPoints={SHEET_SNAP_POINTS}
-				>
-					<Drawer.Portal>
-						<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_0.6_*_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
-							<Drawer.Popup
-								aria-label="Details"
-								className="relative flex h-[95dvh] w-full translate-y-[calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[max(0px,calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y)))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-ending-style:pb-0 data-starting-style:translate-y-full data-starting-style:pb-0 data-swiping:select-none data-swiping:duration-0"
-							>
-								<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
-									<span className="h-1 w-9 rounded-full bg-selected" />
-								</div>
-								<div className="relative min-h-0 flex-1 touch-auto">{details}</div>
-							</Drawer.Popup>
-						</Drawer.Viewport>
-					</Drawer.Portal>
-				</Drawer.Root>
-			) : (
-				<Dialog open={isTablet && panelOpen} onOpenChange={showPanel}>
-					<DialogContent
-						showCloseButton={false}
-						className="h-[min(760px,calc(100dvh-2rem))] w-[min(550px,calc(100%-2rem))] shadow-float sm:max-w-none"
-					>
-						<DialogTitle className="sr-only">Details</DialogTitle>
-						{details}
-					</DialogContent>
-				</Dialog>
-			)}
 
 			{banners.length > 0 && computer === null ? (
 				<div
