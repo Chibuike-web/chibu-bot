@@ -1,9 +1,7 @@
 /**
- * What a thread's approval and question cards draw: a person's step, in the
- * shape the cards were written for. eve 0.84 reports these as interactions
- * (`interaction.opened`, `interaction.settled`); `askOf` and `resolutionOf`
- * turn those into it, so the cards read the same as before. A request is
- * named by its `requestId`, which is the interaction's id.
+ * What a thread's approval and question cards draw. `askOf` and `resolutionOf`
+ * turn eve's interactions into it, and a request is named by its `requestId`,
+ * which is the interaction's id.
  */
 
 export interface InputOption {

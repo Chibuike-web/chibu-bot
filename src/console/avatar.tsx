@@ -7,7 +7,7 @@ import type { Hover, Member, Presence } from "./types";
 /**
  * Simple shapes and expressive eyes: one visual system, and a teammate you can
  * recognise at a glance. The shape and colour come from the Bot's id, so they
- * never change; the motion (see globals.css) shows what it is doing.
+ * never change; the motion shows what it is doing.
  */
 const COLOR_COUNT = 12;
 

@@ -13,12 +13,6 @@ import { Transcript } from "./transcript";
 import type { ActivityEvent, Hover, Member } from "./types";
 import type { WorkInHand } from "../../agent/lib/board";
 
-/**
- * Bots at work whose progress belongs in this thread: from HQ's desk, every
- * Bot on a job; in a Bot's own thread, that Bot, unless its live turn is
- * already showing. Work runs in the background after HQ's turn ends, so this
- * is what keeps the thread from looking asleep until the result comes back.
- */
 /** A teammate at work for this thread: whoever took a job asked here, and this Bot on work asked elsewhere. */
 export interface Busy {
 	readonly bot: Member;

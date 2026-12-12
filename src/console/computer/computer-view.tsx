@@ -60,13 +60,10 @@ function pendingTakeover(
 }
 
 /**
- * The team's computer, the way Grok Bot shows it: its one screen, live, with
- * the browser, files, and terminal inside it, opened from any thread. Opening
- * it watches whichever Bot is at work. When a Bot needs a person for one step,
+ * The team's computer: its one screen, live, with the browser, files, and
+ * terminal inside it, opened from any thread. Opening it watches whichever Bot is at work. When a Bot needs a person for one step,
  * the screen says so; take control, do the step, and return control, and the
  * Bot carries on with the sign-in you made, as does every other Bot.
- * It docks beside the chat, or above it where the window is narrow, and
- * expands to fill the app.
  */
 export function ComputerView({
 	member,

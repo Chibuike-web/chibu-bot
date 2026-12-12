@@ -89,12 +89,6 @@ const share = (part: number, whole: number) =>
 			? "<1%"
 			: `${Math.round((part / whole) * 100)}%`;
 
-/*
- * The console's dialog screens (Usage, Memory, Connectors, Settings) share one
- * frame: a header with a close button, a centred column, titled sections, and
- * a note box. Exported for the other pages.
- */
-
 /** A page in the console's dialog: header, then a scrolling body. */
 export function PageFrame({
 	title,
