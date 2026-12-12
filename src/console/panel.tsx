@@ -39,6 +39,7 @@ import { Mascot } from "./mascot";
 import { posterUrl } from "./computer/browser-app";
 import { bytes, clock, PRESENCE_LABEL, scheduleText, shortWhen, withoutEmoji } from "./format";
 import { RoutineDialog } from "./routine-dialog";
+import { save, useSaved } from "./saved";
 import type { ActivityEvent, Hover, Member, Routine } from "./types";
 import { modelsOf, tokens, usd } from "../../agent/lib/usage-format";
 
@@ -168,7 +169,7 @@ function RowText({ title, children }: { title: ReactNode; children?: ReactNode }
 }
 
 /** What the panel shows: a tab, or a Bot's profile, which opens from the pencil on its face. */
-export type PanelView = "activity" | "library" | "team" | "profile";
+type PanelView = "activity" | "library" | "team" | "profile";
 
 const BOT_TABS = [
 	{ id: "activity", label: "Activity" },
@@ -253,33 +254,42 @@ export function useScreen(member: Member): string | null {
 	return loaded.split("?t=")[0] === url.split("?t=")[0] ? loaded : null;
 }
 
+function showView(view: PanelView) {
+	save("bot.tab", view);
+}
+
+// The sidebar can request editing before the panel mounts. Keep the target across remounts.
+export function useProfileEditor() {
+	const [editingId, setEditingId] = useState<string | null>(null);
+	const edit = (id: string) => {
+		showView("profile");
+		setEditingId(id);
+	};
+	return { editingId, edit, setEditingId };
+}
+
 export function DetailsPanel({
 	member,
 	members,
 	activity,
-	view,
-	onView,
+	profileEditor,
 	onClose,
 	onSelect,
 	onTakeover,
 	onChanged,
 	onHover,
-	editing,
-	onEditing,
 }: {
 	member: Member;
 	members: readonly Member[];
 	activity: readonly ActivityEvent[];
-	view: PanelView;
-	onView: (view: PanelView) => void;
+	profileEditor: ReturnType<typeof useProfileEditor>;
 	onClose: () => void;
 	onSelect: (id: string) => void;
 	onTakeover: () => void;
 	onChanged: () => Promise<void>;
 	onHover: (hover: Hover | null) => void;
-	editing: boolean;
-	onEditing: (editing: boolean) => void;
 }) {
+	const view = useSaved("bot.tab", "activity") as PanelView;
 	const tabs = member.kind === "hq" ? HQ_TABS : BOT_TABS;
 	const shown = viewFor(member, view);
 	const paused = member.status === "paused";
@@ -293,7 +303,7 @@ export function DetailsPanel({
 	};
 
 	const changeTab = (value: PanelView) => {
-		onView(value);
+		showView(value);
 		if (body.current === null || hero.current === null) return;
 		body.current.scrollTop = Math.min(body.current.scrollTop, hero.current.offsetHeight);
 	};
@@ -319,7 +329,7 @@ export function DetailsPanel({
 	);
 
 	return (
-		// The slot in console.tsx clips and slides; the panel keeps its own width inside it,
+		// The slot in PanelFrame clips and slides; the panel keeps its own width inside it,
 		// and fills the dialog or bottom sheet it opens in on narrower windows.
 		<aside
 			className="panel absolute inset-y-0 right-0 flex min-w-0 flex-col bg-panel w-full lg:w-(--panel-width,300px)"
@@ -345,7 +355,7 @@ export function DetailsPanel({
 									className="text-muted-foreground"
 									aria-label="Back"
 									title="Back"
-									onClick={() => onView("activity")}
+									onClick={() => showView("activity")}
 								>
 									<ChevronLeftIcon />
 								</Button>
@@ -391,7 +401,7 @@ export function DetailsPanel({
 										className="absolute right-0.5 bottom-1 z-1 grid size-[22px] cursor-pointer place-items-center rounded-full bg-card text-muted-foreground opacity-0 shadow-float transition-[opacity,transform] duration-150 group-hover/face:opacity-100 hover:scale-[1.08] hover:text-foreground focus-visible:opacity-100"
 										aria-label={`Edit ${member.name}'s profile`}
 										title="Edit profile"
-										onClick={() => onView("profile")}
+										onClick={() => showView("profile")}
 									>
 										<PencilIcon className="size-3" />
 									</button>
@@ -426,8 +436,8 @@ export function DetailsPanel({
 								<SettingsPanel
 									member={member}
 									onChanged={onChanged}
-									editing={editing}
-									onEditing={onEditing}
+									editing={profileEditor.editingId === member.id}
+									onEditing={(editing) => profileEditor.setEditingId(editing ? member.id : null)}
 								/>
 							</div>
 						) : (
