@@ -29,7 +29,7 @@ describe("alertFor", () => {
 			kind: "needs-you",
 			title: "Atlas needs you",
 			body: "Approve the refund?",
-			url: "/bot/atlas",
+			url: "/bot?thread=bot_a",
 			tag: "ask-bot_a",
 			urgent: true,
 		});
@@ -45,10 +45,10 @@ describe("alertFor", () => {
 		});
 	});
 
-	it("encodes the Bot name as one path segment", async () => {
-		const { alertFor } = await import("../agent/lib/notify");
-		expect(alertFor(event("input.requested"), "Sales & Ops")?.url).toBe("/bot/sales%20%26%20ops");
-		expect(alertFor(event("input.requested"), "A/B")?.url).toBe("/bot/a%2Fb");
+	it("keeps the console address for a Bot name to one path segment", async () => {
+		const { threadUrl } = await import("../agent/lib/thread-url");
+		expect(threadUrl("Sales & Ops")).toBe("/bot/sales%20%26%20ops");
+		expect(threadUrl("A/B")).toBe("/bot/a%2Fb");
 	});
 
 	it("tells of a job that ended, and nothing of what the person did or saw happen", async () => {

@@ -111,7 +111,7 @@ export function Console({ children }: { children: ReactNode }) {
 		save("bot.unread", JSON.stringify([...next]));
 	};
 	const profileEditor = useProfileEditor();
-	// Notifications sent before Bot names were in the address link to /bot?thread=<id>.
+	// Notifications link to /bot?thread=<id> so they survive a rename: do not remove.
 	const loaded = board !== null;
 	useEffect(() => {
 		const url = new URL(window.location.href);

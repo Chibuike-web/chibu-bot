@@ -1,6 +1,5 @@
 import { getBot } from "./bot-record";
 import { getJob } from "./job-record";
-import { threadUrl } from "./thread-url";
 import { TELEGRAM_ROOM } from "./rooms";
 import type { ActivityEvent, ActivityKind } from "./types";
 
@@ -53,7 +52,7 @@ export function alertFor(
 ): Alert | null {
 	const name = who ?? "HQ";
 	const data = event.data ?? {};
-	const url = threadUrl(who);
+	const url = event.botId === null ? "/bot" : `/bot?thread=${event.botId}`;
 	switch (event.kind) {
 		case "input.requested":
 			return {
@@ -323,7 +322,7 @@ export async function nudge(input: {
 		kind: "news",
 		title: clip(`${name}: ${input.title}`),
 		body: clip(input.message),
-		url: threadUrl(input.who),
+		url: input.botId === null ? "/bot" : `/bot?thread=${input.botId}`,
 		tag: `news-${createTagHash(key)}`,
 		urgent: false,
 	};
