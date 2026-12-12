@@ -202,7 +202,7 @@ describe("alerts the chat already shows", () => {
 				kind: "needs-you",
 				title: "Atlas needs you",
 				body: "Approve?",
-				url: "/bot?thread=b1",
+				url: "/bot/atlas",
 				tag: "t",
 				urgent: true,
 			} as const;

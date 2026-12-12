@@ -288,7 +288,7 @@ describe("alerts", () => {
 				kind: "needs-you",
 				title: "Atlas needs you",
 				body: "Approve the refund?",
-				url: "/bot?thread=bot_a",
+				url: "/bot/atlas",
 				tag: "ask-bot_a",
 				urgent: true,
 			} as const;

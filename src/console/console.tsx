@@ -103,7 +103,9 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 
 export function Console() {
 	const { board, online, refresh } = useBoard();
-	const { selectedId, selectBot } = useSelectedBot();
+	const members = board?.members ?? [];
+	const { member, selectBot } = useSelectedBot(members);
+	const selectedId = member?.id;
 	const isTablet = useMediaQuery("(width < 64rem)");
 	const isMobile = useMediaQuery("(width < 40rem)");
 	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
@@ -132,12 +134,9 @@ export function Console() {
 	};
 	const profileEditor = useProfileEditor();
 	useEffect(() => {
-		markUnread(selectedId, false);
+		if (selectedId) markUnread(selectedId, false);
 	}, [selectedId]);
 
-	const members = board?.members ?? [];
-	const member =
-		members.find((entry) => entry.id === selectedId) ?? members.find((entry) => entry.id === HQ_ID);
 	const computerMember =
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
 
@@ -147,15 +146,14 @@ export function Console() {
 		setRosterOpen(false);
 	};
 
-	// Browser Back and Forward can switch threads without a sidebar click.
 	const [previousId, setPreviousId] = useState(selectedId);
 	if (previousId !== selectedId) {
 		setPreviousId(selectedId);
-		closeThreadOverlays();
+		if (previousId) closeThreadOverlays();
 	}
 
-	const select = (id: string) => {
-		selectBot(id);
+	const select = (id: string, name = members.find((entry) => entry.id === id)?.name) => {
+		if (name) selectBot(name);
 		closeThreadOverlays();
 	};
 
@@ -255,8 +253,8 @@ export function Console() {
 			onUnread={markUnread}
 			onChanged={refresh}
 			onClose={isMobile ? () => setRosterOpen(false) : undefined}
-			onEditProfile={(id) => {
-				select(id);
+			onEditProfile={(id, name) => {
+				select(id, name);
 				showPanel(true);
 				profileEditor.edit(id);
 			}}
@@ -407,9 +405,9 @@ export function Console() {
 				open={hiring}
 				taken={members.map((entry) => entry.name)}
 				onClose={() => setHiring(false)}
-				onHired={async (id) => {
+				onHired={async (bot) => {
 					await refresh();
-					select(id);
+					select(bot.id, bot.name);
 				}}
 			/>
 

@@ -45,10 +45,12 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
 const CHOICE =
 	"flex min-h-14 w-full cursor-pointer items-center gap-3 border-t border-border py-2 px-4 text-left first:border-t-0 hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none";
 
+type HiredBot = { id: string; name: string };
+
 type HireProps = {
 	taken: readonly string[];
 	onClose: () => void;
-	onHired: (botId: string) => Promise<void>;
+	onHired: (bot: HiredBot) => Promise<void>;
 };
 
 export function HireDialog({ open, ...props }: HireProps & { open: boolean }) {
@@ -293,7 +295,7 @@ function TeamStep({
 }: {
 	proposed: readonly ProposedBot[];
 	onClose: () => void;
-	onHired: (botId: string) => Promise<void>;
+	onHired: (bot: HiredBot) => Promise<void>;
 }) {
 	const [keep, setKeep] = useState<ReadonlySet<number>>(new Set(proposed.map((_, index) => index)));
 	const [error, setError] = useState<string | null>(null);
@@ -314,7 +316,7 @@ function TeamStep({
 					body: JSON.stringify({ bots }),
 				});
 				const result = (await response.json().catch(() => null)) as {
-					hired?: { id: string }[];
+					hired?: HiredBot[];
 					skipped?: { name: string; error: string }[];
 				} | null;
 				const first = result?.hired?.[0];
@@ -323,7 +325,7 @@ function TeamStep({
 					return;
 				}
 				onClose();
-				await onHired(first.id);
+				await onHired(first);
 			} catch (caught) {
 				if (!(caught instanceof SignedOutError)) setError("Could not hire the team.");
 			}
@@ -378,7 +380,7 @@ function BotStep({
 	template: BotTemplate | null;
 	taken: readonly string[];
 	onClose: () => void;
-	onHired: (botId: string) => Promise<void>;
+	onHired: (bot: HiredBot) => Promise<void>;
 }) {
 	const [name, setName] = useState(template === null ? "" : suggestName(template, taken));
 	const [role, setRole] = useState(template?.role ?? "");
@@ -408,9 +410,9 @@ function BotStep({
 					setError(await errorMessage(response, "Could not create the Bot."));
 					return;
 				}
-				const created = (await response.json()) as { bot: { id: string } };
+				const created = (await response.json()) as { bot: HiredBot };
 				onClose();
-				await onHired(created.bot.id);
+				await onHired(created.bot);
 			} catch (caught) {
 				if (!(caught instanceof SignedOutError)) setError("Could not create the Bot.");
 			}

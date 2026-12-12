@@ -53,7 +53,7 @@ export function alertFor(
 ): Alert | null {
 	const name = who ?? "HQ";
 	const data = event.data ?? {};
-	const url = threadUrl(event.botId);
+	const url = threadUrl(who);
 	switch (event.kind) {
 		case "input.requested":
 			return {
@@ -323,7 +323,7 @@ export async function nudge(input: {
 		kind: "news",
 		title: clip(`${name}: ${input.title}`),
 		body: clip(input.message),
-		url: threadUrl(input.botId),
+		url: threadUrl(input.who),
 		tag: `news-${createTagHash(key)}`,
 		urgent: false,
 	};

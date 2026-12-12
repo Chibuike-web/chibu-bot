@@ -161,7 +161,7 @@ export function Sidebar({
 	/** The roster changed on the server; re-read it. */
 	onChanged: () => Promise<void>;
 	/** Open this Bot's profile for editing in the details panel. */
-	onEditProfile: (id: string) => void;
+	onEditProfile: (id: string, name: string) => void;
 	/** Overdue work and dead runs; absent from a server that does not report them. */
 	health?: Board["health"];
 	onClose?: () => void;
@@ -250,7 +250,7 @@ export function Sidebar({
 			onConfirm: (value) => patch(member, { name: value }, "Could not rename the Bot."),
 		});
 
-	const editProfile = (member: Member) => onEditProfile(member.id);
+	const editProfile = (member: Member) => onEditProfile(member.id, member.name);
 
 	const duplicate = (member: Member) =>
 		void act(
@@ -260,10 +260,10 @@ export function Sidebar({
 						method: "POST",
 					});
 					if (!response.ok) return await errorMessage(response, "Could not duplicate the Bot.");
-					const created = (await response.json()) as { bot: { id: string } };
+					const created = (await response.json()) as { bot: { id: string; name: string } };
 					await onChanged();
 					// The copy opens with its profile in edit, since a copy is made to be changed.
-					onEditProfile(created.bot.id);
+					onEditProfile(created.bot.id, created.bot.name);
 					return null;
 				} catch (caught) {
 					return caught instanceof SignedOutError ? null : "Could not duplicate the Bot.";
