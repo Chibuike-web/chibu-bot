@@ -29,7 +29,7 @@ describe("alertFor", () => {
 			kind: "needs-you",
 			title: "Atlas needs you",
 			body: "Approve the refund?",
-			url: "/bot?thread=bot_a",
+			url: "/bot/bot_a",
 			tag: "ask-bot_a",
 			urgent: true,
 		});
@@ -41,7 +41,7 @@ describe("alertFor", () => {
 		).toMatchObject({ kind: "needs-you", urgent: true, tag: "job-job_1" });
 		expect(alertFor(event("input.requested", { botId: null }), null)).toMatchObject({
 			title: "HQ needs you",
-			url: "/bot?thread=hq",
+			url: "/bot",
 		});
 	});
 
@@ -133,7 +133,7 @@ describe("recording an event", () => {
 				{
 					title: "HQ needs you",
 					body: "Send the email?",
-					url: "/bot?thread=hq",
+					url: "/bot",
 					tag: "ask-hq",
 					urgent: true,
 					away: true,

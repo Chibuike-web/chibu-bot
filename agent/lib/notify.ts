@@ -1,5 +1,6 @@
 import { getBot } from "./bot-record";
 import { getJob } from "./job-record";
+import { threadUrl } from "./thread-url";
 import { TELEGRAM_ROOM } from "./rooms";
 import type { ActivityEvent, ActivityKind } from "./types";
 
@@ -44,7 +45,6 @@ const BODY_MAX = 180;
 
 const clip = (text: string) =>
 	text.length > BODY_MAX ? `${text.slice(0, BODY_MAX - 1).trimEnd()}…` : text;
-const threadUrl = (botId: string | null) => `/bot?thread=${encodeURIComponent(botId ?? "hq")}`;
 
 /** The push an event makes, if any. `who` is the Bot's name, or null for HQ. */
 export function alertFor(

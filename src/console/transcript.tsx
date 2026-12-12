@@ -331,7 +331,7 @@ export function Transcript({
 							) : null}
 							{item.action === "open-connectors" ? (
 								<span className="mt-1 flex basis-full justify-center">
-									<Button size="xs" onClick={() => window.location.assign("/bot#connectors")}>
+									<Button size="xs" onClick={() => window.location.assign("#connectors")}>
 										Open connectors
 									</Button>
 								</span>

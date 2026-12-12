@@ -25,6 +25,7 @@ import { readSaved, save, useSaved } from "./saved";
 import { SettingsPage } from "./settings-page";
 import type { Hover, Member } from "./types";
 import { useBoard } from "./use-board";
+import { useSelectedBot } from "./use-selected-bot";
 
 const HQ_ID = "hq";
 
@@ -102,15 +103,7 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 
 export function Console() {
 	const { board, online, refresh } = useBoard();
-	const selectedId = useSaved("bot.selected", HQ_ID);
-	useEffect(() => {
-		const url = new URL(window.location.href);
-		const thread = url.searchParams.get("thread");
-		if (thread === null) return;
-		save("bot.selected", thread);
-		url.searchParams.delete("thread");
-		window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-	}, []);
+	const { selectedId, selectBot } = useSelectedBot();
 	const isTablet = useMediaQuery("(width < 64rem)");
 	const isMobile = useMediaQuery("(width < 40rem)");
 	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
@@ -118,7 +111,7 @@ export function Console() {
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
-	const rosterOpen = rosterChoice ?? isMobile;
+	const rosterOpen = rosterChoice ?? (isMobile && selectedId === HQ_ID);
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
 		null,
 	);
@@ -148,11 +141,22 @@ export function Console() {
 	const computerMember =
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
 
-	const select = (id: string) => {
-		save("bot.selected", id);
+	const closeThreadOverlays = () => {
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
+	};
+
+	// Browser Back and Forward can switch threads without a sidebar click.
+	const [previousId, setPreviousId] = useState(selectedId);
+	if (previousId !== selectedId) {
+		setPreviousId(selectedId);
+		closeThreadOverlays();
+	}
+
+	const select = (id: string) => {
+		selectBot(id);
+		closeThreadOverlays();
 	};
 
 	const showPanel = (open: boolean) => {
@@ -166,7 +170,8 @@ export function Console() {
 	};
 	const closePage = () => {
 		setPage(null);
-		if (pageInHash() !== null) window.history.pushState(null, "", window.location.pathname);
+		if (pageInHash() !== null)
+			window.history.pushState(null, "", window.location.pathname + window.location.search);
 	};
 	useEffect(() => {
 		const onHash = () => setPage(pageInHash());
