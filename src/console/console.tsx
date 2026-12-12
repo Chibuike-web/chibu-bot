@@ -1,6 +1,5 @@
 "use client";
 
-import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
@@ -16,12 +15,11 @@ import { HireDialog } from "./hire-dialog";
 import { MemoryPage } from "./memory-page";
 import { useProfileEditor } from "./panel";
 import { ConnectorsPage } from "./connectors-page";
-import { Sidebar } from "./sidebar";
 import { UsagePage } from "./usage-page";
 import { ModelsPage } from "./models-page";
 import { readSaved, save, useSaved } from "./saved";
 import { SettingsPage } from "./settings-page";
-import { ThreadContext } from "./thread";
+import { ConsoleContext, type Page } from "./console-context";
 import type { Hover } from "./types";
 import { useBoard } from "./use-board";
 import { useSelectedBot } from "./use-selected-bot";
@@ -38,8 +36,6 @@ function savedIds(json: string): Set<string> {
 		return new Set();
 	}
 }
-
-type Page = "usage" | "memory" | "connectors" | "models" | "settings";
 
 /**
  * Usage, Memory, Models, Settings and Connectors open in a dialog over the
@@ -185,7 +181,7 @@ export function Console({ children }: { children: ReactNode }) {
 
 	// The page must render even while loading, or Next cannot validate instant navigation.
 	if (board === null || member === undefined)
-		return <ThreadContext value={null}>{children}</ThreadContext>;
+		return <ConsoleContext value={null}>{children}</ConsoleContext>;
 
 	const computerView =
 		computer !== null && computerMember !== undefined ? (
@@ -197,33 +193,6 @@ export function Console({ children }: { children: ReactNode }) {
 				onClose={() => setComputer(null)}
 			/>
 		) : null;
-
-	const sidebar = (
-		<Sidebar
-			members={members}
-			selectedId={member.id}
-			user={board.user}
-			profile={board.profile}
-			workspaceId={board.workspaceId}
-			health={board.health}
-			onSelect={select}
-			onHire={() => setHiring(true)}
-			onConnectors={() => openPage("connectors")}
-			onMemory={() => openPage("memory")}
-			onUsage={() => openPage("usage")}
-			onSettings={() => openPage("settings")}
-			onHover={setHover}
-			unread={unread}
-			onUnread={markUnread}
-			onChanged={refresh}
-			onClose={isMobile ? () => setRosterOpen(false) : undefined}
-			onEditProfile={(id, name) => {
-				select(id, name);
-				showPanel(true);
-				profileEditor.edit(id);
-			}}
-		/>
-	);
 
 	return (
 		<>
@@ -240,17 +209,7 @@ export function Console({ children }: { children: ReactNode }) {
 				data-panel={panelOpen ? "open" : "closed"}
 				data-resizing={resizing ? "" : undefined}
 			>
-				{isMobile ? null : (
-					<div
-						className={cn(
-							"flex min-h-0 min-w-0 justify-end overflow-hidden pr-3 transition-[visibility] duration-240",
-							!sidebarOpen && "invisible",
-						)}
-					>
-						{sidebar}
-					</div>
-				)}
-				<ThreadContext
+				<ConsoleContext
 					value={{
 						member,
 						board,
@@ -258,12 +217,22 @@ export function Console({ children }: { children: ReactNode }) {
 						isMobile,
 						sidebarOpen,
 						toggleSidebar: () => save("bot.sidebar", sidebarOpen ? "closed" : "open"),
-						openRoster: () => setRosterOpen(true),
+						rosterOpen,
+						setRosterOpen,
 						panelOpen,
 						showPanel,
 						openComputer: (botId, requestId) => setComputer({ botId, requestId }),
 						computerView,
 						select,
+						editProfile: (id, name) => {
+							select(id, name);
+							showPanel(true);
+							profileEditor.edit(id);
+						},
+						hire: () => setHiring(true),
+						openPage,
+						unread,
+						markUnread,
 						refresh,
 						profileEditor,
 						setHover,
@@ -271,24 +240,8 @@ export function Console({ children }: { children: ReactNode }) {
 					}}
 				>
 					{children}
-				</ThreadContext>
+				</ConsoleContext>
 			</div>
-
-			{isMobile ? (
-				<Drawer.Root open={rosterOpen} onOpenChange={setRosterOpen} swipeDirection="left">
-					<Drawer.Portal>
-						<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
-							<Drawer.Popup
-								aria-label="Your Bots"
-								className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:select-none data-swiping:duration-0"
-							>
-								<div className="flex min-w-0 flex-1 touch-auto">{sidebar}</div>
-							</Drawer.Popup>
-						</Drawer.Viewport>
-					</Drawer.Portal>
-				</Drawer.Root>
-			) : null}
 
 			{banners.length > 0 && computer === null ? (
 				<div

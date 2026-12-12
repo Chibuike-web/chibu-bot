@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { type ReactNode, Suspense } from "react";
 
 import { Console } from "@/console/console";
+import { Sidebar } from "@/console/sidebar";
 
 import { ServiceWorker } from "./service-worker";
 
@@ -24,7 +25,10 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 			<link rel="manifest" href="/bot/manifest.webmanifest" crossOrigin="use-credentials" />
 			<ServiceWorker />
 			<Suspense fallback={null}>
-				<Console>{children}</Console>
+				<Console>
+					<Sidebar />
+					{children}
+				</Console>
 			</Suspense>
 		</>
 	);

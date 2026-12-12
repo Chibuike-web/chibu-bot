@@ -1,31 +1,12 @@
 "use client";
 
-import { createContext, type ReactNode, useContext } from "react";
+import { useContext } from "react";
 
 import { ChatPane } from "./chat";
-import { DetailsPanel, type useProfileEditor } from "./panel";
+import { ConsoleContext } from "./console-context";
+import { DetailsPanel } from "./panel";
 import { PanelFrame } from "./panel-frame";
-import type { Hover, Member } from "./types";
-import type { BoardState } from "./use-board";
-
-export const ThreadContext = createContext<{
-	member: Member;
-	board: BoardState;
-	isTablet: boolean;
-	isMobile: boolean;
-	sidebarOpen: boolean;
-	toggleSidebar: () => void;
-	openRoster: () => void;
-	panelOpen: boolean;
-	showPanel: (open: boolean) => void;
-	openComputer: (botId: string, requestId: string | null) => void;
-	computerView: ReactNode;
-	select: (id: string) => void;
-	refresh: () => Promise<void>;
-	profileEditor: ReturnType<typeof useProfileEditor>;
-	setHover: (hover: Hover | null) => void;
-	setResizing: (resizing: boolean) => void;
-} | null>(null);
+import type { Member } from "./types";
 
 /**
  * Whose thread the team's computer opens from. The screen is the same for
@@ -43,10 +24,14 @@ function computerFor(member: Member, members: readonly Member[]): Member {
 	);
 }
 
-export function Thread() {
-	const thread = useContext(ThreadContext);
+export function Thread({ name }: { name: string }) {
+	const thread = useContext(ConsoleContext);
 	if (thread === null) return null;
-	const { member, board, isTablet, isMobile, showPanel, computerView } = thread;
+	const { board, isTablet, isMobile, showPanel, computerView } = thread;
+	// During a rename the URL still has the old name, so fall back to the open Bot.
+	const member =
+		board.members.find((entry) => entry.name.toLowerCase() === name.toLowerCase()) ??
+		thread.member;
 
 	return (
 		<>
@@ -56,7 +41,7 @@ export function Thread() {
 				members={board.members}
 				activity={board.activity}
 				user={board.user}
-				onBack={thread.openRoster}
+				onBack={() => thread.setRosterOpen(true)}
 				sidebarOpen={thread.sidebarOpen}
 				onToggleSidebar={thread.toggleSidebar}
 				panelOpen={thread.panelOpen}
