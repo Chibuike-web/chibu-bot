@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { threadSegment, threadUrl } from "../../agent/lib/thread-url";
+import { threadUrl } from "../../agent/lib/thread-url";
 import type { Member } from "./types";
 
 export function useSelectedBot(members: readonly Member[]) {
@@ -10,7 +10,7 @@ export function useSelectedBot(members: readonly Member[]) {
 	const router = useRouter();
 	const segment = thread ? decodeURIComponent(thread).toLowerCase() : "hq";
 
-	const named = members.find((entry) => threadSegment(entry.name) === segment);
+	const named = members.find((entry) => entry.name.toLowerCase() === segment);
 	const [openId, setOpenId] = useState<string>();
 	if (named && named.id !== openId) setOpenId(named.id);
 	const member = named ?? members.find((entry) => entry.id === openId);

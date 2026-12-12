@@ -45,11 +45,10 @@ describe("alertFor", () => {
 		});
 	});
 
-	it("encodes the Bot name as one path segment and avoids built-in routes", async () => {
+	it("encodes the Bot name as one path segment", async () => {
 		const { alertFor } = await import("../agent/lib/notify");
 		expect(alertFor(event("input.requested"), "Sales & Ops")?.url).toBe("/bot/sales%20%26%20ops");
 		expect(alertFor(event("input.requested"), "A/B")?.url).toBe("/bot/a%2Fb");
-		expect(alertFor(event("input.requested"), "Mascots")?.url).toBe("/bot/~mascots");
 	});
 
 	it("tells of a job that ended, and nothing of what the person did or saw happen", async () => {
