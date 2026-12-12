@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 
 export type ThemePreference = "light" | "dark" | "system";
 
-/** Also read by the inline script in `src/app/layout.tsx`, which applies the theme and follows the system's. */
+/** Also read by the inline script in `src/app/theme-script.ts`, which applies the theme and follows the system's. */
 const KEY = "bot.theme";
 
 const subscribe = () => () => {};

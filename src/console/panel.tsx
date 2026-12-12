@@ -846,12 +846,6 @@ function TeamRow({
 	);
 }
 
-/**
- * The team's one screen, as a card: what it is doing and a still of it. A press
- * opens the full computer in its own window, which also wakes a sleeping one.
- * HQ's desk and every Bot show the same browser, so a sign-in made for one Bot
- * is there for all.
- */
 function ComputerSection({
 	member,
 	members,
@@ -949,7 +943,6 @@ function SleepingFace() {
 	);
 }
 
-/** What the team's browser is up to right now, for its caption and badge. */
 function usingScreen(member: Member, members: readonly Member[]): Member | null {
 	if (member.kind === "bot") return member.computer.active ? member : null;
 	return members.find((entry) => entry.kind === "bot" && entry.computer.active) ?? null;

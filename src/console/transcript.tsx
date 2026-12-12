@@ -867,10 +867,6 @@ function EmptyChat({
 }
 
 /**
- * Keeps one message as a memory about the person, by hand. Long messages are
- * kept whole up to the store's limit; the Memory page is where to trim them.
- */
-/**
  * Takes the thread back to this reply: what came after stays readable on the
  * old branch, and the next message carries on from here. Only on a Bot's reply
  * the stream recorded (the server finds it again by its event id); going back

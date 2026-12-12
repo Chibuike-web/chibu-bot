@@ -169,7 +169,7 @@ export function PanelFrame({
 			</Dialog>
 		);
 
-	// Animate the slot's width: grid columns sized in fr do not animate.
+	// Animate the slot's width: grid columns sized `auto` do not animate.
 	const docked = computer !== null;
 	const pane = docked ? dock : panel;
 	return (

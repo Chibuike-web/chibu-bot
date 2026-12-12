@@ -55,10 +55,6 @@ function computerFor(member: Member, members: readonly Member[]): Member {
 	);
 }
 
-/**
- * Bots on the left, the selected thread in the middle, and the team's computer
- * with that Bot's routines and files on the right.
- */
 type Page = "usage" | "memory" | "connectors" | "models" | "settings";
 
 /**

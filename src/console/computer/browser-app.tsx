@@ -32,7 +32,6 @@ interface Viewer {
 	sendKey(keysym: number, code: string | null, down?: boolean): void;
 }
 
-/** How often a thumbnail checks again on a browser the board says is running. */
 const ASLEEP_RECHECK_MS = 30_000;
 /** How often the full view tries again after the computer answered that it cannot connect. */
 const ERROR_RETRY_MS = 8_000;
@@ -60,11 +59,6 @@ function usePageVisible(): boolean {
  * A Bot's browser, live, over the computer's gateway. Watching is view only;
  * while you hold control your mouse and keyboard go straight to the page, so
  * passwords typed here never pass through the Bot or the chat.
- *
- * `compact` is the thumbnail in a Bot's panel. It watches a browser that is
- * already running and never starts one, streams at low picture quality, and
- * lets go while the tab is hidden, so an open console costs nothing when no
- * Bot is working.
  */
 export function BrowserApp({
 	member,
@@ -184,7 +178,6 @@ export function BrowserApp({
 				retry(connection.retryAfterMs);
 				return;
 			}
-			// A thumbnail does not poll relayed frames: it waits for a live connection.
 			if (connection.mode === "asleep" || (compact && connection.mode === "relay")) {
 				setStatus({ kind: "asleep" });
 				retry(ASLEEP_RECHECK_MS);
@@ -221,7 +214,6 @@ export function BrowserApp({
 			// ever reports an invisible cursor, a dot stands in so it never disappears.
 			client.showDotCursor = true;
 			if (compact) {
-				// A few hundred pixels wide: trade picture quality for far less traffic.
 				client.qualityLevel = 2;
 				client.compressionLevel = 9;
 			}
@@ -306,7 +298,6 @@ export function BrowserApp({
 		<div
 			className={cn(
 				"browser-app absolute inset-0 bg-card",
-				// The thumbnail in a Bot's panel: the wallpaper shows through until a picture arrives, and clicks open the computer.
 				compact && "compact pointer-events-none bg-transparent",
 			)}
 			onPaste={(event) => {
