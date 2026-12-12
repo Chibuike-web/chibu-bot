@@ -10,13 +10,10 @@ export function useSelectedBot(members: readonly Member[]) {
 	const router = useRouter();
 	const segment = thread ? decodeURIComponent(thread).toLowerCase() : "hq";
 
-	const [last, setLast] = useState<{ segment: string; id: string } | null>(null);
-	const member =
-		members.find((entry) => threadSegment(entry.name) === segment) ??
-		(last?.segment === segment ? members.find((entry) => entry.id === last.id) : undefined);
-	if (member && (last?.segment !== segment || last.id !== member.id)) {
-		setLast({ segment, id: member.id });
-	}
+	const named = members.find((entry) => threadSegment(entry.name) === segment);
+	const [openId, setOpenId] = useState<string>();
+	if (named && named.id !== openId) setOpenId(named.id);
+	const member = named ?? members.find((entry) => entry.id === openId);
 	const path = threadUrl(member?.name ?? null);
 	useEffect(() => {
 		if (!members.length || window.location.pathname === path) return;
