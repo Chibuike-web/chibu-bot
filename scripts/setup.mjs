@@ -2,10 +2,8 @@
 /**
  * `npm run setup`: choose where Bot runs and write its environment file.
  *
- * Two deployments, one code base. A standalone server keeps everything on a
- * machine you own: the team's computer in Docker, models from any
- * OpenAI-compatible API, storage on disk. A Vercel deployment uses Vercel
- * Sandbox, AI Gateway, and Blob. This asks which, then the few things that
+ * Both deployment modes use Vercel AI Gateway. Standalone uses Docker
+ * and local storage. Vercel uses Sandbox and Blob. Setup asks what each
  * choice needs, and writes `.env` (standalone) or `.env.local` (Vercel
  * development) so `npm run build && npm start` or `npm run dev` just works.
  */
@@ -67,19 +65,6 @@ async function yes(question, fallback = true) {
 	return answer === "" ? fallback : answer.startsWith("y");
 }
 
-/** Ollama and LM Studio list what they serve; a name from the list beats a typo. */
-async function listModels(baseURL) {
-	try {
-		const response = await fetch(`${baseURL}/models`, { signal: AbortSignal.timeout(3_000) });
-		if (!response.ok) return null;
-		const body = await response.json();
-		const ids = (body.data ?? []).map((model) => model.id).filter((id) => typeof id === "string");
-		return ids.length > 0 ? ids : null;
-	} catch {
-		return null;
-	}
-}
-
 function dockerRunning() {
 	const result = spawnSync(
 		process.env.EVE_DOCKER_PATH?.trim() || "docker",
@@ -127,96 +112,15 @@ if (platform === "standalone") {
 }
 
 // ── Models ─────────────────────────────────────────────────────────────────
-// Any OpenAI-compatible provider runs Bot, a standalone server's default; AI
-// Gateway is one of them, and Vercel's default. Only eve's own web search and
-// Zero Data Retention need the Gateway.
-const modelChoices = [
-	"Ollama on this machine (http://localhost:11434/v1)",
-	"LM Studio on this machine (http://localhost:1234/v1)",
-	"OpenRouter (https://openrouter.ai/api/v1, with an API key)",
-	"Another OpenAI-compatible API (vLLM, a company proxy, ...)",
+// A standalone server has no Vercel OIDC token to fall back on: it needs the key.
+const key =
 	platform === "vercel"
-		? "Vercel AI Gateway (the default on Vercel)"
-		: "Vercel AI Gateway, with an API key",
-];
-const modelChoice = await choose(
-	"Where do the models come from?",
-	modelChoices,
-	platform === "vercel" ? 5 : 1,
-);
-
-let customEndpoint = null;
-if (modelChoice === 5) {
-	// A standalone server has no Vercel OIDC token to fall back on: it needs the key.
-	const key =
-		platform === "vercel"
-			? await ask("AI_GATEWAY_API_KEY (blank if the project is linked and uses OIDC):", "")
-			: await ask("AI_GATEWAY_API_KEY (vercel.com → AI Gateway → API Keys):");
-	note("Models through Vercel AI Gateway.");
-	if (key !== "") set("AI_GATEWAY_API_KEY", key);
-	else if (platform === "standalone")
-		say("No key: the Bots cannot reach a model until AI_GATEWAY_API_KEY is in .env.");
-} else {
-	const baseURL =
-		modelChoice === 1
-			? "http://localhost:11434/v1"
-			: modelChoice === 2
-				? "http://localhost:1234/v1"
-				: modelChoice === 3
-					? "https://openrouter.ai/api/v1"
-					: await ask("Base URL of the API (ending in /v1):");
-	const apiKey =
-		modelChoice === 3 || modelChoice === 4 ? await ask("API key (blank if none):", "") : "";
-	const served = await listModels(baseURL);
-	if (served !== null && served.length <= 30) say(`Models served there: ${served.join(", ")}`);
-	else if (served === null && (modelChoice === 1 || modelChoice === 2))
-		say(`Nothing answered at ${baseURL} yet; start it before the Bots need it.`);
-	const suggested = served?.[0] ?? (modelChoice === 3 ? "anthropic/claude-sonnet-4.5" : "qwen3:8b");
-	const model = await ask(
-		"Model to use everywhere (pick one that handles tool calls well):",
-		suggested,
-	);
-	const context = await ask(
-		"Its context window, in tokens:",
-		modelChoice === 3 ? "200000" : "32000",
-	);
-	note("Models from your own OpenAI-compatible endpoint.");
-	set("BOT_MODEL_BASE_URL", baseURL);
-	if (apiKey !== "") set("BOT_MODEL_API_KEY", apiKey);
-	set("BOT_MODEL", model);
-	set("BOT_MODEL_CONTEXT_TOKENS", context);
-	if (modelChoice !== 3) {
-		const price = await ask(
-			"What it costs, as input/output USD per million tokens (0/0 for your own hardware):",
-			"0/0",
-		);
-		set("BOT_MODEL_PRICES", `${model}=${price}`);
-	}
-	customEndpoint = baseURL;
-}
-
-// ── Web search ─────────────────────────────────────────────────────────────
-if (customEndpoint !== null) {
-	say();
-	const searchChoice = await choose(
-		"Web search for the Bots (eve's own search needs AI Gateway)?",
-		[
-			"None: Bots research in their browser",
-			"SearXNG I run myself (docker-compose.yml starts one)",
-			"Brave Search API",
-			"Tavily",
-			"Exa",
-		],
-	);
-	if (searchChoice === 2) {
-		set("BOT_SEARCH_PROVIDER", "searxng");
-		set("BOT_SEARCH_URL", await ask("SearXNG URL:", "http://localhost:8888"));
-	} else if (searchChoice > 2) {
-		set("BOT_SEARCH_PROVIDER", ["brave", "tavily", "exa"][searchChoice - 3]);
-		set("BOT_SEARCH_API_KEY", await ask("API key:"));
-	}
-}
-
+		? await ask("AI_GATEWAY_API_KEY (blank if the project is linked and uses OIDC):", "")
+		: await ask("AI_GATEWAY_API_KEY (vercel.com → AI Gateway → API Keys):");
+note("Models through Vercel AI Gateway.");
+if (key !== "") set("AI_GATEWAY_API_KEY", key);
+else if (platform === "standalone")
+	say("No key: the Bots cannot reach a model until AI_GATEWAY_API_KEY is in .env.");
 // ── Console access ─────────────────────────────────────────────────────────
 say();
 const typed = await ask("Console token to sign in with (blank to generate one):", "");
@@ -297,13 +201,6 @@ say(`Wrote ${file}.`);
 say();
 if (platform === "standalone") {
 	say("Next:");
-	if (
-		lines.some(
-			(line) => Array.isArray(line) && line[0] === "BOT_SEARCH_PROVIDER" && line[1] === "searxng",
-		)
-	) {
-		say("  docker compose up -d searxng    # the web search you picked, on http://localhost:8888");
-	}
 	say("  npm run build && npm start      # then open http://localhost:3000/bot");
 	say(`  sign in with: ${consoleToken}`);
 	say("  keep .data/, .eve/ and the bot-computer Docker volume on storage that survives restarts");

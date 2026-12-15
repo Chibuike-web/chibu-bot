@@ -497,11 +497,7 @@ export function UsagePage({
 					</section>
 
 					{unpriced ? (
-						<PageNote>
-							The provider reported no prices, so the figures are tokens. On a custom endpoint set{" "}
-							<code>BOT_MODEL_PRICES</code> (model=input/output, USD per million tokens) to see
-							dollars.
-						</PageNote>
+						<PageNote>AI Gateway did not report prices, so usage is shown in tokens.</PageNote>
 					) : null}
 
 					<div

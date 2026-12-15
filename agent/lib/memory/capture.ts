@@ -8,11 +8,9 @@ import { z } from "zod";
 import { confidenceFloor, jevEnabled, judge, type Judgement, spent } from "../jev";
 import { probabilityOf, readVerdict } from "../jev-watch";
 import {
-	customEndpoint,
+	defaultModelFor,
 	DEFAULT_MEMORY_MODEL,
-	endpointModel,
 	HELPER_MAX_OUTPUT,
-	modelForEffort,
 	withGatewayOptions,
 } from "../models";
 import { resolveModel } from "../model-settings";
@@ -646,28 +644,22 @@ const SYSTEM: Record<CaptureMode, string> = {
 	].join("\n"),
 };
 
-/** The model that reads exchanges: `BOT_MEMORY_MODEL`, else a fast small Gateway model, else the endpoint's quick model. */
 export { DEFAULT_MEMORY_MODEL };
 
 export function extractionModelId(): string {
-	const named = process.env.BOT_MEMORY_MODEL?.trim();
-	if (named) return named;
-	return customEndpoint() === null ? DEFAULT_MEMORY_MODEL : modelForEffort("quick");
+	return defaultModelFor("helper");
 }
 
 /**
  * The helper's model for a workspace (memory, intros, rosters): the console's
- * choice (see `model-settings.ts`), else `BOT_MEMORY_MODEL` or the default; on a
- * custom endpoint, that endpoint's model as before. `id` is what usage is
- * charged under.
+ * choice, then BOT_MEMORY_MODEL or the Gateway default.
  */
 export async function helperModel(
 	workspaceId: string,
-): Promise<{ readonly model: string | ReturnType<typeof endpointModel>; readonly id: string }> {
+): Promise<{ readonly model: string; readonly id: string }> {
 	const resolved = await resolveModel(workspaceId, "helper").catch(() => null);
 	const id = resolved?.id ?? extractionModelId();
-	const endpoint = customEndpoint();
-	return endpoint === null ? { model: id, id } : { model: endpointModel(endpoint, id), id };
+	return { model: id, id };
 }
 
 const renderExisting = (existing: Existing, fields: Fields): string =>

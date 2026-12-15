@@ -56,7 +56,6 @@ interface Chosen {
 
 interface Report {
 	readonly editable: boolean;
-	readonly endpoint: string | null;
 	readonly zdr: boolean;
 	readonly freeOnly: boolean;
 	readonly freeDefault: Chosen | null;
@@ -195,50 +194,41 @@ export function ModelsSection() {
 			) : (
 				<PageBody className="max-w-[760px]">
 					<PageHeading title="Models">
-						{report.endpoint === null ? (
-							"From Vercel AI Gateway."
-						) : (
-							<>
-								From <code>{report.endpoint}</code>.
-							</>
-						)}{" "}
-						Changes apply to the next message or job.
+						Models run through Vercel AI Gateway. Changes apply to the next message or job.
 						{report.editable ? null : " Set by this deployment, so read-only here."}
 					</PageHeading>
 					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
 					{report.catalog.error ? (
 						<Faint className="px-1.5">
-							{report.endpoint === null ? "AI Gateway's" : "Your provider's"} list could not be read
-							({report.catalog.error}){report.catalog.at === null ? "" : "; showing the last one"}.
-							You can still name a model.
+							Could not load the AI Gateway model list ({report.catalog.error})
+							{report.catalog.at === null ? "" : "; showing the last one"}. You can still name a
+							model.
 						</Faint>
 					) : null}
 
-					{report.endpoint === null ? (
-						<PageSection title="Cost">
-							<List>
-								<Row>
-									<RowMain title="Free models only">
-										{report.zdr
-											? "Off because no free model offers Zero Data Retention."
-											: "Every role uses a free model. Search and memory still cost."}
-									</RowMain>
-									<Switch
-										checked={freeOnly}
-										disabled={!report.editable || report.zdr}
-										aria-label="Free models only"
-										onCheckedChange={handleFreeOnlyChange}
-									/>
-								</Row>
-							</List>
-							{report.freeOnly && report.freeDefault !== null ? (
-								<Faint className="px-1.5">
-									Other roles use {byId.get(report.freeDefault.id)?.name ?? report.freeDefault.id},
-									a free model that can see screenshots.
-								</Faint>
-							) : null}
-						</PageSection>
-					) : null}
+					<PageSection title="Cost">
+						<List>
+							<Row>
+								<RowMain title="Free models only">
+									{report.zdr
+										? "Off because no free model offers Zero Data Retention."
+										: "Every role uses a free model. Search and memory still cost."}
+								</RowMain>
+								<Switch
+									checked={freeOnly}
+									disabled={!report.editable || report.zdr}
+									aria-label="Free models only"
+									onCheckedChange={handleFreeOnlyChange}
+								/>
+							</Row>
+						</List>
+						{report.freeOnly && report.freeDefault !== null ? (
+							<Faint className="px-1.5">
+								Other roles use {byId.get(report.freeDefault.id)?.name ?? report.freeDefault.id}, a
+								free model that can see screenshots.
+							</Faint>
+						) : null}
+					</PageSection>
 
 					<PageSection title="Roles">
 						<List>

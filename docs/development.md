@@ -51,8 +51,7 @@ npm run jev:report          # what Jev would have decided, against what happened
 ```
 
 Turn it off with `BOT_JEV=off`. It is off on its own wherever the Gateway
-cannot be reached, so a standalone server on your own models never depends on
-it.
+cannot be reached.
 
 ## Are the Bots getting better
 

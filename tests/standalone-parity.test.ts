@@ -30,40 +30,18 @@ beforeEach(() => {
 	vi.stubEnv("BOT_CONSOLE_TOKEN", "");
 	vi.stubEnv("BOT_CONSOLE_TOKENS", "");
 	vi.stubEnv("VERCEL", "");
-	vi.stubEnv("BOT_MODEL_BASE_URL", "");
 	vi.stubEnv("BOT_COMPUTER", "local");
 	vi.stubEnv("BOT_COMPUTER_LOCAL", "");
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Settings on a standalone server", () => {
-	it("offers what AI Gateway does when the models come through it, and not the endpoint's backstops", async () => {
+	it("offers Gateway settings on standalone servers", async () => {
 		const settings = await shown();
 		for (const name of ["BOT_JEV", "BOT_MEMORY_EMBEDDINGS", "BOT_ZDR", "BOT_INFERENCE_REGION"])
 			expect(settings.has(name), name).toBe(true);
 		for (const name of ["BOT_MODEL_PRICES", "BOT_HQ_INPUT_TOKEN_LIMIT"])
 			expect(settings.has(name), name).toBe(false);
-	});
-
-	it("on its own endpoint, offers the endpoint's backstops, and of AI Gateway's only what works off it", async () => {
-		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1");
-		const settings = await shown();
-		for (const name of [
-			"BOT_MODEL_PRICES",
-			"BOT_HQ_INPUT_TOKEN_LIMIT",
-			"BOT_JOB_OUTPUT_TOKEN_LIMIT",
-		])
-			expect(settings.has(name), name).toBe(true);
-		for (const name of ["BOT_ZDR", "BOT_INFERENCE_REGION", "BOT_HQ_REASONING"])
-			expect(settings.has(name), name).toBe(false);
-		// Jev and memory by meaning run on your own provider too.
-		for (const name of [
-			"BOT_JEV",
-			"BOT_JEV_MODEL",
-			"BOT_MEMORY_EMBEDDINGS",
-			"BOT_MEMORY_EMBEDDING_MODEL",
-		])
-			expect(settings.has(name), name).toBe(true);
 	});
 
 	it("does not offer what a Docker computer can't do: CPUs, Sandbox prices, a list of sites", async () => {
@@ -100,17 +78,6 @@ describe("npm start's worker", () => {
 
 describe("settings that used to be environment only", () => {
 	const owner = { workspaceId: "default", owner: true, by: "owner" };
-
-	it("read your provider's API key from Settings on each call", async () => {
-		vi.stubEnv("BOT_COMPUTER_KEY", "k".repeat(40));
-		const { saveSettings } = await import("../agent/lib/settings/store");
-		const { endpointKey } = await import("../agent/lib/models");
-		expect(await endpointKey()).toBeUndefined();
-		expect(await saveSettings(owner, { BOT_MODEL_API_KEY: "sk-saved" })).toMatchObject({
-			ok: true,
-		});
-		expect(await endpointKey()).toBe("sk-saved");
-	});
 
 	it("hand a saved Postgres address to the server when it starts, and never to the build", async () => {
 		vi.stubEnv("BOT_COMPUTER_KEY", "k".repeat(40));

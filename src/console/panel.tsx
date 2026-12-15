@@ -82,7 +82,7 @@ function UsageSection({ member }: { member: Member }) {
 				</ListRow>
 				<ListRow icon={DotIcon} title={usd(usage.costUsd)}>
 					{usage.costUsd === 0 && usage.steps > 0
-						? "provider reported no cost; set model prices in Settings, Spend, on a custom endpoint"
+						? "AI Gateway did not report a cost"
 						: `as ${modelsOf(usage) ?? "the provider"} priced it`}
 				</ListRow>
 			</ul>

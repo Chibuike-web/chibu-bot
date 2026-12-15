@@ -69,7 +69,6 @@ beforeEach(() => {
 	vi.stubEnv("BOT_CONSOLE_TOKENS", "");
 	vi.stubEnv("BOT_CONSOLE_OPEN", "");
 	vi.stubEnv("NODE_ENV", "test");
-	vi.stubEnv("BOT_MODEL_BASE_URL", "");
 	vi.stubEnv("BOT_HQ_MODEL", "");
 	vi.stubEnv("BOT_TEAMMATE_MODEL", "");
 	vi.stubEnv("BOT_ZDR", "");

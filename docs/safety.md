@@ -126,8 +126,7 @@ calls; per request it is free, on Pro and Enterprise teams. `BOT_INFERENCE_REGIO
 keeps inference in the US for the same calls, at Gateway's higher regional
 price. Either can leave a model with no provider: the call fails with a
 message naming the setting rather than running somewhere else. Neither
-applies to a custom endpoint (`BOT_MODEL_BASE_URL`), which never sees Gateway,
-nor to free stealth models, which may keep prompts.
+applies to free stealth models, which may keep prompts.
 
 ## Rewind
 

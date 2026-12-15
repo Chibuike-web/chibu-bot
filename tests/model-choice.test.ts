@@ -61,7 +61,6 @@ beforeEach(() => {
 	vi.resetModules();
 	vi.unstubAllEnvs();
 	vi.stubEnv("BOT_STORE", "memory");
-	vi.stubEnv("BOT_MODEL_BASE_URL", "");
 	vi.stubEnv("BOT_HQ_MODEL", "");
 	vi.stubEnv("BOT_TEAMMATE_MODEL", "");
 	vi.stubEnv("BOT_ZDR", "");

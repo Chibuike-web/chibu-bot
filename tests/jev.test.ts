@@ -14,10 +14,9 @@ describe("jevEnabled", () => {
 	it("stays off where the Gateway cannot be reached, whatever the flag says", () => {
 		expect(jevEnabled({})).toBe(false);
 		expect(jevEnabled({ BOT_JEV: "on" })).toBe(false);
-		expect(jevEnabled({ BOT_MODEL_BASE_URL: "http://localhost:11434/v1" })).toBe(false);
 	});
 
-	it("runs on a custom endpoint as long as a Gateway key is there", () => {
+	it("uses Gateway credentials even with legacy variables", () => {
 		expect(
 			jevEnabled({ BOT_MODEL_BASE_URL: "http://localhost:11434/v1", AI_GATEWAY_API_KEY: "k" }),
 		).toBe(true);

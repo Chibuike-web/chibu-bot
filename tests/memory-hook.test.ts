@@ -471,7 +471,6 @@ describe("learning from outcomes, end to end against the store", () => {
 	it("keeps what a send-back note says about future work, without a Gateway", async () => {
 		vi.stubEnv("AI_GATEWAY_API_KEY", "");
 		vi.stubEnv("BOT_JEV", "off");
-		// No Gateway: the extractor is the quick model on a custom endpoint, which this test does not have. Stand one in.
 		const capture = await import("../agent/lib/memory/capture");
 		const spy = vi.spyOn(capture, "defaultDeps").mockImplementation((workspaceId) => ({
 			judge: null,

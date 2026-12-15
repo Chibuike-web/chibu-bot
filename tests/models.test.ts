@@ -5,19 +5,12 @@ describe("models", () => {
 	beforeEach(() => {
 		vi.resetModules();
 		for (const name of [
-			"BOT_MODEL_BASE_URL",
-			"BOT_MODEL",
-			"BOT_MODEL_API_KEY",
-			"BOT_MODEL_CONTEXT_TOKENS",
 			"BOT_TEAMMATE_MODEL",
 			"BOT_MODEL_QUICK",
 			"BOT_MODEL_STANDARD",
 			"BOT_MODEL_DEEP",
 			"BOT_HQ_MODEL",
-			"BOT_HQ_INPUT_TOKEN_LIMIT",
-			"BOT_HQ_OUTPUT_TOKEN_LIMIT",
-			"BOT_JOB_INPUT_TOKEN_LIMIT",
-			"BOT_JOB_OUTPUT_TOKEN_LIMIT",
+			"BOT_MEMORY_MODEL",
 		])
 			vi.stubEnv(name, "");
 	});
@@ -43,50 +36,24 @@ describe("models", () => {
 		expect(modelForEffort("quick")).toBe("one/model");
 	});
 
-	it("sends every level to BOT_MODEL on a custom endpoint, and insists on one", async () => {
-		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1/");
-		const { customEndpoint, modelForEffort } = await import("../agent/lib/models");
-		expect(customEndpoint()).toEqual({
-			baseURL: "http://localhost:11434/v1",
-			apiKey: undefined,
-			contextWindowTokens: 128_000,
-		});
-		expect(() => modelForEffort("standard")).toThrow(/set BOT_MODEL/);
-		vi.stubEnv("BOT_MODEL", "qwen3:8b");
-		vi.stubEnv("BOT_MODEL_CONTEXT_TOKENS", "32000");
-		vi.stubEnv("BOT_MODEL_API_KEY", " key ");
-		expect(modelForEffort("standard")).toBe("qwen3:8b");
-		expect(modelForEffort("deep")).toBe("qwen3:8b");
-		expect(customEndpoint()).toEqual({
-			baseURL: "http://localhost:11434/v1",
-			apiKey: "key",
-			contextWindowTokens: 32_000,
-		});
+	it("keeps HQ and helper defaults independent of teammate and legacy endpoint overrides", async () => {
+		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1");
+		vi.stubEnv("BOT_MODEL", "local");
+		vi.stubEnv("BOT_TEAMMATE_MODEL", "team/model");
+		const { defaultModelFor } = await import("../agent/lib/models");
+		expect(defaultModelFor("helper")).toBe("mistral/ministral-14b");
+		expect(defaultModelFor("hq")).toBe("deepseek/deepseek-v4.1-flash");
+		vi.stubEnv("BOT_MEMORY_MODEL", " helper/model ");
+		vi.stubEnv("BOT_HQ_MODEL", " hq/model ");
+		expect(defaultModelFor("helper")).toBe("helper/model");
+		expect(defaultModelFor("hq")).toBe("hq/model");
 	});
 
-	it("passes reasoning to Gateway models, and to a custom endpoint only when asked", async () => {
+	it("passes reasoning to Gateway models", async () => {
 		const gateway = await import("../agent/lib/models");
 		expect(gateway.reasoningFor(undefined, "low")).toEqual({ reasoning: "low" });
 		expect(gateway.reasoningFor("xhigh", "low")).toEqual({ reasoning: "xhigh" });
 		expect(gateway.reasoningFor("silly", "low")).toEqual({ reasoning: "low" });
-		vi.resetModules();
-		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1");
-		const custom = await import("../agent/lib/models");
-		expect(custom.reasoningFor(undefined, "medium")).toEqual({});
-		expect(custom.reasoningFor("high", "medium")).toEqual({ reasoning: "high" });
-	});
-
-	it("caps tokens per session on a custom endpoint, with defaults, overrides, and off; eve's input default on Gateway", async () => {
-		const gateway = await import("../agent/lib/models");
-		expect(gateway.tokenLimits("hq")).toEqual({ input: 40_000_000, output: false });
-		vi.resetModules();
-		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1");
-		vi.stubEnv("BOT_JOB_OUTPUT_TOKEN_LIMIT", "250000");
-		vi.stubEnv("BOT_HQ_INPUT_TOKEN_LIMIT", "off");
-		vi.stubEnv("BOT_HQ_OUTPUT_TOKEN_LIMIT", "not-a-number");
-		const custom = await import("../agent/lib/models");
-		expect(custom.tokenLimits("job")).toEqual({ input: 10_000_000, output: 250_000 });
-		expect(custom.tokenLimits("hq")).toEqual({ input: false, output: 2_000_000 });
 	});
 
 	it("stops a session's window at its spend, or at its token caps, counting only new input", async () => {
@@ -101,31 +68,25 @@ describe("models", () => {
 			window: { inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, ...over },
 		});
 		const gateway = await import("../agent/lib/models");
-		const job = gateway.sessionUsage("job", 5);
+		const job = gateway.sessionUsage(5);
 		expect(job(window({ costUsd: 4.99 }))).toBe(false);
 		expect(job(window({ costUsd: 5 }))).toBe(true);
 		// Cache reads are the session replaying itself, not new input.
 		expect(job(window({ inputTokens: 45_000_000, cacheReadTokens: 30_000_000 }))).toBe(false);
 		expect(job(window({ inputTokens: 45_000_000, cacheReadTokens: 1_000_000 }))).toBe(true);
 		// A cap that is no number leaves only the token caps.
-		expect(gateway.sessionUsage("hq", Number.NaN)(window({ costUsd: 1_000 }))).toBe(false);
-		vi.resetModules();
-		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1");
-		const custom = await import("../agent/lib/models");
-		// An unpriced local model reports no cost: its output cap is what stops it.
-		expect(custom.sessionUsage("job", 5)(window({ outputTokens: 500_000 }))).toBe(true);
-		expect(custom.sessionUsage("job", 5)(window({ outputTokens: 499_999 }))).toBe(false);
+		expect(gateway.sessionUsage(Number.NaN)(window({ costUsd: 1000 }))).toBe(false);
 	});
 });
 
 describe("AI Gateway data controls", () => {
-	it("asks for nothing unless a control is set, and never on a custom endpoint", async () => {
+	it("keeps Gateway controls active with legacy environment variables", async () => {
 		const { gatewayOptions } = await import("../agent/lib/models");
 		expect(gatewayOptions({})).toBeNull();
 		expect(gatewayOptions({ BOT_ZDR: "0", BOT_INFERENCE_REGION: "" })).toBeNull();
 		expect(
 			gatewayOptions({ BOT_ZDR: "1", BOT_MODEL_BASE_URL: "http://localhost:11434/v1" }),
-		).toBeNull();
+		).toEqual({ gateway: { zeroDataRetention: true } });
 	});
 
 	it("asks for Zero Data Retention and a region in Gateway's own shape", async () => {
@@ -143,7 +104,6 @@ describe("AI Gateway data controls", () => {
 
 	it("merges into a call's own provider options and sits next to eve's model", async () => {
 		vi.stubEnv("BOT_ZDR", "1");
-		vi.stubEnv("BOT_MODEL_BASE_URL", "");
 		const { gatewayModelOptions, withGatewayOptions } = await import("../agent/lib/models");
 		expect(withGatewayOptions({ openai: { dimensions: 512 } })).toEqual({
 			openai: { dimensions: 512 },

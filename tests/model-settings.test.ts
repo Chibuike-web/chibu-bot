@@ -36,7 +36,6 @@ beforeEach(() => {
 	vi.resetModules();
 	vi.unstubAllEnvs();
 	vi.stubEnv("BOT_STORE", "memory");
-	vi.stubEnv("BOT_MODEL_BASE_URL", "");
 	vi.stubEnv("BOT_HQ_MODEL", "");
 	vi.stubEnv("BOT_TEAMMATE_MODEL", "");
 });
@@ -109,12 +108,21 @@ describe("resolving a role's model", () => {
 		expect(await resolveModel("ws", "hq")).toMatchObject({ source: "default" });
 	});
 
-	it("never applies saved Gateway models to a custom endpoint", async () => {
+	it("ignores legacy choices saved for another provider", async () => {
+		const { writeDoc } = await import("../agent/lib/store");
+		await writeDoc("models/ws.json", {
+			endpoint: "http://localhost:11434/v1",
+			roles: { hq: { id: "local" } },
+		});
+		const { resolveModel } = await load();
+		expect((await resolveModel("ws", "hq")).source).toBe("default");
+	});
+
+	it("keeps saved Gateway choices when legacy variables are present", async () => {
 		const { resolveModel, saveModelSettings } = await load();
 		await saveModelSettings("ws", { roles: { hq: "paid/smart" } }, "op", catalog);
 		vi.stubEnv("BOT_MODEL_BASE_URL", "http://localhost:11434/v1");
-		vi.stubEnv("BOT_MODEL", "llama3");
-		expect((await resolveModel("ws", "hq")).source).toBe("default");
+		expect((await resolveModel("ws", "hq")).id).toBe("paid/smart");
 	});
 });
 
