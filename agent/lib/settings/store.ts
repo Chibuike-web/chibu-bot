@@ -338,7 +338,7 @@ export async function workerPaused(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 
 /**
- * Settings `eve build` fixes (cost and token caps, where the computer runs)
+ * Settings fixed at build time, such as session spending limits and the computer runtime,
  * apply through the environment the build and the server start with:
  * `scripts/build.mjs` and `scripts/start.mjs` lay the saved values over it
  * (`rebuildOverlay`) and, once the build succeeds, record what it used

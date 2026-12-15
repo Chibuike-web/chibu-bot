@@ -6,7 +6,7 @@ on free models) after each phase.
 
 ## Why
 
-The code reads 126 environment variables, 103 of them its own `BOT_…` settings. Changing any means editing `.env` or
+Changing a deployment setting used to mean editing `.env` or
 Vercel's project settings and restarting or redeploying. People should set the app from the console. `.env` stays for
 what the console itself depends on, and as the defaults.
 
@@ -17,7 +17,7 @@ what the console itself depends on, and as the defaults.
   change only their own workspace's settings (models, budget, timezone, …) and see the deployment's read-only.
   `BOT_SETTINGS_EDITABLE=off` makes everything read-only, for deployments managed purely by environment variables
   (`BOT_MODELS_EDITABLE` keeps working as its narrower alias).
-- **D2. Secrets in the UI, sealed.** Search and email-webhook keys are typed once, sealed with the same key as connector
+- **D2. Secrets in the UI, sealed.** The email webhook token is typed once, sealed with the same key as connector
   secrets, and never sent back: the page shows only whether one is set, with Replace and Remove. An env value still
   works as the fallback.
 - **D3. Nothing waits for a restart that doesn't need to.** (Asked: "look at daemons, drive and other Vercel".)
@@ -28,7 +28,7 @@ what the console itself depends on, and as the defaults.
     - the image machines are built from;
     - the backend choice (Vercel or local);
     - the computer's name;
-    - eve's per-session cost and token caps;
+  - eve's per-session spending limits,
     - cron schedules.
 
     These still live in the UI. The build and start scripts read the saved values into a generated file the app loads
@@ -36,7 +36,7 @@ what the console itself depends on, and as the defaults.
     change as waiting.
 - **D4. Precedence:** a value saved in the console, then the environment variable, then the built-in default. The page
   shows each value's source (Default, From .env, Changed) and Reset goes back to the environment's value.
-- **D5. Scope:** each setting is deployment-wide (the shared computer, search, data controls) or per workspace
+- **D5. Scope:** each setting is deployment-wide (the shared computer, data controls) or per workspace
   (models, budgets, timezone, default Bot name, memory floor), as in the inventory below.
 
 ## Architecture
@@ -63,7 +63,7 @@ what the console itself depends on, and as the defaults.
   - `GET /bot/v1/settings`: every setting with its value, source, scope, whether it may be edited here, and any change
     waiting for a restart.
   - `PUT /bot/v1/settings`: a set of changes, validated by the registry, owner-gated per scope.
-- **Console:** a Settings sheet with sections (Spend, Models, Team computer, Browser, Web search, Email, Memory &
+- **Console:** a Settings sheet with sections (Spend, Models, Team computer, Browser, Email, Memory &
   decisions, Background work, Team, Data controls). Models keeps its picker as a section. Fields are rendered from the
   registry.
 
@@ -81,11 +81,11 @@ what the console itself depends on, and as the defaults.
 
 ### S3. Live settings, area by area `[done]` (one commit per area, tests each)
 
-- **Spend:** budgets (workspace), computer rates, model prices. The budget message stops saying "raise
+- **Spend:** workspace budgets and computer rates. The budget message stops saying "raise
   BOT_BUDGET_MONTHLY_USD" and points to Settings.
 - **Browser:** allowed domains, page size, settle, guard, output, pilot.
 - **Team computer (runtime):** idle minutes, screens, control minutes, token TTL, backups, shell isolation.
-- **Web search** (sealed key). **Email webhook** (sealed token).
+- **Email webhook** (sealed token).
 - **Memory & decisions:** Jev on/model/confidence, memory floor, embeddings. **Models:** reasoning levels.
 - **Data controls:** ZDR, region, export, update check. **Team:** timezone, default Bot name, standup room, activity
   retention, tick batch.
@@ -168,22 +168,14 @@ and the earlier text disagree, this section wins.
   - **Copy and scripts:** update console copy that names env vars; leave the scripts (`setup.mjs`, `reset.mjs`,
     `jev-report.mjs`) on env.
   - **Tests and conditions:** a global `forgetSettings()` for tests, and an "applies when" condition per setting to
-    hide what doesn't apply here (local-only knobs on Vercel, endpoint-only knobs on Gateway).
+    hide settings that do not apply, such as local computer options on Vercel.
 - **Reclassified to `.env` only:**
   - shell isolation (a security fence fixed at build);
-  - web search (only on a custom endpoint, which is env-only; the tool is chosen at build);
   - the computer's name (it derives the sealing key and names the drive, backups and machine);
   - the two cron schedules (a bad value can break the next deploy).
-- **Reasoning** is live on AI Gateway only (returned with the model selection); fixed at build on a custom endpoint.
+- **Reasoning** changes apply with the next Gateway model selection.
 
-## Inventory (all 103 `BOT_…` settings the code reads, 19 Oct 2026)
-
-|                                                                                  | Count |
-| -------------------------------------------------------------------------------- | ----- |
-| UI, live                                                                         | 46    |
-| UI, from the computer's or browser's next start                                  | 9     |
-| UI, after rebuild (deploy on Vercel, `npm start` rebuild locally)                | 12    |
-| `.env` only (bootstrap, sign-in, build, debug, custom endpoint, security fences) | 36    |
+## Settings inventory
 
 | Setting                          | Area               | Scope              | Where             | Note                                                                                  |
 | -------------------------------- | ------------------ | ------------------ | ----------------- | ------------------------------------------------------------------------------------- |
@@ -191,22 +183,17 @@ and the earlier text disagree, this section wins.
 | `BOT_BUDGET_DAILY_USD`           | Spend              | workspace          | UI, live          | daily cap                                                                             |
 | `BOT_HQ_COST_LIMIT_USD`          | Spend              | deployment (owner) | UI, after restart | eve's per-session cap, fixed at start (later: enforce in our hooks)                   |
 | `BOT_JOB_COST_LIMIT_USD`         | Spend              | deployment (owner) | UI, after restart | as above, per job; the job estimate reads it live                                     |
-| `BOT_HQ_INPUT_TOKEN_LIMIT`       | Spend              | deployment (owner) | UI, after restart | token caps for unpriced endpoints, fixed at start                                     |
-| `BOT_HQ_OUTPUT_TOKEN_LIMIT`      | Spend              | deployment (owner) | UI, after restart |                                                                                       |
-| `BOT_JOB_INPUT_TOKEN_LIMIT`      | Spend              | deployment (owner) | UI, after restart |                                                                                       |
-| `BOT_JOB_OUTPUT_TOKEN_LIMIT`     | Spend              | deployment (owner) | UI, after restart |                                                                                       |
 | `BOT_COMPUTER_USD_PER_HOUR`      | Spend              | deployment (owner) | UI, live          | computer rate                                                                         |
 | `BOT_COMPUTER_USD_PER_CPU_HOUR`  | Spend              | deployment (owner) | UI, live          |                                                                                       |
 | `BOT_COMPUTER_USD_PER_GB_HOUR`   | Spend              | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_MODEL_PRICES`               | Spend              | deployment (owner) | UI, live          | prices off Gateway                                                                    |
 | `BOT_HQ_MODEL`                   | Models             | workspace          | UI, live          | already on the Models page                                                            |
 | `BOT_TEAMMATE_MODEL`             | Models             | workspace          | UI, live          | already on the Models page                                                            |
 | `BOT_MODEL_QUICK`                | Models             | workspace          | UI, live          | already on the Models page                                                            |
 | `BOT_MODEL_STANDARD`             | Models             | workspace          | UI, live          | already on the Models page                                                            |
 | `BOT_MODEL_DEEP`                 | Models             | workspace          | UI, live          | already on the Models page                                                            |
 | `BOT_MEMORY_MODEL`               | Models             | workspace          | UI, live          | already on the Models page                                                            |
-| `BOT_HQ_REASONING`               | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection; fixed at build on a custom endpoint |
-| `BOT_TEAMMATE_REASONING`         | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection; fixed at build on a custom endpoint |
+| `BOT_HQ_REASONING`               | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection                                     |
+| `BOT_TEAMMATE_REASONING`         | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection                                     |
 | `BOT_MODELS_EDITABLE`            | Models             | deployment (owner) | .env only         | replaced by owner-only editing + BOT_SETTINGS_EDITABLE                                |
 | `BOT_ZDR`                        | Data controls      | deployment (owner) | UI, live          |                                                                                       |
 | `BOT_INFERENCE_REGION`           | Data controls      | deployment (owner) | UI, live          |                                                                                       |
@@ -217,13 +204,6 @@ and the earlier text disagree, this section wins.
 | `BOT_MEMORY_FLOOR`               | Memory & decisions | workspace          | UI, live          |                                                                                       |
 | `BOT_MEMORY_EMBEDDINGS`          | Memory & decisions | deployment (owner) | UI, live          |                                                                                       |
 | `BOT_MEMORY_EMBEDDING_MODEL`     | Memory & decisions | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_MODEL_BASE_URL`             | Models             | deployment (owner) | .env only         | custom endpoint shapes the agent definitions                                          |
-| `BOT_MODEL`                      | Models             | deployment (owner) | .env only         | custom endpoint                                                                       |
-| `BOT_MODEL_API_KEY`              | Models             | deployment (owner) | .env only         | custom endpoint (goes with the URL)                                                   |
-| `BOT_MODEL_CONTEXT_TOKENS`       | Models             | deployment (owner) | .env only         | custom endpoint                                                                       |
-| `BOT_SEARCH_PROVIDER`            | Web search         | deployment (owner) | .env only         | only matters on a custom endpoint, which is env-only; the tool is chosen at build     |
-| `BOT_SEARCH_URL`                 | Web search         | deployment (owner) | .env only         | as above                                                                              |
-| `BOT_SEARCH_API_KEY`             | Web search         | deployment (owner) | .env only         | as above                                                                              |
 | `BOT_EMAIL_WEBHOOK`              | Email              | deployment (owner) | UI, live          |                                                                                       |
 | `BOT_EMAIL_WEBHOOK_TOKEN`        | Email              | deployment (owner) | UI, live          | secret, sealed                                                                        |
 | `BOT_EMAIL_WEBHOOK_TIMEOUT_MS`   | Email              | deployment (owner) | UI, live          |                                                                                       |

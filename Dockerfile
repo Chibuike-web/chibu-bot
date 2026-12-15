@@ -1,9 +1,8 @@
 # A standalone Bot server: the console and the agent in one image.
 #
-# The console (Next.js) builds into the image. The agent and the console are
-# rebuilt when the container starts, because a few of the agent's choices
-# (which web search, which model endpoint) are made from the environment the
-# server runs with, and that environment is not in the image.
+# The image includes a console build. At startup the server rebuilds the
+# agent and console with deployment settings such as session spending
+# limits and the computer runtime.
 #
 # The team's computer is a sibling container on the host's Docker daemon, so
 # the image carries the Docker CLI and expects /var/run/docker.sock mounted.
