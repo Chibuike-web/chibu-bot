@@ -15,7 +15,6 @@ import {
 	levelOf,
 	MODEL_ROLES,
 	type ModelRole,
-	nextEffort,
 } from "./models";
 import { effectiveEnv, liveEnv } from "./settings/store";
 
@@ -369,7 +368,7 @@ export async function runModel(
 export async function sameModelNext(workspaceId: string, effort: JobEffort): Promise<boolean> {
 	const [now, next] = await Promise.all([
 		runModel(workspaceId, effort),
-		runModel(workspaceId, nextEffort(effort)),
+		runModel(workspaceId, effort === "quick" ? "standard" : "deep"),
 	]);
 	return now !== null && next !== null && now.id === next.id;
 }

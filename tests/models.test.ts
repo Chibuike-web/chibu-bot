@@ -15,15 +15,26 @@ describe("models", () => {
 			vi.stubEnv(name, "");
 	});
 
-	it("reads a job's effort off its brief and steps up after a failure", async () => {
-		const { effortInBrief, nextEffort } = await import("../agent/lib/models");
+	it("reads a job's effort off its brief", async () => {
+		const { effortInBrief } = await import("../agent/lib/models");
 		expect(effortInBrief("title: x\neffort: quick\n")).toBe("quick");
 		expect(effortInBrief("effort: deep")).toBe("deep");
 		expect(effortInBrief("effort: extreme")).toBe("standard");
 		expect(effortInBrief("")).toBe("standard");
-		expect(nextEffort("quick")).toBe("standard");
-		expect(nextEffort("standard")).toBe("deep");
-		expect(nextEffort("deep")).toBe("deep");
+	});
+
+	it("checks whether a retry would use a different model at the next effort", async () => {
+		vi.stubEnv("BOT_STORE", "memory");
+		vi.stubEnv("BOT_MODEL_QUICK", "test/shared");
+		vi.stubEnv("BOT_MODEL_STANDARD", "test/shared");
+		vi.stubEnv("BOT_MODEL_DEEP", "test/deep");
+		const { sameModelNext } = await import("../agent/lib/model-settings");
+		expect(await sameModelNext("retry", "quick")).toBe(true);
+		expect(await sameModelNext("retry", "standard")).toBe(false);
+		expect(await sameModelNext("retry", "deep")).toBe(true);
+		vi.stubEnv("BOT_MODEL_STANDARD", "test/deep");
+		expect(await sameModelNext("retry", "quick")).toBe(false);
+		expect(await sameModelNext("retry", "standard")).toBe(true);
 	});
 
 	it("uses Gateway defaults per effort, with overrides per level or for every job", async () => {

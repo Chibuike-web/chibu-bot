@@ -45,7 +45,7 @@ import { sameFindings } from "../lib/findings";
 import { jevEnabled, judge } from "../lib/jev";
 import { completionQuestions, noteShadow, readVerdict, unmetCriteria } from "../lib/jev-watch";
 import { explainGatewayError } from "../lib/gateway-errors";
-import { DEFAULT_EFFORT, nextEffort } from "../lib/models";
+import { DEFAULT_EFFORT } from "../lib/models";
 import { ROUTINE_REPORT_PREFIX } from "../lib/rooms";
 import { nextWake } from "../lib/run-stop";
 import { operator } from "../lib/session";
@@ -563,7 +563,7 @@ async function claimForRun(
 	) {
 		await patchJob(workspaceId, jobId, (current) => ({
 			...current,
-			effort: nextEffort(current.effort ?? DEFAULT_EFFORT),
+			effort: (current.effort ?? DEFAULT_EFFORT) === "quick" ? "standard" : "deep",
 		}));
 	}
 

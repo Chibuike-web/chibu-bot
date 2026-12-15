@@ -199,11 +199,6 @@ export function modelInBrief(brief: string): {
 	};
 }
 
-/** One level up, for a job whose last run failed. */
-export function nextEffort(effort: JobEffort): JobEffort {
-	return effort === "quick" ? "standard" : "deep";
-}
-
 const EFFORT_LINE = /^effort: (quick|standard|deep)$/m;
 
 /** The brief states the job's effort on its own line (see `renderBrief`). */
