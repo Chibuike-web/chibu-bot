@@ -1,3 +1,5 @@
+import { isModelId } from "../model-id";
+
 /**
  * Every setting the console can change, keyed by the environment variable it
  * stands in for (see `docs/plan/settings-ui.md`).
@@ -930,8 +932,13 @@ const timezone = (text: string): string | null => {
 	}
 };
 
+const gatewayModel = (text: string): string | null =>
+	isModelId(text) ? null : "Use a Gateway model ID in provider/model format.";
+
 /** What a text setting must look like beyond being text, so a typo is refused when saved rather than failing later. */
 const VALUE_CHECKS: Readonly<Record<string, (text: string) => string | null>> = {
+	BOT_JEV_MODEL: gatewayModel,
+	BOT_MEMORY_EMBEDDING_MODEL: gatewayModel,
 	BOT_TIMEZONE: timezone,
 	BOT_TICK_CRON: cronLine,
 	BOT_STANDUP_CRON: cronLine,

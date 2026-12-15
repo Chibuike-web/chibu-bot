@@ -1,3 +1,4 @@
+import { isModelId } from "./model-id";
 import {
 	type Catalog,
 	type CatalogModel,
@@ -74,10 +75,6 @@ export interface ResolvedModel {
 const EMPTY: ModelSettings = { freeOnly: false, roles: {}, freeDefault: null, at: null, by: null };
 const CACHE_MS = 30_000;
 const key = (workspaceId: string) => `models/${workspaceId}.json`;
-
-/** Gateway model ids: `provider/model`, a safe charset, and a sane length. */
-const MODEL_ID = /^[a-z0-9][a-z0-9._-]{0,40}\/[a-z0-9][a-z0-9._:-]{0,79}$/i;
-export const isModelId = (value: string): boolean => value.length <= 120 && MODEL_ID.test(value);
 
 const cache = new Map<string, { readonly settings: ModelSettings; readonly until: number }>();
 

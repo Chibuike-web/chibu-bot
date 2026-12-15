@@ -14,10 +14,8 @@ import { liveEnv } from "../settings/store";
  * Once a Bot's craft memory holds a few hundred lessons, word overlap misses
  * too many of them, so on the Gateway each lesson gets a small embedding
  * (256 numbers, a fraction of a cent per hundred) kept beside the slot, and a
- * turn's question is embedded once and compared to all of them. On your own
- * provider, its embedding model does the same once one is named
- * (`BOT_MEMORY_EMBEDDING_MODEL`); without one, or when embedding fails, word
- * overlap stands in unchanged.
+ * turn's question is embedded once and compared to all of them. When embedding fails,
+ * recall falls back to word overlap.
  *
  * Vectors live in their own document so recall of the small slots never pays
  * for them, and each carries a digest of the text it was made from, so a
