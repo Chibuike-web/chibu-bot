@@ -1,3 +1,4 @@
+import { isModelId } from "./model-id";
 import {
 	type Catalog,
 	type CatalogModel,
@@ -7,16 +8,13 @@ import {
 } from "./gateway-models";
 import {
 	contextToSend,
-	customEndpoint,
 	defaultModelFor,
 	effortRole,
-	endpointKey,
 	isModelRole,
 	type JobEffort,
 	levelOf,
 	MODEL_ROLES,
 	type ModelRole,
-	nextEffort,
 } from "./models";
 import { effectiveEnv, liveEnv } from "./settings/store";
 
@@ -29,9 +27,6 @@ import { effectiveEnv, liveEnv } from "./settings/store";
  * a turn never waits on the list. "Free models only" puts every role on a free
  * model: a role set to a free model keeps it; any other gets the free default,
  * also picked at save time.
- *
- * With a custom endpoint (`BOT_MODEL_BASE_URL`) none of this applies: the
- * endpoint's models come from its environment variables only.
  */
 export interface ChosenModel {
 	readonly id: string;
@@ -53,28 +48,16 @@ export interface ModelSettings {
 	readonly freeDefault: ChosenModel | null;
 	readonly at: string | null;
 	readonly by: string | null;
-	/**
-	 * Your own provider's address these choices were made for; absent or null
-	 * for AI Gateway. Choices apply only where they were made: a Gateway model
-	 * name means nothing to Ollama, and the other way round.
-	 */
+	/** Ignore legacy choices saved for a different provider. */
 	readonly endpoint?: string | null;
 }
 
-/** The provider models are chosen among here: your own one's address, or null for AI Gateway. */
-const providerHere = (): string | null => customEndpoint()?.baseURL ?? null;
-
-/**
- * The workspace's choices for the provider in use now, or none when they were
- * made for another. "Free models only" counts only on AI Gateway without Zero
- * Data Retention, since no free model offers it.
- */
 function forHere(
 	settings: ModelSettings,
 	env: Readonly<Record<string, string | undefined>> = liveEnv(),
 ): ModelSettings {
-	if ((settings.endpoint ?? null) !== providerHere()) return EMPTY;
-	if (providerHere() !== null || zdrAsked(env)) return { ...settings, freeOnly: false };
+	if (settings.endpoint != null) return EMPTY;
+	if (zdrAsked(env)) return { ...settings, freeOnly: false };
 	return settings;
 }
 
@@ -91,117 +74,6 @@ export interface ResolvedModel {
 const EMPTY: ModelSettings = { freeOnly: false, roles: {}, freeDefault: null, at: null, by: null };
 const CACHE_MS = 30_000;
 const key = (workspaceId: string) => `models/${workspaceId}.json`;
-
-/** Gateway model ids: `provider/model`, a safe charset, and a sane length. */
-const MODEL_ID = /^[a-z0-9][a-z0-9._-]{0,40}\/[a-z0-9][a-z0-9._:-]{0,79}$/i;
-export const isModelId = (value: string): boolean => value.length <= 120 && MODEL_ID.test(value);
-
-/** A model id as your own provider names it (qwen3:8b, mistral-small-3.2, org/model): one word, no spaces. */
-const isEndpointModelId = (value: string): boolean =>
-	value.length <= 120 && /^[\w./:@+-]+$/.test(value);
-
-const ENDPOINT_CACHE_MS = 60_000;
-let endpointList: {
-	readonly catalog: Catalog;
-	readonly until: number;
-	readonly baseURL: string;
-} | null = null;
-
-/**
- * The models your own provider serves, from its `/models` list, in the shape of
- * Gateway's (no prices or capabilities: the list says only their names, so a
- * model is taken to see screenshots and answer in a fixed format until a job
- * shows otherwise, except on Ollama, which says what each model can do).
- * Read for the page and when settings are saved.
- */
-export async function endpointCatalog(): Promise<Catalog> {
-	const endpoint = customEndpoint();
-	if (endpoint === null) return { models: [], at: null, error: null };
-	if (
-		endpointList !== null &&
-		endpointList.baseURL === endpoint.baseURL &&
-		endpointList.until > Date.now()
-	)
-		return endpointList.catalog;
-	let catalog: Catalog;
-	try {
-		const key = await endpointKey();
-		const response = await fetch(`${endpoint.baseURL}/models`, {
-			headers: key === undefined ? {} : { authorization: `Bearer ${key}` },
-			signal: AbortSignal.timeout(10_000),
-		});
-		if (!response.ok) throw new Error(`Your provider answered ${response.status}.`);
-		const body = (await response.json()) as { data?: readonly { id?: unknown }[] };
-		const host = new URL(endpoint.baseURL).host;
-		const ids = (body.data ?? [])
-			.map((entry) => entry.id)
-			.filter((id): id is string => typeof id === "string" && isEndpointModelId(id));
-		const abilities = await ollamaCapabilities(endpoint.baseURL, ids);
-		const models = ids.map((id): CatalogModel => {
-			const known = abilities.get(id);
-			return {
-				id,
-				name: id,
-				provider: host,
-				free: false,
-				inputPerM: null,
-				priceVaries: false,
-				outputPerM: null,
-				context: endpoint.contextWindowTokens,
-				vision: known === undefined ? true : known.includes("vision"),
-				structured: true,
-				reasoning: known?.includes("thinking") ?? false,
-				zdr: "none",
-			};
-		});
-		catalog = { models, at: new Date().toISOString(), error: null };
-	} catch (error) {
-		catalog = {
-			models: [],
-			at: null,
-			error: error instanceof Error ? error.message : "Your provider did not answer.",
-		};
-	}
-	endpointList = { catalog, until: Date.now() + ENDPOINT_CACHE_MS, baseURL: endpoint.baseURL };
-	return catalog;
-}
-
-/**
- * What each model can do, where the provider is Ollama: its own `/api/show`
- * names a model's capabilities ("vision", "tools", "thinking"), which the
- * OpenAI-style list leaves out. Empty for any other provider, whose models
- * keep the assumption above.
- */
-async function ollamaCapabilities(
-	baseURL: string,
-	ids: readonly string[],
-): Promise<Map<string, readonly string[]>> {
-	const found = new Map<string, readonly string[]>();
-	const root = baseURL.replace(/\/v1\/?$/, "");
-	if (root === baseURL || ids.length === 0) return found;
-	await Promise.all(
-		ids.slice(0, 50).map(async (id) => {
-			try {
-				const response = await fetch(`${root}/api/show`, {
-					method: "POST",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify({ model: id }),
-					signal: AbortSignal.timeout(5_000),
-				});
-				if (!response.ok) return;
-				const capabilities = ((await response.json()) as { capabilities?: unknown }).capabilities;
-				if (Array.isArray(capabilities))
-					found.set(
-						id,
-						capabilities.filter((entry): entry is string => typeof entry === "string"),
-					);
-			} catch {
-				// Not Ollama, or it did not answer: this model keeps the assumption.
-			}
-		}),
-	);
-	return found;
-}
 
 const cache = new Map<string, { readonly settings: ModelSettings; readonly until: number }>();
 
@@ -272,15 +144,7 @@ export async function saveModelSettings(
 	if (!modelsEditable(env))
 		return { ok: false, error: "Models are set by this deployment and cannot be changed here." };
 	const current = forHere(await readModelSettings(workspaceId), env);
-	const onEndpoint = customEndpoint() !== null;
-	// "Free models only" is a choice among AI Gateway's models; your own provider's prices are yours.
-	if (onEndpoint && input.freeOnly === true)
-		return {
-			ok: false,
-			error:
-				'"Free models only" chooses among AI Gateway\'s models; on your own provider, pick the models you want.',
-		};
-	const freeOnly = onEndpoint ? false : (input.freeOnly ?? current.freeOnly);
+	const freeOnly = input.freeOnly ?? current.freeOnly;
 	if (freeOnly && zdrAsked(env))
 		return {
 			ok: false,
@@ -296,12 +160,10 @@ export async function saveModelSettings(
 			continue;
 		}
 		const id = value.trim();
-		if (onEndpoint ? !isEndpointModelId(id) : !isModelId(id)) {
+		if (!isModelId(id)) {
 			return {
 				ok: false,
-				error: onEndpoint
-					? `"${id.slice(0, 60)}" is not a model id your provider could serve.`
-					: `"${id.slice(0, 60)}" is not a model id. They look like provider/model, such as deepseek/deepseek-v4.1-flash.`,
+				error: `"${id.slice(0, 60)}" is not a model id. They look like provider/model, such as deepseek/deepseek-v4.1-flash.`,
 			};
 		}
 		roles[role] = chosen(id, byId.get(id));
@@ -328,7 +190,6 @@ export async function saveModelSettings(
 		freeDefault: freePick === null ? null : chosen(freePick, byId.get(freePick)),
 		at: new Date().toISOString(),
 		by,
-		endpoint: providerHere(),
 	};
 	const { writeDoc } = await import("./store");
 	await writeDoc(key(workspaceId), settings);
@@ -409,8 +270,6 @@ export function roleWarnings(
 
 export interface ModelsReport {
 	readonly editable: boolean;
-	/** A custom endpoint's address (host only) when one is set; the models are then its own. */
-	readonly endpoint: string | null;
 	readonly zdr: boolean;
 	readonly freeOnly: boolean;
 	readonly freeDefault: ChosenModel | null;
@@ -431,12 +290,10 @@ export async function modelsReport(
 	workspaceId: string,
 	env: Readonly<Record<string, string | undefined>> = liveEnv(),
 ): Promise<ModelsReport> {
-	const endpoint = customEndpoint();
 	const settings = forHere(await readModelSettings(workspaceId), env);
-	const catalog: Catalog = endpoint === null ? await gatewayCatalog() : await endpointCatalog();
+	const catalog = await gatewayCatalog();
 	return {
 		editable: modelsEditable(env),
-		endpoint: endpoint === null ? null : new URL(endpoint.baseURL).host,
 		zdr: zdrAsked(env),
 		freeOnly: settings.freeOnly,
 		freeDefault: settings.freeDefault,
@@ -445,21 +302,12 @@ export async function modelsReport(
 		catalog,
 		roles: MODEL_ROLES.map((role) => {
 			const resolved = resolveFrom(settings, role);
-			const unlisted =
-				catalog.error === null &&
-				catalog.models.length > 0 &&
-				!catalog.models.some((model) => model.id === resolved.id);
 			return {
 				role,
 				setting: settings.roles[role] ?? null,
 				default: defaultModelFor(role),
 				resolved,
-				warnings:
-					endpoint === null
-						? roleWarnings(role, settings, resolved, catalog, env)
-						: unlisted
-							? ["Your provider does not list this model; check the name."]
-							: [],
+				warnings: roleWarnings(role, settings, resolved, catalog, env),
 			};
 		}),
 	};
@@ -487,11 +335,6 @@ export function settingsInput(body: unknown): ModelSettingsInput | null {
 	return input;
 }
 
-/**
- * The model a job's run on this effort starts on, as `run_job` writes it into
- * the brief: null on a custom endpoint, whose model the teammate picks from
- * the brief's effort as before.
- */
 export async function runModel(
 	workspaceId: string,
 	effort: JobEffort,
@@ -507,11 +350,6 @@ export async function runModel(
 		effectiveEnv(workspaceId).catch(() => process.env),
 	]);
 	if (resolved === null) return null;
-	// On your own provider only a model chosen in the console is named; the rest pick by effort as before (no reasoning level: many local servers reject one).
-	if (customEndpoint() !== null)
-		return resolved.source === "setting"
-			? { id: resolved.id, context: null, reasoning: null, level: null, free: false }
-			: null;
 	// How hard a Bot reasons, from Settings; written into the brief with the model, so the run keeps both.
 	const level = levelOf(env.BOT_TEAMMATE_REASONING);
 	const off = env.BOT_TEAMMATE_REASONING?.trim() === "off";
@@ -530,7 +368,7 @@ export async function runModel(
 export async function sameModelNext(workspaceId: string, effort: JobEffort): Promise<boolean> {
 	const [now, next] = await Promise.all([
 		runModel(workspaceId, effort),
-		runModel(workspaceId, nextEffort(effort)),
+		runModel(workspaceId, effort === "quick" ? "standard" : "deep"),
 	]);
 	return now !== null && next !== null && now.id === next.id;
 }

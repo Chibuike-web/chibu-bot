@@ -5,10 +5,9 @@ environment variables below are the defaults until it is, and `.env.example` doc
 
 ## Settings
 
-The gear in the console's sidebar opens Settings, by area: Spend, Models, Team computer, Browser, Web search, Memory &
+The Settings page groups controls by area, including Spend, Models, Team computer, Browser, Memory &
 decisions, Email, Background work, Team, Server, Data controls and Updates. Each area shows only what applies
-where this copy runs: AI Gateway's controls with Gateway models, your provider's with yours, Vercel's computer's on
-Vercel. Each setting says where its value comes from (changed here, from
+where this copy runs. Each setting says where its value comes from (changed here, from
 `.env`, or the default), and Reset goes back to the environment's.
 
 - **Who changes what.** Settings for the whole deployment (the computer, the browser, email, data controls) are its
@@ -25,11 +24,11 @@ Vercel. Each setting says where its value comes from (changed here, from
   - The computer's settings apply when a session next gets the computer. On Vercel the allowed sites and timeout are
     pushed to the running machine; CPUs and a drive apply from its next session. On Docker they apply from the
     container's next start.
-  - Cost and token caps, where the computer runs, your model provider, the search service, the schedules and
+  - Cost caps, where the computer runs, the schedules and
     where conversations are kept are fixed when the agent is built. `npm run build` and
     `npm start` lay the saved values over the environment and record what they used, `npm start` rebuilds when they
     changed, and on Vercel they apply with the next deploy. Until then the page marks the change as waiting.
-- **Secrets** (the email webhook's token, your provider's and search's API keys, the Postgres address) are sealed with
+- **Secrets** (the email webhook token and the Postgres address) are sealed with
   the computer's key and never shown again. API keys are read on each call, never built in; the Postgres address is
   handed to a standalone server when it starts. An export
   without secrets leaves all saved settings out.
@@ -37,8 +36,7 @@ Vercel. Each setting says where its value comes from (changed here, from
   applies. `BOT_MODELS_EDITABLE=off` does the same for models alone.
 - **Environment only.** These stay in the environment, because the console needs them before it can run, or because
   changing them from a web page would be unsafe:
-  - a first model credential for the server to start with (`AI_GATEWAY_API_KEY`, or your provider in
-    `BOT_MODEL_BASE_URL` and `BOT_MODEL`); Settings → Models can change the provider afterwards;
+  - the Vercel AI Gateway key (`AI_GATEWAY_API_KEY`) when OIDC is unavailable
   - the store (`BOT_STORE`, `BLOB_READ_WRITE_TOKEN`, `BOT_DATA_DIR`);
   - sign-in (`BOT_CONSOLE_TOKEN`, `BOT_CONSOLE_TOKENS`, `BOT_CONSOLE_AUTH`, `BOT_CONSOLE_OPEN`);
   - the computer's name and key (`BOT_COMPUTER_NAME`, `BOT_COMPUTER_KEY`), which name its drive and seal secrets;
@@ -47,8 +45,7 @@ Vercel. Each setting says where its value comes from (changed here, from
 
 ## Models
 
-The console's **Models** page picks the model for each role, on AI Gateway or on your own OpenAI-compatible provider
-(set in Settings → Models, or `BOT_MODEL_BASE_URL`):
+Use the console’s **Models** page to choose a Vercel AI Gateway model for each role.
 
 - **HQ:** the conversation.
 - **Bots:** standard, quick and deep jobs.
@@ -58,14 +55,6 @@ It lists Gateway's models, free ones first and then paid ones cheapest first, wi
 screenshots. You can also type any `provider/model` id Gateway serves. **Free models only** puts every role on a free
 model; a role not set to one runs on the free model that can see screenshots (`minimax/minimax-m3.1-flash` today).
 
-On your own provider the page lists what it serves (its `/models`), and you can type any name it takes, such as
-`qwen3:8b`. Free models only is an AI Gateway choice and is not offered there. Choices are kept per provider: those
-made for AI Gateway never reach your provider, and the other way round. Jev's second opinions run there too, answered
-by your provider's quick model (or `BOT_JEV_MODEL` there), without Jev's calibrated probabilities; and memory by
-meaning uses your provider's embedding model once one is named (`BOT_MEMORY_EMBEDDING_MODEL`, such as
-`nomic-embed-text` on Ollama). eve's own web search and Zero Data Retention stay AI Gateway's; Settings → Web search
-picks a search service for your provider.
-
 Choices are saved per workspace and win over the variables below, which stay the defaults. A change applies from
 HQ's next message and each job's next run, within about 30 seconds, and a running job keeps its model. The page warns
 when a choice will hurt:
@@ -74,18 +63,15 @@ when a choice will hurt:
 - a helper that can't answer in a fixed format, since memories may not save;
 - a model Gateway no longer lists.
 
-While `BOT_ZDR` is on, it refuses models without Zero Data Retention. With `BOT_MODEL_BASE_URL` set, the page only
-shows the endpoint's models.
+While `BOT_ZDR` is on, it refuses models without Zero Data Retention.
 
 | Variable                                                    | Does                                                                                                                                                                         |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AI_GATEWAY_API_KEY`                                        | model access on Vercel (or link the project and use OIDC)                                                                                                                    |
-| `BOT_MODEL_BASE_URL` / `BOT_MODEL` / `BOT_MODEL_API_KEY`    | your own OpenAI-compatible endpoint and the model used everywhere on it                                                                                                      |
 | `BOT_MODEL_QUICK` / `BOT_MODEL_STANDARD` / `BOT_MODEL_DEEP` | the model at each effort level; HQ routes between the last two                                                                                                               |
 | `BOT_HQ_MODEL`                                              | HQ's default model                                                                                                                                                           |
 | `BOT_TEAMMATE_MODEL` / `BOT_MEMORY_MODEL`                   | one default model for every Bot job / the helper's default model                                                                                                             |
 | `BOT_MODELS_EDITABLE`                                       | `off` makes the Models page read-only, for a deployment whose console tokens go to people who should not choose what its Gateway key pays for                                |
-| `BOT_MODEL_PRICES`                                          | `model=in/out` USD per million tokens, so spend caps hold off Gateway; OpenRouter is read automatically                                                                      |
 | `BOT_JEV` / `BOT_JEV_MODEL` / `BOT_JEV_CONFIDENCE`          | the decision model behind memory and the browser gate; `off` disables it (see [Development](development.md#a-second-opinion-on-small-decisions))                             |
 | `BOT_ZDR`                                                   | `1` asks AI Gateway for Zero Data Retention on every call: only providers with a no-retention agreement serve it (Pro and Enterprise; see [Safety](safety.md#data-controls)) |
 | `BOT_INFERENCE_REGION`                                      | `us` keeps inference in that region; Gateway fails a call it cannot serve there rather than run it elsewhere                                                                 |
@@ -123,7 +109,6 @@ paid option: $30 buys $80 of usage on the models it covers.
 | `BOT_COMPUTER_IMAGE`                                            | where the computer's software comes from: unset, local builds `agent/sandbox/Dockerfile` and Vercel installs it on first boot; a Vercel Container Registry image built from that Dockerfile (`vercel vcr build docker agent/sandbox --push`, linux/amd64) or any OCI image locally; `default` for eve's base image and the first-boot install                                                           |
 | `BOT_COMPUTER_DRIVE` / `BOT_COMPUTER_DRIVE_GB`                  | Vercel only: `on` keeps the team's work and browser profiles on a [Vercel Drive](https://vercel.com/docs/vercel-sandbox/drives) named after the computer, so a lost machine loses nothing and its replacement mounts the same drive (sign-ins included); backups then run hourly as a copy kept elsewhere. Size in GB, Vercel's default when unset. A machine from before mounts it from its next start |
 | `BOT_COMPUTER_LOCAL_BIND`                                       | where a local computer's live view is published; `127.0.0.1` by default                                                                                                                                                                                                                                                                                                                                 |
-| `BOT_SEARCH_PROVIDER` / `BOT_SEARCH_URL` / `BOT_SEARCH_API_KEY` | web search on your own endpoint: `searxng`, `brave`, `tavily`, `exa`                                                                                                                                                                                                                                                                                                                                    |
 | `BOT_SANDBOX_ALLOW_DOMAINS` / `BOT_BROWSER_ALLOWED_DOMAINS`     | fence the computer and the browser                                                                                                                                                                                                                                                                                                                                                                      |
 | `BOT_BROWSER_PAGE_CHARS` / `BOT_BROWSER_SETTLE_MS`              | how much of a page a Bot reads per look (`8000`) and how long it lets the page settle first (`300`)                                                                                                                                                                                                                                                                                                     |
 | `BOT_BROWSER_GUARD_MS`                                          | how long after a click the network guard watches what the page sends (`1200`)                                                                                                                                                                                                                                                                                                                           |
@@ -135,7 +120,7 @@ paid option: $30 buys $80 of usage on the models it covers.
 | Variable                                               | Does                                                                                                                       |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `BOT_MEMORY_FLOOR`                                     | how sure Jev must be before something is remembered (`0`–`1`; defaults to `BOT_JEV_CONFIDENCE`)                            |
-| `BOT_MEMORY_MODEL`                                     | the model that reads exchanges for memories (`mistral/ministral-14b` on Gateway; the quick model on a custom endpoint)     |
+| `BOT_MEMORY_MODEL` | Model for reading exchanges for memories (default `mistral/ministral-14b`) |
 | `BOT_MEMORY_EMBEDDINGS` / `BOT_MEMORY_EMBEDDING_MODEL` | `off` ranks lessons by words only; the model that embeds them otherwise (`openai/text-embedding-3-small`, on Gateway only) |
 
 ## Console, schedules, and deployment

@@ -127,9 +127,7 @@ import {
 import telegram from "./telegram";
 import { ensureTelegramPolling } from "../lib/telegram-poll";
 import { gatewayCatalog } from "../lib/gateway-models";
-import { customEndpoint } from "../lib/models";
 import {
-	endpointCatalog,
 	modelsEditable,
 	modelsReport,
 	saveModelSettings,
@@ -401,8 +399,6 @@ function settingApplies(def: SettingDef): boolean {
 	if (def.where === "standalone") return process.env.VERCEL !== "1";
 	if (def.where === "worker")
 		return /^(1|true|on|yes)$/i.test(process.env.BOT_WORKER?.trim() ?? "");
-	if (def.where === "gateway") return customEndpoint() === null;
-	if (def.where === "endpoint") return customEndpoint() !== null;
 	if (def.where === "fenced-computer")
 		return computerMode() === "vercel" || localComputer() === "microsandbox";
 	return true;
@@ -784,7 +780,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				gate.access.workspaceId,
 				input,
 				gate.access.user,
-				customEndpoint() === null ? await gatewayCatalog() : await endpointCatalog(),
+				await gatewayCatalog(),
 			);
 			if (!saved.ok) return json({ error: saved.error }, 422);
 			return json(await modelsReport(gate.access.workspaceId));

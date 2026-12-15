@@ -1,3 +1,5 @@
+import { isModelId } from "../model-id";
+
 /**
  * Every setting the console can change, keyed by the environment variable it
  * stands in for (see `docs/plan/settings-ui.md`).
@@ -41,14 +43,13 @@ export type SettingArea =
 	| "Background work"
 	| "Team"
 	| "Data controls"
-	| "Web search"
 	| "Server"
 	| "Updates";
 
 /**
  * Where a setting means anything: everywhere, on Vercel's computer, on a local
  * one, with the background worker deployed on, on any Vercel
- * deployment, on a standalone server, with models on AI Gateway, with models on your own endpoint, or
+ * deployment, on a standalone server, or
  * on a computer that can fence its network (Vercel Sandbox; not
  * Docker, which can only allow everything or nothing).
  */
@@ -59,8 +60,6 @@ export type SettingWhere =
 	| "worker"
 	| "vercel"
 	| "standalone"
-	| "gateway"
-	| "endpoint"
 	| "fenced-computer";
 
 export interface SettingDef {
@@ -139,50 +138,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		fallback: "$5",
 	},
 	{
-		env: "BOT_HQ_INPUT_TOKEN_LIMIT",
-		area: "Spend",
-		label: "HQ input token cap",
-		help: "For endpoints without prices.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "number", min: 0, integer: true, unit: "tokens" },
-		fallback: "40,000,000",
-		where: "endpoint",
-	},
-	{
-		env: "BOT_HQ_OUTPUT_TOKEN_LIMIT",
-		area: "Spend",
-		label: "HQ output token cap",
-		help: "For endpoints without prices.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "number", min: 0, integer: true, unit: "tokens" },
-		fallback: "2,000,000",
-		where: "endpoint",
-	},
-	{
-		env: "BOT_JOB_INPUT_TOKEN_LIMIT",
-		area: "Spend",
-		label: "Job input token cap",
-		help: "For endpoints without prices.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "number", min: 0, integer: true, unit: "tokens" },
-		fallback: "10,000,000",
-		where: "endpoint",
-	},
-	{
-		env: "BOT_JOB_OUTPUT_TOKEN_LIMIT",
-		area: "Spend",
-		label: "Job output token cap",
-		help: "For endpoints without prices.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "number", min: 0, integer: true, unit: "tokens" },
-		fallback: "500,000",
-		where: "endpoint",
-	},
-	{
 		env: "BOT_COMPUTER_USD_PER_HOUR",
 		area: "Spend",
 		label: "Computer cost per hour",
@@ -214,17 +169,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		kind: usd,
 		fallback: "Not counted",
 		where: "vercel-computer",
-	},
-	{
-		env: "BOT_MODEL_PRICES",
-		area: "Spend",
-		label: "Model prices off AI Gateway",
-		help: "model=input/output, per million tokens.",
-		scope: "deployment",
-		tier: "live",
-		kind: { type: "text", placeholder: "my/model=0.5/1.5" },
-		fallback: "Read from OpenRouter, else unknown",
-		where: "endpoint",
 	},
 
 	// ─── Models (edited on the Models page) ──────────────────────────────────
@@ -303,7 +247,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		tier: "live",
 		kind: REASONING,
 		fallback: "Low",
-		where: "gateway",
 	},
 	{
 		env: "BOT_TEAMMATE_REASONING",
@@ -314,51 +257,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		tier: "live",
 		kind: REASONING,
 		fallback: "Medium",
-		where: "gateway",
-	},
-
-	// ─── Models: your own provider ───────────────────────────────────────────
-	{
-		env: "BOT_MODEL_BASE_URL",
-		area: "Models",
-		label: "Your own model provider",
-		help: "Any OpenAI-compatible API.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "text", placeholder: "http://localhost:11434/v1" },
-		fallback: "AI Gateway",
-		sensitive: true,
-	},
-	{
-		env: "BOT_MODEL",
-		area: "Models",
-		label: "Its model",
-		help: "Used unless a role picks another.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "text", placeholder: "qwen3:8b" },
-		fallback: "Not set",
-	},
-	{
-		env: "BOT_MODEL_API_KEY",
-		area: "Models",
-		label: "Its API key",
-		help: "Never shown again.",
-		scope: "deployment",
-		tier: "live",
-		kind: { type: "secret" },
-		fallback: "None",
-		sensitive: true,
-	},
-	{
-		env: "BOT_MODEL_CONTEXT_TOKENS",
-		area: "Models",
-		label: "Its context window",
-		help: "",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "number", min: 1000, integer: true, unit: "tokens" },
-		fallback: "128,000",
 	},
 
 	// ─── Memory & decisions ──────────────────────────────────────────────────
@@ -386,7 +284,7 @@ export const SETTINGS: readonly SettingDef[] = [
 		env: "BOT_MEMORY_EMBEDDING_MODEL",
 		area: "Memory & decisions",
 		label: "Embedding model",
-		help: "On Ollama, try nomic-embed-text.",
+		help: "Use a Gateway embedding model ID.",
 		scope: "deployment",
 		tier: "live",
 		kind: { type: "text", placeholder: "openai/text-embedding-3-small" },
@@ -832,7 +730,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		tier: "live",
 		kind: SWITCH,
 		fallback: "Off",
-		where: "gateway",
 	},
 	{
 		env: "BOT_INFERENCE_REGION",
@@ -849,7 +746,6 @@ export const SETTINGS: readonly SettingDef[] = [
 			],
 		},
 		fallback: "Anywhere",
-		where: "gateway",
 	},
 	{
 		env: "BOT_EXPORT",
@@ -860,51 +756,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		tier: "live",
 		kind: SWITCH,
 		fallback: "Off",
-	},
-
-	// ─── Web search (on your own model provider; AI Gateway has eve's own) ───
-	{
-		env: "BOT_SEARCH_PROVIDER",
-		area: "Web search",
-		label: "Search service",
-		help: "Off: Bots search in their browser.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: {
-			type: "choice",
-			options: [
-				{ value: "searxng", label: "SearXNG" },
-				{ value: "brave", label: "Brave Search" },
-				{ value: "tavily", label: "Tavily" },
-				{ value: "exa", label: "Exa" },
-			],
-		},
-		fallback: "Off",
-		where: "endpoint",
-	},
-	{
-		env: "BOT_SEARCH_URL",
-		area: "Web search",
-		label: "SearXNG address",
-		help: "Needs JSON output on.",
-		scope: "deployment",
-		tier: "rebuild",
-		kind: { type: "text", placeholder: "http://localhost:8888" },
-		fallback: "Not set",
-		where: "endpoint",
-		sensitive: true,
-	},
-	{
-		env: "BOT_SEARCH_API_KEY",
-		area: "Web search",
-		label: "Search API key",
-		help: "For Brave, Tavily or Exa.",
-		scope: "deployment",
-		tier: "live",
-		kind: { type: "secret" },
-		fallback: "None",
-		where: "endpoint",
-		sensitive: true,
 	},
 
 	// ─── Server ──────────────────────────────────────────────────────────────
@@ -1081,13 +932,16 @@ const timezone = (text: string): string | null => {
 	}
 };
 
+const gatewayModel = (text: string): string | null =>
+	isModelId(text) ? null : "Use a Gateway model ID in provider/model format.";
+
 /** What a text setting must look like beyond being text, so a typo is refused when saved rather than failing later. */
 const VALUE_CHECKS: Readonly<Record<string, (text: string) => string | null>> = {
+	BOT_JEV_MODEL: gatewayModel,
+	BOT_MEMORY_EMBEDDING_MODEL: gatewayModel,
 	BOT_TIMEZONE: timezone,
 	BOT_TICK_CRON: cronLine,
 	BOT_STANDUP_CRON: cronLine,
 	BOT_PUBLIC_URL: webAddress,
-	BOT_MODEL_BASE_URL: webAddress,
-	BOT_SEARCH_URL: webAddress,
 	BOT_EMAIL_WEBHOOK: webAddress,
 };

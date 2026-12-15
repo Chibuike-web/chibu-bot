@@ -51,10 +51,9 @@ const templateMissing =
 	process.env.BOT_COMPUTER === "local" &&
 	!existsSync(prepared);
 
-// In a container the agent builds here rather than in the image, because it
-// decides a few things (which web search, which model endpoint) from the
-// environment it starts with. BOT_BUILD_ON_START=1 asks for that; a missing
-// build gets one either way.
+// Container builds use the deployment settings available at startup.
+// BOT_BUILD_ON_START=1 forces a rebuild. A missing build or a change
+// to a build-time setting also triggers one.
 const needed =
 	process.env.BOT_BUILD_ON_START === "1" || !existsSync(agentEntry) || plan?.changed === true;
 if (needed || templateMissing) {

@@ -1,3 +1,4 @@
+import { isModelId } from "../model-id";
 import { SETTINGS, SETTINGS_BY_ENV, normalizeValue, type SettingDef } from "./registry";
 
 /**
@@ -38,11 +39,19 @@ async function readSettingsDoc(key: string): Promise<SettingsDoc> {
 	if (hit !== undefined && hit.until > Date.now()) return hit.doc;
 	const { readDoc } = await import("../store");
 	const stored = (await readDoc<SettingsDoc>(key).catch(() => null))?.value ?? null;
+	// Older deployments could save local model names. Leave the stored document intact.
+	const values = { ...stored?.values };
+	if (key === DEPLOYMENT_KEY) {
+		for (const name of ["BOT_JEV_MODEL", "BOT_MEMORY_EMBEDDING_MODEL"]) {
+			const id = values[name];
+			if (id !== undefined && !isModelId(id)) delete values[name];
+		}
+	}
 	const doc: SettingsDoc =
 		stored === null
 			? EMPTY
 			: {
-					values: stored.values ?? {},
+					values,
 					sealed: stored.sealed ?? {},
 					at: stored.at ?? null,
 					by: stored.by ?? null,
@@ -329,7 +338,7 @@ export async function workerPaused(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 
 /**
- * Settings `eve build` fixes (cost and token caps, where the computer runs)
+ * Settings fixed at build time, such as session spending limits and the computer runtime,
  * apply through the environment the build and the server start with:
  * `scripts/build.mjs` and `scripts/start.mjs` lay the saved values over it
  * (`rebuildOverlay`) and, once the build succeeds, record what it used

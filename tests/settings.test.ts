@@ -27,6 +27,31 @@ const tenant = { workspaceId: "acme", owner: false, by: "ann" };
 const load = () => import("../agent/lib/settings/store");
 
 describe("effectiveEnv", () => {
+	it("ignores legacy local model names in both runtime settings and the console", async () => {
+		const { DEPLOYMENT_KEY, effectiveEnv, saveSettings, settingsReport } = await load();
+		const { writeDoc } = await import("../agent/lib/store");
+		await writeDoc(DEPLOYMENT_KEY, {
+			values: { BOT_JEV_MODEL: "qwen3:8b", BOT_MEMORY_EMBEDDING_MODEL: "nomic-embed-text" },
+		});
+		const base = { BOT_JEV_MODEL: "typesafe-ai/jev" };
+		const env = await effectiveEnv(undefined, base);
+		expect(env.BOT_JEV_MODEL).toBe(base.BOT_JEV_MODEL);
+		expect(env.BOT_MEMORY_EMBEDDING_MODEL).toBeUndefined();
+		const { settings } = await settingsReport(owner, base);
+		expect(settings.find((s) => s.env === "BOT_JEV_MODEL")).toMatchObject({
+			source: "env",
+			value: base.BOT_JEV_MODEL,
+		});
+		expect(settings.find((s) => s.env === "BOT_MEMORY_EMBEDDING_MODEL")).toMatchObject({
+			source: "default",
+		});
+		for (const name of ["BOT_JEV_MODEL", "BOT_MEMORY_EMBEDDING_MODEL"]) {
+			expect(await saveSettings(owner, { [name]: "local:8b" })).toMatchObject({ ok: false });
+			expect(await saveSettings(owner, { [name]: "provider/model" })).toEqual({ ok: true });
+			expect((await effectiveEnv())[name]).toBe("provider/model");
+		}
+	});
+
 	it("lays saved values over the environment, which stays the default", async () => {
 		vi.stubEnv("BOT_BROWSER_PAGE_CHARS", "8000");
 		const { effectiveEnv, saveSettings } = await load();
