@@ -309,7 +309,7 @@ export function Composer({
 				</p>
 			) : null}
 			<form
-				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-transparent p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus"
+				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-composer p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus"
 				autoComplete="off"
 				onSubmit={(event) => {
 					event.preventDefault();
