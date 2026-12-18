@@ -1,5 +1,5 @@
-import { Console } from "@/console/console";
+import { Thread } from "@/console/thread";
 
-export default function BotPage() {
-	return <Console />;
+export default function HqPage() {
+	return <Thread name="HQ" />;
 }

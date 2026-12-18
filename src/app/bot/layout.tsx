@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
+
+import { Console } from "@/console/console";
+import { Sidebar } from "@/console/sidebar";
 
 import { ServiceWorker } from "./service-worker";
 
@@ -21,7 +24,12 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 			{/* With credentials, so a deployment behind Vercel Authentication still serves it to the browser. */}
 			<link rel="manifest" href="/bot/manifest.webmanifest" crossOrigin="use-credentials" />
 			<ServiceWorker />
-			{children}
+			<Suspense fallback={null}>
+				<Console>
+					<Sidebar />
+					{children}
+				</Console>
+			</Suspense>
 		</>
 	);
 }

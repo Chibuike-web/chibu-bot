@@ -41,8 +41,14 @@ describe("alertFor", () => {
 		).toMatchObject({ kind: "needs-you", urgent: true, tag: "job-job_1" });
 		expect(alertFor(event("input.requested", { botId: null }), null)).toMatchObject({
 			title: "HQ needs you",
-			url: "/bot?thread=hq",
+			url: "/bot",
 		});
+	});
+
+	it("keeps the console address for a Bot name to one path segment", async () => {
+		const { threadUrl } = await import("../agent/lib/thread-url");
+		expect(threadUrl("Sales & Ops")).toBe("/bot/sales%20%26%20ops");
+		expect(threadUrl("A/B")).toBe("/bot/a%2Fb");
 	});
 
 	it("tells of a job that ended, and nothing of what the person did or saw happen", async () => {
@@ -133,7 +139,7 @@ describe("recording an event", () => {
 				{
 					title: "HQ needs you",
 					body: "Send the email?",
-					url: "/bot?thread=hq",
+					url: "/bot",
 					tag: "ask-hq",
 					urgent: true,
 					away: true,

@@ -44,7 +44,6 @@ const BODY_MAX = 180;
 
 const clip = (text: string) =>
 	text.length > BODY_MAX ? `${text.slice(0, BODY_MAX - 1).trimEnd()}…` : text;
-const threadUrl = (botId: string | null) => `/bot?thread=${encodeURIComponent(botId ?? "hq")}`;
 
 /** The push an event makes, if any. `who` is the Bot's name, or null for HQ. */
 export function alertFor(
@@ -53,7 +52,7 @@ export function alertFor(
 ): Alert | null {
 	const name = who ?? "HQ";
 	const data = event.data ?? {};
-	const url = threadUrl(event.botId);
+	const url = event.botId === null ? "/bot" : `/bot?thread=${event.botId}`;
 	switch (event.kind) {
 		case "input.requested":
 			return {
@@ -323,7 +322,7 @@ export async function nudge(input: {
 		kind: "news",
 		title: clip(`${name}: ${input.title}`),
 		body: clip(input.message),
-		url: threadUrl(input.botId),
+		url: input.botId === null ? "/bot" : `/bot?thread=${input.botId}`,
 		tag: `news-${createTagHash(key)}`,
 		urgent: false,
 	};

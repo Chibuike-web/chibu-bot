@@ -1,5 +1,7 @@
 "use client";
 
+import { Drawer } from "@base-ui/react/drawer";
+import { useParams } from "next/navigation";
 import {
 	BlocksIcon,
 	BrainIcon,
@@ -29,7 +31,15 @@ import {
 	UserIcon,
 	XIcon,
 } from "lucide-react";
-import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type ComponentType,
+	type ContextType,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -63,13 +73,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage, SignedOutError } from "./api";
+import { ConsoleContext } from "./console-context";
 import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { roomStore } from "./room-store";
 import { useThemePreference } from "./theme";
-import type { Board, Hover, Member, Profile } from "./types";
+import type { Board, Hover, Member } from "./types";
 
 /** The roster: HQ, then pinned Bots, then each section, then the rest; hidden ones folded away. */
 function grouped(rows: readonly Member[]) {
@@ -123,49 +134,58 @@ function useAppsConnected(): boolean {
 	return connected;
 }
 
-export function Sidebar({
-	members,
-	selectedId,
-	user,
-	profile,
-	workspaceId,
-	unread,
-	onSelect,
-	onHire,
-	onConnectors,
-	onMemory,
-	onUsage,
-	onSettings,
-	onHover,
-	onUnread,
-	onChanged,
-	onEditProfile,
-	health,
-	onClose,
-}: {
-	members: readonly Member[];
-	selectedId: string;
-	user: string;
-	profile: Profile | null;
-	workspaceId: string;
-	/** Rooms the person marked unread, or that have not been opened since a mark. */
-	unread: ReadonlySet<string>;
-	onSelect: (id: string) => void;
-	onHire: () => void;
-	onConnectors: () => void;
-	onMemory: () => void;
-	onUsage: () => void;
-	onSettings: () => void;
-	onHover: (hover: Hover | null) => void;
-	onUnread: (id: string, unread: boolean) => void;
-	/** The roster changed on the server; re-read it. */
-	onChanged: () => Promise<void>;
-	/** Open this Bot's profile for editing in the details panel. */
-	onEditProfile: (id: string) => void;
-	/** Overdue work and dead runs; absent from a server that does not report them. */
-	health?: Board["health"];
-	onClose?: () => void;
-}) {
+export function Sidebar() {
+	const app = useContext(ConsoleContext);
+	if (app === null) return null;
+
+	if (!app.isMobile)
+		return (
+			<div
+				className={cn(
+					"flex min-h-0 min-w-0 justify-end overflow-hidden pr-3 transition-[visibility] duration-240",
+					!app.sidebarOpen && "invisible",
+				)}
+			>
+				<Roster app={app} />
+			</div>
+		);
+
+	return (
+		<Drawer.Root open={app.rosterOpen} onOpenChange={app.setRosterOpen} swipeDirection="left">
+			<Drawer.Portal>
+				<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+				<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
+					<Drawer.Popup
+						aria-label="Your Bots"
+						className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:select-none data-swiping:duration-0"
+					>
+						<div className="flex min-w-0 flex-1 touch-auto">
+							<Roster app={app} />
+						</div>
+					</Drawer.Popup>
+				</Drawer.Viewport>
+			</Drawer.Portal>
+		</Drawer.Root>
+	);
+}
+
+function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> }) {
+	const {
+		board: { members, user, profile, workspaceId, health },
+		unread,
+		select: onSelect,
+		markUnread: onUnread,
+		refresh: onChanged,
+		editProfile: onEditProfile,
+		setHover: onHover,
+		openPage,
+		hire: onHire,
+		isMobile,
+		setRosterOpen,
+	} = app;
+	const { bot } = useParams<{ bot?: string }>();
+	const openName = decodeURIComponent(bot ?? "hq").toLowerCase();
+	const selectedId = members.find((member) => member.name.toLowerCase() === openName)?.id;
 	const [query, setQuery] = useState("");
 	const [themePreference, changeThemePreference] = useThemePreference();
 	const [prompt, setPrompt] = useState<Prompt | null>(null);
@@ -250,7 +270,7 @@ export function Sidebar({
 			onConfirm: (value) => patch(member, { name: value }, "Could not rename the Bot."),
 		});
 
-	const editProfile = (member: Member) => onEditProfile(member.id);
+	const editProfile = (member: Member) => onEditProfile(member.id, member.name);
 
 	const duplicate = (member: Member) =>
 		void act(
@@ -260,10 +280,10 @@ export function Sidebar({
 						method: "POST",
 					});
 					if (!response.ok) return await errorMessage(response, "Could not duplicate the Bot.");
-					const created = (await response.json()) as { bot: { id: string } };
+					const created = (await response.json()) as { bot: { id: string; name: string } };
 					await onChanged();
 					// The copy opens with its profile in edit, since a copy is made to be changed.
-					onEditProfile(created.bot.id);
+					onEditProfile(created.bot.id, created.bot.name);
 					return null;
 				} catch (caught) {
 					return caught instanceof SignedOutError ? null : "Could not duplicate the Bot.";
@@ -550,14 +570,14 @@ export function Sidebar({
 			aria-label="Your Bots"
 		>
 			<div className="flex flex-none items-center px-2.5 pt-3 pb-4 sm:pt-0">
-				{onClose === undefined ? null : (
+				{!isMobile ? null : (
 					<Button
 						variant="ghost"
 						size="icon"
 						className="mr-1.5 text-muted-foreground"
 						aria-label="Close"
 						title="Close"
-						onClick={onClose}
+						onClick={() => setRosterOpen(false)}
 					>
 						<XIcon />
 					</Button>
@@ -674,19 +694,19 @@ export function Sidebar({
 							</span>
 						</div>
 						<DropdownMenuGroup>
-							<DropdownMenuItem onClick={onSettings}>
+							<DropdownMenuItem onClick={() => openPage("settings")}>
 								<SettingsIcon />
 								Settings
 							</DropdownMenuItem>
-							<DropdownMenuItem onClick={onConnectors}>
+							<DropdownMenuItem onClick={() => openPage("connectors")}>
 								<BlocksIcon />
 								{connected ? "Apps" : "Connect apps"}
 							</DropdownMenuItem>
-							<DropdownMenuItem onClick={onMemory}>
+							<DropdownMenuItem onClick={() => openPage("memory")}>
 								<BrainIcon />
 								Memory
 							</DropdownMenuItem>
-							<DropdownMenuItem onClick={onUsage}>
+							<DropdownMenuItem onClick={() => openPage("usage")}>
 								<ChartColumnIcon />
 								Usage
 							</DropdownMenuItem>
