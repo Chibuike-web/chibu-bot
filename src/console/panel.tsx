@@ -272,6 +272,7 @@ export function DetailsPanel({
 	member,
 	members,
 	activity,
+	user,
 	profileEditor,
 	onClose,
 	onSelect,
@@ -282,6 +283,7 @@ export function DetailsPanel({
 	member: Member;
 	members: readonly Member[];
 	activity: readonly ActivityEvent[];
+	user: string;
 	profileEditor: ReturnType<typeof useProfileEditor>;
 	onClose: () => void;
 	onSelect: (id: string) => void;
@@ -453,6 +455,7 @@ export function DetailsPanel({
 											member={member}
 											members={members}
 											activity={activity}
+											user={user}
 											onTakeover={onTakeover}
 											onChanged={onChanged}
 										/>
@@ -539,12 +542,14 @@ function ActivityTab({
 	member,
 	members,
 	activity,
+	user,
 	onTakeover,
 	onChanged,
 }: {
 	member: Member;
 	members: readonly Member[];
 	activity: readonly ActivityEvent[];
+	user: string;
 	onTakeover: () => void;
 	onChanged: () => Promise<void>;
 }) {
@@ -568,7 +573,7 @@ function ActivityTab({
 	return (
 		<>
 			<UpcomingSection member={member} onChanged={onChanged} />
-			<ComputerSection member={member} members={members} onTakeover={onTakeover} />
+			<ComputerSection member={member} members={members} user={user} onTakeover={onTakeover} />
 			{events.length === 0 ? (
 				<EmptyTab
 					icon={ListIcon}
@@ -849,10 +854,12 @@ function TeamRow({
 function ComputerSection({
 	member,
 	members,
+	user,
 	onTakeover,
 }: {
 	member: Member;
 	members: readonly Member[];
+	user: string;
 	onTakeover: () => void;
 }) {
 	const screen = useScreen(member);
@@ -864,7 +871,9 @@ function ComputerSection({
 		!member.computer.active;
 	const status =
 		member.computer.control !== null
-			? `${member.computer.control.by} has control`
+			? member.computer.control.by === user
+				? "You're in control"
+				: `${member.computer.control.by} has control`
 			: working !== null
 				? member.kind === "hq"
 					? `${working.name} is working`

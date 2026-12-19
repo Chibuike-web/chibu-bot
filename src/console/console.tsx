@@ -205,6 +205,7 @@ export function Console() {
 			member={member}
 			members={members}
 			activity={board.activity}
+			user={board.user}
 			onClose={() => showPanel(false)}
 			onSelect={(id) => {
 				select(id);
