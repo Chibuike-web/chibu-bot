@@ -332,7 +332,7 @@ export function DetailsPanel({
 		// The slot in PanelFrame clips and slides; the panel keeps its own width inside it,
 		// and fills the dialog or bottom sheet it opens in on narrower windows.
 		<aside
-			className="panel absolute inset-y-0 right-0 flex min-w-0 flex-col bg-panel w-full lg:w-(--panel-width,300px)"
+			className="panel absolute inset-y-0 right-0 flex min-w-0 flex-col bg-panel w-full lg:w-(--panel-width,300px) lg:border-l lg:pb-2.5"
 			aria-label="Details"
 		>
 			<MotionConfig transition={{ type: "spring", duration: 0.35, bounce: 0 }} reducedMotion="user">
@@ -343,8 +343,8 @@ export function DetailsPanel({
 				>
 					<div
 						className={cn(
-							"grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 border-b px-3 transition-colors duration-200 sm:h-14",
-							stuck ? "border-border" : "border-transparent",
+							"grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 px-3 transition-shadow duration-200 sm:h-14",
+							stuck && "shadow-[inset_0_-1px_var(--border)]",
 						)}
 					>
 						<div className="flex min-w-0 items-center gap-1">

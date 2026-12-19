@@ -263,10 +263,10 @@ export function Console() {
 			<div
 				className={cn(
 					"app grid h-dvh overflow-hidden bg-ground text-sm leading-normal text-foreground antialiased",
-					"transition-[grid-template-columns,padding] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
-					"grid-cols-[minmax(0,1fr)] p-0 sm:p-4",
+					"transition-[grid-template-columns] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+					"grid-cols-[minmax(0,1fr)]",
 					sidebarOpen
-						? "sm:grid-cols-[300px_minmax(0,1fr)_auto] sm:pl-2"
+						? "sm:grid-cols-[300px_minmax(0,1fr)_auto]"
 						: "sm:grid-cols-[0px_minmax(0,1fr)_auto]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
@@ -276,7 +276,7 @@ export function Console() {
 				{isMobile ? null : (
 					<div
 						className={cn(
-							"flex min-h-0 min-w-0 justify-end overflow-hidden pr-3 transition-[visibility] duration-240",
+							"flex min-h-0 min-w-0 justify-end overflow-hidden transition-[visibility] duration-240",
 							!sidebarOpen && "invisible",
 						)}
 					>

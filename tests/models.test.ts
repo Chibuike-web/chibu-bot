@@ -129,7 +129,7 @@ describe("AI Gateway data controls", () => {
 
 describe("explainGatewayError", () => {
 	it("says plainly when a Gateway budget ran out, or no provider fits the data controls", async () => {
-		const { explainGatewayError } = await import("../agent/lib/models");
+		const { explainGatewayError } = await import("../agent/lib/gateway-errors");
 		expect(
 			explainGatewayError(
 				'402 {"error":{"message":"Budget exceeded","type":"quota_for_entity_exceeded"}}',

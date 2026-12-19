@@ -79,9 +79,6 @@ async function refuseStoppedRun(ctx: DynamicModelContext): Promise<void> {
  * `BOT_TEAMMATE_REASONING` sets reasoning depth for every model, and the cost
  * limit is the backstop for a runaway loop.
  */
-/** The job's model, with AI Gateway's data controls and what eve cannot look up itself (see `gatewaySelection`). */
-const selection = (model: Chosen) => gatewaySelection(model);
-
 export default defineAgent({
 	description:
 		"Does the actual work of a job end to end: research, browser sessions, files, and drafts. Give it the full brief; it cannot see this conversation.",
@@ -91,10 +88,11 @@ export default defineAgent({
 		const model = await ctx.memo(["model", ctx.session.id], async () =>
 			modelFor(briefText((await ctx.messages()) as readonly ModelMessage[])),
 		);
-		if (model.picked !== true) return selection(model);
+		const selection = gatewaySelection(model);
+		if (model.picked !== true) return selection;
 		// A model picked in the console is handed over live with its output limit (see `withOutputLimit`).
 		const { listedModel } = await import("../../lib/gateway-models");
-		return withOutputLimit(selection(model), await listedModel(model.id));
+		return withOutputLimit(selection, await listedModel(model.id));
 	}),
 	...reasoningFor(process.env.BOT_TEAMMATE_REASONING, "medium"),
 	compaction: {

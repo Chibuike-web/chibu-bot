@@ -546,10 +546,10 @@ export function Sidebar({
 
 	return (
 		<aside
-			className="flex min-h-0 w-full flex-none sm:w-72 flex-col bg-sidebar text-sidebar-foreground"
+			className="flex min-h-0 w-full flex-none flex-col bg-sidebar text-sidebar-foreground sm:w-[300px] sm:border-r sm:px-1.5 sm:pb-3.5"
 			aria-label="Your Bots"
 		>
-			<div className="flex flex-none items-center px-2.5 pt-3 pb-4 sm:pt-0">
+			<div className="flex flex-none items-center px-2.5 pt-3 pb-4 sm:h-14 sm:py-0">
 				{onClose === undefined ? null : (
 					<Button
 						variant="ghost"

@@ -604,10 +604,8 @@ export function ConnectorsPage({
 						Connect a service once and every Bot can use it. Keys are never shown to a Bot.
 					</p>
 
-					<PageSection title="Connected">
-						{connectors.length === 0 ? (
-							<Faint className="px-1.5">Nothing connected yet. Add one below.</Faint>
-						) : (
+					{connectors.length > 0 && (
+						<PageSection title="Connected">
 							<ul className="m-0 list-none border-b border-border p-0">
 								{connectors.map((connector) => {
 									const status = statusOf(connector);
@@ -650,8 +648,8 @@ export function ConnectorsPage({
 									);
 								})}
 							</ul>
-						)}
-					</PageSection>
+						</PageSection>
+					)}
 
 					<PageSection title="Available">
 						<ul className="m-0 list-none border-b border-border p-0">

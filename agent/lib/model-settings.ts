@@ -9,7 +9,6 @@ import {
 import {
 	contextToSend,
 	defaultModelFor,
-	effortRole,
 	isModelRole,
 	type JobEffort,
 	levelOf,
@@ -346,7 +345,7 @@ export async function runModel(
 	free: boolean;
 } | null> {
 	const [resolved, env] = await Promise.all([
-		resolveModel(workspaceId, effortRole(effort)).catch(() => null),
+		resolveModel(workspaceId, effort).catch(() => null),
 		effectiveEnv(workspaceId).catch(() => process.env),
 	]);
 	if (resolved === null) return null;

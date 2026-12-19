@@ -14,6 +14,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Write code only on the owner's go-ahead. Reading files, running the app, measuring and testing are fine; editing, committing and pushing wait for a clear "go ahead" (or "yes, do it") for that change.
 - A go-ahead covers only the change it was given for. A new request, or a follow-up idea of your own, needs its own go-ahead.
 
+# Design from the user's perspective
+
+- Start with the user's goal. What brought them here? What do they need to know to make a decision or take the next step?
+- Give each visible field, label, and section a purpose. Omit data that adds no value to the current task. Put occasional details behind a relevant action.
+- After each action, make the outcome clear. Show what changed, what needs attention, and how to recover if something went wrong.
+- Keep an empty state only when it explains something the user would miss or helps them get started. For example, when no services are connected, show the available services and omit the empty Connected section.
+
 # Responsive design
 
 - Mobile first. Write the phone layout as the base classes and add larger screens with `sm:`, `lg:` and so on.

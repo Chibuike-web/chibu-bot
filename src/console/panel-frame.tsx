@@ -18,11 +18,8 @@ import { save, useSaved } from "./saved";
 const PANEL_DEFAULT_WIDTH = 300;
 const PANEL_MIN_WIDTH = 280;
 const PANEL_MAX_WIDTH = 900;
-/** The sidebar's column, the room the chat keeps beside a wide panel, and the gaps around the panels. */
 const SIDEBAR_WIDTH = 300;
 const CHAT_MIN_WIDTH = 380;
-const FRAME_INSET = 16;
-const PANEL_GAP = 12;
 const KEY_STEP = 24;
 
 function subscribeToResize(onResize: () => void): () => void {
@@ -46,10 +43,7 @@ function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_WIDTH) {
 	);
 	const max = Math.max(
 		PANEL_MIN_WIDTH,
-		Math.min(
-			PANEL_MAX_WIDTH,
-			viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH - PANEL_GAP - 2 * FRAME_INSET,
-		),
+		Math.min(PANEL_MAX_WIDTH, viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH),
 	);
 	const clamp = (width: number) => Math.round(Math.min(max, Math.max(PANEL_MIN_WIDTH, width)));
 
@@ -84,9 +78,7 @@ function PanelResizer({
 
 	return (
 		<div
-			// The 12px gap beside the panel is the grab strip, with a 2px line in its middle that lights
-			// up while hovered, focused or dragged (the app carries data-resizing during a drag).
-			className="absolute inset-y-0 left-0 z-5 w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-[5px] after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-ring focus-visible:after:bg-ring in-data-resizing:after:bg-ring"
+			className="absolute inset-y-0 left-0 z-5 w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-ring focus-visible:after:bg-ring in-data-resizing:after:bg-ring"
 			role="separator"
 			aria-orientation="vertical"
 			aria-label="Resize the panel"
@@ -102,7 +94,7 @@ function PanelResizer({
 			}}
 			onPointerMove={(event) => {
 				if (event.currentTarget.hasPointerCapture(event.pointerId))
-					setWidth(window.innerWidth - FRAME_INSET - PANEL_GAP / 2 - event.clientX);
+					setWidth(window.innerWidth - event.clientX);
 			}}
 			onLostPointerCapture={() => onResizing(false)}
 			onKeyDown={nudge}
@@ -177,7 +169,7 @@ export function PanelFrame({
 			style={{ "--panel-width": `${pane.width}px` } as CSSProperties}
 			className={cn(
 				"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-				open || docked ? "w-[calc(var(--panel-width)+12px)]" : "w-0",
+				open || docked ? "w-(--panel-width)" : "w-0",
 			)}
 			inert={!open && !docked}
 		>
@@ -185,7 +177,7 @@ export function PanelFrame({
 			{docked ? (
 				computer
 			) : (
-				<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-3xl border *:min-h-0 *:flex-1">
+				<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden *:min-h-0 *:flex-1">
 					{children}
 				</div>
 			)}
