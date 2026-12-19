@@ -688,9 +688,6 @@ export function Sidebar({
 								<ChartColumnIcon />
 								Usage
 							</DropdownMenuItem>
-						</DropdownMenuGroup>
-						<DropdownMenuSeparator />
-						<DropdownMenuGroup>
 							<DropdownMenuItem
 								disabled={profile?.source === "vercel" || profile?.source === "header"}
 								title={
