@@ -897,7 +897,9 @@ function ComputerSection({
 					<span className="truncate text-sm text-muted-foreground">{status}</span>
 				</span>
 				<span className="relative grid h-12 w-20 flex-none place-items-center overflow-hidden rounded-lg border border-border bg-secondary">
-					{asleep ? (
+					{member.computer.browser === "error" ? (
+						<TriangleAlertIcon className="size-5 text-destructive" />
+					) : asleep ? (
 						<SleepingFace />
 					) : (
 						<>
