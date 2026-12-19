@@ -853,8 +853,8 @@ export class RoomStore {
 					continue;
 				}
 
-				if (response.status === 401 || response.status === 503) {
-					redirectToLogin(response.status === 503 ? "unconfigured" : undefined);
+				if (response.status === 503) {
+					redirectToLogin();
 					break;
 				}
 				if (response.status === 204) {

@@ -1,14 +1,11 @@
-import { ArrowLeftIcon, ChevronRightIcon, KeyRoundIcon, MonitorIcon } from "lucide-react";
+import { ChevronRightIcon, MonitorIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-
-import { openAllowed, tokensConfigured, vercelAuthentication } from "../../../agent/lib/access";
+import { openAllowed, vercelAuthentication } from "../../../agent/lib/access";
 import { SetupCheck } from "./setup-check";
 
 export const metadata: Metadata = {
@@ -28,12 +25,11 @@ export default function LoginPage({ searchParams }: { searchParams: SearchParams
 }
 
 async function SignIn({ searchParams }: { searchParams: SearchParams }) {
-	const { error, with: method } = await searchParams;
+	const { error } = await searchParams;
 	if (error === "unconfigured") {
-		if (tokensConfigured() || openAllowed()) redirect("/bot");
+		if (openAllowed()) redirect("/bot");
 		return <SetupCheck vercel={process.env.VERCEL === "1"} />;
 	}
-	if (method === "token" || error === "invalid") return <TokenForm failed={error === "invalid"} />;
 
 	return (
 		<div className="flex w-full max-w-[400px] flex-col gap-6">
@@ -47,12 +43,6 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 						detail="No account needed"
 					/>
 				) : null}
-				<Way
-					href="/login?with=token"
-					icon={<KeyRoundIcon />}
-					title="Sign in with a token"
-					detail="Opens one workspace"
-				/>
 				{vercelAuthentication() ? (
 					<Way
 						href="/bot"
@@ -62,39 +52,6 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 					/>
 				) : null}
 			</ul>
-		</div>
-	);
-}
-
-function TokenForm({ failed }: { failed: boolean }) {
-	return (
-		<div className="flex w-full max-w-[400px] flex-col gap-6">
-			<Heading title="Sign in with a token" />
-			<form
-				className="flex flex-col gap-3 rounded-3xl bg-card p-4 outline outline-1 -outline-offset-1 outline-border"
-				method="post"
-				action="/bot/v1/session"
-			>
-				<Input
-					type="password"
-					name="token"
-					autoComplete="current-password"
-					placeholder="Console token"
-					aria-label="Console token"
-					aria-invalid={failed}
-					required
-					autoFocus
-				/>
-				{failed ? <p className="m-0 text-sm text-destructive">That token did not work.</p> : null}
-				<Button type="submit">Continue</Button>
-			</form>
-			<Link
-				href="/login"
-				className="mx-auto flex items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground"
-			>
-				<ArrowLeftIcon className="size-4" />
-				Other ways to sign in
-			</Link>
 		</div>
 	);
 }

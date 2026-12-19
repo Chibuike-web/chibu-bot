@@ -12,12 +12,11 @@ where this copy runs. Each setting says where its value comes from (changed here
 
 - **Who changes what.** Settings for the whole deployment (the computer, the browser, email, data controls) are its
   owner's:
-  - the holder of `BOT_CONSOLE_TOKEN`;
   - on Vercel with Vercel Authentication, whoever signs in to the production deployment;
-  - locally with no token, the developer.
+  - on a server that is open (a local dev server, or `BOT_CONSOLE_OPEN=1`), whoever reaches it.
 
-  `BOT_CONSOLE_TOKENS` holders are tenants: they see and change their own workspace's settings (timezone, first
-  Bot's name, models, reasoning, memory), and may only set its budget below the deployment's.
+  A preview deployment's visitor sees and changes only the workspace's settings (timezone, first Bot's name, models,
+  reasoning, memory), because previews share production's store.
 
 - **When a change applies.**
   - Most apply within about 30 seconds, on every instance.
@@ -38,7 +37,7 @@ where this copy runs. Each setting says where its value comes from (changed here
   changing them from a web page would be unsafe:
   - the Vercel AI Gateway key (`AI_GATEWAY_API_KEY`) when OIDC is unavailable
   - the store (`BOT_STORE`, `BLOB_READ_WRITE_TOKEN`, `BOT_DATA_DIR`);
-  - sign-in (`BOT_CONSOLE_TOKEN`, `BOT_CONSOLE_TOKENS`, `BOT_CONSOLE_AUTH`, `BOT_CONSOLE_OPEN`);
+  - who gets in (`BOT_CONSOLE_OPEN`);
   - the computer's name and key (`BOT_COMPUTER_NAME`, `BOT_COMPUTER_KEY`), which name its drive and seal secrets;
   - shell isolation (`BOT_SHELL_ISOLATION`);
   - on Vercel, whether the background worker runs at all (`BOT_WORKER`). Settings can pause it and set its pace.
@@ -127,7 +126,6 @@ paid option: $30 buys $80 of usage on the models it covers.
 
 | Variable                                   | Does                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BOT_CONSOLE_TOKEN` / `BOT_CONSOLE_TOKENS` | console passwords, each bound to a workspace                                                                                                                                                                                                                                                                                                                                                                   |
 | `BOT_PUBLIC_URL`                           | the address the world reaches this deployment at, for OAuth redirect URIs; Vercel supplies its own                                                                                                                                                                                                                                                                                                             |
 | `BOT_EXPORT`                               | `on` lets the console download the signed-in workspace as an export file (`GET /bot/v1/export`; add `?secrets=1` for connectors)                                                                                                                                                                                                                                                                               |
 | `BOT_DEPLOY_HOOK`                          | a Vercel deploy hook URL (Settings, Git, Deploy Hooks in Vercel), so **Rebuild now** applies a saved setting that waits for a build (the spend caps, where the computer runs) from the console; best saved in Settings (Updates), sealed. Only an `api.vercel.com` deploy hook is ever called                                                                                                                  |

@@ -2,7 +2,7 @@
 /**
  * `npm run qa`: drive a running deployment and assert what must hold.
  *
- *   QA_URL=https://staging.example QA_TOKEN=… npm run qa
+ *   QA_URL=https://staging.example [QA_BYPASS=…] npm run qa
  *
  * Checks that cost model tokens (a real job) are off unless
  * QA_JOBS=1, so the default run is free and fast enough to sit in front of a
@@ -24,11 +24,10 @@ import resume from "./checks/resume.mjs";
 import rewind from "./checks/rewind.mjs";
 
 const url = process.env.QA_URL?.trim();
-const token = process.env.QA_TOKEN?.trim();
 
-if (!url || !token) {
-	console.error("QA_URL and QA_TOKEN are required.\n");
-	console.error("  QA_URL=http://localhost:3000 QA_TOKEN=$BOT_CONSOLE_TOKEN npm run qa\n");
+if (!url) {
+	console.error("QA_URL is required.\n");
+	console.error("  QA_URL=http://localhost:3000 npm run qa\n");
 	console.error("Point it at a deployment you are willing to have a bot poke at:");
 	console.error("it hires bots, writes memory, and (with QA_JOBS=1) runs jobs.");
 	process.exit(2);
@@ -53,20 +52,19 @@ console.log(
 );
 
 // Fixtures (hired Bots, memories, jobs) belong in a workspace of their own, never the
-// one a person works in. A local dev server takes the workspace from a header; a
-// deployment binds it to the token (BOT_CONSOLE_TOKENS="<qa token>=qa").
+// one a person works in. An open server takes the workspace from a header; a
+// deployment behind Vercel Authentication only has the default one.
 const workspace = process.env.QA_WORKSPACE?.trim() || "qa";
-const call = client({ url, token, workspace });
+const call = client({ url, workspace });
 const probe = await call("/bot/v1/state");
 const actual = probe.body?.workspaceId;
 if (actual === "default" && process.env.QA_ALLOW_DEFAULT !== "1") {
 	console.error(
-		`This token opens the "default" workspace, where people work. QA would leave its fixtures there.\n`,
+		`This server opens the "default" workspace, where people work. QA would leave its fixtures there.\n`,
 	);
 	console.error(
-		`Give QA a workspace of its own: BOT_CONSOLE_TOKENS="<qa token>=qa" on the deployment, and QA_TOKEN=<qa token>.`,
+		"Point QA at an open server, which takes QA_WORKSPACE, or at a scratch deployment with QA_ALLOW_DEFAULT=1.",
 	);
-	console.error("Or, if this deployment is a scratch one, set QA_ALLOW_DEFAULT=1.");
 	process.exit(2);
 }
 console.log(`Workspace: ${actual ?? "unknown"}\n`);

@@ -27,8 +27,6 @@ beforeEach(() => {
 	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
 	vi.stubEnv("BOT_STORE", "memory");
-	vi.stubEnv("BOT_CONSOLE_TOKEN", "");
-	vi.stubEnv("BOT_CONSOLE_TOKENS", "");
 	vi.stubEnv("VERCEL", "");
 	vi.stubEnv("BOT_COMPUTER", "local");
 	vi.stubEnv("BOT_COMPUTER_LOCAL", "");

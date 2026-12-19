@@ -75,7 +75,7 @@ that comes back, need a running deployment, so there is a suite that drives
 one over its own console API:
 
 ```bash
-QA_URL=https://staging.example QA_TOKEN=… npm run qa    # free, no model calls
+QA_URL=https://staging.example npm run qa               # free, no model calls
 QA_JOBS=1 … npm run qa                                  # also runs real jobs
 ```
 
@@ -85,8 +85,8 @@ With `BOT_QA=1` set on that deployment, the suite can also crash a job's run
 watch a recovery. The routes do not exist without the variable.
 
 It hires bots, writes memory and (with `QA_JOBS=1`) runs jobs, so it works in a
-workspace of its own: `qa` by default on a local dev server, and on a deployment
-whatever workspace its token opens (`BOT_CONSOLE_TOKENS="<qa token>=qa"`). It
+workspace of its own: `qa` by default on an open server, which takes it from a
+header. A deployment behind Vercel Authentication only has the `default` one. It
 refuses the `default` workspace unless `QA_ALLOW_DEFAULT=1`. `QA_ONLY=resume,rewind`
 runs only the checks whose names contain those words. The computer is still
 shared, so point it at a deployment whose computer you can spare. Failures are written to `.qa/` with what was expected and what the

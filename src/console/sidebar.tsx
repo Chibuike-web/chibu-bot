@@ -12,7 +12,6 @@ import {
 	FolderIcon,
 	FolderMinusIcon,
 	FolderPlusIcon,
-	LogOutIcon,
 	MailIcon,
 	MailOpenIcon,
 	MonitorIcon,
@@ -29,7 +28,7 @@ import {
 	UserIcon,
 	XIcon,
 } from "lucide-react";
-import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -173,7 +172,6 @@ export function Sidebar({
 	const [notice, setNotice] = useState<string | null>(null);
 	// The row or tile under the pointer, whose face is alive.
 	const [hovered, setHovered] = useState<string | null>(null);
-	const signOut = useRef<HTMLFormElement>(null);
 	const connected = useAppsConnected();
 
 	const needle = query.trim().toLowerCase();
@@ -733,17 +731,8 @@ export function Sidebar({
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
 						</DropdownMenuGroup>
-						<DropdownMenuSeparator />
-						<DropdownMenuItem
-							variant="destructive"
-							onClick={() => signOut.current?.requestSubmit()}
-						>
-							<LogOutIcon />
-							Sign out
-						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>
-				<form ref={signOut} method="post" action="/bot/v1/session/end" hidden />
 			</div>
 
 			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />

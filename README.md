@@ -104,16 +104,19 @@ bun run build
 bun run start              # agent and console as one service
 ```
 
-On your own machine the console opens straight away. On a deployment it asks
-you to sign in with `BOT_CONSOLE_TOKEN`, or with Vercel Authentication.
+On your own machine the console opens straight away. On Vercel you sign in with
+your Vercel account, through Vercel Authentication. A server started with
+`bun run start` stays closed until you set `BOT_CONSOLE_OPEN=1`, which lets in
+anyone who can reach it, so keep it on a private network such as Tailscale.
 
 ### Vercel
 
-<a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FChibuike-web%2Fchibu-bot&project-name=chibu-bot&repository-name=chibu-bot&env=BOT_CONSOLE_TOKEN&envDescription=A%20long%20random%20password%20you%20sign%20in%20to%20the%20console%20with"><img src="https://vercel.com/button" alt="Deploy with Vercel"></a>
+<a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FChibuike-web%2Fchibu-bot&project-name=chibu-bot&repository-name=chibu-bot"><img src="https://vercel.com/button" alt="Deploy with Vercel"></a>
 
-1. Deploy, and set `BOT_CONSOLE_TOKEN` to a long random password.
+1. Deploy.
 2. In the project's **Storage** tab, create a Blob store, connect it, and redeploy.
-3. Open `/bot` and sign in.
+3. In **Settings → Deployment Protection**, turn on Vercel Authentication for All Deployments.
+4. Open `/bot` and sign in with your Vercel account.
 
 ## What is different from eve-bot
 

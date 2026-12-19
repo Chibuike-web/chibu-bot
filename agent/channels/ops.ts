@@ -14,15 +14,7 @@ import {
 import { parseAnswers } from "eve/client";
 import type { SessionAuthContext } from "eve/context";
 
-import {
-	authenticate,
-	sessionCookie,
-	setStoredName,
-	tokensConfigured,
-	type Access,
-	type Gate,
-	workspaceForToken,
-} from "../lib/access";
+import { authenticate, setStoredName, type Access, type Gate } from "../lib/access";
 import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
@@ -229,13 +221,6 @@ function policyPatch(value: unknown): Record<string, "read" | "write"> | null {
 	}
 	return Object.keys(patch).length === 0 ? null : patch;
 }
-
-/** The console is the Next.js app; sign-in outcomes send the browser back to its pages. */
-const seeOther = (location: string, cookies: readonly string[] = []) => {
-	const headers = new Headers({ location });
-	for (const cookie of cookies) headers.append("set-cookie", cookie);
-	return new Response(null, { status: 303, headers });
-};
 
 /**
  * Moves a wedged room to a fresh session and lets go of the old one, bounded,
@@ -565,25 +550,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 	turnPolicy: "queue",
 
 	routes: [
-		/** Signs the browser console in. The token goes into an HttpOnly cookie. */
-		POST("/bot/v1/session", async (request) => {
-			if (!tokensConfigured()) return seeOther("/bot");
-			let token = "";
-			try {
-				const value = (await request.formData()).get("token");
-				token = typeof value === "string" ? value.trim() : "";
-			} catch {
-				token = "";
-			}
-			if (token === "" || workspaceForToken(token) === null)
-				return seeOther("/login?error=invalid");
-			return seeOther("/bot", [sessionCookie(token, request)]);
-		}),
-
-		POST("/bot/v1/session/end", async (request) =>
-			seeOther("/login", [sessionCookie(null, request)]),
-		),
-
 		/** Reaches the app only when nothing stands in front of it; see `lib/protection.ts`. */
 		GET(
 			PROBE_PATH,

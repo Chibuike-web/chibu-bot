@@ -1,4 +1,4 @@
-/** Thrown after a request sent the browser to the sign-in page. */
+/** Thrown after a request found the server closed and sent the browser to the setup page. */
 export class SignedOutError extends Error {
 	constructor() {
 		super("signed out");
@@ -10,14 +10,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function redirectToLogin(error?: "unconfigured"): void {
-	window.location.assign(error === undefined ? "/login" : `/login?error=${error}`);
+export function redirectToLogin(): void {
+	window.location.assign("/login?error=unconfigured");
 }
 
-/**
- * A same-origin call to the agent's console routes. The session cookie rides
- * along; a missing or rejected one sends the browser to sign in.
- */
+/** A same-origin call to the agent's console routes; a closed server sends the browser to the setup page. */
 export async function api(
 	path: string,
 	init: { method?: string; body?: string; signal?: AbortSignal } = {},
@@ -29,12 +26,8 @@ export async function api(
 		signal: init.signal,
 		headers: init.body === undefined ? undefined : { "content-type": "application/json" },
 	});
-	if (response.status === 401) {
-		redirectToLogin();
-		throw new SignedOutError();
-	}
 	if (response.status === 503) {
-		redirectToLogin("unconfigured");
+		redirectToLogin();
 		throw new SignedOutError();
 	}
 	return response;
