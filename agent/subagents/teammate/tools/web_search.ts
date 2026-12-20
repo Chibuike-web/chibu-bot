@@ -1,3 +1,1 @@
-import { webSearch } from "eve/tools/web_search";
-
-export default webSearch({ provider: "exa" });
+export { default } from "../../../tools/web_search";

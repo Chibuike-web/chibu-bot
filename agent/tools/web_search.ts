@@ -1,4 +1,3 @@
-import { disableTool } from "eve/tools";
+import { webSearch } from "eve/tools/web_search";
 
-// Deleting this file restores Eve's default provider search on HQ.
-export default disableTool();
+export default webSearch({ provider: "exa" });
