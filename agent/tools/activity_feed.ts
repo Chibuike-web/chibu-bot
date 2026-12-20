@@ -6,6 +6,7 @@ import { findBot, listBots, HQ_BOT_ID } from "../lib/bots";
 import { operator } from "../lib/session";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"Read what the team has been doing: hires, assignments, progress, approvals, results and failures, newest first. Use this to answer 'what happened while I was away'.",
 	inputSchema: z.object({

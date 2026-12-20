@@ -8,6 +8,7 @@ import { HQ_ROOM } from "../lib/rooms";
 import { hqRoomFor, MAX_NOTE_CHARS, postNote, speakerFor, teammateRoom } from "../lib/teammail";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"Send a message to a teammate (HQ or a Bot, by name) in their own thread: a question, an answer, a heads-up, or a request. They read it and reply with this tool, and their reply arrives in this thread as a new message. Use it when the operator tags a teammate to ask or tell them something, or when you need something only that teammate knows. It is not a job: to hand work over, use assign_job with their name, which only works when the operator named them.",
 	inputSchema: z.object({

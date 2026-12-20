@@ -7,6 +7,7 @@ import { writeIntro } from "../lib/intro";
 import { within } from "../lib/cancel";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"Add a new teammate to the roster. Give it a name, a role, and a persona describing how it should work. Use this when no existing bot fits the work, or whenever the operator asks for a new Bot — in a Bot's own thread, that Bot is recorded as the creator.",
 	inputSchema: z.object({

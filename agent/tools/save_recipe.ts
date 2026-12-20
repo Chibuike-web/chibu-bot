@@ -13,6 +13,7 @@ import { operator } from "../lib/session";
  * next one both faster and more like the one that worked.
  */
 export default defineTool({
+	deferred: true,
 	description:
 		"Save how a job that went well was done, so the same request can be briefed the same way next time. Use it after a job the operator was happy with and is likely to ask for again — a weekly check, a report, a routine errand. Saving under an existing name replaces it.",
 	inputSchema: z.object({

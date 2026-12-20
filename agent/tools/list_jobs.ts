@@ -17,6 +17,7 @@ const STATUS = z.enum([
 ]);
 
 export default defineTool({
+	deferred: true,
 	description: "List jobs across the team, newest first. Filter by bot or status.",
 	inputSchema: z.object({
 		bot: z.string().optional().describe("Bot name or id."),

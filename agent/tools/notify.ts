@@ -4,6 +4,7 @@ import { NOTIFY_DESCRIPTION, notifyInput, runNotify } from "../lib/notify-tool";
 import { operator } from "../lib/session";
 
 export default defineTool({
+	deferred: true,
 	description: NOTIFY_DESCRIPTION,
 	inputSchema: notifyInput,
 	label: { start: ({ title }) => `Notify: ${title}` },

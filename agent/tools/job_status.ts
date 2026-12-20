@@ -7,6 +7,7 @@ import { getJob } from "../lib/jobs";
 import { operator } from "../lib/session";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"Read one job in full: its brief, current status, result, artifacts, and the steps the bot logged along the way.",
 	inputSchema: z.object({ jobId: z.string() }),

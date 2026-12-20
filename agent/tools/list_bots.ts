@@ -6,6 +6,7 @@ import { listJobs } from "../lib/jobs";
 import { operator } from "../lib/session";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"List the team: every bot, what it does, whether it is active, and what it is working on right now.",
 	inputSchema: z.object({}),

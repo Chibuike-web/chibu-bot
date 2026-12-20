@@ -14,6 +14,7 @@ import { operator } from "../lib/session";
  * happened rather than promising more.
  */
 export default defineTool({
+	deferred: true,
 	description:
 		"Stop a job and, if it repeats, stop the repetition. Work already delivered is not undone, and a finished job cannot be cancelled. Cancelling twice is harmless.",
 	inputSchema: z.object({ jobId: z.string() }),

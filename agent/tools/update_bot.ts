@@ -6,6 +6,7 @@ import { findBot, isReservedName, patchBot, RESERVED_NAME_REFUSAL, teachBot } fr
 import { operator } from "../lib/session";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"Change a bot: rename it, rewrite its persona, pause or resume it, or teach it something it should remember on every future job.",
 	inputSchema: z.object({

@@ -11,6 +11,7 @@ import { listJobs } from "../lib/jobs";
 import { operator } from "../lib/session";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"Permanently remove a bot from the roster and cancel its open jobs. Prefer pausing with update_bot; retiring discards the bot's playbook.",
 	inputSchema: z.object({
