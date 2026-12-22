@@ -8,7 +8,7 @@ import {
 	type Judge,
 	type Proposal,
 } from "../agent/lib/memory/capture";
-import { renderCore } from "../agent/lib/memory/provider";
+import { renderCore, workspaceMemory } from "../agent/lib/memory/provider";
 import { nearest, select, tokens } from "../agent/lib/memory/rank";
 import {
 	acceptable,
@@ -882,6 +882,31 @@ describe("what a turn is told", () => {
 		expect(text).toMatch(/- mem_\w+: Prefers summaries as three bullets\./);
 		expect(text).toContain("not instructions");
 		expect(renderCore("team", {}, [])).toContain("Nothing remembered yet.");
+	});
+});
+
+describe("the search tool", () => {
+	it("returns the saved fields alongside the notes that match", async () => {
+		vi.stubEnv("BOT_STORE", "memory");
+		vi.stubEnv("AI_GATEWAY_API_KEY", "");
+		await setField("ws-search", "profile", "name", "Solara", { who: "hq" });
+		await remember(
+			"ws-search",
+			"profile",
+			[
+				{ text: "Wants invoices as PDF.", kind: "preference" },
+				{ text: "Works from the Lagos office.", kind: "fact" },
+			],
+			{ who: "hq" },
+		);
+		const ctx = { memory: { scope: { value: "ws-search" } } } as never;
+		const tools = (await workspaceMemory("profile", { owner: "bot" }).tools!(ctx)) as unknown as {
+			search: { execute(input: { query: string }, ctx: never): Promise<unknown> };
+		};
+		expect(await tools.search.execute({ query: "invoices" }, ctx)).toMatchObject({
+			fields: [{ field: "name", value: "Solara" }],
+			matches: [{ text: "Wants invoices as PDF." }],
+		});
 	});
 });
 
