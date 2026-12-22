@@ -252,7 +252,7 @@ export function ComputerView({
 					? "fixed inset-0 z-50 animate-computer-overlay-in bg-background"
 					: dock === "side"
 						? "absolute inset-y-0 right-0 w-(--panel-width) border-l bg-panel"
-						: "m-auto w-full max-w-xl rounded-3xl bg-panel ring-1 ring-border",
+						: "mt-auto w-full rounded-t-3xl bg-panel pb-[env(safe-area-inset-bottom)] shadow-float sm:m-auto sm:max-w-xl sm:rounded-3xl sm:pb-0 sm:shadow-none sm:ring-1 sm:ring-border",
 			)}
 			role={full ? "dialog" : "region"}
 			aria-modal={full ? "true" : undefined}
