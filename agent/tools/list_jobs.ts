@@ -1,4 +1,5 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { findBot, listBots, HQ_BOT_ID } from "../lib/bots";
@@ -16,7 +17,7 @@ const STATUS = z.enum([
 	"cancelled",
 ]);
 
-export default defineTool({
+const tool = defineTool({
 	description: "List jobs across the team, newest first. Filter by bot or status.",
 	inputSchema: z.object({
 		bot: z.string().optional().describe("Bot name or id."),
@@ -56,3 +57,7 @@ export default defineTool({
 		};
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().jobs ? tool : { ...tool, deferred: true },
+);

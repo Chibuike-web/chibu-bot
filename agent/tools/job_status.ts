@@ -1,4 +1,5 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { recentActivity } from "../lib/activity";
@@ -6,7 +7,7 @@ import { getBot } from "../lib/bots";
 import { getJob } from "../lib/jobs";
 import { operator } from "../lib/session";
 
-export default defineTool({
+const tool = defineTool({
 	description:
 		"Read one job in full: its brief, current status, result, artifacts, and the steps the bot logged along the way.",
 	inputSchema: z.object({ jobId: z.string() }),
@@ -27,3 +28,7 @@ export default defineTool({
 		};
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().jobs ? tool : { ...tool, deferred: true },
+);

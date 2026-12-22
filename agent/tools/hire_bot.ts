@@ -1,4 +1,5 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { findBot, getBot, hireBot, isReservedName, RESERVED_NAME_REFUSAL } from "../lib/bots";
@@ -6,7 +7,7 @@ import { operator } from "../lib/session";
 import { writeIntro } from "../lib/intro";
 import { within } from "../lib/cancel";
 
-export default defineTool({
+const tool = defineTool({
 	description:
 		"Add a new teammate to the roster. Give it a name, a role, and a persona describing how it should work. Use this when no existing bot fits the work, or whenever the operator asks for a new Bot — in a Bot's own thread, that Bot is recorded as the creator.",
 	inputSchema: z.object({
@@ -56,3 +57,7 @@ export default defineTool({
 		return { hired: true as const, bot };
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().roster ? tool : { ...tool, deferred: true },
+);

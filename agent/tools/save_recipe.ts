@@ -1,4 +1,5 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { getJob } from "../lib/jobs";
@@ -12,7 +13,7 @@ import { operator } from "../lib/session";
  * be written from scratch again. Saving one costs a tool call and makes the
  * next one both faster and more like the one that worked.
  */
-export default defineTool({
+const tool = defineTool({
 	description:
 		"Save how a job that went well was done, so the same request can be briefed the same way next time. Use it after a job the operator was happy with and is likely to ask for again — a weekly check, a report, a routine errand. Saving under an existing name replaces it.",
 	inputSchema: z.object({
@@ -79,3 +80,7 @@ export default defineTool({
 		};
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().recipes ? tool : { ...tool, deferred: true },
+);

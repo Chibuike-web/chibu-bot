@@ -41,6 +41,8 @@ vi.mock("../agent/lib/computer/shell", async (original) => ({
 	}),
 }));
 
+vi.mock("../agent/lib/turn-tools", () => ({ turnCapabilities: { get: () => ({ jobs: true }) } }));
+
 const WORKSPACE = "default";
 
 const ctxFor = (sessionId: string) =>
@@ -75,11 +77,7 @@ async function running() {
 	const jobs = await import("../agent/lib/jobs");
 	const cancel = await import("../agent/lib/cancel");
 	const tool = async (name: string) =>
-		(
-			await (name === "cancel_job"
-				? import("../agent/tools/cancel_job")
-				: import(`../agent/subagents/teammate/tools/${name}.ts`))
-		).default as unknown as Exec;
+		(await import(`../agent/subagents/teammate/tools/${name}.ts`)).default as unknown as Exec;
 	const job = await jobs.assignJob({
 		workspaceId: WORKSPACE,
 		botId: "bot_1",
@@ -434,8 +432,12 @@ describe("the cancel_job tool and the console's DELETE route", () => {
 	});
 
 	it("cancel_job cancels through the shared path and promises only what holds", async () => {
-		const { tool, job, read } = await running();
-		const cancelJob = await tool("cancel_job");
+		const { job, read } = await running();
+		const { default: dynamicTool } = await import("../agent/tools/cancel_job");
+		// eve does not export how it resolves a dynamic tool, so it is read by the symbol `defineDynamic` keeps it under.
+		const cancelJob = (dynamicTool as unknown as Record<symbol, () => Exec>)[
+			Symbol.for("eve.dynamic")
+		]!();
 		const answer = await cancelJob.execute({ jobId: job.id }, ctxFor("sess_hq"));
 		expect(answer).toMatchObject({ cancelled: true, interruption: "unavailable" });
 		expect(String(answer.note)).toContain("every action it tries is refused");

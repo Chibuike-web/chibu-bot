@@ -12,6 +12,7 @@ import { sessionBinding } from "../computer/screens";
 import { getBot } from "../bots";
 import { getJob } from "../jobs";
 import { attribute, operator } from "../session";
+import { turnCapabilities } from "../turn-tools";
 import { embeddingsEnabled, gatewayEmbedder, rankByMeaning, vectorsFor } from "./embeddings";
 import { nearest, select } from "./rank";
 import {
@@ -209,6 +210,8 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					readonly turn: MemoryTurnStartedContext["turn"] | null;
 			  }),
 	) {
+		if (options.owner === "hq" && slot !== "craft" && !turnCapabilities.get()[slot])
+			return { messages: [] };
 		const workspaceId = workspaceOf(ctx);
 		const [entries, fields] = await Promise.all([
 			readEntries(workspaceId, slot).then((all) => recallable(all)),
@@ -245,6 +248,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 			"turn.started": recall,
 		},
 		async tools(ctx) {
+			const deferred = options.owner === "hq" && slot !== "craft" && !turnCapabilities.get()[slot];
 			const workspaceId = workspaceOf(ctx);
 			const source = async (): Promise<MemorySource> => {
 				const who = operator(ctx);
@@ -257,6 +261,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 			};
 			return {
 				remember: defineTool({
+					deferred,
 					description: `Save one durable memory here now. ${SLOTS[slot].detail} Never save passwords, codes, keys, or one-off task details.`,
 					inputSchema: z.object({
 						text: z.string().min(3).max(500).describe("One short sentence in the third person."),
@@ -292,6 +297,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					? {}
 					: {
 							set: defineTool({
+								deferred,
 								description: `Set one field of what is remembered here, when the person states it: ${FIELDS[slot].map((field) => `${field.key} (${field.hint})`).join("; ")}. Replaces the current value; the old one is kept in history. An empty value clears the field.`,
 								inputSchema: z.object({
 									field: z.enum(FIELDS[slot].map((field) => field.key) as [string, ...string[]]),
@@ -316,6 +322,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 							}),
 						}),
 				update: defineTool({
+					deferred,
 					description:
 						"Reword one memory by its id when the person's preference or situation moved on ('five bullets now, not three'). The old wording is kept in its history. Prefer this over forget-and-remember.",
 					inputSchema: z.object({
@@ -341,6 +348,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					},
 				}),
 				forget: defineTool({
+					deferred,
 					description:
 						"Forget one memory by its id, when the person says it was never true or must not be kept. For something that used to be true and changed, use update instead.",
 					inputSchema: z.object({ id: z.string() }),
@@ -353,6 +361,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					},
 				}),
 				search: defineTool({
+					deferred,
 					description:
 						"Look through everything remembered here for a topic, beyond what was recalled for this turn. Returns every saved field, and the notes that match.",
 					inputSchema: z.object({ query: z.string().min(2).max(200) }),
