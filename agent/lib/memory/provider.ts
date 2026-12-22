@@ -354,14 +354,18 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 				}),
 				search: defineTool({
 					description:
-						"Look through everything remembered here for a topic, beyond what was recalled for this turn.",
+						"Look through everything remembered here for a topic, beyond what was recalled for this turn. Returns every saved field, and the notes that match.",
 					inputSchema: z.object({ query: z.string().min(2).max(200) }),
 					label: { start: ({ query }) => `Search memory: ${query.slice(0, 40)}` },
 					async execute({ query }) {
-						const entries = liveEntries(await readEntries(workspaceId, slot));
+						const [entries, fields] = await Promise.all([
+							readEntries(workspaceId, slot).then(liveEntries),
+							readFields(workspaceId, slot),
+						]);
 						const ranked =
 							(await byMeaning(workspaceId, slot, entries, query)) ?? nearest(entries, query, 10);
 						return {
+							fields: Object.entries(fields).map(([field, { value }]) => ({ field, value })),
 							matches: ranked.slice(0, 10).map((entry) => ({
 								id: entry.id,
 								text: entry.text,
