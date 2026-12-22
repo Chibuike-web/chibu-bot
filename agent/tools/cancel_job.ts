@@ -1,4 +1,5 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { cancelJobRun, describeInterruption } from "../lib/cancel";
@@ -13,7 +14,7 @@ import { operator } from "../lib/session";
  * its `run_job` run. The note says exactly what
  * happened rather than promising more.
  */
-export default defineTool({
+const tool = defineTool({
 	description:
 		"Stop a job and, if it repeats, stop the repetition. Work already delivered is not undone, and a finished job cannot be cancelled. Cancelling twice is harmless.",
 	inputSchema: z.object({ jobId: z.string() }),
@@ -34,3 +35,7 @@ export default defineTool({
 		};
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().jobs ? tool : { ...tool, deferred: true },
+);

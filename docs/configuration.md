@@ -72,6 +72,7 @@ While `BOT_ZDR` is on, it refuses models without Zero Data Retention.
 | `BOT_TEAMMATE_MODEL` / `BOT_MEMORY_MODEL`                   | one default model for every Bot job / the helper's default model                                                                                                             |
 | `BOT_MODELS_EDITABLE`                                       | `off` makes the Models page read-only, for a deployment whose console tokens go to people who should not choose what its Gateway key pays for                                |
 | `BOT_JEV` / `BOT_JEV_MODEL` / `BOT_JEV_CONFIDENCE`          | the decision model behind memory and the browser gate; `off` disables it (see [Development](development.md#a-second-opinion-on-small-decisions))                             |
+| `TYPESAFE_AI_API_KEY`                                       | lets Jev pick which tools HQ sees each turn, calling TypeSafe directly, outside `BOT_ZDR` and `BOT_INFERENCE_REGION`; without it HQ sees every tool                          |
 | `BOT_ZDR`                                                   | `1` asks AI Gateway for Zero Data Retention on every call: only providers with a no-retention agreement serve it (Pro and Enterprise; see [Safety](safety.md#data-controls)) |
 | `BOT_INFERENCE_REGION`                                      | `us` keeps inference in that region; Gateway fails a call it cannot serve there rather than run it elsewhere                                                                 |
 

@@ -29,6 +29,7 @@
 	"dependencies": {
 		"@agent-browser/eve": "^0.40.0",
 		"@agent-browser/sandbox": "0.40.0",
+		"@ai-sdk/typesafe-ai": "3.0.42",
 		"@base-ui/react": "^1.9.0",
 		"@novnc/novnc": "^1.7.0",
 		"@vercel/blob": "^2.8.0",
