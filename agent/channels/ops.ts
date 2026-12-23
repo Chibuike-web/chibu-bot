@@ -142,7 +142,7 @@ import { foldUntil } from "../lib/branch";
 import { inThread } from "../lib/events";
 import { writeIntro } from "../lib/intro";
 import { templateById } from "../lib/templates";
-import { MAX_PROPOSED, proposeRoster } from "../lib/roster";
+import { proposeRoster } from "../lib/roster";
 import { crashRun, qaEnabled } from "../lib/qa";
 import { rewind } from "../lib/rewind";
 import { exportEnabled, exportTo } from "../lib/store/transfer";
@@ -322,8 +322,14 @@ async function hireFromForm(
 		};
 	}
 	if (isReservedName(name)) return { error: RESERVED_NAME_REFUSAL, status: 409 };
+	const id =
+		typeof body?.id === "string" && /^bot_[a-z2-9]{6}$/.test(body.id) ? body.id : undefined;
 	const clash = await findBot(access.workspaceId, name);
+	if (clash !== null && clash.id === id && clash.role === role && clash.persona === persona)
+		return { bot: { id: clash.id, name: clash.name, room: roomForBot(clash.id) } };
 	if (clash !== null) return { error: `${clash.name} is already on the team.`, status: 409 };
+	if (id !== undefined && (await getBot(access.workspaceId, id)) !== null)
+		return { error: "That Bot is already on the team.", status: 409 };
 	const template = templateById(body?.template);
 	const skills = Array.isArray(body?.skills)
 		? body.skills
@@ -334,6 +340,7 @@ async function hireFromForm(
 				.slice(0, 8)
 		: [];
 	const bot = await hireBot({
+		id,
 		workspaceId: access.workspaceId,
 		hiredBy: access.user,
 		name,
@@ -1222,7 +1229,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 		/**
 		 * "Describe your team": proposes Bots for what the person says they need,
 		 * with the quick model. Creates nothing; the console shows the proposal and
-		 * hires the ones the person keeps through the batch route.
+		 * hires the ones the person keeps, one request each.
 		 */
 		POST("/bot/v1/bots/propose", async (request) => {
 			const gate = await authenticate(request);
@@ -1241,35 +1248,17 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			try {
 				return json({ bots: await proposeRoster(gate.access.workspaceId, need, team) });
 			} catch (error) {
+				console.warn("[bot] could not propose a team:", error);
 				return json(
 					{
-						error: `Could not propose a team: ${error instanceof Error ? error.message : String(error)}`,
+						error:
+							error instanceof Error && error.name === "TimeoutError"
+								? "That took too long."
+								: "That didn't work.",
 					},
 					502,
 				);
 			}
-		}),
-
-		/** Hires several Bots at once, each as the single route would; one that cannot be hired does not stop the rest. */
-		POST("/bot/v1/bots/batch", async (request, { waitUntil }) => {
-			const gate = await authenticate(request);
-			if (!gate.ok) return denied(gate);
-			const body = await readJson(request);
-			const list = Array.isArray(body?.bots) ? body.bots.slice(0, MAX_PROPOSED) : null;
-			if (list === null || list.length === 0)
-				return json({ error: "bots must be a non-empty list" }, 400);
-			const hired: { id: string; name: string; room: string }[] = [];
-			const skipped: { name: string; error: string }[] = [];
-			for (const entry of list) {
-				const outcome = await hireFromForm(gate.access, isRecord(entry) ? entry : {}, waitUntil);
-				if ("error" in outcome)
-					skipped.push({
-						name: isRecord(entry) && typeof entry.name === "string" ? entry.name : "?",
-						error: outcome.error,
-					});
-				else hired.push(outcome.bot);
-			}
-			return json({ hired, skipped }, hired.length > 0 ? 201 : 400);
 		}),
 
 		/**

@@ -18,6 +18,7 @@ export interface BotTemplate {
 	readonly title: string;
 	/** What it is for, in a line on the picker. */
 	readonly blurb: string;
+	readonly summary: string;
 	/** Names that suit it; the form suggests one not already on the team. */
 	readonly names: readonly string[];
 	readonly role: string;
@@ -33,7 +34,8 @@ export const TEMPLATES: readonly BotTemplate[] = [
 	{
 		id: "researcher",
 		title: "Researcher",
-		blurb: "Finds, compares and sums up, with sources.",
+		blurb: "Finds and compares things",
+		summary: "Looks things up and gives you a link to every source.",
 		names: ["Scout", "Sage", "Atlas", "Iris", "Quinn"],
 		role: "Researches questions on the web and reports back with sources",
 		persona: [
@@ -55,8 +57,9 @@ export const TEMPLATES: readonly BotTemplate[] = [
 	{
 		id: "inbox",
 		title: "Inbox triage",
-		blurb: "Reads your email and tells you what needs you.",
-		names: ["Inbox", "Penny", "Otto", "Ruth", "Milo"],
+		blurb: "Tells you what needs a reply",
+		summary: "Sorts your email and drafts replies for you to approve.",
+		names: ["Penny", "Otto", "Ruth", "Milo"],
 		role: "Triages the inbox: what is new, what needs a reply, and drafts for the ones that do",
 		persona: [
 			"Calm and brief. Sorts mail into needs-you, can-wait and ignore, and says why in a few words.",
@@ -77,7 +80,8 @@ export const TEMPLATES: readonly BotTemplate[] = [
 	{
 		id: "sales",
 		title: "Sales follow-up",
-		blurb: "Keeps leads warm and drafts the next message.",
+		blurb: "Keeps your leads warm",
+		summary: "Finds leads that went quiet and drafts the next message.",
 		names: ["Ava", "Theo", "Nina", "Leo", "June"],
 		role: "Follows up with leads and keeps the pipeline moving",
 		persona: [
@@ -99,7 +103,8 @@ export const TEMPLATES: readonly BotTemplate[] = [
 	{
 		id: "qa",
 		title: "QA tester",
-		blurb: "Clicks through your app and reports what breaks.",
+		blurb: "Finds what breaks in your app",
+		summary: "Uses your app like a customer and reports what breaks.",
 		names: ["Bugsy", "Tess", "Pixel", "Rex", "Vera"],
 		role: "Tests web apps by using them, and reports what breaks with steps to reproduce",
 		persona: [
@@ -121,7 +126,8 @@ export const TEMPLATES: readonly BotTemplate[] = [
 	{
 		id: "ops",
 		title: "Ops monitor",
-		blurb: "Watches dashboards and tells you when to look.",
+		blurb: "Watches your dashboards",
+		summary: "Checks your dashboards and tells you when something is off.",
 		names: ["Sentry", "Watt", "Ivy", "Max", "Nova"],
 		role: "Checks dashboards and status pages on a schedule and flags what needs attention",
 		persona: [
