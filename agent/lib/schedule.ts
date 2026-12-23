@@ -155,7 +155,6 @@ function describeDays({ days = [] }: Schedule): string {
 	return days.map((day) => day[0]?.toUpperCase() + day.slice(1)).join(", ");
 }
 
-/** How a schedule reads to a Bot, with the exact timezone. */
 export function describeSchedule(schedule: Schedule): string {
 	const time = `${String(schedule.hour).padStart(2, "0")}:${String(schedule.minute).padStart(2, "0")}`;
 	return `${describeDays(schedule)} at ${time} ${schedule.timezone}`;
@@ -164,7 +163,6 @@ export function describeSchedule(schedule: Schedule): string {
 export const cityOf = (timezone: string): string =>
 	timezone.slice(timezone.lastIndexOf("/") + 1).replaceAll("_", " ");
 
-/** How often a routine runs, as a person reads it in the feed. */
 export function cadenceText(schedule: Schedule | null | undefined, every: number | null): string {
 	if (schedule) {
 		const time = `${schedule.hour % 12 || 12}:${String(schedule.minute).padStart(2, "0")}`;
