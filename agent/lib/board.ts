@@ -14,7 +14,7 @@ import {
 } from "./computer/screens";
 import { jobHealth, type Health } from "./health";
 import { isRoutine, listOpenJobs } from "./jobs";
-import { describeSchedule } from "./schedule";
+import type { Schedule } from "./schedule";
 import { ledgerTotal, NO_USAGE, readLedger, type Usage } from "./usage";
 import { HQ_ROOM, roomForBot } from "./rooms";
 import { getRoomState, type AnsweredInput, type Branch, type RoomState } from "./roomstate";
@@ -35,8 +35,8 @@ export interface Routine {
 	readonly jobId: string;
 	readonly title: string;
 	readonly everyMinutes: number | null;
-	/** How a clock routine reads, when it has one rather than an interval. */
-	readonly schedule?: string;
+	/** The clock schedule, when it has one rather than an interval. */
+	readonly schedule?: Schedule;
 	readonly nextRunAt: string;
 	readonly status: Job["status"];
 	readonly lastRunAt: string | null;
@@ -405,7 +405,7 @@ function botMember(
 				jobId: job.id,
 				title: job.title,
 				everyMinutes: job.everyMinutes,
-				...(job.schedule == null ? {} : { schedule: describeSchedule(job.schedule) }),
+				...(job.schedule == null ? {} : { schedule: job.schedule }),
 				nextRunAt: job.runAt,
 				status: job.status,
 				lastRunAt: job.lastRunAt,
