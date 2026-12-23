@@ -1,4 +1,5 @@
 import { getBot } from "./bot-record";
+import { jobFailure } from "./job-failure";
 import { getJob } from "./job-record";
 import { TELEGRAM_ROOM } from "./rooms";
 import type { ActivityEvent, ActivityKind } from "./types";
@@ -91,8 +92,8 @@ export function alertFor(
 			if (data.turn === true || event.jobId === null) return null;
 			return {
 				kind: "done",
-				title: `${name} could not finish${typeof data.title === "string" ? ` "${clip(data.title)}"` : ""}`,
-				body: clip(typeof data.error === "string" ? data.error : event.text),
+				title: `${name} couldn't finish${typeof data.title === "string" ? ` "${clip(data.title)}"` : ""}`,
+				body: jobFailure(typeof data.error === "string" ? data.error : event.text),
 				url,
 				tag: `job-${event.jobId}`,
 				urgent: false,

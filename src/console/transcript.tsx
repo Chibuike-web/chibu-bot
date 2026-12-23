@@ -28,6 +28,8 @@ import {
 	XIcon,
 } from "lucide-react";
 
+import { jobFailure } from "../../agent/lib/job-failure";
+
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -52,7 +54,6 @@ import { MentionText, useTeam } from "./mentions";
 import { Prose } from "./prose";
 import {
 	type JobItem,
-	jobFailure,
 	type NoticeIcon,
 	type RoomSnapshot,
 	type RoomStore,

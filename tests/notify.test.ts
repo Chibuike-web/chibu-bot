@@ -60,10 +60,18 @@ describe("alertFor", () => {
 		});
 		expect(
 			alertFor(
-				event("job.failed", { data: { title: "PM tools", error: "Out of budget" } }),
+				event("job.failed", {
+					data: {
+						title: "PM tools",
+						error: "browserType.connectOverCDP: Timeout 30000ms exceeded",
+					},
+				}),
 				"Atlas",
 			),
-		).toMatchObject({ title: 'Atlas could not finish "PM tools"', body: "Out of budget" });
+		).toMatchObject({
+			title: 'Atlas couldn\'t finish "PM tools"',
+			body: "The browser didn't respond in time.",
+		});
 		expect(alertFor(event("job.failed", { data: { turn: true } }), "Atlas")).toBeNull();
 		expect(alertFor(event("job.blocked", { data: { sentBack: true } }), "Atlas")).toBeNull();
 		expect(alertFor(event("job.progress"), "Atlas")).toBeNull();

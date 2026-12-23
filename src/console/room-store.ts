@@ -1,4 +1,5 @@
 import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
+import { jobFailure } from "../../agent/lib/job-failure";
 
 import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
 import {
@@ -107,15 +108,6 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 		};
 	}
 	return { label: "Something went wrong", detail: "Send your message again.", tone: "error" };
-}
-
-export function jobFailure(error: string): string {
-	if (/docker daemon/i.test(error)) return "The team computer is off.";
-	if (/connectOverCDP|Timeout \d+ms exceeded/i.test(error))
-		return "The browser didn't respond in time.";
-	if (/no longer on the roster/.test(error)) return "The Bot that had it is no longer on the team.";
-	if (/The bot ended without a result/.test(error)) return "It ended without a result.";
-	return "Something went wrong along the way.";
 }
 
 export function computerProblem(error: string): string {
