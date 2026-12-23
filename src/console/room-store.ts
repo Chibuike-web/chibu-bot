@@ -145,8 +145,10 @@ export function headline(event: ActivityEvent): { title: string; detail: string 
 	if (quoted === undefined)
 		return { title: text.length > 70 ? `${text.slice(0, 68)}…` : text, detail: "" };
 	// The job is the heading; the line under it says what happened, without naming it twice.
-	const detail = text.replace(`"${quoted}"`, "it").trim();
-	return { title: quoted, detail };
+	const detail = text.startsWith(`"${quoted}" `)
+		? text.slice(quoted.length + 3)
+		: text.replace(`"${quoted}"`, "it").trim();
+	return { title: quoted, detail: detail.charAt(0).toUpperCase() + detail.slice(1) };
 }
 
 export type RoomItem =

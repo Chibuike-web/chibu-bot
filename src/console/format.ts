@@ -1,4 +1,4 @@
-import type { Day, Schedule } from "../../agent/lib/schedule";
+import { cityOf, type Day, type Schedule } from "../../agent/lib/schedule";
 import type { Presence, Routine } from "./types";
 
 export const PRESENCE_LABEL: Readonly<Record<Presence, string>> = {
@@ -55,7 +55,7 @@ export function runWhen(date: Date): string {
 	let day = date.toLocaleDateString([], { month: "short", day: "numeric" });
 	if (sameDay(date, now)) day = "today";
 	else if (sameDay(date, tomorrow)) day = "tomorrow";
-	else if (date.getTime() - now.getTime() < 6 * 86_400_000)
+	else if (Math.abs(date.getTime() - now.getTime()) < 6 * 86_400_000)
 		day = date.toLocaleDateString([], { weekday: "long" });
 	return `${day} at ${clock(date)}`;
 }
@@ -77,9 +77,6 @@ export const localTimezone = (): string => Intl.DateTimeFormat().resolvedOptions
 /** Compare zones through this: Asia/Kolkata and Asia/Calcutta are one zone under two names. */
 export const isLocalTimezone = (timezone: string): boolean =>
 	Intl.DateTimeFormat([], { timeZone: timezone }).resolvedOptions().timeZone === localTimezone();
-
-export const cityOf = (timezone: string): string =>
-	timezone.slice(timezone.lastIndexOf("/") + 1).replaceAll("_", " ");
 
 export const timeText = (hour: number, minute: number): string =>
 	clock(new Date(2000, 0, 1, hour, minute));
@@ -129,9 +126,7 @@ export function scheduleText(routine: Routine, paused: boolean): string {
 	const at = clock(next);
 	if (routine.schedule !== undefined) return clockScheduleText(routine.schedule);
 	const every = routine.everyMinutes;
-	if (every === null) {
-		return `Once, ${shortWhen(routine.nextRunAt)}${sameDay(next, new Date()) ? "" : ` at ${at}`}`;
-	}
+	if (every === null) return `Once, ${runWhen(next)}`;
 	if (every === 1440) return `Every day at ${at}`;
 	if (every === 10080) return `Every ${next.toLocaleDateString([], { weekday: "long" })} at ${at}`;
 	if (every % 1440 === 0) return `Every ${every / 1440} days at ${at}`;

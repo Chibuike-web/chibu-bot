@@ -25,11 +25,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
-import { type Day, nextRun } from "../../agent/lib/schedule";
+import { cityOf, type Day, nextRun } from "../../agent/lib/schedule";
 import { api, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
 import {
-	cityOf,
 	isLocalTimezone,
 	localTimezone,
 	runWhen,
