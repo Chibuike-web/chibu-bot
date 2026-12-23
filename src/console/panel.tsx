@@ -695,7 +695,12 @@ function UpcomingSection({
 					))}
 				</CardList>
 			)}
-			<RoutineDialog routine={editing} onClose={() => setEditing(null)} onChanged={onChanged} />
+			<RoutineDialog
+				routine={editing}
+				member={member}
+				onClose={() => setEditing(null)}
+				onChanged={onChanged}
+			/>
 		</Section>
 	);
 }
