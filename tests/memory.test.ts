@@ -35,6 +35,10 @@ import {
 	setField,
 } from "../agent/lib/memory/store";
 
+vi.mock("../agent/lib/turn-tools", () => ({
+	turnCapabilities: { get: () => ({ profile: false, team: false }) },
+}));
+
 const entry = (text: string, extra: Partial<MemoryEntry> = {}): MemoryEntry => ({
 	id: `mem_${text.replace(/\W/g, "").slice(0, 48)}`,
 	text,
@@ -885,6 +889,21 @@ describe("what a turn is told", () => {
 	});
 });
 
+describe("recall for HQ", () => {
+	it("reads the saved name again on a turn that hides the profile tools", async () => {
+		vi.stubEnv("BOT_STORE", "memory");
+		const recall = workspaceMemory("profile", { owner: "hq" }).recall["turn.started"];
+		const ctx = { memory: { scope: { value: "ws-recall" } }, messages: [], turn: null } as never;
+		await setField("ws-recall", "profile", "name", "Solara", { who: "hq" });
+		await recall(ctx);
+		await setField("ws-recall", "profile", "name", "Nova", { who: "hq" });
+		expect((await recall(ctx))?.messages[0]).toMatchObject({
+			id: "profile:core",
+			content: expect.stringContaining("- Name: Nova"),
+		});
+	});
+});
+
 describe("the search tool", () => {
 	it("returns the saved fields alongside the notes that match", async () => {
 		vi.stubEnv("BOT_STORE", "memory");
@@ -900,7 +919,7 @@ describe("the search tool", () => {
 			{ who: "hq" },
 		);
 		const ctx = { memory: { scope: { value: "ws-search" } } } as never;
-		const tools = (await workspaceMemory("profile", { owner: "bot" }).tools!(ctx)) as unknown as {
+		const tools = (await workspaceMemory("profile", { owner: "hq" }).tools!(ctx)) as unknown as {
 			search: { execute(input: { query: string }, ctx: never): Promise<unknown> };
 		};
 		expect(await tools.search.execute({ query: "invoices" }, ctx)).toMatchObject({

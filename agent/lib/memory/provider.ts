@@ -210,8 +210,6 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					readonly turn: MemoryTurnStartedContext["turn"] | null;
 			  }),
 	) {
-		if (options.owner === "hq" && slot !== "craft" && !turnCapabilities.get()[slot])
-			return { messages: [] };
 		const workspaceId = workspaceOf(ctx);
 		const [entries, fields] = await Promise.all([
 			readEntries(workspaceId, slot).then((all) => recallable(all)),
