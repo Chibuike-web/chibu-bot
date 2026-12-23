@@ -63,6 +63,16 @@ describe("a thread's earlier sessions", () => {
 	});
 });
 
+describe("earlierSessions", () => {
+	it("keeps the session a new one replaced, before the record names the new one", () => {
+		const before = { sessionId: "s2", sessions: ["s1"] };
+		expect(rooms0.earlierSessions(before, "s3")).toEqual(["s1", "s2"]);
+		const after = { sessionId: "s3", sessions: ["s1", "s2"] };
+		expect(rooms0.earlierSessions(after, "s3")).toEqual(["s1", "s2"]);
+		expect(rooms0.earlierSessions(null, "s1")).toEqual([]);
+	});
+});
+
 describe("predecessorIn", () => {
 	it("names the session a new one took over from, and nothing in a fresh room", () => {
 		expect(rooms0.predecessorIn(null, "s1")).toBeNull();

@@ -90,6 +90,7 @@ import {
 	TELEGRAM_ROOM,
 } from "../lib/rooms";
 import {
+	earlierSessions,
 	getRoomState,
 	isWedged,
 	noteAnswered,
@@ -1087,7 +1088,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				// The thread's earlier sessions are read back first, as recorded, so a new
 				// session never empties it; the reader's cursor runs across all of them,
 				// and the first session names the thread (see roomstate.ts).
-				const earlier = (state?.sessions ?? []).filter((id) => id !== sessionId);
+				const earlier = earlierSessions(state, sessionId);
 				// Never empty: with no current session, there is at least one earlier one.
 				const threadId = earlier[0] ?? sessionId ?? "";
 

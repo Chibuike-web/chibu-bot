@@ -271,6 +271,18 @@ function withEarlier(sessions: readonly string[] | undefined, previous: string |
 }
 
 /**
+ * The sessions to read back before `sessionId`, oldest first. The record names a
+ * new session only once its turn starts; until then the one it replaced is still
+ * the recorded one, and belongs with the earlier ones.
+ */
+export function earlierSessions(
+	state: Pick<RoomState, "sessionId" | "sessions"> | null,
+	sessionId: string | null,
+): string[] {
+	return withEarlier(state?.sessions, state?.sessionId ?? null).filter((id) => id !== sessionId);
+}
+
+/**
  * The session a new one in this room took over from: the latest earlier session
  * that is not `sessionId` itself. A room only gets a new session when it is first
  * opened, restarted (which keeps the old ones), or reset (which forgets them), so
@@ -280,11 +292,7 @@ export function predecessorIn(
 	state: Pick<RoomState, "sessionId" | "sessions"> | null,
 	sessionId: string,
 ): string | null {
-	if (state === null) return null;
-	const earlier = withEarlier(state.sessions, state.sessionId ?? null).filter(
-		(id) => id !== sessionId,
-	);
-	return earlier.at(-1) ?? null;
+	return earlierSessions(state, sessionId).at(-1) ?? null;
 }
 
 /** Records a branch and the conversation the next session should start from. */
@@ -327,9 +335,7 @@ export function noteSession(workspaceId: string, room: string, sessionId: string
 			? state
 			: {
 					...state,
-					sessions: withEarlier(state.sessions, state.sessionId ?? null).filter(
-						(id) => id !== sessionId,
-					),
+					sessions: earlierSessions(state, sessionId),
 					sessionId,
 				},
 	);
