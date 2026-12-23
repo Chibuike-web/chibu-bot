@@ -1,5 +1,3 @@
-import { liveEnv } from "./settings/store";
-
 /**
  * "Every weekday at 9" is not "every 1440 minutes".
  *
@@ -150,20 +148,7 @@ export function nextRun(schedule: Schedule, from: Date): Date {
 	return new Date(from.getTime() + 24 * 60 * 60_000);
 }
 
-/** The timezone a clock routine uses when nobody named one. */
-export const defaultTimezone = (
-	env: Readonly<Record<string, string | undefined>> = liveEnv(),
-): string => {
-	const named = env.BOT_TIMEZONE?.trim();
-	if (named !== undefined && named !== "" && isTimezone(named)) return named;
-	try {
-		return new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-	} catch {
-		return "UTC";
-	}
-};
-
-/** How a schedule reads in the console and in a brief. */
+/** How a schedule reads in a brief and in the feed. */
 export function describeSchedule(schedule: Schedule): string {
 	const time = `${String(schedule.hour).padStart(2, "0")}:${String(schedule.minute).padStart(2, "0")}`;
 	const days =

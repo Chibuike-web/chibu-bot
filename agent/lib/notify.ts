@@ -168,7 +168,7 @@ export async function deliver(
 	if (people.length === 0) return telegram;
 	const [{ effectiveEnv }, { defaultTimezone }] = await Promise.all([
 		import("./settings/store"),
-		import("./schedule"),
+		import("./timezone"),
 	]);
 	const timezone = defaultTimezone(await effectiveEnv(workspaceId).catch(() => process.env));
 	let reached = 0;
@@ -229,7 +229,7 @@ async function toTelegram(workspaceId: string, alert: Alert): Promise<number> {
 	const [{ readPrefs }, { effectiveEnv }, { defaultTimezone }] = await Promise.all([
 		import("./push-prefs"),
 		import("./settings/store"),
-		import("./schedule"),
+		import("./timezone"),
 	]);
 	const prefs = await readPrefs(workspaceId, link.by);
 	const wanted =
