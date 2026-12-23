@@ -86,19 +86,6 @@ export function textOf(
 	return parts.join("\n").trim();
 }
 
-function lastOfRole(
-	messages: readonly ModelMessage[],
-	role: ModelMessage["role"],
-	count: number,
-): ModelMessage[] {
-	const picked: ModelMessage[] = [];
-	for (let index = messages.length - 1; index >= 0 && picked.length < count; index -= 1) {
-		const message = messages[index];
-		if (message !== undefined && message.role === role) picked.unshift(message);
-	}
-	return picked;
-}
-
 const line = (entry: MemoryEntry) => `- ${entry.id}: ${entry.text}`;
 
 export function renderCore(
@@ -217,7 +204,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 		]);
 		const query = [
 			textOf(ctx.turn?.input ?? [], ["user"]),
-			textOf(lastOfRole(ctx.messages, "user", MAX_QUERY_MESSAGES), ["user"]),
+			textOf(ctx.messages.filter((message) => message.role === "user").slice(-MAX_QUERY_MESSAGES)),
 		].join("\n");
 		// Lessons grow by the hundred and only matter when the job touches the same system: rank them, by meaning
 		// when the Gateway is there, by words otherwise. The rest is small and always applies.
