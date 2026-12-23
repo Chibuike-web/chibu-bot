@@ -350,6 +350,12 @@ function openHandover(
 	return handover;
 }
 
+function failureLine(event: ActivityEvent): string {
+	if (event.data?.turn === true) return "Couldn't reply";
+	const title = event.data?.title;
+	return typeof title === "string" ? `Couldn't finish "${title}"` : "Couldn't finish a job";
+}
+
 function botMember(
 	bot: Bot,
 	jobs: readonly Job[],
@@ -392,7 +398,13 @@ function botMember(
 		action,
 		preview:
 			room?.preview ??
-			(latest === undefined ? null : { text: latest.text, from: "activity", at: latest.at }),
+			(latest === undefined
+				? null
+				: {
+						text: latest.kind === "job.failed" ? failureLine(latest) : latest.text,
+						from: "activity",
+						at: latest.at,
+					}),
 		clearedAt: room?.clearedAt ?? null,
 		branches: room?.branches ?? [],
 		usage,
@@ -500,11 +512,7 @@ function presenceOf(
 	);
 	const age = outcome === undefined ? Infinity : now - Date.parse(outcome.at);
 	if (outcome?.kind === "job.failed" && age < FAILED_STICKS_MS) {
-		const title = outcome.data?.title;
-		return {
-			presence: "blocked",
-			action: typeof title === "string" ? `Couldn't finish "${title}"` : outcome.text,
-		};
+		return { presence: "blocked", action: failureLine(outcome) };
 	}
 	if (outcome?.kind === "job.done" && age < DONE_GLOW_MS) {
 		const title = outcome.data?.title;

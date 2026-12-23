@@ -828,7 +828,7 @@ function StepsBlock({
 						{closed ? (
 							<StepLine
 								icon={failed ? CircleXIcon : CircleCheckIcon}
-								text={latest.text}
+								text={failed ? `Couldn't finish it. ${jobFailure(latest.text)}` : latest.text}
 								at={latest.at}
 								{...(failed ? { status: "error" as const } : {})}
 							/>
