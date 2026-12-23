@@ -899,7 +899,7 @@ describe("recall for HQ", () => {
 		await setField("ws-recall", "profile", "name", "Nova", { who: "hq" });
 		expect((await recall(ctx))?.messages[0]).toMatchObject({
 			id: "profile:core",
-			content: expect.stringContaining("- Name: Nova"),
+			content: expect.stringContaining("- Name: Nova (changed from Solara)"),
 		});
 	});
 });
