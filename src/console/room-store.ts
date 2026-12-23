@@ -49,7 +49,6 @@ export interface Notice {
 	readonly quiet?: true;
 }
 
-/** A failed turn, in words for the person reading the thread. */
 export function failureNotice(message: string): Omit<Notice, "icon"> {
 	if (/generation-bound delivery/.test(message)) {
 		return {
@@ -119,7 +118,6 @@ export function computerProblem(error: string): string {
 	return "It can't start. Check its settings.";
 }
 
-/** A feed line's headline: the job it is about, when the line names one in quotes. */
 export function headline(event: ActivityEvent): { title: string; detail: string } {
 	if (event.kind === "computer.failed")
 		return { title: "The team computer has a problem", detail: computerProblem(event.text) };
@@ -136,7 +134,6 @@ export function headline(event: ActivityEvent): { title: string; detail: string 
 	const quoted = /"([^"]{2,80})"/.exec(text)?.[1];
 	if (quoted === undefined)
 		return { title: text.length > 70 ? `${text.slice(0, 68)}…` : text, detail: "" };
-	// The job is the heading; the line under it says what happened, without naming it twice.
 	const detail = text.startsWith(`"${quoted}" `)
 		? text.slice(quoted.length + 3)
 		: text.replace(`"${quoted}"`, "it").trim();

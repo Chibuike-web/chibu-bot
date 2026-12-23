@@ -356,6 +356,12 @@ function failureLine(event: ActivityEvent): string {
 	return typeof title === "string" ? `Couldn't finish "${title}"` : "Couldn't finish a job";
 }
 
+function activityPreview(latest: ActivityEvent | undefined): Member["preview"] {
+	if (latest === undefined) return null;
+	const text = latest.kind === "job.failed" ? failureLine(latest) : latest.text;
+	return { text, from: "activity", at: latest.at };
+}
+
 function botMember(
 	bot: Bot,
 	jobs: readonly Job[],
@@ -385,7 +391,6 @@ function botMember(
 			(event.kind === "job.started" || event.kind === "job.done" || event.kind === "job.failed") &&
 			now - Date.parse(event.at) < SCREEN_WINDOW_MS,
 	);
-	const latest = events[0];
 
 	return {
 		id: bot.id,
@@ -396,15 +401,7 @@ function botMember(
 		status: bot.status,
 		presence,
 		action,
-		preview:
-			room?.preview ??
-			(latest === undefined
-				? null
-				: {
-						text: latest.kind === "job.failed" ? failureLine(latest) : latest.text,
-						from: "activity",
-						at: latest.at,
-					}),
+		preview: room?.preview ?? activityPreview(events[0]),
 		clearedAt: room?.clearedAt ?? null,
 		branches: room?.branches ?? [],
 		usage,
