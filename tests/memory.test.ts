@@ -29,7 +29,6 @@ import {
 	recallable,
 	remember,
 	resolveField,
-	restore,
 	revive,
 	rewrite,
 	setField,
@@ -142,9 +141,25 @@ describe("memory store", () => {
 		expect(await pin("ws2", "team", id, true)).toEqual({ ok: true });
 		expect((await readEntries("ws2", "team"))[0]?.pinned).toBe(true);
 		expect(
-			await rewrite("ws2", "team", id, "Invoices over $10,000 need Priya's approval."),
+			await rewrite("ws2", "team", id, "Invoices over $10,000 need Priya's approval.", {
+				who: "you",
+			}),
+		).toEqual({
+			ok: true,
+			change: {
+				previous: "Invoices over $5,000 need Priya's approval.",
+				current: "Invoices over $10,000 need Priya's approval.",
+			},
+		});
+		expect(
+			await rewrite("ws2", "team", id, "Invoices over $10,000 need Priya's approval.", {
+				who: "you",
+			}),
 		).toEqual({ ok: true });
-		expect(await rewrite("ws2", "team", id, "password: hunter2")).toMatchObject({
+		expect((await readEntries("ws2", "team"))[0]?.history).toMatchObject([
+			{ text: "Invoices over $5,000 need Priya's approval.", source: { name: "operator" } },
+		]);
+		expect(await rewrite("ws2", "team", id, "password: hunter2", { who: "you" })).toMatchObject({
 			ok: false,
 			status: 400,
 		});
@@ -200,7 +215,7 @@ describe("memory store", () => {
 			"They said they moved to Austin.",
 		);
 
-		// A replay writes nothing; a restore brings the retired entry back to life.
+		// A replay writes nothing; revive brings the retired entry back.
 		expect(
 			(
 				await applyOperations(
@@ -212,7 +227,7 @@ describe("memory store", () => {
 				)
 			).replayed,
 		).toBe(true);
-		expect(await restore("ws3", "profile", boston!.id)).toEqual({ ok: true });
+		expect(await revive("ws3", "profile", boston!.id)).toEqual({ ok: true });
 		expect(liveEntries(await readEntries("ws3", "profile"))).toHaveLength(3);
 	});
 

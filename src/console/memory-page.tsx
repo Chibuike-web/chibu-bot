@@ -140,7 +140,7 @@ function provenance(source: Source, at: string): string {
 				: "";
 	switch (source.who) {
 		case "you":
-			return `You added it · ${when(at)}`;
+			return `You saved it · ${when(at)}`;
 		case "hq":
 			return `HQ saved it${from} · ${when(at)}`;
 		case "bot":
@@ -594,7 +594,7 @@ export function MemoryPage({
 																() =>
 																	api(
 																		`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`,
-																		{ method: "PATCH", body: JSON.stringify({ restore: true }) },
+																		{ method: "PATCH", body: JSON.stringify({ revive: true }) },
 																	),
 																"Could not bring that back.",
 															)
