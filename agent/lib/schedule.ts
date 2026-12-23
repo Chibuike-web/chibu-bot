@@ -148,14 +148,33 @@ export function nextRun(schedule: Schedule, from: Date): Date {
 	return new Date(from.getTime() + 24 * 60 * 60_000);
 }
 
-/** How a schedule reads in a brief and in the feed. */
+function describeDays({ days = [] }: Schedule): string {
+	if (days.length === 0 || days.length === 7) return "every day";
+	if (days.length === 5 && DAYS.slice(1, 6).every((day) => days.includes(day)))
+		return "every weekday";
+	return days.map((day) => day[0]?.toUpperCase() + day.slice(1)).join(", ");
+}
+
+/** How a schedule reads to a Bot, with the exact timezone. */
 export function describeSchedule(schedule: Schedule): string {
 	const time = `${String(schedule.hour).padStart(2, "0")}:${String(schedule.minute).padStart(2, "0")}`;
-	const days =
-		schedule.days === undefined || schedule.days.length === 0
-			? "every day"
-			: schedule.days.length === 5 && DAYS.slice(1, 6).every((day) => schedule.days?.includes(day))
-				? "every weekday"
-				: schedule.days.map((day) => day[0]?.toUpperCase() + day.slice(1)).join(", ");
-	return `${days} at ${time} ${schedule.timezone}`;
+	return `${describeDays(schedule)} at ${time} ${schedule.timezone}`;
+}
+
+export const cityOf = (timezone: string): string =>
+	timezone.slice(timezone.lastIndexOf("/") + 1).replaceAll("_", " ");
+
+/** How often a routine runs, as a person reads it in the feed. */
+export function cadenceText(schedule: Schedule | null | undefined, every: number | null): string {
+	if (schedule) {
+		const time = `${schedule.hour % 12 || 12}:${String(schedule.minute).padStart(2, "0")}`;
+		const half = schedule.hour < 12 ? "AM" : "PM";
+		return `${describeDays(schedule)} at ${time} ${half} in ${cityOf(schedule.timezone)}`;
+	}
+	if (!every) return "once";
+	if (every === 1440) return "every day";
+	if (every % 1440 === 0) return `every ${every / 1440} days`;
+	if (every === 60) return "every hour";
+	if (every % 60 === 0) return `every ${every / 60} hours`;
+	return `every ${every} minutes`;
 }

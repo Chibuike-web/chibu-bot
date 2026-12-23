@@ -27,6 +27,14 @@ describe("headline", () => {
 		).toBe("Couldn't finish it. Something went wrong along the way.");
 	});
 
+	it("starts the line under a routine with what changed", () => {
+		const text = '"Inbox sweep" now runs every 12 hours.';
+		expect(headline(event({ kind: "job.assigned", jobId: "job_1", text }))).toEqual({
+			title: "Inbox sweep",
+			detail: "Now runs every 12 hours.",
+		});
+	});
+
 	it("words a failed turn and a computer problem as the chat does", () => {
 		expect(headline(event({ text: "A turn failed (unknown): socket hang up" })).title).toBe(
 			"Something went wrong",

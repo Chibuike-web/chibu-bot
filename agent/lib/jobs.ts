@@ -5,7 +5,7 @@ import { getJob, jobRecordKey as key } from "./job-record";
 import { appended, journalOf, type NewEntry } from "./journal";
 import { getBot, patchBot } from "./bots";
 import { DEFAULT_EFFORT, type JobEffort } from "./models";
-import { describeSchedule, nextRun, type Schedule } from "./schedule";
+import { cadenceText, nextRun, type Schedule } from "./schedule";
 import { createDoc, deleteDoc, listDocs, store, updateDoc } from "./store";
 import type { Job, JobArtifact, JobLease, JobResult, JobStatus } from "./types";
 import { worldIsLocal } from "./world";
@@ -661,7 +661,7 @@ export async function rescheduleJob(
 		kind: "job.assigned",
 		botId: job.botId,
 		jobId,
-		text: `"${job.title}" now runs ${job.schedule ? describeSchedule(job.schedule) : job.everyMinutes ? `every ${job.everyMinutes} minutes` : "once"}.`,
+		text: `"${job.title}" now runs ${cadenceText(job.schedule, job.everyMinutes)}.`,
 	});
 	return { ok: true, job };
 }

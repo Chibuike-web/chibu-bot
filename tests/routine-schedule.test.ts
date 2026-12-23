@@ -63,6 +63,15 @@ describe("runWhen", () => {
 	beforeEach(() => void vi.useFakeTimers({ now: new Date(2026, 11, 23, 12, 0) }));
 	afterEach(() => void vi.useRealTimers());
 
+	it("dates a one-time routine that is more than a week away", () => {
+		const once = {
+			...routine({ hour: 0, minute: 0, timezone }),
+			schedule: undefined,
+			nextRunAt: new Date(2027, 0, 5, 15, 0).toISOString(),
+		};
+		expect(scheduleText(once, false)).toMatch(/^Once, .*5.* at /);
+	});
+
 	it("says today, tomorrow, the weekday, then the date", () => {
 		const at = timeText(15, 0);
 		expect(runWhen(new Date(2026, 11, 23, 15, 0))).toBe(`today at ${at}`);

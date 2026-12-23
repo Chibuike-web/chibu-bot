@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { describeSchedule, isSchedule, nextRun, wallClock } from "../agent/lib/schedule";
+import {
+	cadenceText,
+	describeSchedule,
+	isSchedule,
+	nextRun,
+	wallClock,
+} from "../agent/lib/schedule";
 
 const NY = "America/New_York";
 const local = (at: Date, timezone = NY) => {
@@ -88,5 +94,27 @@ describe("describeSchedule", () => {
 				timezone: NY,
 			}),
 		).toBe("every weekday at 17:30 America/New_York");
+	});
+});
+
+describe("cadenceText", () => {
+	it("uses a 12-hour time and the city", () => {
+		expect(cadenceText({ hour: 8, minute: 30, timezone: NY }, null)).toBe(
+			"every day at 8:30 AM in New York",
+		);
+		expect(cadenceText({ hour: 0, minute: 5, days: ["mon", "fri"], timezone: NY }, null)).toBe(
+			"Mon, Fri at 12:05 AM in New York",
+		);
+		expect(cadenceText({ hour: 12, minute: 0, timezone: NY }, null)).toContain("12:00 PM");
+	});
+
+	it("uses the largest whole unit for an interval", () => {
+		const text = (every: number | null) => cadenceText(null, every);
+		expect(text(45)).toBe("every 45 minutes");
+		expect(text(60)).toBe("every hour");
+		expect(text(720)).toBe("every 12 hours");
+		expect(text(1440)).toBe("every day");
+		expect(text(4320)).toBe("every 3 days");
+		expect(text(null)).toBe("once");
 	});
 });
