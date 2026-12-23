@@ -293,7 +293,7 @@ describe("the team and the background worker use what Settings say", () => {
 	it("reads a workspace's timezone and first Bot's name, and the worker's pace, from Settings", async () => {
 		vi.stubEnv("BOT_TIMEZONE", "UTC");
 		const { effectiveEnv, saveSettings } = await load();
-		const { defaultTimezone } = await import("../agent/lib/schedule");
+		const { defaultTimezone } = await import("../agent/lib/timezone");
 		const { defaultBotName } = await import("../agent/lib/default-bot");
 		const { workerEverySeconds } = await import("../agent/lib/worker");
 		await saveSettings(tenant, { BOT_TIMEZONE: "Asia/Tokyo", BOT_DEFAULT_BOT_NAME: "Iris" });

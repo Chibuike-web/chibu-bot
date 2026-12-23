@@ -45,7 +45,8 @@ import { stopRunCommands } from "../lib/computer/shell";
 import { chargeComputerRuntimeSoon } from "../lib/computer-spend";
 import { getJob, isRoutine, listJobs, listOpenJobs, rescheduleJob, retryJob } from "../lib/jobs";
 import { listRecipes, removeRecipe } from "../lib/recipes";
-import { type Day, DAYS, defaultTimezone, isSchedule, type Schedule } from "../lib/schedule";
+import { type Day, DAYS, isSchedule, type Schedule } from "../lib/schedule";
+import { defaultTimezone } from "../lib/timezone";
 import {
 	FIELDS as MEMORY_FIELDS,
 	forget as forgetMemory,
