@@ -1,6 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 
+import { newId } from "./ids";
 import { spent } from "./jev";
 import { helperModel } from "./memory/capture";
 import { chargeUsage, reportedCost } from "./spend";
@@ -8,7 +9,7 @@ import { TEMPLATES } from "./templates";
 import { HELPER_MAX_OUTPUT, withGatewayOptions } from "./models";
 
 /** The most Bots one description proposes; a team grows from there. */
-export const MAX_PROPOSED = 5;
+const MAX_PROPOSED = 5;
 
 const TEMPLATE_IDS = TEMPLATES.map((template) => template.id) as [string, ...string[]];
 
@@ -28,6 +29,11 @@ const PROPOSAL = z.object({
 					.min(1)
 					.max(120)
 					.describe("Its job in one line, as a roster would show it."),
+				title: z
+					.string()
+					.min(1)
+					.max(60)
+					.describe("The same job in one to three words, such as Inbox triage."),
 				persona: z
 					.string()
 					.min(20)
@@ -45,18 +51,20 @@ const PROPOSAL = z.object({
 				template: z
 					.enum([...TEMPLATE_IDS, "none"])
 					.describe("The starting point it is closest to, or none."),
-				why: z
+				summary: z
 					.string()
 					.min(1)
 					.max(140)
-					.describe("Why the person needs it, in their terms, one line."),
+					.describe(
+						"What it will do for the person, in their terms: under twelve words, starting with a verb.",
+					),
 			}),
 		)
 		.min(1)
 		.max(MAX_PROPOSED),
 });
 
-export type ProposedBot = z.infer<typeof PROPOSAL>["bots"][number];
+export type ProposedBot = z.infer<typeof PROPOSAL>["bots"][number] & { readonly id: string };
 
 /**
  * A roster for what a person says they need, from the quick model: one Bot per
@@ -78,6 +86,8 @@ export async function proposeRoster(
 			"You plan a small team of AI teammates for a person. Each teammate works in a browser and a shell on a shared computer, can be scheduled, and asks before anything is sent, paid, deleted or published.",
 			`Propose one teammate per distinct kind of recurring work in what they describe, at most ${MAX_PROPOSED}, fewer when fewer fit. Do not propose work someone on the team already covers. A teammate called HQ already runs the team, so never propose a manager or coordinator.`,
 			`Starting points you can match: ${TEMPLATES.map((template) => `${template.id} (${template.title}: ${template.blurb})`).join("; ")}.`,
+			"Give each a person's first name, never a word for its work. Keep the title to three words. In the summary say what it will do, never why it is needed or how it differs from the team.",
+			'For example: name "Wren", title "Inbox triage", summary "Sorts customer emails each morning and drafts replies about orders."',
 		].join("\n"),
 		prompt: [
 			"# On the team already",
@@ -96,10 +106,12 @@ export async function proposeRoster(
 	}).catch(() => undefined);
 	const taken = new Set(team.map((member) => member.name.toLowerCase()));
 	const seen = new Set<string>();
-	return result.output.bots.filter((bot) => {
-		const name = bot.name.trim().toLowerCase();
-		if (taken.has(name) || seen.has(name)) return false;
-		seen.add(name);
-		return true;
-	});
+	return result.output.bots
+		.filter((bot) => {
+			const name = bot.name.trim().toLowerCase();
+			if (taken.has(name) || seen.has(name)) return false;
+			seen.add(name);
+			return true;
+		})
+		.map((bot) => ({ ...bot, id: newId("bot") }));
 }
