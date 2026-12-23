@@ -975,7 +975,7 @@ function EmptyChat({
 			<div className="mb-4 flex items-center gap-3">
 				<Avatar member={member} size={40} />
 				<div>
-					<h2 className="m-0 text-base font-medium">{member.name}</h2>
+					<h2 className="m-0 text-sm font-medium">{member.name}</h2>
 					<p className="mt-0.5 mb-0 text-sm text-muted-foreground">{member.title}</p>
 				</div>
 			</div>
@@ -989,7 +989,7 @@ function EmptyChat({
 					<button
 						key={text}
 						type="button"
-						className="truncate py-1.5 text-left text-sm text-foreground hover:text-muted-foreground"
+						className="py-1.5 text-left text-sm text-foreground hover:text-muted-foreground"
 						onClick={() => onSuggest(text)}
 					>
 						{text}
