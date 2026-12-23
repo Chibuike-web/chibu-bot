@@ -37,7 +37,8 @@ import { api, errorMessage, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
 import { Mascot } from "./mascot";
 import { posterUrl } from "./computer/browser-app";
-import { bytes, clock, PRESENCE_LABEL, scheduleText, shortWhen, withoutEmoji } from "./format";
+import { bytes, clock, PRESENCE_LABEL, scheduleText, shortWhen } from "./format";
+import { headline } from "./room-store";
 import { RoutineDialog } from "./routine-dialog";
 import { save, useSaved } from "./saved";
 import type { ActivityEvent, Hover, Member, Routine } from "./types";
@@ -505,17 +506,6 @@ const ACTIVITY_ICON: Readonly<Record<string, LucideIcon>> = {
 	"team.message": MailIcon,
 	"push.sent": BellIcon,
 };
-
-/** A feed line's headline: the job it is about, when the line names one in quotes. */
-function headline(event: ActivityEvent): { title: string; detail: string } {
-	const text = withoutEmoji(event.text);
-	const quoted = /"([^"]{2,80})"/.exec(text)?.[1];
-	if (quoted === undefined)
-		return { title: text.length > 70 ? `${text.slice(0, 68)}…` : text, detail: "" };
-	// The job is the heading; the line under it says what happened, without naming it twice.
-	const detail = text.replace(`"${quoted}"`, "it").trim();
-	return { title: quoted, detail };
-}
 
 /** 09.10.26, the way Muse dates its cards. */
 const dateStamp = (at: string): string => {

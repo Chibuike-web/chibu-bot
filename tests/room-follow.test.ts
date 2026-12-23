@@ -78,6 +78,64 @@ describe("following a room", () => {
 		expect(store.getSnapshot().optimistic).toEqual(["hello"]);
 	});
 
+	it("says in plain words why an answer, a start over or a step back failed", async () => {
+		let online = false;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				if (!online) throw new TypeError("Failed to fetch");
+				return new Response(JSON.stringify({ error: "ECONNRESET at eve" }), { status: 500 });
+			}),
+		);
+		const store = new RoomStore("desk");
+		const shown = () =>
+			store
+				.getSnapshot()
+				.items.flatMap((item) => (item.kind === "notice" ? [[item.label, item.detail]] : []));
+		const offline = "Check your connection and try again.";
+		await store.answer("r1", "approve", "");
+		await store.startOver();
+		await store.branch("e1_1");
+		await vi.waitFor(() =>
+			expect(shown()).toEqual([
+				["Answer not sent", offline],
+				["Could not start over", offline],
+				["Could not go back to that message", offline],
+			]),
+		);
+
+		online = true;
+		await store.startOver();
+		await vi.waitFor(() =>
+			expect(shown().at(-1)).toEqual([
+				"Could not start over",
+				"Something went wrong. Try again in a moment.",
+			]),
+		);
+	});
+
+	it("asks for the message again when no reply ever starts", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (url: string) =>
+					url.includes("/stream")
+						? new Response(null, { status: 204 })
+						: new Response(JSON.stringify({ room: "desk", sessionId: "s1" })),
+				),
+			);
+			const store = new RoomStore("desk");
+			await store.send("hello");
+			await vi.advanceTimersByTimeAsync(25_000);
+			expect(store.getSnapshot().items).toMatchObject([
+				{ label: "No reply", detail: "Send your message again." },
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("keeps the open stream when the message lands in the session being read", async () => {
 		const streams: string[] = [];
 		vi.stubGlobal(

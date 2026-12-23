@@ -28,6 +28,7 @@ export type NoticeIcon =
 	| "dot"
 	| "folder"
 	| "mail"
+	| "monitor"
 	| "person"
 	| "plug"
 	| "x";
@@ -47,10 +48,7 @@ export interface Notice {
 	readonly quiet?: true;
 }
 
-/**
- * A failed turn, in words for the person reading the thread. eve's own
- * message is kept for anything not recognised here.
- */
+/** A failed turn, in words for the person reading the thread. */
 export function failureNotice(message: string): Omit<Notice, "icon"> {
 	if (/generation-bound delivery/.test(message)) {
 		return {
@@ -115,6 +113,8 @@ export function jobFailure(error: string): string {
 	if (/docker daemon/i.test(error)) return "The team computer is off.";
 	if (/connectOverCDP|Timeout \d+ms exceeded/i.test(error))
 		return "The browser didn't respond in time.";
+	if (/no longer on the roster/.test(error)) return "The Bot that had it is no longer on the team.";
+	if (/The bot ended without a result/.test(error)) return "It ended without a result.";
 	return "Something went wrong along the way.";
 }
 
@@ -125,6 +125,28 @@ export function computerProblem(error: string): string {
 	if (/^Could not restore/.test(error))
 		return "Its files couldn't be brought back from the backup.";
 	return "It can't start. Check its settings.";
+}
+
+/** A feed line's headline: the job it is about, when the line names one in quotes. */
+export function headline(event: ActivityEvent): { title: string; detail: string } {
+	if (event.kind === "computer.failed")
+		return { title: "The team computer has a problem", detail: computerProblem(event.text) };
+	if (event.kind === "job.failed" && event.jobId == null) {
+		const notice = failureNotice(event.text);
+		return { title: notice.label, detail: notice.detail ?? "" };
+	}
+	if (event.kind === "job.failed")
+		return {
+			title: /"([^"]+)"/.exec(event.text)?.[1] ?? "A job",
+			detail: `Couldn't finish it. ${jobFailure(event.text)}`,
+		};
+	const text = withoutEmoji(event.text);
+	const quoted = /"([^"]{2,80})"/.exec(text)?.[1];
+	if (quoted === undefined)
+		return { title: text.length > 70 ? `${text.slice(0, 68)}…` : text, detail: "" };
+	// The job is the heading; the line under it says what happened, without naming it twice.
+	const detail = text.replace(`"${quoted}"`, "it").trim();
+	return { title: quoted, detail };
 }
 
 export type RoomItem =
@@ -291,6 +313,12 @@ export function actionNotice(toolName: string, output: unknown): Notice | null {
 		default:
 			return null;
 	}
+}
+
+function requestFailure(error: unknown): string {
+	return error instanceof TypeError
+		? "Check your connection and try again."
+		: "Something went wrong. Try again in a moment.";
 }
 
 /**
@@ -522,14 +550,14 @@ export class RoomStore {
 					],
 				}),
 			});
-			if (!response.ok) throw new Error(await errorMessage(response, "Could not answer"));
+			if (!response.ok) throw new Error(`answer refused: ${response.status}`);
 			void this.follow();
 			this.poke();
 			return true;
 		} catch (error) {
 			this.answering.delete(requestId);
 			if (error instanceof SignedOutError) this.emit();
-			else this.pushError("Answer not sent", error instanceof Error ? error.message : undefined);
+			else this.pushError("Answer not sent", requestFailure(error));
 			return false;
 		}
 	}
@@ -552,16 +580,10 @@ export class RoomStore {
 			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/reset`, {
 				method: "POST",
 			});
-			if (!response.ok) {
-				this.pushError("Could not start over", await errorMessage(response, "The server refused."));
-				return false;
-			}
+			if (!response.ok) throw new Error(`reset refused: ${response.status}`);
 		} catch (error) {
 			if (error instanceof SignedOutError) return false;
-			this.pushError(
-				"Could not start over",
-				error instanceof Error ? error.message : String(error),
-			);
+			this.pushError("Could not start over", requestFailure(error));
 			return false;
 		}
 		this.restart();
@@ -579,19 +601,10 @@ export class RoomStore {
 				method: "POST",
 				body: JSON.stringify({ eventId }),
 			});
-			if (!response.ok) {
-				this.pushError(
-					"Could not go back to that message",
-					await errorMessage(response, "The server refused."),
-				);
-				return false;
-			}
+			if (!response.ok) throw new Error(`fork refused: ${response.status}`);
 		} catch (error) {
 			if (error instanceof SignedOutError) return false;
-			this.pushError(
-				"Could not go back to that message",
-				error instanceof Error ? error.message : String(error),
-			);
+			this.pushError("Could not go back to that message", requestFailure(error));
 			return false;
 		}
 		this.poke();
@@ -652,7 +665,7 @@ export class RoomStore {
 		});
 	}
 
-	private pushError(label: string, detail: string | undefined): void {
+	private pushError(label: string, detail: string): void {
 		this.items.push({
 			kind: "notice",
 			key: `error:${Date.now()}:${this.items.length}`,
@@ -660,7 +673,7 @@ export class RoomStore {
 			icon: "alert",
 			label,
 			tone: "error",
-			...(detail === undefined ? {} : { detail }),
+			detail,
 		});
 		this.emit();
 	}
@@ -1114,6 +1127,7 @@ export function buildTimeline(
 					(event.kind.startsWith("job.") || event.kind === "memory.saved")
 				: event.kind === "bot.hired" ||
 					event.kind === "bot.retired" ||
+					event.kind === "computer.takeover" ||
 					(event.kind === "memory.saved" && event.botId === null) ||
 					// Only work asked here, and only when HQ's own relay never came.
 					(close && (jobRoom === undefined ? true : jobRoom === member.room) && !wasRelayed(event));
@@ -1150,7 +1164,7 @@ export function buildTimeline(
 				kind: "notice",
 				key: event.id,
 				at: event.at,
-				icon: "person",
+				icon: event.kind === "computer.takeover" ? "monitor" : "person",
 				label: withoutEmoji(event.text)
 					.replace(/joined the team as .*/s, "joined the team")
 					.replace(/\.( \d+ open job.*)?$/s, ""),

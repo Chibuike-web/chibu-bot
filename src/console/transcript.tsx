@@ -19,6 +19,7 @@ import {
 	type LucideIcon,
 	MailIcon,
 	MessageCircleQuestionIcon,
+	MonitorIcon,
 	PaperclipIcon,
 	PlugIcon,
 	RotateCcwIcon,
@@ -86,6 +87,7 @@ const NOTICE_ICONS: Readonly<Record<NoticeIcon, LucideIcon>> = {
 	dot: DotIcon,
 	folder: FolderIcon,
 	mail: MailIcon,
+	monitor: MonitorIcon,
 	person: UserIcon,
 	plug: PlugIcon,
 	x: XIcon,
@@ -437,7 +439,12 @@ export function Transcript({
 					<div className="mb-1 flex items-center gap-1.5 text-sm text-destructive" role="alert">
 						<CircleAlertIcon className="size-3.5 flex-none" />
 						<span>{unsent.reason === null ? "Not sent" : `Not sent: ${unsent.reason}`}</span>
-						<Button variant="ghost" size="sm" onClick={() => void store.resend(unsent)}>
+						<Button
+							variant="link"
+							size="sm"
+							className="text-inherit underline"
+							onClick={() => void store.resend(unsent)}
+						>
 							Try again
 						</Button>
 					</div>

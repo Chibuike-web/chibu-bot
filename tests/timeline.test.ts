@@ -115,7 +115,7 @@ describe("buildTimeline", () => {
 		});
 	});
 
-	it("says only who joined or left, and leaves the computer to the Activity panel", () => {
+	it("says who joined, left or took the browser, each in one short line", () => {
 		const news = [
 			event({ kind: "bot.hired", jobId: null, text: "Wiki joined the team as Researcher: facts." }),
 			event({
@@ -124,11 +124,28 @@ describe("buildTimeline", () => {
 				at: "2026-10-14T10:05:00.000Z",
 				text: "Wiki was retired. 2 open job(s) cancelled.",
 			}),
-			event({ kind: "computer.takeover", jobId: null, botId: null, text: "Ann took control." }),
+			event({
+				kind: "computer.takeover",
+				jobId: null,
+				botId: null,
+				at: "2026-10-14T10:06:00.000Z",
+				text: "Ann took control of the team's browser.",
+			}),
+			event({
+				kind: "computer.handback",
+				jobId: null,
+				botId: null,
+				at: "2026-10-14T10:07:00.000Z",
+				text: "Ann handed the team's browser back.",
+			}),
 		];
 		expect(
 			buildTimeline(hq, [], news, [hq, wiki]).map((item) => "label" in item && item.label),
-		).toEqual(["Wiki joined the team", "Wiki was retired"]);
+		).toEqual([
+			"Wiki joined the team",
+			"Wiki was retired",
+			"Ann took control of the team's browser",
+		]);
 	});
 });
 
