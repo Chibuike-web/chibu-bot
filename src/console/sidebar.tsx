@@ -345,7 +345,8 @@ export function Sidebar({
 	};
 
 	const row = (member: Member) => {
-		const preview = withoutEmoji(member.preview?.text ?? member.title);
+		const blocked = member.presence === "blocked" && member.status !== "paused";
+		const preview = withoutEmoji((blocked ? member.action : member.preview?.text) ?? member.title);
 		const needsYou = member.pending > 0 || member.presence === "waiting";
 		const isUnread = unread.has(member.id) && member.id !== selectedId;
 		const paused = member.status === "paused";
@@ -400,8 +401,12 @@ export function Sidebar({
 								className={cn(
 									"block truncate text-sm text-muted-foreground",
 									needsYou && "text-warning",
+									blocked && "text-destructive",
 								)}
 							>
+								{blocked ? (
+									<TriangleAlertIcon className="mr-1 inline size-3.5 align-[-2px]" />
+								) : null}
 								{paused ? `Paused · ${preview}` : preview}
 							</span>
 						</span>

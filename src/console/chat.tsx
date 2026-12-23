@@ -1,6 +1,6 @@
 "use client";
 
-import { MonitorIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { MonitorIcon, MonitorOffIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, useMemo, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, memberColor } from "./avatar";
 import { Composer } from "./composer";
 import { TeamContext } from "./mentions";
-import { buildTimeline, roomStore } from "./room-store";
+import { buildTimeline, computerProblem, roomStore } from "./room-store";
 import { Transcript } from "./transcript";
 import type { ActivityEvent, Hover, Member } from "./types";
 import type { WorkInHand } from "../../agent/lib/board";
@@ -47,7 +47,9 @@ export function ChatPane({
 	onTogglePanel,
 	onOpenPanel,
 	onOpenComputer,
+	onSelect,
 	computer,
+	computerError,
 	onHover,
 }: {
 	member: Member;
@@ -62,7 +64,9 @@ export function ChatPane({
 	onOpenPanel: () => void;
 	/** Opens the computer to answer a Bot's request to take over its browser. */
 	onOpenComputer: (requestId: string) => void;
+	onSelect: (id: string) => void;
 	computer: ReactNode;
+	computerError: string | null;
 	onHover: (hover: Hover | null) => void;
 }) {
 	const store = roomStore(member.room);
@@ -71,6 +75,7 @@ export function ChatPane({
 		() => buildTimeline(member, room.items, activity, members),
 		[member, room.items, activity, members],
 	);
+	const banner = member.kind === "hq" ? computerError : null;
 	const busy = useMemo(() => busyIn(member, members, room.live), [member, members, room.live]);
 
 	return (
@@ -130,8 +135,31 @@ export function ChatPane({
 					user={user}
 					store={store}
 					onOpenComputer={onOpenComputer}
+					onSelect={onSelect}
+					className={banner === null ? "pb-28" : "pb-52 sm:pb-44"}
 				/>
 				<div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] before:absolute before:inset-0 before:-z-10 before:bg-chat after:absolute after:inset-x-0 after:bottom-full after:-z-10 after:h-12 after:bg-chat after:[mask-image:linear-gradient(to_top,#000,rgb(0_0_0/0.987)_8.1%,rgb(0_0_0/0.951)_15.5%,rgb(0_0_0/0.896)_22.5%,rgb(0_0_0/0.825)_29%,rgb(0_0_0/0.741)_35.3%,rgb(0_0_0/0.648)_41.2%,rgb(0_0_0/0.55)_47.1%,rgb(0_0_0/0.45)_52.9%,rgb(0_0_0/0.352)_58.8%,rgb(0_0_0/0.259)_64.7%,rgb(0_0_0/0.175)_71%,rgb(0_0_0/0.104)_77.5%,rgb(0_0_0/0.049)_84.5%,rgb(0_0_0/0.013)_91.9%,transparent)] sm:pb-4 [&>*]:pointer-events-auto">
+					{banner === null ? null : (
+						<div
+							className="mx-auto mb-2 flex max-w-[760px] items-start gap-3 rounded-xl border border-border bg-card py-2.5 pr-2.5 pl-3.5 text-sm"
+							role="status"
+						>
+							<MonitorOffIcon className="mt-0.5 size-4 flex-none text-destructive" />
+							<div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+								<div className="min-w-0 flex-1">
+									<p className="m-0 font-medium">The team computer has a problem</p>
+									<p className="m-0 text-muted-foreground">{computerProblem(banner)}</p>
+								</div>
+								<Button
+									variant="secondary"
+									size="sm"
+									onClick={() => window.location.assign("#settings/team-computer")}
+								>
+									Open settings
+								</Button>
+							</div>
+						</div>
+					)}
 					<Composer member={member} live={room.live} store={store} />
 				</div>
 				{computer ? (

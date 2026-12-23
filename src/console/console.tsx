@@ -299,7 +299,9 @@ export function Console() {
 					onOpenComputer={(requestId) =>
 						setComputer({ botId: computerFor(member, members).id, requestId })
 					}
+					onSelect={select}
 					computer={isTablet ? computerView : null}
+					computerError={board.computer.error}
 					onHover={setHover}
 				/>
 				<PanelFrame

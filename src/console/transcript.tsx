@@ -19,7 +19,6 @@ import {
 	type LucideIcon,
 	MailIcon,
 	MessageCircleQuestionIcon,
-	MonitorIcon,
 	PaperclipIcon,
 	PlugIcon,
 	RotateCcwIcon,
@@ -29,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
 	Trace,
@@ -44,12 +44,20 @@ import {
 import { AskCard } from "./ask-card";
 import { Avatar } from "./avatar";
 import { clock, dividerWhen, needsDivider } from "./format";
-import { api } from "./api";
+import { api, errorMessage } from "./api";
 import type { Busy } from "./chat";
 import { LiveAvatar } from "./live-avatar";
 import { MentionText, useTeam } from "./mentions";
 import { Prose } from "./prose";
-import type { NoticeIcon, RoomSnapshot, RoomStore, StepsItem, TimelineItem } from "./room-store";
+import {
+	type JobItem,
+	jobFailure,
+	type NoticeIcon,
+	type RoomSnapshot,
+	type RoomStore,
+	type StepsItem,
+	type TimelineItem,
+} from "./room-store";
 import { suggestionsFor } from "./suggestions";
 import type { Member } from "./types";
 
@@ -78,7 +86,6 @@ const NOTICE_ICONS: Readonly<Record<NoticeIcon, LucideIcon>> = {
 	dot: DotIcon,
 	folder: FolderIcon,
 	mail: MailIcon,
-	monitor: MonitorIcon,
 	person: UserIcon,
 	plug: PlugIcon,
 	x: XIcon,
@@ -97,6 +104,8 @@ const YOURS =
 const THEIRS =
 	"max-w-[86vw] bg-bubble sm:max-w-[min(80vw,612px)] has-[table]:sm:max-w-full has-[pre]:sm:max-w-full";
 const PEERS = "max-w-[86vw] border border-border sm:max-w-[min(80vw,612px)]";
+
+const EVENT_CARD = "my-2 w-full max-w-[440px] flex-row gap-3 self-start px-3.5";
 
 /** How close to the bottom still counts as following the conversation. */
 const PINNED_PX = 90;
@@ -126,6 +135,8 @@ export function Transcript({
 	user,
 	store,
 	onOpenComputer,
+	onSelect,
+	className,
 }: {
 	member: Member;
 	room: RoomSnapshot;
@@ -135,6 +146,8 @@ export function Transcript({
 	user: string;
 	store: RoomStore;
 	onOpenComputer: (requestId: string) => void;
+	onSelect: (id: string) => void;
+	className?: string;
 }) {
 	const scroller = useRef<HTMLDivElement>(null);
 	const team = useTeam();
@@ -189,7 +202,8 @@ export function Transcript({
 	};
 
 	let body: ReactNode = null;
-	if (room.loaded && timeline.length === 0 && room.optimistic.length === 0) {
+	const outgoing = room.optimistic.length + room.unsent.length;
+	if (room.loaded && timeline.length === 0 && outgoing === 0) {
 		body = (
 			<EmptyChat
 				member={member}
@@ -198,7 +212,7 @@ export function Transcript({
 				onSuggest={(text) => void store.send(text)}
 			/>
 		);
-	} else if (timeline.length > 0 || room.optimistic.length > 0) {
+	} else if (timeline.length > 0 || outgoing > 0) {
 		const rows: ReactNode[] = [];
 		let lastAt: string | null = null;
 
@@ -287,59 +301,87 @@ export function Transcript({
 						);
 						break;
 					}
+					if (error || item.action !== undefined) {
+						rows.push(
+							<Card key={item.key} size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
+								<Glyph
+									className={cn(
+										"mt-0.5 size-4 flex-none",
+										error ? "text-destructive" : "text-muted-foreground",
+									)}
+								/>
+								<div className="min-w-0 flex-1">
+									<p className="m-0 font-medium">{item.label}</p>
+									{item.detail ? (
+										<p className="m-0 mt-0.5 text-muted-foreground wrap-anywhere">{item.detail}</p>
+									) : null}
+									{item.action === "start-over" ? (
+										<Button
+											variant="secondary"
+											size="sm"
+											className="mt-2.5"
+											onClick={() => void store.startOver()}
+										>
+											Start over
+										</Button>
+									) : null}
+									{item.action === "open-connectors" ? (
+										<Button
+											size="sm"
+											className="mt-2.5"
+											onClick={() => window.location.assign("/bot#connectors")}
+										>
+											Open connectors
+										</Button>
+									) : null}
+									{item.action === "open-models" ? (
+										<Button
+											variant="secondary"
+											size="sm"
+											className="mt-2.5"
+											onClick={() => window.location.assign("/bot#models")}
+										>
+											Choose a model
+										</Button>
+									) : null}
+								</div>
+							</Card>,
+						);
+						break;
+					}
 					rows.push(
 						<div
 							key={item.key}
 							className={cn(
-								"my-2.5 flex flex-wrap items-center justify-center gap-1.5 self-center text-center text-sm text-faint",
-								error && "text-destructive",
+								"my-2 flex max-w-full items-center gap-1.5 self-center text-sm text-faint",
 								item.old && OLD,
 							)}
 						>
-							<span className="flex basis-full justify-center">
-								{face === undefined ? (
-									<Glyph
-										className={cn(
-											"size-3.5 flex-none",
-											error ? "text-destructive" : "text-muted-foreground",
-										)}
-									/>
-								) : (
-									<Avatar member={face} size={16} />
-								)}
+							{face === undefined ? (
+								<Glyph className="size-3.5 flex-none" />
+							) : (
+								<Avatar member={face} size={16} />
+							)}
+							<span className="min-w-0 wrap-anywhere">
+								{item.label}
+								{item.detail ? (
+									<b className="ml-1.5 font-medium text-muted-foreground">{item.detail}</b>
+								) : null}
 							</span>
-							<span>{item.label}</span>
-							{item.detail && error ? (
-								<span className="basis-full">
-									<span
-										className="mx-auto line-clamp-2 max-w-[560px] text-muted-foreground [overflow-wrap:anywhere]"
-										title={item.detail}
-									>
-										{item.detail}
-									</span>
-								</span>
-							) : null}
-							{item.detail && !error ? (
-								<b className="font-medium text-muted-foreground">{item.detail}</b>
-							) : null}
-							{item.action === "start-over" ? (
-								<span className="mt-1 flex basis-full justify-center">
-									<Button variant="secondary" size="xs" onClick={() => void store.startOver()}>
-										Start over
-									</Button>
-								</span>
-							) : null}
-							{item.action === "open-connectors" ? (
-								<span className="mt-1 flex basis-full justify-center">
-									<Button size="xs" onClick={() => window.location.assign("/bot#connectors")}>
-										Open connectors
-									</Button>
-								</span>
-							) : null}
 						</div>,
 					);
 					break;
 				}
+				case "job":
+					rows.push(
+						<JobCard
+							key={item.key}
+							item={item}
+							bot={faceFor(item.botId ?? undefined)}
+							{...(member.kind === "hq" ? { onSelect } : {})}
+						/>,
+					);
+					break;
 				case "ask": {
 					const request = room.asks.get(item.requestId);
 					if (request === undefined) break;
@@ -385,6 +427,20 @@ export function Transcript({
 			rows.push(
 				<div key={`sending:${index}`} className={cn(BUBBLE, YOURS, "self-end opacity-60")}>
 					{message}
+				</div>,
+			);
+		});
+		room.unsent.forEach((unsent, index) => {
+			rows.push(
+				<div key={`unsent:${index}`} className="flex flex-col items-end self-end">
+					<div className={cn(BUBBLE, YOURS)}>{unsent.message}</div>
+					<div className="mb-1 flex items-center gap-1.5 text-sm text-destructive" role="alert">
+						<CircleAlertIcon className="size-3.5 flex-none" />
+						<span>{unsent.reason === null ? "Not sent" : `Not sent: ${unsent.reason}`}</span>
+						<Button variant="ghost" size="sm" onClick={() => void store.resend(unsent)}>
+							Try again
+						</Button>
+					</div>
 				</div>,
 			);
 		});
@@ -439,12 +495,91 @@ export function Transcript({
 			}}
 		>
 			<div
-				className="transcript mx-auto flex max-w-[760px] flex-col px-4 pt-15 pb-28 sm:px-5 motion-safe:*:data-arrived:animate-arrive"
+				className={cn(
+					"transcript mx-auto flex max-w-[760px] flex-col px-4 pt-15 sm:px-5 motion-safe:*:data-arrived:animate-arrive",
+					className,
+				)}
 				aria-live="polite"
 			>
 				{body}
 			</div>
 		</div>
+	);
+}
+
+function JobCard({
+	item,
+	bot,
+	onSelect,
+}: {
+	item: JobItem & { readonly old?: boolean };
+	bot: Member | undefined;
+	onSelect?: (id: string) => void;
+}) {
+	const [retrying, setRetrying] = useState(false);
+	const [problem, setProblem] = useState<string | null>(null);
+	const name = bot?.name ?? "A Bot";
+	const again = retrying || item.retried;
+
+	const retry = async () => {
+		setRetrying(true);
+		setProblem(null);
+		try {
+			const response = await api(`/bot/v1/jobs/${encodeURIComponent(item.jobId ?? "")}/retry`, {
+				method: "POST",
+			});
+			if (response.ok) return;
+			setProblem(await errorMessage(response, "Could not start it again."));
+		} catch {
+			setProblem("Could not start it again.");
+		}
+		setRetrying(false);
+	};
+
+	return (
+		<Card size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
+			{bot === undefined ? null : <Avatar member={bot} size={28} />}
+			<div className="min-w-0 flex-1">
+				<div className="flex items-start gap-3">
+					<p className="m-0 min-w-0 flex-1 font-medium wrap-anywhere">{item.title}</p>
+					<p className="m-0 flex max-w-3/5 flex-none items-center gap-1.5 text-muted-foreground">
+						{item.failed ? (
+							<TriangleAlertIcon className="size-3.5 flex-none text-destructive" />
+						) : (
+							<CheckIcon className="size-3.5 flex-none text-success" />
+						)}
+						{item.failed ? `${name} couldn't finish` : `Done by ${name}`}
+					</p>
+				</div>
+				{item.failed ? (
+					<p className="m-0 mt-1 wrap-anywhere">{jobFailure(item.text)}</p>
+				) : (
+					<div className="mt-1">
+						<Prose text={item.text} />
+					</div>
+				)}
+				{item.failed ? (
+					<div className="mt-2.5 flex flex-wrap items-center gap-2">
+						{again ? <span className="text-muted-foreground">Started again</span> : null}
+						{!again && item.jobId !== null ? (
+							<Button variant="secondary" size="sm" onClick={() => void retry()}>
+								Try again
+							</Button>
+						) : null}
+						{bot !== undefined && onSelect !== undefined ? (
+							<Button variant="ghost" size="sm" onClick={() => onSelect(bot.id)}>
+								{`Open ${bot.name}`}
+							</Button>
+						) : null}
+					</div>
+				) : null}
+				{problem === null ? null : (
+					<p className="m-0 mt-1.5 text-destructive" role="alert">
+						{problem}
+					</p>
+				)}
+			</div>
+		</Card>
 	);
 }
 

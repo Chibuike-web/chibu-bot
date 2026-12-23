@@ -76,7 +76,7 @@ describe("buildTimeline", () => {
 	});
 
 	it("shows a desk job's close on the desk only when HQ never relayed it", () => {
-		expect(buildTimeline(hq, [], [done], [hq, wiki]).map((item) => item.kind)).toEqual(["notice"]);
+		expect(buildTimeline(hq, [], [done], [hq, wiki]).map((item) => item.kind)).toEqual(["job"]);
 		const relay = {
 			kind: "notice" as const,
 			key: "n",
@@ -86,10 +86,49 @@ describe("buildTimeline", () => {
 			jobId: "job_1",
 		};
 		expect(
-			buildTimeline(hq, [relay], [done], [hq, wiki]).filter(
-				(item) => item.kind === "notice" && item.label !== "Work came back",
-			),
+			buildTimeline(hq, [relay], [done], [hq, wiki]).filter((item) => item.kind === "job"),
 		).toEqual([]);
+	});
+
+	it("keeps a failed job on the desk after the next message, and knows when it was retried", () => {
+		const failed = event({
+			kind: "job.failed",
+			at: "2026-10-14T10:01:00.000Z",
+			text: 'Could not finish "Paris population": boom',
+			data: { room: "desk", title: "Paris population", error: "boom" },
+		});
+		const later = {
+			kind: "you" as const,
+			key: "m1",
+			at: "2026-10-14T10:02:00.000Z",
+			text: "hi",
+		};
+		const card = { kind: "job", title: "Paris population", failed: true, text: "boom" };
+		expect(buildTimeline(hq, [later], [failed], [hq, wiki])[0]).toMatchObject({
+			...card,
+			retried: false,
+		});
+		const again = event({ kind: "job.assigned", at: "2026-10-14T10:03:00.000Z", text: "again" });
+		expect(buildTimeline(hq, [later], [failed, again], [hq, wiki])[0]).toMatchObject({
+			...card,
+			retried: true,
+		});
+	});
+
+	it("says only who joined or left, and leaves the computer to the Activity panel", () => {
+		const news = [
+			event({ kind: "bot.hired", jobId: null, text: "Wiki joined the team as Researcher: facts." }),
+			event({
+				kind: "bot.retired",
+				jobId: null,
+				at: "2026-10-14T10:05:00.000Z",
+				text: "Wiki was retired. 2 open job(s) cancelled.",
+			}),
+			event({ kind: "computer.takeover", jobId: null, botId: null, text: "Ann took control." }),
+		];
+		expect(
+			buildTimeline(hq, [], news, [hq, wiki]).map((item) => "label" in item && item.label),
+		).toEqual(["Wiki joined the team", "Wiki was retired"]);
 	});
 });
 
@@ -127,9 +166,9 @@ describe("a failed turn", () => {
 });
 
 describe("failureNotice", () => {
-	it("names AI Gateway's refusals plainly and keeps any other message", () => {
+	it("names AI Gateway's refusals plainly and never shows a raw error", () => {
 		expect(failureNotice('402 {"type":"quota_for_entity_exceeded"}').label).toBe(
-			"AI Gateway budget reached",
+			"AI budget used up",
 		);
 		expect(
 			failureNotice(
@@ -141,7 +180,7 @@ describe("failureNotice", () => {
 		).toBe("This model can't see the screen");
 		expect(failureNotice("socket hang up")).toMatchObject({
 			label: "Something went wrong",
-			detail: "socket hang up",
+			detail: "Send your message again.",
 		});
 	});
 });

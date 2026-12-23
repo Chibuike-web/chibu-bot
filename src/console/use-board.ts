@@ -12,6 +12,7 @@ export interface BoardState {
 	readonly members: readonly Member[];
 	/** Oldest first. */
 	readonly activity: readonly ActivityEvent[];
+	readonly computer: BoardResponse["computer"];
 	/** Overdue work and dead runs; absent from a server that does not report them yet. */
 	readonly health?: BoardResponse["health"];
 	/** The deployment lets the console download the workspace as an export file. */

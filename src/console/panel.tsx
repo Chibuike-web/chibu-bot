@@ -556,9 +556,7 @@ function ActivityTab({
 	const [limit, setLimit] = useState(30);
 	const events = useMemo(() => {
 		const mine = activity.filter((event) =>
-			member.kind === "hq"
-				? event.kind.startsWith("job.") || event.kind.startsWith("bot.")
-				: event.botId === member.id,
+			member.kind === "hq" ? /^(job|bot|computer)\./.test(event.kind) : event.botId === member.id,
 		);
 		return [...mine].sort((left, right) => right.at.localeCompare(left.at));
 	}, [activity, member]);

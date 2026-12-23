@@ -149,11 +149,7 @@ export function Composer({
 		setText("");
 		setCaret(0);
 		setMenuOpen(false);
-		const success = await store.send(message);
-
-		if (!success) {
-			setText(message);
-		}
+		await store.send(message);
 	};
 
 	// Switching views makes the focused row inert, so focus moves into the view that replaced it.

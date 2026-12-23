@@ -43,7 +43,7 @@ import { forgetGeneration } from "../lib/computer-backup";
 import { computerControl } from "../lib/computer/control";
 import { stopRunCommands } from "../lib/computer/shell";
 import { chargeComputerRuntimeSoon } from "../lib/computer-spend";
-import { getJob, isRoutine, listJobs, listOpenJobs, rescheduleJob } from "../lib/jobs";
+import { getJob, isRoutine, listJobs, listOpenJobs, rescheduleJob, retryJob } from "../lib/jobs";
 import { listRecipes, removeRecipe } from "../lib/recipes";
 import { type Day, DAYS, defaultTimezone, isSchedule, type Schedule } from "../lib/schedule";
 import {
@@ -1850,6 +1850,17 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				kept: outcome.kept,
 				dispatched: dispatched.dispatched,
 			});
+		}),
+
+		POST("/bot/v1/jobs/:jobId/retry", async (request, { attachSession, from, params, to }) => {
+			const gate = await authenticate(request);
+			if (!gate.ok) return denied(gate);
+			const job = await retryJob(gate.access.workspaceId, params.jobId ?? "");
+			if (job === null) return json({ error: "This job is no longer waiting for a retry." }, 409);
+			await dispatchDue((due, message) =>
+				sendInto(from, attachSession, to)(due.workspaceId, due.room, message),
+			);
+			return json({ retried: true });
 		}),
 
 		PATCH("/bot/v1/jobs/:jobId", async (request, { params }) => {

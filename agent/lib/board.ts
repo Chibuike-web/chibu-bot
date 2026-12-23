@@ -251,10 +251,14 @@ export async function buildBoard(
 			),
 	];
 
-	const failure = recent.find(
-		(event) =>
-			event.kind === "computer.failed" && now - Date.parse(event.at) < COMPUTER_ERROR_WINDOW_MS,
+	const lastComputerEvent = recent.find(
+		(event) => event.kind === "computer.failed" || event.kind === "computer.restored",
 	);
+	const failure =
+		lastComputerEvent?.kind === "computer.failed" &&
+		now - Date.parse(lastComputerEvent.at) < COMPUTER_ERROR_WINDOW_MS
+			? lastComputerEvent
+			: null;
 	const backend = computerMode();
 	const after = options.after;
 	return {
@@ -490,10 +494,17 @@ function presenceOf(
 		};
 	}
 
-	const outcome = events.find((event) => event.kind === "job.done" || event.kind === "job.failed");
+	const outcome = events.find(
+		(event) =>
+			event.kind === "job.done" || (event.kind === "job.failed" && event.data?.turn !== true),
+	);
 	const age = outcome === undefined ? Infinity : now - Date.parse(outcome.at);
 	if (outcome?.kind === "job.failed" && age < FAILED_STICKS_MS) {
-		return { presence: "blocked", action: outcome.text };
+		const title = outcome.data?.title;
+		return {
+			presence: "blocked",
+			action: typeof title === "string" ? `Couldn't finish "${title}"` : outcome.text,
+		};
 	}
 	if (outcome?.kind === "job.done" && age < DONE_GLOW_MS) {
 		const title = outcome.data?.title;

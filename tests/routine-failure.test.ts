@@ -38,6 +38,24 @@ async function claimed(everyMinutes: number | null) {
 	return { jobs, job };
 }
 
+describe("retrying a failed job", () => {
+	it("queues it now and tells the feed, and only once", async () => {
+		const { jobs, job } = await claimed(null);
+		expect(await jobs.retryJob(WORKSPACE, job.id)).toBeNull();
+		await jobs.failJob(WORKSPACE, job.id, "boom", { token: "lease_A" });
+		expect(await jobs.retryJob(WORKSPACE, job.id)).toMatchObject({
+			status: "queued",
+			lease: null,
+			error: null,
+		});
+		expect(await jobs.retryJob(WORKSPACE, job.id)).toBeNull();
+		expect((await jobs.listOpenJobs(WORKSPACE)).map((open) => open.id)).toContain(job.id);
+		const { recentActivity } = await import("../agent/lib/activity");
+		const feed = await recentActivity(WORKSPACE, { limit: 10 });
+		expect(feed.map((event) => event.text)).toContain('Trying "Check the disk" again.');
+	});
+});
+
 describe("a failed run", () => {
 	it("keeps a routine on its schedule, from now", async () => {
 		const { jobs, job } = await claimed(30);

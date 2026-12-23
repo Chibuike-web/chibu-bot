@@ -50,11 +50,32 @@ describe("following a room", () => {
 		const stop = store.subscribe(() => undefined);
 		await vi.waitFor(() => expect(streams).toEqual(["s1"]));
 
-		expect(await store.send("nothing")).toBe(true);
+		await store.send("nothing");
 		// The open reader on s1 is dropped and the room read again, now on s2.
 		await vi.waitFor(() => expect(streams).toEqual(["s1", "s2"]));
 		expect(aborted).toContain("s1");
 		stop();
+	});
+
+	it("keeps a message that could not be sent, and sends it again on request", async () => {
+		let online = false;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string) => {
+				if (url.includes("/stream")) return new Response(null, { status: 204 });
+				if (!online) throw new TypeError("Failed to fetch");
+				return new Response(JSON.stringify({ room: "desk", sessionId: "s1" }));
+			}),
+		);
+		const store = new RoomStore("desk");
+		await store.send("hello");
+		await vi.waitFor(() =>
+			expect(store.getSnapshot().unsent).toEqual([{ message: "hello", reason: null }]),
+		);
+		online = true;
+		await store.resend(store.getSnapshot().unsent[0]!);
+		await vi.waitFor(() => expect(store.getSnapshot().unsent).toEqual([]));
+		expect(store.getSnapshot().optimistic).toEqual(["hello"]);
 	});
 
 	it("keeps the open stream when the message lands in the session being read", async () => {

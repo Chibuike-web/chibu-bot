@@ -266,7 +266,7 @@ async function restoreFromBackup(ctx: ToolContext): Promise<boolean> {
 		await record({
 			workspaceId: operator(ctx).workspaceId,
 			kind: "computer.restored",
-			text: `The computer was replaced, so its files were restored from the backup taken ${manifest.at}.`,
+			text: `The computer was replaced, so its files were restored from the last backup.`,
 		});
 		return true;
 	} catch (error) {

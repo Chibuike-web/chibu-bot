@@ -28,7 +28,6 @@ export type NoticeIcon =
 	| "dot"
 	| "folder"
 	| "mail"
-	| "monitor"
 	| "person"
 	| "plug"
 	| "x";
@@ -39,7 +38,7 @@ export interface Notice {
 	readonly detail?: string;
 	readonly tone?: "error";
 	/** Something the person can do about it, offered as a button. */
-	readonly action?: "start-over" | "open-connectors";
+	readonly action?: "start-over" | "open-connectors" | "open-models";
 	/** A teammate's face to show in place of the icon, by id or name. */
 	readonly face?: string;
 	/** The job it is about, when it is about one. */
@@ -55,19 +54,24 @@ export interface Notice {
 export function failureNotice(message: string): Omit<Notice, "icon"> {
 	if (/generation-bound delivery/.test(message)) {
 		return {
-			label: "This thread cannot continue here",
-			detail:
-				"It was started under the development server (npm run dev), and this server cannot pick it up. Start it over to keep talking; the roster, finished work, and memory stay.",
+			label: "This chat can't continue",
+			detail: "Start it over to keep talking. Your team, finished work and memory stay.",
 			tone: "error",
 			action: "start-over",
+		};
+	}
+	if (/rejected the provided API key/i.test(message)) {
+		return {
+			label: "Can't reach the AI model",
+			detail: "The AI key on this server isn't working. Replace it, then send your message again.",
+			tone: "error",
 		};
 	}
 	// AI Gateway's own refusals (see explainGatewayError in agent/lib/models.ts), said plainly.
 	if (/quota_for_entity_exceeded|\b402\b[^]*\bbudget\b/i.test(message)) {
 		return {
-			label: "AI Gateway budget reached",
-			detail:
-				"The budget set for this team, project or key in the Vercel dashboard (AI Gateway → Budgets) is used up. Raise it there, or wait for it to reset.",
+			label: "AI budget used up",
+			detail: "Raise it in your Vercel dashboard, or wait for it to reset.",
 			tone: "error",
 		};
 	}
@@ -78,9 +82,10 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 	) {
 		const model = /\bfor (?:model:\s*)?([\w-]+\/[\w./:-]*[\w-])/i.exec(message)?.[1];
 		return {
-			label: "No provider for this model",
-			detail: `No AI Gateway provider can serve ${model ?? "the model"} with the data controls set on this deployment (BOT_ZDR, BOT_INFERENCE_REGION). Choose another model, or turn the setting off.`,
+			label: "This model isn't available",
+			detail: `${model ?? "It"} can't be used with your data controls. Choose another model.`,
 			tone: "error",
+			action: "open-models",
 		};
 	}
 	if (
@@ -90,12 +95,36 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 	) {
 		return {
 			label: "This model can't see the screen",
-			detail:
-				"It reads text only, and the browser works from screenshots. Choose a model that takes images for Bots on the Models page, then try again.",
+			detail: "Bots need to see the browser to use it. Choose a model that can read images.",
 			tone: "error",
+			action: "open-models",
 		};
 	}
-	return { label: "Something went wrong", detail: message, tone: "error" };
+	if (/free tier/i.test(message)) {
+		return {
+			label: "This model needs a paid plan",
+			detail: "Choose a free model to keep going.",
+			tone: "error",
+			action: "open-models",
+		};
+	}
+	return { label: "Something went wrong", detail: "Send your message again.", tone: "error" };
+}
+
+export function jobFailure(error: string): string {
+	if (/docker daemon/i.test(error)) return "The team computer is off.";
+	if (/connectOverCDP|Timeout \d+ms exceeded/i.test(error))
+		return "The browser didn't respond in time.";
+	return "Something went wrong along the way.";
+}
+
+export function computerProblem(error: string): string {
+	if (/backup limit/.test(error))
+		return "Its files are too big to back up. Raise the limit in settings.";
+	if (/^Could not back up/.test(error)) return "Its latest files couldn't be backed up.";
+	if (/^Could not restore/.test(error))
+		return "Its files couldn't be brought back from the backup.";
+	return "It can't start. Check its settings.";
 }
 
 export type RoomItem =
@@ -124,8 +153,25 @@ export interface StepsItem {
 	readonly events: readonly ActivityEvent[];
 }
 
+export interface JobItem {
+	readonly kind: "job";
+	readonly key: string;
+	readonly at: string;
+	readonly jobId: string | null;
+	readonly botId: string | null;
+	readonly title: string;
+	readonly failed: boolean;
+	readonly text: string;
+	readonly retried: boolean;
+}
+
+export interface Unsent {
+	readonly message: string;
+	readonly reason: string | null;
+}
+
 /** `old` marks what was said after a message the thread later went back to: still readable, on the old branch. */
-export type TimelineItem = (RoomItem | StepsItem) & { readonly old?: boolean };
+export type TimelineItem = (RoomItem | StepsItem | JobItem) & { readonly old?: boolean };
 
 export interface RoomSnapshot {
 	readonly loaded: boolean;
@@ -137,6 +183,7 @@ export interface RoomSnapshot {
 	readonly answering: ReadonlySet<string>;
 	/** Sent, not yet confirmed by the stream. */
 	readonly optimistic: readonly string[];
+	readonly unsent: readonly Unsent[];
 	readonly live: boolean;
 	readonly liveLabel: string | null;
 }
@@ -270,6 +317,7 @@ export class RoomStore {
 	private seen = new Set<string>();
 	private answering = new Set<string>();
 	private optimistic: string[] = [];
+	private unsent: Unsent[] = [];
 	/** Sent messages the thread has not picked up yet, each with a deadline. */
 	private readonly unanswered = new Map<string, ReturnType<typeof setTimeout>>();
 	/** Messages the watchdog already sent again once; a second silence is shown, not retried. */
@@ -323,7 +371,12 @@ export class RoomStore {
 		);
 	}
 
-	async send(message: string): Promise<boolean> {
+	async resend(unsent: Unsent): Promise<void> {
+		this.unsent = this.unsent.filter((entry) => entry !== unsent);
+		await this.send(unsent.message);
+	}
+
+	async send(message: string): Promise<void> {
 		this.optimistic.push(message);
 		this.loaded = true;
 		this.terminal = false;
@@ -349,13 +402,13 @@ export class RoomStore {
 			void this.follow();
 			this.poke();
 			this.expectReply(message);
-			return true;
 		} catch (error) {
 			const pending = this.optimistic.indexOf(message);
 			if (pending >= 0) this.optimistic.splice(pending, 1);
-			if (error instanceof SignedOutError) this.emit();
-			else this.pushError("Not sent", error instanceof Error ? error.message : undefined);
-			return false;
+			// A request that never reached the server rejects with a TypeError, whose text is the browser's own.
+			const refused = error instanceof Error && !(error instanceof TypeError);
+			this.unsent.push({ message, reason: refused ? error.message : null });
+			this.emit();
 		}
 	}
 
@@ -566,6 +619,7 @@ export class RoomStore {
 		this.controller = null;
 		this.following = false;
 		this.reset();
+		this.unsent = [];
 		this.sessionId = null;
 		this.loaded = true;
 		this.emit();
@@ -581,6 +635,7 @@ export class RoomStore {
 			resolutions: new Map(this.resolutions),
 			answering: new Set(this.answering),
 			optimistic: [...this.optimistic],
+			unsent: [...this.unsent],
 			live: this.live,
 			liveLabel: this.liveLabel,
 		};
@@ -707,7 +762,11 @@ export class RoomStore {
 							label: "Work failed",
 							...(job === undefined ? {} : { jobId: job }),
 						});
-					} else if (data.outcome === "completed" && result.ran === true) {
+					} else if (
+						data.outcome === "completed" &&
+						result.ran === true &&
+						result.status !== "failed"
+					) {
 						const stopped = result.status === "cancelled";
 						this.items.push({
 							kind: "notice",
@@ -772,6 +831,8 @@ export class RoomStore {
 				break;
 			}
 			case "turn.started":
+				// An earlier session read back before this one may have ended; this one is going.
+				this.terminal = false;
 				this.live = true;
 				this.liveLabel = null;
 				break;
@@ -867,7 +928,7 @@ export class RoomStore {
 					}
 					if (this.optimistic.length > 0) {
 						this.optimistic = [];
-						this.pushError("No reply", "The conversation did not start. Check the server logs.");
+						this.pushError("No reply", "Send your message again.");
 					}
 					break;
 				}
@@ -1007,7 +1068,30 @@ export function buildTimeline(
 	const relayedNear = (at: string) =>
 		relayed.some((when) => Math.abs(when - Date.parse(at)) < 3 * 60_000);
 	const wasRelayed = (event: ActivityEvent) =>
-		(event.jobId != null && relayedJobs.has(event.jobId)) || relayedNear(event.at);
+		event.kind === "job.done" &&
+		((event.jobId != null && relayedJobs.has(event.jobId)) || relayedNear(event.at));
+	const jobItem = (event: ActivityEvent): JobItem => {
+		const data = event.data ?? {};
+		const failed = event.kind === "job.failed";
+		const said = failed ? data.error : data.summary;
+		return {
+			kind: "job",
+			key: event.id,
+			at: event.at,
+			jobId: event.jobId ?? null,
+			botId: event.botId ?? null,
+			title: text(data.title) ?? /"([^"]+)"/.exec(event.text)?.[1] ?? "A job",
+			failed,
+			text: text(said) ?? event.text.slice(event.text.indexOf(": ") + 2),
+			retried: activity.some(
+				(later) =>
+					later.jobId != null &&
+					later.jobId === event.jobId &&
+					later.at > event.at &&
+					["job.assigned", "job.started", "job.rewound"].includes(later.kind),
+			),
+		};
+	};
 	// Bots the QA suite hired to test the roster (role "QA fixture") come and go
 	// within a minute; their arrival and removal are not news for a person.
 	const fixtures = qaFixtureBots(activity);
@@ -1031,7 +1115,6 @@ export function buildTimeline(
 				: event.kind === "bot.hired" ||
 					event.kind === "bot.retired" ||
 					(event.kind === "memory.saved" && event.botId === null) ||
-					event.kind.startsWith("computer.") ||
 					// Only work asked here, and only when HQ's own relay never came.
 					(close && (jobRoom === undefined ? true : jobRoom === member.room) && !wasRelayed(event));
 		if (relevant) entries.push({ at: event.at, event });
@@ -1047,13 +1130,11 @@ export function buildTimeline(
 		}
 		const { event } = entry;
 		if (member.kind === "hq") {
-			// HQ's thread also carries what happened to the team's computer, and a
-			// job's close when HQ did not relay it.
-			const computer = event.kind.startsWith("computer.");
-			const close = event.kind === "job.done" || event.kind === "job.failed";
-			const remembered = event.kind === "memory.saved";
-			const cut = event.text.indexOf(": ");
-			if (remembered) {
+			if (event.kind === "job.done" || event.kind === "job.failed") {
+				out.push(jobItem(event));
+				continue;
+			}
+			if (event.kind === "memory.saved") {
 				out.push({
 					kind: "notice",
 					key: event.id,
@@ -1069,19 +1150,10 @@ export function buildTimeline(
 				kind: "notice",
 				key: event.id,
 				at: event.at,
-				icon: computer
-					? "monitor"
-					: close
-						? event.kind === "job.done"
-							? "check"
-							: "alert"
-						: "person",
-				label: close && cut > 0 ? withoutEmoji(event.text.slice(0, cut)) : withoutEmoji(event.text),
-				...(close && cut > 0 ? { detail: event.text.slice(cut + 2) } : {}),
-				...(event.kind === "computer.failed" || event.kind === "job.failed"
-					? { tone: "error" as const }
-					: {}),
-				...(close && event.botId != null ? { face: event.botId } : {}),
+				icon: "person",
+				label: withoutEmoji(event.text)
+					.replace(/joined the team as .*/s, "joined the team")
+					.replace(/\.( \d+ open job.*)?$/s, ""),
 			});
 			continue;
 		}
@@ -1117,14 +1189,7 @@ export function buildTimeline(
 						: event.text.slice(event.text.indexOf(": ") + 2);
 				out.push({ kind: "bot", key: event.id, at: event.at, text: deliverable ?? summary });
 			} else if (event.kind === "job.failed") {
-				out.push({
-					kind: "notice",
-					key: event.id,
-					at: event.at,
-					icon: "alert",
-					tone: "error",
-					label: withoutEmoji(event.text),
-				});
+				out.push(jobItem(event));
 			}
 			continue;
 		}

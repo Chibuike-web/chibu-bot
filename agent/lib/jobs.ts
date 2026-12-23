@@ -938,6 +938,33 @@ export async function rewindJob(
 	return { ok: true, job, before: outcome.before, sessions: outcome.sessions };
 }
 
+export async function retryJob(workspaceId: string, jobId: string): Promise<Job | null> {
+	const job = await updateDoc<Job>(key(workspaceId, jobId), (current) => {
+		if (current === null) return null;
+		const failed =
+			current.status === "failed" || (current.status === "scheduled" && current.error !== null);
+		if (!failed) return null;
+		return stamp({
+			...current,
+			status: "queued",
+			runAt: new Date().toISOString(),
+			lease: null,
+			error: null,
+		});
+	});
+	if (job === null) return null;
+	await markOpen(workspaceId, jobId);
+	await record({
+		workspaceId,
+		kind: "job.assigned",
+		botId: job.botId,
+		jobId,
+		text: `Trying "${job.title}" again.`,
+		data: { room: job.room, title: job.title },
+	});
+	return job;
+}
+
 /**
  * Whether a run still owns the job it is closing. Without a token the caller is
  * not a run (an operator action), so it always may. A run whose lease was taken
