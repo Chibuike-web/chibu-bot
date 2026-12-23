@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	capture,
@@ -33,6 +33,18 @@ import {
 	rewrite,
 	setField,
 } from "../agent/lib/memory/store";
+
+vi.mock("eve/context", () => ({
+	defineState: (_name: string, initial: () => unknown) => {
+		let value = initial();
+		return {
+			get: () => value,
+			update: (change: (current: unknown) => unknown) => {
+				value = change(value);
+			},
+		};
+	},
+}));
 
 vi.mock("../agent/lib/turn-tools", () => ({
 	turnCapabilities: { get: () => ({ profile: false, team: false }) },
@@ -905,16 +917,87 @@ describe("what a turn is told", () => {
 });
 
 describe("recall for HQ", () => {
-	it("reads the saved name again on a turn that hides the profile tools", async () => {
+	beforeEach(() => {
 		vi.stubEnv("BOT_STORE", "memory");
-		const recall = workspaceMemory("profile", { owner: "hq" }).recall["turn.started"];
-		const ctx = { memory: { scope: { value: "ws-recall" } }, messages: [], turn: null } as never;
-		await setField("ws-recall", "profile", "name", "Solara", { who: "hq" });
-		await recall(ctx);
-		await setField("ws-recall", "profile", "name", "Nova", { who: "hq" });
-		expect((await recall(ctx))?.messages[0]).toMatchObject({
-			id: "profile:core",
-			content: expect.stringContaining("- Name: Nova (changed from Solara)"),
+		vi.useFakeTimers({ now: new Date("2026-12-23T10:00:00.000Z") });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const you = { who: "you" } as const;
+	const hq = { who: "hq" } as const;
+
+	async function openChat(workspaceId: string) {
+		vi.resetModules();
+		const provider = await import("../agent/lib/memory/provider");
+		const memory = await import("../agent/lib/memory/store");
+		const recall = provider.workspaceMemory("profile", { owner: "hq" }).recall["turn.started"];
+		return {
+			...memory,
+			async setName(name: string, source: typeof you | typeof hq) {
+				vi.advanceTimersByTime(1000);
+				await memory.setField(workspaceId, "profile", "name", name, source);
+			},
+			async startTurn(id: string) {
+				vi.advanceTimersByTime(1000);
+				const recalled = await recall({
+					memory: { scope: { value: workspaceId } },
+					messages: [],
+					turn: { id, input: [], sequence: 1 },
+				} as never);
+				vi.advanceTimersByTime(1000);
+				const [core, , ...changes] = recalled!.messages.map((message) => message.content);
+				return { core, changes };
+			},
+		};
+	}
+
+	it("tells HQ once what the name it knew was changed to, however many edits came between", async () => {
+		const chat = await openChat("ws-name");
+		await chat.setName("Ava", you);
+		expect((await chat.startTurn("turn_1")).changes).toEqual([]);
+		await chat.setName("Solara", hq);
+		await chat.setName("Luma", you);
+		await chat.setName("Nova", you);
+		const changed = ["About you: Name changed from \u201cSolara\u201d to \u201cNova\u201d"];
+		expect(await chat.startTurn("turn_2")).toEqual({
+			core: expect.stringContaining("- Name: Nova"),
+			changes: changed,
+		});
+		expect((await chat.startTurn("turn_2")).changes).toEqual(changed);
+		expect((await chat.startTurn("turn_3")).changes).toEqual([]);
+	});
+
+	it("says nothing when an edit was undone before the next message", async () => {
+		const chat = await openChat("ws-undone");
+		await chat.startTurn("turn_1");
+		await chat.setName("Solara", hq);
+		await chat.setName("Nova", you);
+		await chat.setName("Solara", you);
+		expect((await chat.startTurn("turn_2")).changes).toEqual([]);
+	});
+
+	it("tells HQ about a reworded note, and not again when the note is brought back", async () => {
+		const chat = await openChat("ws-note");
+		const saved = await chat.remember(
+			"ws-note",
+			"profile",
+			[{ text: "Their assistant is Dana.", kind: "fact" }],
+			hq,
+		);
+		const id = saved.added[0]!.id;
+		await chat.startTurn("turn_1");
+		await chat.rewrite("ws-note", "profile", id, "Their assistant is Priya.", you);
+		expect((await chat.startTurn("turn_2")).changes).toEqual([
+			`About you: ${id} changed from \u201cTheir assistant is Dana.\u201d to \u201cTheir assistant is Priya.\u201d`,
+		]);
+		await chat.applyOperations("ws-note", "profile", [{ op: "retire", id, reason: "Left." }], hq);
+		await chat.startTurn("turn_3");
+		await chat.revive("ws-note", "profile", id);
+		expect(await chat.startTurn("turn_4")).toEqual({
+			core: expect.stringContaining("Their assistant is Priya."),
+			changes: [],
 		});
 	});
 });
