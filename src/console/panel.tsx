@@ -410,7 +410,7 @@ export function DetailsPanel({
 									</button>
 								) : null}
 							</div>
-							<h2 className="m-0 mt-1 text-base font-medium">{member.name}</h2>
+							<h2 className="m-0 mt-1 text-sm font-medium">{member.name}</h2>
 							<p className="m-0 mt-0.5 max-w-full truncate text-sm text-faint">{member.title}</p>
 							<p className="m-0 mt-1.5 inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground">
 								<i
