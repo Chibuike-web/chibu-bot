@@ -92,3 +92,27 @@ describe("a failed run", () => {
 		).toMatchObject({ status: "failed" });
 	});
 });
+
+describe("changing a routine", () => {
+	it("keeps its next run when only the name changes", async () => {
+		const jobs = await import("../agent/lib/jobs");
+		const job = await jobs.assignJob({
+			workspaceId: WORKSPACE,
+			botId: "bot_1",
+			requestedBy: "operator",
+			title: "Check the disk",
+			brief: "Run df -h.",
+			everyMinutes: 60,
+			runAt: "2026-12-24T08:30:00.000Z",
+		});
+		const renamed = await jobs.rescheduleJob(WORKSPACE, job.id, {
+			title: "Check disk space",
+		});
+		expect(renamed).toMatchObject({
+			ok: true,
+			job: { title: "Check disk space", runAt: job.runAt },
+		});
+		const slower = await jobs.rescheduleJob(WORKSPACE, job.id, { everyMinutes: 120 });
+		expect(slower.ok && slower.job.runAt).not.toBe(job.runAt);
+	});
+});

@@ -649,8 +649,11 @@ export async function rescheduleJob(
 					? { everyMinutes: change.everyMinutes, schedule: null }
 					: {}),
 		};
+		const rescheduled = change.schedule !== undefined || change.everyMinutes !== undefined;
 		const waiting = current.status === "scheduled" || current.status === "queued";
-		return stamp(waiting && isRoutine(next) ? { ...next, runAt: nextRunAt(next) } : next);
+		return stamp(
+			rescheduled && waiting && isRoutine(next) ? { ...next, runAt: nextRunAt(next) } : next,
+		);
 	});
 	if (job === null) return { ok: false, reason: reason || "Could not reschedule." };
 	await record({
