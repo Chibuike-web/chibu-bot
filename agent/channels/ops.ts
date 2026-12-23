@@ -57,7 +57,7 @@ import {
 	readEntries,
 	readFields,
 	remember,
-	restore as restoreMemory,
+	resolveField,
 	revive as reviveMemory,
 	rewrite as rewriteMemory,
 	setField,
@@ -1671,7 +1671,14 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				who: "you",
 				name: gate.access.profile.name,
 			});
-			return outcome.ok ? json({ changed: true }) : json({ error: outcome.error }, outcome.status);
+			if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
+			if (outcome.change !== undefined)
+				await record({
+					workspaceId: gate.access.workspaceId,
+					kind: "memory.saved",
+					text: `${resolveField(slot, body.field)!.label} changed from \u201c${outcome.change.previous}\u201d to \u201c${outcome.change.current}\u201d`,
+				});
+			return json({ changed: true });
 		}),
 
 		/** Pins, unpins, or rewrites one memory. */
@@ -1683,15 +1690,20 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (!isMemorySlot(slot) || id === "") return json({ error: "no such memory" }, 404);
 			const body = await readJson(request);
 			if (typeof body?.text === "string") {
-				const outcome = await rewriteMemory(gate.access.workspaceId, slot, id, body.text);
+				const outcome = await rewriteMemory(gate.access.workspaceId, slot, id, body.text, {
+					who: "you",
+					name: gate.access.profile.name,
+				});
 				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
+				if (outcome.change !== undefined)
+					await record({
+						workspaceId: gate.access.workspaceId,
+						kind: "memory.saved",
+						text: `\u201c${outcome.change.previous}\u201d changed to \u201c${outcome.change.current}\u201d`,
+					});
 			}
 			if (typeof body?.pinned === "boolean") {
 				const outcome = await pinMemory(gate.access.workspaceId, slot, id, body.pinned);
-				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
-			}
-			if (body?.restore === true) {
-				const outcome = await restoreMemory(gate.access.workspaceId, slot, id);
 				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
 			}
 			if (body?.revive === true) {

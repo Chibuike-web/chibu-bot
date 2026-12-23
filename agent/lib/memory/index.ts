@@ -66,7 +66,6 @@ export {
 	recallable,
 	remember,
 	resolveField,
-	restore,
 	revive,
 	rewrite,
 	setField,

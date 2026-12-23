@@ -382,6 +382,9 @@ async function pinAll(
 	return entries.map((entry) => ({ ...entry, pinned: true }));
 }
 
+const withReplaced = <Revision>(replaced: Revision, history: readonly Revision[] = []) =>
+	[replaced, ...history].slice(0, 10);
+
 /**
  * Applies a set of operations in one write: new entries, entries reworded
  * (the old wording goes into the entry's history), and entries retired as no
@@ -453,13 +456,12 @@ export async function applyOperations(
 						value,
 						at,
 						source,
-						history:
-							before === undefined
-								? []
-								: [
-										{ value: before.value, at: before.at, source: before.source },
-										...(before.history ?? []),
-									].slice(0, 10),
+						history: before
+							? withReplaced(
+									{ value: before.value, at: before.at, source: before.source },
+									before.history,
+								)
+							: [],
 					};
 				}
 				changed.push({ field: field.key, value, previous: before?.value ?? null });
@@ -504,10 +506,10 @@ export async function applyOperations(
 					source,
 					at,
 					confidence: clamp(operation.confidence ?? DEFAULT_CONFIDENCE[source.who]),
-					history: [
+					history: withReplaced(
 						{ text: before.text, at: before.at, source: before.source },
-						...(before.history ?? []),
-					].slice(0, 10),
+						before.history,
+					),
 				};
 				entries[index] = next;
 				updated.push(next);
@@ -545,7 +547,10 @@ export async function applyOperations(
 }
 
 type EditOutcome =
-	| { readonly ok: true }
+	| {
+			readonly ok: true;
+			readonly change?: { readonly previous: string; readonly current: string };
+	  }
 	| { readonly ok: false; readonly status: 400 | 404 | 409; readonly error: string };
 
 async function editEntry(
@@ -567,7 +572,10 @@ async function editEntry(
 			outcome = next;
 			return null;
 		}
-		outcome = { ok: true };
+		outcome =
+			next !== null && next.text !== entry.text
+				? { ok: true, change: { previous: entry.text, current: next.text } }
+				: { ok: true };
 		return {
 			...doc,
 			entries:
@@ -604,17 +612,11 @@ export async function setField(
 			status: 400,
 			error: "That looks like a secret; passwords, codes and keys are never remembered.",
 		};
-	await applyOperations(workspaceId, slot, [{ op: "set", field, value }], source);
-	return { ok: true };
-}
-
-/** Brings a retired entry back, when the person says it is still true. */
-export function restore(workspaceId: string, slot: MemorySlot, id: string): Promise<EditOutcome> {
-	return editEntry(workspaceId, slot, id, (entry) => ({
-		...entry,
-		retired: null,
-		at: new Date().toISOString(),
-	}));
+	const outcome = await applyOperations(workspaceId, slot, [{ op: "set", field, value }], source);
+	const change = outcome.fields[0];
+	return change?.previous && change.value
+		? { ok: true, change: { previous: change.previous, current: change.value } }
+		: { ok: true };
 }
 
 /** The entries a turn may recall: not retired. */
@@ -663,7 +665,7 @@ export async function confirm(
 	});
 }
 
-/** A faded entry a person wants back in recall: it counts as used today. */
+/** A faded or retired entry a person wants back in recall: it counts as used today. */
 export function revive(workspaceId: string, slot: MemorySlot, id: string): Promise<EditOutcome> {
 	return editEntry(workspaceId, slot, id, (entry) => ({
 		...entry,
@@ -719,6 +721,7 @@ export function rewrite(
 	slot: MemorySlot,
 	id: string,
 	text: string,
+	source: MemorySource,
 ): Promise<EditOutcome> {
 	return editEntry(workspaceId, slot, id, (entry, all) => {
 		const checked = acceptable({ text, kind: entry.kind });
@@ -728,7 +731,17 @@ export function rewrite(
 		) {
 			return { ok: false, status: 409, error: "Another memory already says that." };
 		}
-		return { ...entry, text: checked.text };
+		if (checked.text === entry.text) return { ok: true };
+		return {
+			...entry,
+			text: checked.text,
+			at: new Date().toISOString(),
+			source,
+			history: withReplaced(
+				{ text: entry.text, at: entry.at, source: entry.source },
+				entry.history,
+			),
+		};
 	});
 }
 
