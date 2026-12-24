@@ -14,6 +14,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Write code only on the owner's go-ahead. Reading files, running the app, measuring and testing are fine; editing, committing and pushing wait for a clear "go ahead" (or "yes, do it") for that change.
 - A go-ahead covers only the change it was given for. A new request, or a follow-up idea of your own, needs its own go-ahead.
 
+# Writing code
+
+- Comments are warnings only: a gotcha that would break something if ignored. Never restate the code.
+- Keep code explicit, simple and clean. Never write something only its author would understand.
+- Research better patterns before implementing something: how the library's docs and similar projects do it.
+- Rewrite the code that broke in a simpler way instead of patching the bug.
+
 # Design from the user's perspective
 
 - Start with the user's goal. What brought them here? What do they need to know to make a decision or take the next step?
