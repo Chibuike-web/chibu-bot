@@ -3,6 +3,7 @@ import type { HookContext, HookDefinition } from "eve/hooks";
 
 import { record } from "../activity";
 import { textOfParts, textOfValue } from "../events";
+import { isSystemMessage } from "../rooms";
 import { operator } from "../session";
 import { sessionState } from "../session-state";
 import { sessionBinding } from "../computer/screens";
@@ -118,12 +119,7 @@ export function memoryCaptureHook(
 				const auth = ctx.session.auth.current ?? ctx.session.auth.initiator;
 				if (mode === "conversation" && auth?.principalType !== "user") return;
 				const message = textOfParts(event.data.parts);
-				if (
-					message === "" ||
-					/^Background task /.test(message) ||
-					message.startsWith("Routine report:")
-				)
-					return;
+				if (message === "" || isSystemMessage(message)) return;
 				current(ctx).person.push(message);
 			},
 			"content.completed"(event, ctx) {

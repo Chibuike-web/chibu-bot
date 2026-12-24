@@ -416,13 +416,13 @@ let lastSweepAt = 0;
 
 /**
  * Hands the runtime's message to a room (a teammate's note, a due job's
- * wake-up), as the runtime (see `teammail.ts`). The Telegram room is the
- * paired chat, reached through the Telegram channel; with none paired, HQ's
- * desk takes it.
+ * wake-up), as the runtime (see `teammail.ts`), or as the person `access`
+ * names. The Telegram room is the paired chat, reached through the Telegram
+ * channel and always as the runtime; with none paired, HQ's desk takes it.
  */
 const sendInto =
 	(from: Sender, attachSession: Attacher, to: RouteHandlerArgs["to"]) =>
-	async (workspaceId: string, room: string, message: string): Promise<void> => {
+	async (workspaceId: string, room: string, message: string, access?: Access): Promise<void> => {
 		if (room === TELEGRAM_ROOM) {
 			const chat = await telegramChatFor(workspaceId);
 			if (chat !== null) {
@@ -437,7 +437,7 @@ const sendInto =
 			workspaceId,
 			room,
 			message,
-			runtimePrincipal(workspaceId, room),
+			access === undefined ? runtimePrincipal(workspaceId, room) : principal(access, room),
 		);
 		await noteSent(workspaceId, room).catch(() => undefined);
 	};
@@ -1858,8 +1858,14 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (!gate.ok) return denied(gate);
 			const job = await retryJob(gate.access.workspaceId, params.jobId ?? "");
 			if (job === null) return json({ error: "This job is no longer waiting for a retry." }, 409);
+			// Sent as the person: their next message only joins a turn they started themselves.
 			await dispatchDue((due, message) =>
-				sendInto(from, attachSession, to)(due.workspaceId, due.room, message),
+				sendInto(from, attachSession, to)(
+					due.workspaceId,
+					due.room,
+					message,
+					due.id === job.id ? gate.access : undefined,
+				),
 			);
 			return json({ retried: true });
 		}),
