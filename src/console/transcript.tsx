@@ -54,6 +54,7 @@ import { api, errorMessage } from "./api";
 import type { Busy } from "./chat";
 import { LiveAvatar } from "./live-avatar";
 import { MentionText, useTeam } from "./mentions";
+import { DeclinedOffer, JoinedCard, OfferCard } from "./offer-card";
 import { Prose } from "./prose";
 import {
 	type JobItem,
@@ -430,6 +431,43 @@ export function Transcript({
 							onOpenComputer={() => onOpenComputer(item.requestId)}
 						/>,
 					);
+					break;
+				}
+				case "offer": {
+					const offer = room.offers.get(item.callId);
+					if (offer === undefined) break;
+					const { requestId } = offer;
+					rows.push(
+						<div
+							key={`${item.key}:message`}
+							className={cn(BUBBLE, THEIRS, "self-start", item.old && OLD)}
+						>
+							<Prose text={offer.message} />
+						</div>,
+					);
+					if (offer.outcome === "declined")
+						rows.push(<DeclinedOffer key={item.key} offer={offer} />);
+					if (offer.outcome === "open" && !item.old)
+						rows.push(
+							<OfferCard
+								key={item.key}
+								offer={offer}
+								request={requestId === null ? undefined : room.asks.get(requestId)}
+								answering={
+									requestId !== null &&
+									(room.answering.has(requestId) || room.resolutions.has(requestId))
+								}
+								onAnswer={(optionId, botIds) => {
+									if (requestId !== null) void store.answer(requestId, optionId, botIds.join(" "));
+								}}
+							/>,
+						);
+					break;
+				}
+				case "joined": {
+					const offer = room.offers.get(item.callId);
+					if (offer !== undefined)
+						rows.push(<JoinedCard key={item.key} offer={offer} onSelect={onSelect} />);
 					break;
 				}
 				case "steps":

@@ -1,6 +1,7 @@
 import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
 import { NO_IMAGES } from "../../agent/lib/gateway-errors";
 import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
+import type { Offer } from "../../agent/lib/offer";
 
 import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
 import {
@@ -170,7 +171,18 @@ export type RoomItem =
 			readonly text: string;
 	  }
 	| ({ readonly kind: "notice"; readonly key: string; readonly at: string } & Notice)
-	| { readonly kind: "ask"; readonly key: string; readonly at: string; readonly requestId: string };
+	| { readonly kind: "ask"; readonly key: string; readonly at: string; readonly requestId: string }
+	| {
+			readonly kind: "offer" | "joined";
+			readonly key: string;
+			readonly at: string;
+			readonly callId: string;
+	  };
+
+export interface OfferCard extends Offer {
+	readonly requestId: string | null;
+	readonly outcome: "open" | "joined" | "declined" | "replaced";
+}
 
 export interface StepsItem {
 	readonly kind: "steps";
@@ -208,6 +220,7 @@ export interface RoomSnapshot {
 	readonly asks: ReadonlyMap<string, InputRequest>;
 	readonly resolutions: ReadonlyMap<string, InputResolution>;
 	readonly answering: ReadonlySet<string>;
+	readonly offers: ReadonlyMap<string, OfferCard>;
 	/** Sent, not yet confirmed by the stream. */
 	readonly optimistic: readonly string[];
 	readonly unsent: readonly Unsent[];
@@ -279,10 +292,6 @@ export function actionNotice(toolName: string, output: unknown): Notice | null {
 	const bot = isRecord(output.bot) ? output.bot : {};
 	const job = isRecord(output.job) ? output.job : {};
 	switch (toolName.split("__").pop()) {
-		case "hire_bot":
-			return output.hired === true
-				? { icon: "person", label: "Hired", detail: text(bot.name) ?? "" }
-				: null;
 		case "assign_job":
 			if (output.assigned !== true) return null;
 			return typeof job.everyMinutes === "number"
@@ -320,6 +329,8 @@ export function actionNotice(toolName: string, output: unknown): Notice | null {
 	}
 }
 
+const isHire = (call: SeenCall | undefined): boolean => call?.name.split("__").pop() === "hire_bot";
+
 function requestFailure(error: unknown): string {
 	return error instanceof TypeError
 		? "Check your connection and try again."
@@ -342,6 +353,8 @@ export class RoomStore {
 	private resolutions = new Map<string, InputResolution>();
 	/** Tool calls seen requested, so a result or an approval can name its tool. */
 	private calls = new Map<string, SeenCall>();
+	private offers = new Map<string, OfferCard>();
+	private joinedCalls: string[] = [];
 	/** What each streaming part is (text or reasoning), named on its first delta only. */
 	private parts = new Map<string, string>();
 	/** Sign-ins asked for, by interaction, so their settling reads as one. */
@@ -665,6 +678,7 @@ export class RoomStore {
 			asks: new Map(this.asks),
 			resolutions: new Map(this.resolutions),
 			answering: new Set(this.answering),
+			offers: new Map(this.offers),
 			optimistic: [...this.optimistic],
 			unsent: [...this.unsent],
 			live: this.live,
@@ -711,6 +725,8 @@ export class RoomStore {
 		this.asks.clear();
 		this.resolutions.clear();
 		this.calls.clear();
+		this.offers.clear();
+		this.joinedCalls = [];
 		this.parts.clear();
 		this.signIns.clear();
 		this.seen.clear();
@@ -781,10 +797,34 @@ export class RoomStore {
 					(capability.kind === "agent" ? `Asking ${name}` : humanTool(name));
 				break;
 			}
+			case "call.progress": {
+				const callId = text(data.callId) ?? "";
+				if (!isHire(this.calls.get(callId))) break;
+				const shown = this.offers.get(callId);
+				if (shown === undefined) this.items.push({ kind: "offer", key: callId, at, callId });
+				this.offers.set(callId, {
+					...(data.output as Offer),
+					requestId: shown?.requestId ?? null,
+					outcome: "open",
+				});
+				break;
+			}
 			case "call.settled": {
-				const call = this.calls.get(text(data.callId) ?? "");
+				const callId = text(data.callId) ?? "";
+				const call = this.calls.get(callId);
 				if (call === undefined) break;
 				const output = data.output;
+				const offer = this.offers.get(callId);
+				if (offer !== undefined) {
+					const joined = offer.bots.some((bot) => bot.hire.state === "done");
+					const declined = isRecord(output) && output.declined !== undefined;
+					let outcome: OfferCard["outcome"] = "replaced";
+					if (joined) outcome = "joined";
+					else if (declined) outcome = "declined";
+					this.offers.set(callId, { ...offer, outcome });
+					if (joined) this.joinedCalls.push(callId);
+					break;
+				}
 				if (call.name.split("__").pop() === "run_job") {
 					// A job's run comes back as its call's result, after its task finishes the work.
 					this.awaitingJob = false;
@@ -843,6 +883,12 @@ export class RoomStore {
 				}
 				if (this.asks.has(interactionId)) break;
 				this.asks.set(interactionId, askOf(data as never, this.calls));
+				const callId = isRecord(data.subject) ? text(data.subject.callId) : undefined;
+				const offer = this.offers.get(callId ?? "");
+				if (callId !== undefined && offer !== undefined) {
+					this.offers.set(callId, { ...offer, requestId: interactionId });
+					break;
+				}
 				this.items.push({ kind: "ask", key: interactionId, at, requestId: interactionId });
 				break;
 			}
@@ -862,10 +908,12 @@ export class RoomStore {
 					});
 					break;
 				}
-				this.resolutions.set(
-					interactionId,
-					resolutionOf(this.asks.get(interactionId), data as never),
-				);
+				const resolution = resolutionOf(this.asks.get(interactionId), data as never);
+				const lastSaid = this.items.findLast((item) => item.kind === "you");
+				this.resolutions.set(interactionId, {
+					...resolution,
+					inThread: lastSaid?.kind === "you" && lastSaid.text === resolution.response?.text,
+				});
 				this.answering.delete(interactionId);
 				break;
 			}
@@ -879,6 +927,9 @@ export class RoomStore {
 				this.settle();
 				break;
 			case "turn.settled": {
+				for (const callId of this.joinedCalls)
+					this.items.push({ kind: "joined", key: `joined:${callId}`, at, callId });
+				this.joinedCalls = [];
 				if (data.outcome === "failed") {
 					const error = isRecord(data.error) ? data.error : {};
 					const notice = failureNotice(text(error.message) ?? "The turn failed.");
@@ -909,6 +960,8 @@ export class RoomStore {
 						...failureNotice(text(error.message) ?? "The conversation failed."),
 					});
 				}
+				for (const [callId, offer] of this.offers)
+					if (offer.outcome === "open") this.offers.set(callId, { ...offer, outcome: "replaced" });
 				this.terminal = true;
 				this.settle();
 				break;

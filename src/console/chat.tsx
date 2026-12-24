@@ -75,6 +75,10 @@ export function ChatPane({
 		() => buildTimeline(member, room.items, activity, members),
 		[member, room.items, activity, members],
 	);
+	const offering = timeline.some(
+		(item) =>
+			item.kind === "offer" && !item.old && room.offers.get(item.callId)?.outcome === "open",
+	);
 	const banner = member.kind === "hq" ? computerError : null;
 	const busy = useMemo(() => busyIn(member, members), [member, members]);
 
@@ -179,7 +183,7 @@ export function ChatPane({
 							</div>
 						</div>
 					)}
-					<Composer member={member} live={room.live} store={store} />
+					<Composer member={member} live={room.live} offering={offering} store={store} />
 				</div>
 				{computer ? (
 					<>

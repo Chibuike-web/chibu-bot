@@ -24,14 +24,14 @@ import { useMeasure } from "@/hooks/use-measure";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 import { newId } from "../../agent/lib/ids";
+import { type Hire as HireState, NOT_JOINED } from "../../agent/lib/offer";
 import type { ProposedBot } from "../../agent/lib/roster";
 import { suggestName, TEMPLATES } from "../../agent/lib/templates";
 import { api, errorMessage, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
 
 const NEED_MAX = 2_000;
-const CARD = "rounded-2xl bg-secondary px-2 py-1";
-const NOT_JOINED = "Couldn't join just now. Nothing was lost.";
+export const CARD = "rounded-2xl bg-secondary px-2 py-1";
 
 type Step = "team" | "meet" | "edit";
 
@@ -46,9 +46,7 @@ interface NewBot {
 	readonly skills?: readonly string[];
 }
 
-type Hire =
-	| { readonly state: "picked" | "off" | "busy" | "done" }
-	| { readonly state: "failed"; readonly reason: string };
+type Hire = HireState | { readonly state: "off" };
 
 type HiringProps = {
 	busy: boolean;
@@ -273,7 +271,7 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 	);
 }
 
-function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
+export function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
 	return (
 		<span className="relative">
 			<span className={cn(busy && "opacity-0")}>{children}</span>
@@ -286,12 +284,12 @@ function Face({ id }: { id: string }) {
 	return <Avatar member={{ id, kind: "bot", status: "active", presence: "idle" }} size={36} />;
 }
 
-function BotRow({
+export function BotRow({
 	bot,
 	hire: result,
 	children,
 }: {
-	bot: NewBot;
+	bot: Pick<NewBot, "id" | "name" | "title" | "summary">;
 	hire?: Hire;
 	children?: ReactNode;
 }) {
@@ -319,6 +317,21 @@ function BotRow({
 			</div>
 			{children}
 		</div>
+	);
+}
+
+export function HireMark({ hire: result, children }: { hire: Hire; children?: ReactNode }) {
+	return (
+		<span className="flex size-4 flex-none items-center justify-center pt-0.5">
+			{children}
+			{result.state === "busy" ? <Spinner className="text-muted-foreground" /> : null}
+			{result.state === "done" ? (
+				<CheckIcon className="size-4 text-success" aria-label="Joined" />
+			) : null}
+			{result.state === "failed" ? (
+				<CircleAlertIcon className="size-4 text-destructive" aria-hidden="true" />
+			) : null}
+		</span>
 	);
 }
 
@@ -521,7 +534,7 @@ function TeamStep({
 					return (
 						<label key={bot.id} className="block">
 							<BotRow bot={bot} hire={result}>
-								<span className="flex size-4 flex-none items-center justify-center pt-0.5">
+								<HireMark hire={result}>
 									{!busy && !settled ? (
 										<Checkbox
 											checked={result.state === "picked"}
@@ -530,14 +543,7 @@ function TeamStep({
 											}
 										/>
 									) : null}
-									{result.state === "busy" ? <Spinner className="text-muted-foreground" /> : null}
-									{result.state === "done" ? (
-										<CheckIcon className="size-4 text-success" aria-label="Joined" />
-									) : null}
-									{result.state === "failed" ? (
-										<CircleAlertIcon className="size-4 text-destructive" aria-hidden="true" />
-									) : null}
-								</span>
+								</HireMark>
 							</BotRow>
 						</label>
 					);
