@@ -1,4 +1,5 @@
 import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
+import { NO_IMAGES } from "../../agent/lib/gateway-errors";
 import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
 
 import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
@@ -87,11 +88,7 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 			action: "open-models",
 		};
 	}
-	if (
-		/\bdoes not support (?:image|file|vision)\b|\bimage (?:or file )?input is not supported\b/i.test(
-			message,
-		)
-	) {
+	if (NO_IMAGES.test(message)) {
 		return {
 			label: "This model can't see the screen",
 			detail: "Bots need to see the browser to use it. Choose a model that can read images.",

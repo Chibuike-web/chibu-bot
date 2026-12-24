@@ -240,6 +240,9 @@ describe("failureNotice", () => {
 			label: "Too many requests right now",
 			detail: "Wait a minute, then send your message again.",
 		});
+		expect(
+			failureNotice("Model deepseek-ai/DeepSeek-V3.1 does not accept image input"),
+		).toMatchObject({ label: "This model can't see the screen", action: "open-models" });
 		expect(failureNotice("socket hang up")).toMatchObject({
 			label: "Something went wrong",
 			detail: "Send your message again.",

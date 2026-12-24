@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { explainGatewayError } from "../agent/lib/gateway-errors";
+import { jobFailure } from "../agent/lib/job-failure";
 import { headline } from "../src/console/room-store";
 import type { ActivityEvent } from "../src/console/types";
 
@@ -25,6 +27,18 @@ describe("headline", () => {
 		expect(
 			headline(event({ jobId: "job_1", text: 'Could not finish "Report": socket hang up' })).detail,
 		).toBe("Couldn't finish it. Something went wrong along the way.");
+	});
+
+	it("says when a job hit the request limit or a model that can't read images", () => {
+		expect(
+			jobFailure(
+				"Failed after 3 attempts. Last error: GatewayRateLimitError: Rate limit exceeded for deepseek/deepseek-v3.1 on deepinfra: limit of 5 requests per minute reached. Retry after 42s.",
+			),
+		).toBe("Too many requests right now. Wait a minute.");
+		const refused = "Model deepseek-ai/DeepSeek-V3.1 does not accept image input";
+		const words = "This model can't see the screen. Choose one that can read images.";
+		expect(jobFailure(refused)).toBe(words);
+		expect(jobFailure(explainGatewayError(refused)?.text ?? "")).toBe(words);
 	});
 
 	it("starts the line under a routine with what changed", () => {

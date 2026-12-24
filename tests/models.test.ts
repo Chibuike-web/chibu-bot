@@ -172,6 +172,9 @@ describe("explainGatewayError", () => {
 				"ValueError: Received multimodal data but multimodal processing is not enabled. Use --enable-multimodal flag to enable multimodal processing.",
 			)?.kind,
 		).toBe("no-images");
+		expect(
+			explainGatewayError("Model deepseek-ai/DeepSeek-V3.1 does not accept image input")?.kind,
+		).toBe("no-images");
 		expect(images?.text).toContain("Models page");
 		expect(explainGatewayError("fetch failed")).toBeNull();
 	});
