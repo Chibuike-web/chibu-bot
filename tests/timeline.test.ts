@@ -70,6 +70,30 @@ describe("buildTimeline", () => {
 		expect(items.map((item) => item.kind)).toEqual(["steps"]);
 	});
 
+	it("marks a failed stretch of work as continued once the job is tried again", () => {
+		const here = { room: "bot-bot_w", title: "Paris population" };
+		const failed = event({ kind: "job.failed", text: "boom", data: here });
+		const said = {
+			kind: "you" as const,
+			key: "m1",
+			at: "2026-10-14T10:01:00.000Z",
+			text: "hi",
+		};
+		const again = event({
+			kind: "job.assigned",
+			at: "2026-10-14T10:02:00.000Z",
+			text: "again",
+			data: here,
+		});
+		expect(buildTimeline(wiki, [said], [failed], [hq, wiki])[0]).toMatchObject({
+			continued: false,
+		});
+		const steps = buildTimeline(wiki, [said], [failed, again], [hq, wiki]).filter(
+			(item) => item.kind === "steps",
+		);
+		expect(steps.map((item) => item.continued)).toEqual([true, false]);
+	});
+
 	it("keeps another thread's job out of HQ's desk", () => {
 		const elsewhere = { ...done, data: { ...done.data, room: "bot-bot_x" } };
 		expect(buildTimeline(hq, [], [elsewhere], [hq, wiki])).toEqual([]);
@@ -205,6 +229,9 @@ describe("failureNotice", () => {
 		expect(
 			failureNotice("This model does not support image or file input. Remove it and retry.").label,
 		).toBe("This model can't see the screen");
+		expect(
+			failureNotice("GatewayTimeoutError: Gateway request timed out: Cannot connect to API"),
+		).toMatchObject({ label: "Connection problem", action: "try-again" });
 		expect(failureNotice("socket hang up")).toMatchObject({
 			label: "Something went wrong",
 			detail: "Send your message again.",

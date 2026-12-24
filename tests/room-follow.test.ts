@@ -179,6 +179,46 @@ describe("following a room", () => {
 		}
 	});
 
+	it("sends a message again in place of the one a lost connection left unanswered", async () => {
+		const line = (index: number, type: string, data: object) =>
+			`${JSON.stringify({ key: `e1_${index}`, meta: { at: `2026-12-24T02:40:0${index}.000Z` }, cursor: index, type, data })}\n`;
+		const consumed = { parts: [{ kind: "text", text: "hello" }] };
+		const lost = {
+			outcome: "failed",
+			error: { message: "Gateway request timed out: Cannot connect to API" },
+		};
+		let lines = line(1, "delivery.consumed", consumed) + line(2, "turn.settled", lost);
+		const sent: unknown[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string, init?: RequestInit) => {
+				if (url.includes("/stream")) {
+					const body = lines;
+					lines = "";
+					return new Response(body, { headers: { "x-bot-session": "s1" } });
+				}
+				sent.push(JSON.parse(String(init?.body)));
+				lines = line(3, "delivery.consumed", consumed);
+				return new Response(JSON.stringify({ room: "desk", sessionId: "s1" }));
+			}),
+		);
+		const store = new RoomStore("desk");
+		const stop = store.subscribe(() => undefined);
+		await vi.waitFor(() =>
+			expect(store.getSnapshot().items).toMatchObject([
+				{ kind: "you", text: "hello" },
+				{ label: "Connection problem", resend: "hello" },
+			]),
+		);
+		await store.retryReply("hello");
+		await vi.waitFor(() =>
+			expect(store.getSnapshot().items).toMatchObject([{ kind: "you", key: "e1_3" }]),
+		);
+		expect(sent).toEqual([{ message: "hello" }]);
+		expect(store.getSnapshot().optimistic).toEqual([]);
+		stop();
+	});
+
 	it("keeps the open stream when the message lands in the session being read", async () => {
 		const streams: string[] = [];
 		vi.stubGlobal(
