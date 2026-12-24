@@ -17,9 +17,15 @@ const APPROVAL_OPTIONS: readonly InputOption[] = [
 	{ id: "deny", label: "Deny" },
 ];
 
+const RECOMMENDED = / \(Recommended\)$/;
+
 const optionsFor = (request: InputRequest): readonly InputOption[] =>
 	request.options !== undefined && request.options.length > 0
-		? request.options
+		? request.options.map((option) =>
+				RECOMMENDED.test(option.label)
+					? { ...option, label: option.label.replace(RECOMMENDED, ""), style: "primary" }
+					: option,
+			)
 		: request.kind === "tool-approval"
 			? APPROVAL_OPTIONS
 			: [];
@@ -160,7 +166,7 @@ export function AskCard({
 			return (
 				<Card className={cn(CARD, "gap-0.5 rounded-[20px] px-4 py-2.5 wrap-anywhere")}>
 					<span className="text-muted-foreground">{subject(request)}</span>
-					{typed}
+					{resolution.inThread ? null : typed}
 				</Card>
 			);
 		}
@@ -196,12 +202,13 @@ export function AskCard({
 		...options.filter((option) => !isPrimary(option)),
 		...options.filter((option) => isPrimary(option)),
 	];
+	const typing = !signoff && note.trim() !== "";
 	const variantOf = (option: InputOption) =>
 		isPrimary(option) ? "default" : option.style === "danger" ? "destructive" : "secondary";
 
 	const foot = (
 		<div className={FOOT}>
-			{primaryLast.map((option) => (
+			{(typing ? [] : primaryLast).map((option) => (
 				<Button
 					key={option.id}
 					size="sm"
@@ -213,7 +220,7 @@ export function AskCard({
 					{label(option)}
 				</Button>
 			))}
-			{options.length === 0 ? (
+			{options.length === 0 || typing ? (
 				<Button
 					size="sm"
 					className="text-sm"

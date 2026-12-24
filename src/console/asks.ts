@@ -34,6 +34,7 @@ export interface InputResolution {
 	/** `approved`, `denied`, `answered`, or `ignored` (withdrawn, interrupted, expired). */
 	readonly outcome: string;
 	readonly response?: { readonly optionId?: string; readonly text?: string };
+	readonly inThread?: boolean;
 }
 
 /** A tool call as the thread saw it requested. */
