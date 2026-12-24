@@ -232,6 +232,14 @@ describe("failureNotice", () => {
 		expect(
 			failureNotice("GatewayTimeoutError: Gateway request timed out: Cannot connect to API"),
 		).toMatchObject({ label: "Connection problem", action: "try-again" });
+		expect(
+			failureNotice(
+				"Failed after 3 attempts. Last error: GatewayRateLimitError: Rate limit exceeded for deepseek/deepseek-v3.1 on deepinfra: limit of 5 requests per minute reached. Retry after 54s.",
+			),
+		).toMatchObject({
+			label: "Too many requests right now",
+			detail: "Wait a minute, then send your message again.",
+		});
 		expect(failureNotice("socket hang up")).toMatchObject({
 			label: "Something went wrong",
 			detail: "Send your message again.",

@@ -107,6 +107,13 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 			action: "open-models",
 		};
 	}
+	if (/rate limit exceeded/i.test(message)) {
+		return {
+			label: "Too many requests right now",
+			detail: "Wait a minute, then send your message again.",
+			tone: "error",
+		};
+	}
 	if (lostConnection(message)) {
 		return {
 			label: "Connection problem",
