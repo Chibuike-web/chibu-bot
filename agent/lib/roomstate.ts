@@ -62,8 +62,8 @@ export interface RoomState {
 	restarts?: number;
 	/** Times a person took the thread back to an earlier message and carried on from there, oldest first. */
 	branches?: Branch[];
-	/** The conversation the next session starts from after a branch; used once, by the session that takes it. */
-	seed?: Seed | null;
+	/** What a new session is told of the thread. Never read it from the old session instead: a restart can delete that. */
+	messages?: RoomMessage[];
 	updatedAt: string;
 }
 
@@ -84,13 +84,16 @@ export interface Branch {
 	}[];
 }
 
-export interface Seed {
-	readonly messages: readonly { readonly role: string; readonly text: string }[];
-	/** The session that took it, once one has. */
-	readonly takenBy: string | null;
+export interface RoomMessage {
+	readonly id: string | null;
+	readonly sessionId: string | null;
+	readonly role: string;
+	readonly text: string;
 }
 
 const MAX_BRANCHES = 20;
+const MAX_MESSAGES = 40;
+const MESSAGE_CHARS = 8000;
 
 /**
  * How long a delivered message may wait before the thread counts as wedged.
@@ -283,50 +286,42 @@ export function earlierSessions(
 }
 
 /**
- * The session a new one in this room took over from: the latest earlier session
- * that is not `sessionId` itself. A room only gets a new session when it is first
- * opened, restarted (which keeps the old ones), or reset (which forgets them), so
- * this is the conversation the new session should carry on. Null for a fresh room.
+ * Only the room's current session may add a message: a reply the old one finishes
+ * after the thread was started over must not come back in the new one.
  */
-export function predecessorIn(
-	state: Pick<RoomState, "sessionId" | "sessions"> | null,
-	sessionId: string,
-): string | null {
-	return earlierSessions(state, sessionId).at(-1) ?? null;
+export function noteMessage(
+	workspaceId: string,
+	room: string,
+	message: RoomMessage,
+): Promise<void> {
+	return updateRoom(workspaceId, room, (state) => {
+		const messages = state.messages ?? [];
+		const known = messages.some(
+			(entry) => entry.sessionId === message.sessionId && entry.id === message.id,
+		);
+		if (known || state.sessionId !== message.sessionId) return state;
+		const kept = { ...message, text: message.text.slice(0, MESSAGE_CHARS) };
+		return { ...state, messages: [...messages, kept].slice(-MAX_MESSAGES) };
+	});
 }
 
-/** Records a branch and the conversation the next session should start from. */
+/** Records a branch, and takes the thread's messages back to the ones it keeps. */
 export function noteBranch(
 	workspaceId: string,
 	room: string,
 	branch: Branch,
-	messages: Seed["messages"],
+	messages: readonly Pick<RoomMessage, "role" | "text">[],
 ): Promise<void> {
 	return updateRoom(workspaceId, room, (state) => ({
 		...state,
 		branches: [...(state.branches ?? []), branch].slice(-MAX_BRANCHES),
-		seed: { messages, takenBy: null },
+		messages: messages.map(({ role, text }) => ({
+			id: null,
+			sessionId: null,
+			role,
+			text: text.slice(0, MESSAGE_CHARS),
+		})),
 	}));
-}
-
-/**
- * The branch's conversation, for the session starting now. The first session to
- * ask takes it; asking again from that same session (a retried resolver) gets it
- * again, and any later session gets nothing.
- */
-export async function takeSeed(
-	workspaceId: string,
-	room: string,
-	sessionId: string,
-): Promise<Seed["messages"] | null> {
-	let taken: Seed["messages"] | null = null;
-	await updateRoom(workspaceId, room, (state) => {
-		const seed = state.seed ?? null;
-		if (seed === null || (seed.takenBy !== null && seed.takenBy !== sessionId)) return state;
-		taken = seed.messages;
-		return { ...state, seed: { ...seed, takenBy: sessionId } };
-	});
-	return taken;
 }
 
 export function noteSession(workspaceId: string, room: string, sessionId: string): Promise<void> {

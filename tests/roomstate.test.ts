@@ -72,16 +72,3 @@ describe("earlierSessions", () => {
 		expect(rooms0.earlierSessions(null, "s1")).toEqual([]);
 	});
 });
-
-describe("predecessorIn", () => {
-	it("names the session a new one took over from, and nothing in a fresh room", () => {
-		expect(rooms0.predecessorIn(null, "s1")).toBeNull();
-		expect(rooms0.predecessorIn({ sessionId: null, sessions: [] }, "s1")).toBeNull();
-		// Restarted: the old session moved to the list, the new one has not been noted yet.
-		expect(rooms0.predecessorIn({ sessionId: null, sessions: ["s1", "s2"] }, "s3")).toBe("s2");
-		// Already noted as current.
-		expect(rooms0.predecessorIn({ sessionId: "s3", sessions: ["s1", "s2"] }, "s3")).toBe("s2");
-		// eve replaced a stranded session at the same address: the room still names the old one.
-		expect(rooms0.predecessorIn({ sessionId: "s2", sessions: ["s1"] }, "s3")).toBe("s2");
-	});
-});

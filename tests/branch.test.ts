@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { foldUntil } from "../agent/lib/branch";
 import { withBranches, type TimelineItem } from "../src/console/room-store";
@@ -109,24 +109,6 @@ describe("withBranches", () => {
 	it("leaves a thread alone when the point is not on screen", () => {
 		const items = [item("evt_x", "you", "2026-10-15T10:00:00.000Z")];
 		expect(withBranches(items, [branch])).toEqual(items);
-	});
-});
-
-describe("the branch seed", () => {
-	beforeEach(() => {
-		vi.resetModules();
-		vi.stubEnv("BOT_STORE", "memory");
-	});
-
-	it("goes to the first session that asks, again to that one, and to no other", async () => {
-		const rooms = await import("../agent/lib/roomstate");
-		await rooms.noteBranch("ws", "desk", branch, [{ role: "user", text: "I moved to Austin." }]);
-		expect(await rooms.takeSeed("ws", "desk", "s3")).toEqual([
-			{ role: "user", text: "I moved to Austin." },
-		]);
-		expect(await rooms.takeSeed("ws", "desk", "s3")).toHaveLength(1);
-		expect(await rooms.takeSeed("ws", "desk", "s4")).toBeNull();
-		expect((await rooms.getRoomState("ws", "desk"))?.branches).toHaveLength(1);
 	});
 });
 
