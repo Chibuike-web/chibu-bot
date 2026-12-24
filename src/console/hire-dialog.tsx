@@ -1,6 +1,8 @@
 "use client";
 
 import { Drawer } from "@base-ui/react/drawer";
+import { Field as FieldPrimitive } from "@base-ui/react/field";
+import { Form } from "@base-ui/react/form";
 import { CheckIcon, ChevronLeftIcon, CircleAlertIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import {
@@ -14,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -645,47 +647,46 @@ function EditStep({
 	};
 
 	return (
-		<form onSubmit={submit}>
+		<Form onSubmit={submit}>
 			<div className="flex flex-col gap-4">
-				<Field>
+				<Field validate={requireText("Enter a name.")}>
 					<FieldLabel htmlFor="hire-name">Name</FieldLabel>
 					<Input
 						id="hire-name"
 						value={bot.name}
 						onChange={(event) => onChange({ ...bot, name: event.target.value })}
 						maxLength={40}
-						required
+						aria-required
 						placeholder="Ava"
 						aria-invalid={clash}
 					/>
 					{clash ? <FieldError>{bot.name.trim()} is already on the team.</FieldError> : null}
 				</Field>
 				{bot.template === undefined ? (
-					<Field>
+					<Field validate={requireText("Enter a job.")}>
 						<FieldLabel htmlFor="hire-role">Job</FieldLabel>
 						<Input
 							id="hire-role"
 							value={bot.role}
 							onChange={(event) => onChange({ ...bot, role: event.target.value })}
 							maxLength={120}
-							required
+							aria-required
 							placeholder="Follows up with people who asked for a quote"
 						/>
 					</Field>
 				) : null}
-				<Field>
+				<Field validate={requireText("Write at least 20 characters.", 20)}>
 					<FieldLabel htmlFor="hire-persona">
 						How {bot.name.trim() || "they"} should work
 					</FieldLabel>
-					<Textarea
+					<FieldPrimitive.Control
 						id="hire-persona"
 						value={bot.persona}
-						onChange={(event) => onChange({ ...bot, persona: event.target.value })}
-						minLength={20}
+						onValueChange={(persona) => onChange({ ...bot, persona })}
 						maxLength={4000}
-						required
-						className="max-h-60 resize-none wrap-anywhere"
+						aria-required
 						placeholder="Warm and brief. Never promises a discount. Drafts come to me before anything is sent."
+						render={<Textarea className="max-h-60 resize-none wrap-anywhere" />}
 					/>
 				</Field>
 				{result?.state === "failed" ? <FieldError>{result.reason}</FieldError> : null}
@@ -705,6 +706,6 @@ function EditStep({
 					<BusyLabel busy={busy}>Hire {bot.name.trim() || "Bot"}</BusyLabel>
 				</Button>
 			</div>
-		</form>
+		</Form>
 	);
 }

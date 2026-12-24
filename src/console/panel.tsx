@@ -1,5 +1,7 @@
 "use client";
 
+import { Field as FieldPrimitive } from "@base-ui/react/field";
+import { Form } from "@base-ui/react/form";
 import {
 	BellIcon,
 	BrainIcon,
@@ -27,6 +29,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { type ReactNode, type UIEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Field, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -997,7 +1000,7 @@ function SettingsPanel({
 
 	if (editing && profile !== null) {
 		return (
-			<form
+			<Form
 				className="flex flex-1 flex-col gap-3"
 				onSubmit={(event) => {
 					event.preventDefault();
@@ -1005,36 +1008,46 @@ function SettingsPanel({
 				}}
 			>
 				<h3 className="m-0 text-sm font-medium">Edit profile</h3>
-				<ProfileField label="Name" htmlFor={`${member.id}-name`}>
+				<ProfileField
+					label="Name"
+					htmlFor={`${member.id}-name`}
+					validate={requireText("Enter a name.")}
+				>
 					<Input
 						id={`${member.id}-name`}
 						name="name"
 						defaultValue={member.name}
 						maxLength={40}
-						required
+						aria-required
 						autoComplete="off"
 					/>
 				</ProfileField>
-				<ProfileField label="Job" htmlFor={`${member.id}-role`}>
+				<ProfileField
+					label="Job"
+					htmlFor={`${member.id}-role`}
+					validate={requireText("Enter a job.")}
+				>
 					<Input
 						id={`${member.id}-role`}
 						name="role"
 						defaultValue={member.title}
 						maxLength={120}
-						required
+						aria-required
 						autoComplete="off"
 					/>
 				</ProfileField>
-				<ProfileField label="How it should work" htmlFor={`${member.id}-persona`}>
-					<Textarea
+				<ProfileField
+					label="How it should work"
+					htmlFor={`${member.id}-persona`}
+					validate={requireText("Write at least 20 characters.", 20)}
+				>
+					<FieldPrimitive.Control
 						id={`${member.id}-persona`}
 						name="persona"
 						defaultValue={profile.persona}
-						rows={12}
-						minLength={20}
 						maxLength={4000}
-						required
-						className="field-sizing-fixed resize-y text-sm"
+						aria-required
+						render={<Textarea rows={12} className="field-sizing-fixed resize-y text-sm" />}
 					/>
 				</ProfileField>
 				<p className="m-0 text-sm text-faint">
@@ -1059,7 +1072,7 @@ function SettingsPanel({
 						{busy ? "Saving…" : "Save"}
 					</Button>
 				</div>
-			</form>
+			</Form>
 		);
 	}
 
@@ -1132,19 +1145,21 @@ function SettingsPanel({
 function ProfileField({
 	label,
 	htmlFor,
+	validate,
 	children,
 }: {
 	label: string;
 	htmlFor: string;
+	validate: FieldPrimitive.Root.Props["validate"];
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex flex-col gap-1.5">
+		<Field className="gap-1.5" validate={validate}>
 			<Label htmlFor={htmlFor} className="text-sm font-normal text-muted-foreground">
 				{label}
 			</Label>
 			{children}
-		</div>
+		</Field>
 	);
 }
 
