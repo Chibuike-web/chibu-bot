@@ -17,4 +17,7 @@ certificates
 
 # QA runs
 .qa/
+
+# Browser tests
+.e2e/
 .vid

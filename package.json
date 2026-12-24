@@ -21,6 +21,7 @@
 		"format": "oxfmt",
 		"format:check": "oxfmt --check",
 		"test": "vitest run",
+		"test:e2e": "playwright test",
 		"jev:report": "npx --yes tsx scripts/jev-report.mjs",
 		"qa": "node qa/run.mjs",
 		"qa:transfer": "node qa/transfer.mjs",
@@ -57,6 +58,7 @@
 		"zod": "^4.4.3"
 	},
 	"devDependencies": {
+		"@playwright/test": "^1.65.1",
 		"@tailwindcss/postcss": "^4.3.3",
 		"@types/node": "^24.3.0",
 		"@types/qrcode": "^1.5.6",

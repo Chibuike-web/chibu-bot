@@ -144,6 +144,7 @@ bun run typecheck
 bun run lint
 bun run format
 bun run test
+bun run test:e2e       # builds the app and uses the chat in Chrome
 ```
 
 ## Credits and licence
