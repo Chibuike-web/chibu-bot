@@ -26,6 +26,7 @@ import {
 	screenPorts,
 	sessionBinding,
 	setBotTab,
+	setTabSite,
 	setBrowserState,
 	setPosterAt,
 	teamScreen,
@@ -667,6 +668,7 @@ export async function refreshScreen(ctx: ToolContext): Promise<void> {
 		const shot = await (await toolHands(ctx)).screen.capture(binding.n, 55, binding.targetId);
 		if (await saveScreen(workspaceId, posterKey(binding.botId), shot.bytes, shot.mediaType)) {
 			await setPosterAt(binding.n, new Date().toISOString(), binding.botId);
+			await setTabSite(workspaceId, binding.botId, ctx.session.id, shot.url);
 		}
 	} catch {
 		// The console keeps showing the previous frame.
