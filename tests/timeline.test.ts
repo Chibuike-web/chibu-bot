@@ -238,7 +238,8 @@ describe("failureNotice", () => {
 			),
 		).toMatchObject({
 			label: "Too many requests right now",
-			detail: "Wait a minute, then send your message again.",
+			detail: "Wait a minute, then try again.",
+			action: "try-later",
 		});
 		expect(
 			failureNotice("Model deepseek-ai/DeepSeek-V3.1 does not accept image input"),

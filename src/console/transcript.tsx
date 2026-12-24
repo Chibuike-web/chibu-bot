@@ -321,6 +321,7 @@ export function Transcript({
 						break;
 					}
 					if (error || item.action !== undefined) {
+						const { resend } = item;
 						rows.push(
 							<Card key={item.key} size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
 								<Glyph
@@ -363,6 +364,16 @@ export function Transcript({
 											Choose a model
 										</Button>
 									) : null}
+									{resend === undefined ? null : (
+										<Button
+											variant="secondary"
+											size="sm"
+											className="mt-2.5"
+											onClick={() => void store.retryReply(resend)}
+										>
+											Try again
+										</Button>
+									)}
 								</div>
 							</Card>,
 						);
