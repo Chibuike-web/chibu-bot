@@ -3,6 +3,7 @@ import "./settings/built";
 import {
 	defaultSettingsMiddleware,
 	gateway,
+	type JSONValue,
 	type LanguageModel,
 	type LanguageModelMiddleware,
 	wrapLanguageModel,
@@ -274,7 +275,7 @@ export function gatewayModelOptions(): {
 }
 
 /** `gatewayOptions` as the AI SDK takes it on a call, merged into any provider options the call already has. */
-export function withGatewayOptions<T extends Record<string, unknown>>(
+export function withGatewayOptions<T extends Record<string, Record<string, JSONValue>>>(
 	providerOptions?: T,
 ): (T & Partial<GatewayOptions>) | undefined {
 	const options = gatewayOptions(liveEnv());
