@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Drawer } from "@base-ui/react/drawer";
@@ -16,6 +16,7 @@ import {
 	SettingsIcon,
 	SquareIcon,
 } from "lucide-react";
+import { MotionConfig, motion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -44,7 +45,6 @@ import type { RoomStore } from "./room-store";
 import { suggestionsFor } from "./suggestions";
 import type { Member } from "./types";
 
-/** The slice of the Web Speech API dictation uses; not every browser has it. */
 interface Dictation {
 	lang: string;
 	interimResults: boolean;
@@ -54,6 +54,7 @@ interface Dictation {
 	onend: (() => void) | null;
 	start(): void;
 	stop(): void;
+	abort(): void;
 }
 type DictationConstructor = new () => Dictation;
 
@@ -72,6 +73,8 @@ function dictationApi(): DictationConstructor | undefined {
 	};
 	return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 }
+
+const ONE_LINE_PX = 36;
 
 export function Composer({
 	member,
@@ -96,20 +99,18 @@ export function Composer({
 	const [uploading, setUploading] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [listening, setListening] = useState(false);
+	const [expanded, setExpanded] = useState(false);
 	const isMobile = useMediaQuery("(width < 40rem)");
 	const area = useRef<HTMLTextAreaElement>(null);
 	const picker = useRef<HTMLInputElement>(null);
 	const recognition = useRef<Dictation | null>(null);
 	const Recognition = dictationApi();
 	const team = useTeam();
-	// Tagging: "@" before the caret opens a list of teammates to pick from.
 	const [caret, setCaret] = useState(0);
 	const [pick, setPick] = useState(0);
 	const [tagClosed, setTagClosed] = useState<number | null>(null);
-	// The tag being typed is read from the box itself whenever it matters, so a
-	// stale caret can never splice the tag into the wrong place.
+	// Read from the box itself: a stale caret would put the tag in the wrong place.
 	const tagAt = (value: string, at: number) => {
-		// Not in the middle of a word: "@At|las" is editing, not tagging.
 		if (/^[\p{L}\p{N}_]/u.test(value.slice(at))) return null;
 		const found = typedMention(value, at);
 		return found === null || tagClosed === found.start ? null : found;
@@ -143,16 +144,25 @@ export function Composer({
 
 	useEffect(() => () => recognition.current?.stop(), []);
 
+	// Collapse only when empty: the wider row would make text near the limit flip back and forth.
+	useLayoutEffect(() => {
+		const wrapped = area.current !== null && area.current.scrollHeight > ONE_LINE_PX;
+		if (listening || wrapped) setExpanded(true);
+		else if (text === "") setExpanded(false);
+	}, [text, listening]);
+
 	const send = async (value: string) => {
 		const message = value.trim();
 		if (message === "") return;
+		// Not stop(): its last result would put the sent words back in the box.
+		recognition.current?.abort();
 		setText("");
 		setCaret(0);
 		setMenuOpen(false);
 		await store.send(message);
 	};
 
-	// Switching views makes the focused row inert, so focus moves into the view that replaced it.
+	// The focused row turns inert, so focus must move or it is lost.
 	const openSub = (next: "apps" | "suggestions") => {
 		flushSync(() => {
 			setSub(next);
@@ -309,7 +319,10 @@ export function Composer({
 				</p>
 			) : null}
 			<form
-				className="composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-composer p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus"
+				className={cn(
+					"composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-composer p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus",
+					expanded && "flex-wrap",
+				)}
 				autoComplete="off"
 				onSubmit={(event) => {
 					event.preventDefault();
@@ -317,7 +330,6 @@ export function Composer({
 				}}
 			>
 				{tagging ? (
-					// Anchored to the box and driven from the text box's keys, so it never takes focus.
 					<div
 						className="mention-menu absolute bottom-[calc(100%+8px)] left-0 z-20 w-[min(320px,100%)] rounded-xl bg-popover p-1 text-popover-foreground shadow-float"
 						role="listbox"
@@ -516,7 +528,6 @@ export function Composer({
 									<LayoutGridIcon />
 									Apps
 								</DropdownMenuSubTrigger>
-								{/* The trigger is inset 4px. Leave 6px between menus and align their bottom edges. */}
 								<DropdownMenuSubContent
 									className="w-60"
 									sideOffset={10}
@@ -600,101 +611,113 @@ export function Composer({
 						if (files.length > 0) void addFiles(files);
 					}}
 				/>
-				<Textarea
-					ref={area}
-					rows={1}
-					value={text}
-					className="field-sizing-content max-h-[200px] min-h-0 min-w-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent p-1.5 text-sm leading-6 shadow-none placeholder:truncate placeholder:text-faint focus-visible:ring-0 md:text-sm dark:bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-					placeholder={`Message ${member.name}`}
-					onChange={(event) => {
-						setText(event.target.value);
-						// A thread's first message is on its way: have its session ready by the time it is sent.
-						if (event.target.value.trim() !== "") store.prewarm();
-						setCaret(event.target.selectionStart ?? event.target.value.length);
-						setPick(0);
-						setTagClosed(null);
-					}}
-					onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
-					onKeyUp={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
-					onClick={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
-					onKeyDown={(event) => {
-						const liveTag = tagAt(
-							event.currentTarget.value,
-							event.currentTarget.selectionStart ?? 0,
-						);
-						if (tagging && liveTag !== null) {
-							if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-								event.preventDefault();
-								setPick(
-									(current) =>
-										(current + (event.key === "ArrowDown" ? 1 : choices.length - 1)) %
-										choices.length,
+				<MotionConfig
+					transition={{ type: "spring", duration: 0.25, bounce: 0 }}
+					reducedMotion="user"
+				>
+					<motion.div
+						layout="position"
+						layoutDependency={expanded}
+						className={cn("min-w-0 flex-1", expanded && "order-first basis-full")}
+					>
+						<Textarea
+							ref={area}
+							rows={1}
+							value={text}
+							className="field-sizing-content max-h-[200px] min-h-0 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-1.5 text-sm leading-6 shadow-none placeholder:truncate placeholder:text-faint focus-visible:ring-0 md:text-sm dark:bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+							placeholder={`Message ${member.name}`}
+							onChange={(event) => {
+								setText(event.target.value);
+								if (event.target.value.trim() !== "") store.prewarm();
+								setCaret(event.target.selectionStart ?? event.target.value.length);
+								setPick(0);
+								setTagClosed(null);
+							}}
+							onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
+							onKeyUp={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
+							onClick={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
+							onKeyDown={(event) => {
+								const liveTag = tagAt(
+									event.currentTarget.value,
+									event.currentTarget.selectionStart ?? 0,
 								);
-								return;
-							}
-							if (
-								(event.key === "Enter" || event.key === "Tab") &&
-								!event.nativeEvent.isComposing
-							) {
-								event.preventDefault();
-								const chosen = choices[picked];
-								if (chosen !== undefined) insertTag(chosen);
-								return;
-							}
-							if (event.key === "Escape") {
-								event.preventDefault();
-								setTagClosed(liveTag.start);
-								return;
-							}
-						}
-						if (
-							event.key === "Enter" &&
-							(event.ctrlKey || event.metaKey) &&
-							!event.nativeEvent.isComposing
-						) {
-							event.preventDefault();
-							void send(text);
-						}
-					}}
-				/>
-				{!hasText && !live && Recognition !== undefined ? (
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						className={cn(
-							"text-muted-foreground",
-							listening && "text-destructive hover:text-destructive",
-						)}
-						aria-label="Dictate"
-						onClick={dictate}
-					>
-						<MicIcon />
-					</Button>
-				) : null}
-				{live && !hasText ? (
-					<Button
-						type="button"
-						size="icon"
-						className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
-						aria-label="Stop"
-						title="Stop"
-						onClick={() => void store.cancel()}
-					>
-						<SquareIcon className="size-3.5 fill-current" />
-					</Button>
-				) : (
-					<Button
-						type="submit"
-						size="icon"
-						disabled={!hasText}
-						className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
-						aria-label="Send"
-						title="Send (Ctrl+Enter)"
-					>
-						<ArrowUpIcon />
-					</Button>
-				)}
+								if (tagging && liveTag !== null) {
+									if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+										event.preventDefault();
+										setPick(
+											(current) =>
+												(current + (event.key === "ArrowDown" ? 1 : choices.length - 1)) %
+												choices.length,
+										);
+										return;
+									}
+									if (
+										(event.key === "Enter" || event.key === "Tab") &&
+										!event.nativeEvent.isComposing
+									) {
+										event.preventDefault();
+										const chosen = choices[picked];
+										if (chosen !== undefined) insertTag(chosen);
+										return;
+									}
+									if (event.key === "Escape") {
+										event.preventDefault();
+										setTagClosed(liveTag.start);
+										return;
+									}
+								}
+								if (
+									event.key === "Enter" &&
+									(event.ctrlKey || event.metaKey) &&
+									!event.nativeEvent.isComposing
+								) {
+									event.preventDefault();
+									void send(text);
+								}
+							}}
+						/>
+					</motion.div>
+				</MotionConfig>
+				<div className="ml-auto flex gap-2">
+					{Recognition !== undefined ? (
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							className={cn(
+								"text-muted-foreground",
+								listening && "text-destructive hover:text-destructive",
+							)}
+							aria-label={listening ? "Stop dictating" : "Dictate"}
+							onClick={dictate}
+						>
+							{listening ? <SquareIcon className="size-3.5 fill-current" /> : <MicIcon />}
+						</Button>
+					) : null}
+					{live && !hasText ? (
+						<Button
+							type="button"
+							size="icon"
+							className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
+							aria-label="Stop"
+							title="Stop"
+							onClick={() => void store.cancel()}
+						>
+							<SquareIcon className="size-3.5 fill-current" />
+						</Button>
+					) : (
+						<Button
+							type="submit"
+							size="icon"
+							disabled={!hasText}
+							className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
+							aria-label="Send"
+							title="Send (Ctrl+Enter)"
+						>
+							<ArrowUpIcon />
+						</Button>
+					)}
+				</div>
 			</form>
 		</div>
 	);
