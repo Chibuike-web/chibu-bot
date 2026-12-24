@@ -261,6 +261,12 @@ describe("the capture hook, on a conversation", () => {
 		const quiet = ctxFor("s4");
 		await fire(hook, "turn.started", started("t1"), quiet);
 		await fire(hook, "delivery.consumed", received("Background task task_1 is completed."), quiet);
+		await fire(
+			hook,
+			"delivery.consumed",
+			received('Job job_1 is due: "Watch the\nlistings". Run it now with run_job.'),
+			quiet,
+		);
 		await fire(hook, "content.completed", completedMessage("Atlas finished."), quiet);
 		await fire(hook, "turn.settled", completedTurn("t1"), quiet);
 		expect(h.captured).toEqual([]);

@@ -35,7 +35,7 @@ export const isRoomName = (value: string): boolean => ROOM_NAME.test(value);
 export const roomAddress = (workspaceId: string, room: string, generation = 0): string =>
 	generation > 0 ? `${workspaceId}:${room}#${generation}` : `${workspaceId}:${room}`;
 
-export const DUE_JOB_MESSAGE = /^Job (job_[a-z0-9]+) is due: "(.*)"\./;
+export const DUE_JOB_MESSAGE = /^Job (job_[a-z0-9]+) is due: "([\s\S]*)"\./;
 
 /** How a routine's run opens the report it posts after each cycle (see `run_job`). */
 export const ROUTINE_REPORT_PREFIX = "Routine report:";
