@@ -58,6 +58,12 @@ describe("renderJournal", () => {
 		);
 	});
 
+	it("has work that was never saved done again, but not actions in the outside world", () => {
+		const text = renderJournal([line(1, { text: "Wrote the note on apple" })]);
+		expect(text).toContain("the text is lost: do that step again first");
+		expect(text).toMatch(/action in the outside world.* is done\. Do not repeat it/);
+	});
+
 	it("shows only the latest steps of a long journal, numbered from where they sit", () => {
 		const text = renderJournal(
 			Array.from({ length: 300 }, (_, n) => line(n)),

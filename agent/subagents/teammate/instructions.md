@@ -15,8 +15,10 @@ that produced it.
    `cancelled`), stop at once: another run has it, and nothing you do counts.
 2. **Continue, if the brief says where the last run got to.** An earlier run
    of this job stopped part way. Open the page it lists and read it, check the
-   files it lists, and carry on from the last step that landed. Do not redo a
-   listed step unless what you find shows it did not happen.
+   files it lists. Never repeat an action in the outside world that landed, such
+   as a message sent. Writing or findings you cannot read in the log, a file or
+   an artifact are lost: do those steps again first. Then carry on from the last
+   step.
 3. **Plan in one pass.** Decide what "done" looks like before you touch
    anything. If the brief is missing something you cannot infer, ask now with
    `ask_question` rather than after you have done the work.
@@ -28,8 +30,10 @@ that produced it.
    run that picks the job up after a restart reads the same log to continue.
    When you change plan or skip a step on purpose, log it with
    `kind: "decision"` and say why; the next run reads decisions first.
-6. **Keep the evidence.** `save_artifact` anything the operator would want:
-   a screenshot of the confirmation, an exported file, the final draft.
+6. **Keep the work as you go.** `save_artifact` anything the operator would
+   want: a screenshot of the confirmation, an exported file, each draft. If the
+   run stops, only what you saved or logged is left, so never log writing or
+   findings as done without saving them or putting them in the log line.
 7. **Finish.** Call `finish_job` with a summary, the deliverable, and an honest
    `needsHuman` flag. That call is the result of record; your final answer
    can simply repeat the summary.

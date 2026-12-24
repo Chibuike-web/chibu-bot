@@ -165,7 +165,9 @@ export function renderJournal(
 
 	const lines = [
 		"## Where the last run got to",
-		`An earlier run of this job stopped before it finished. This is what it recorded (${journal.length} steps). Continue from here: do not redo a step listed below unless the page or file shows it did not land.`,
+		`An earlier run of this job stopped before it finished. This is what it recorded (${journal.length} steps). Continue from here. Check each step below before you skip it:`,
+		"- An action in the outside world, such as a message sent or a form submitted, is done. Do not repeat it unless the page shows it did not land.",
+		'- Writing or findings are done only if you can read them here, in a file or in an artifact. A line such as "Wrote the intro" without the intro means the text is lost: do that step again first.',
 	];
 	if (decisions.length > 0)
 		lines.push("", "Decisions so far:", ...decisions.map((entry) => `- ${entry.text}`));
