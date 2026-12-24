@@ -1,5 +1,6 @@
 "use client";
 
+import { Drawer } from "@base-ui/react/drawer";
 import { CheckIcon, ChevronLeftIcon, CircleAlertIcon, PlusIcon } from "lucide-react";
 import { cn } from "cn";
 import {
@@ -18,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useMeasure } from "@/hooks/use-measure";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 import { newId } from "../../agent/lib/ids";
 import type { ProposedBot } from "../../agent/lib/roster";
@@ -92,12 +94,32 @@ function fromProposal(bot: ProposedBot): NewBot {
 }
 
 export function HireDialog({ open, ...props }: HireProps & { open: boolean }) {
+	const isMobile = useMediaQuery("(width < 40rem)");
 	const changeOpen = (next: boolean) => {
 		if (!next) props.onClose();
 	};
+	if (isMobile)
+		return (
+			<Drawer.Root open={open} onOpenChange={changeOpen} swipeDirection="down">
+				<Drawer.VirtualKeyboardProvider>
+					<Drawer.Portal>
+						<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
+							<Drawer.Popup className="flex w-full translate-y-[max(0px,var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[env(safe-area-inset-bottom)] text-sm shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:select-none data-swiping:duration-0">
+								<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
+									<span className="h-1 w-9 rounded-full bg-selected" />
+								</div>
+								<HireSteps {...props} />
+								<Drawer.Close className="sr-only">Close</Drawer.Close>
+							</Drawer.Popup>
+						</Drawer.Viewport>
+					</Drawer.Portal>
+				</Drawer.VirtualKeyboardProvider>
+			</Drawer.Root>
+		);
 	return (
 		<Dialog open={open} onOpenChange={changeOpen}>
-			<DialogContent className="top-auto bottom-0 max-w-none translate-y-0 rounded-b-none pb-[env(safe-area-inset-bottom)] sm:top-1/2 sm:bottom-auto sm:max-w-150 sm:-translate-y-1/2 sm:rounded-b-3xl sm:pb-0">
+			<DialogContent className="sm:max-w-150">
 				<HireSteps {...props} />
 			</DialogContent>
 		</Dialog>
@@ -170,7 +192,7 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 
 	return (
 		<>
-			<DialogHeader className={cn("border-b-0", index === 1 && "pl-2")}>
+			<DialogHeader className={cn("border-b-0 pr-4 sm:pr-12", index === 1 && "pl-2")}>
 				{index === 1 ? (
 					<Button
 						type="button"
@@ -199,7 +221,7 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 						ref={index === 0 ? viewRef : undefined}
 						inert={index !== 0}
 						className={cn(
-							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none overflow-y-auto px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
+							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none touch-auto overflow-y-auto overscroll-contain px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
 							index !== 0 && "opacity-0",
 						)}
 					>
@@ -216,7 +238,7 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 						ref={index === 1 ? viewRef : undefined}
 						inert={index !== 1}
 						className={cn(
-							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none overflow-y-auto px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
+							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none touch-auto overflow-y-auto overscroll-contain px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
 							index !== 1 && "opacity-0",
 						)}
 					>
@@ -520,7 +542,7 @@ function TeamStep({
 				})}
 			</div>
 			{settled || toRetry.length > 0 ? (
-				<div className="flex flex-wrap justify-end gap-2 pt-4">
+				<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 					{firstJoined ? (
 						<Button
 							type="button"
@@ -542,10 +564,11 @@ function TeamStep({
 					) : null}
 				</div>
 			) : (
-				<div className="flex items-center justify-between gap-3 pt-4">
+				<div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
 					<span className="text-muted-foreground">They ask before sending anything.</span>
 					<Button
 						type="button"
+						className="h-10 sm:h-8"
 						disabled={!busy && picked.length === 0}
 						aria-busy={busy}
 						onClick={hirePicked}
@@ -589,7 +612,7 @@ function MeetStep({
 			<div className={CARD}>
 				<BotRow bot={bot} hire={result} />
 			</div>
-			<div className="flex flex-wrap justify-end gap-2 pt-4">
+			<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 				<Button type="button" variant="secondary" disabled={busy} onClick={onEdit}>
 					Edit
 				</Button>
@@ -667,7 +690,7 @@ function EditStep({
 				</Field>
 				{result?.state === "failed" ? <FieldError>{result.reason}</FieldError> : null}
 			</div>
-			<div className="flex flex-wrap justify-end gap-2 pt-4">
+			<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 				{bot.template === undefined ? null : (
 					<Button
 						type="button"
