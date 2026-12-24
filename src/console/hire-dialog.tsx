@@ -223,7 +223,7 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 						ref={index === 0 ? viewRef : undefined}
 						inert={index !== 0}
 						className={cn(
-							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none touch-auto overflow-y-auto overscroll-contain px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
+							"max-h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full flex-none touch-auto overflow-y-auto overscroll-contain px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
 							index !== 0 && "opacity-0",
 						)}
 					>
@@ -240,7 +240,7 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 						ref={index === 1 ? viewRef : undefined}
 						inert={index !== 1}
 						className={cn(
-							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none touch-auto overflow-y-auto overscroll-contain px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
+							"max-h-[calc(100dvh-5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full flex-none touch-auto overflow-y-auto overscroll-contain px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
 							index !== 1 && "opacity-0",
 						)}
 					>

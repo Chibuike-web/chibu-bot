@@ -549,7 +549,7 @@ export function Sidebar({
 
 	return (
 		<aside
-			className="flex min-h-0 w-full flex-none flex-col bg-sidebar text-sidebar-foreground sm:w-[300px] sm:border-r sm:px-1.5 sm:pb-3.5"
+			className="flex min-h-0 w-full flex-none flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-sidebar-foreground sm:w-[300px] sm:border-r sm:px-1.5 sm:pb-3.5"
 			aria-label="Your Bots"
 		>
 			<div className="flex flex-none items-center px-2.5 pt-3 pb-4 sm:h-14 sm:py-0">
@@ -648,7 +648,7 @@ export function Sidebar({
 				<HealthNote health={health} members={members} />
 				<InstallNote />
 			</div>
-			<div className="flex flex-none items-center px-2.5 pt-1 pb-4 sm:pb-0">
+			<div className="flex flex-none items-center px-2.5 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-0">
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						render={

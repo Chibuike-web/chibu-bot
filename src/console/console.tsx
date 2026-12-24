@@ -339,7 +339,7 @@ export function Console() {
 
 			{banners.length > 0 && computer === null ? (
 				<div
-					className="fixed top-2.5 left-1/2 z-45 flex w-[min(94vw,520px)] -translate-x-1/2 flex-col gap-1.5"
+					className="fixed top-[calc(0.625rem+env(safe-area-inset-top))] left-1/2 z-45 flex w-[min(94vw,520px)] -translate-x-1/2 flex-col gap-1.5"
 					role="status"
 				>
 					{banners.slice(0, 3).map((bot) => (
@@ -419,7 +419,7 @@ export function Console() {
 
 			{hover ? <HoverCard hover={hover} /> : null}
 			{online ? null : (
-				<div className="fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-float">
+				<div className="fixed bottom-[calc(3.75rem+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-float">
 					Reconnecting…
 				</div>
 			)}

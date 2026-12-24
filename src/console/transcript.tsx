@@ -537,7 +537,7 @@ export function Transcript({
 		>
 			<div
 				className={cn(
-					"transcript mx-auto flex max-w-[760px] flex-col px-4 pt-15 sm:px-5 motion-safe:*:data-arrived:animate-arrive",
+					"transcript mx-auto flex max-w-[760px] flex-col px-4 pt-[calc(3.75rem+env(safe-area-inset-top))] sm:px-5 motion-safe:*:data-arrived:animate-arrive",
 					className,
 				)}
 				aria-live="polite"
