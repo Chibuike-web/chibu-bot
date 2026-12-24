@@ -21,11 +21,10 @@ const RECOMMENDED = / \(Recommended\)$/;
 
 const optionsFor = (request: InputRequest): readonly InputOption[] =>
 	request.options !== undefined && request.options.length > 0
-		? request.options.map((option) =>
-				RECOMMENDED.test(option.label)
-					? { ...option, label: option.label.replace(RECOMMENDED, ""), style: "primary" }
-					: option,
-			)
+		? request.options.map((option) => ({
+				...option,
+				label: option.label.replace(RECOMMENDED, ""),
+			}))
 		: request.kind === "tool-approval"
 			? APPROVAL_OPTIONS
 			: [];
@@ -44,6 +43,11 @@ const isBrowserAction = (request: InputRequest): boolean =>
 /** `run_job` asks for sign-off with a question whose prompt names it. */
 const isSignoff = (request: InputRequest): boolean =>
 	request.kind === "question" && /needs your sign-off\./.test(request.prompt);
+
+// An option with a `style` is an action such as Approve, so its question gets buttons, not choices.
+const isSelection = (request: InputRequest): boolean =>
+	request.kind === "question" &&
+	!(request.options ?? []).some((option) => option.style !== undefined);
 
 function asText(value: unknown): string {
 	if (typeof value === "string") return value;
@@ -158,6 +162,8 @@ export function AskCard({
 	onAnswer: (optionId: string | undefined) => void;
 	onOpenComputer: () => void;
 }) {
+	const selection = isSelection(request);
+
 	if (resolution !== undefined) {
 		const chose = resolution.response?.optionId !== undefined;
 		const typed = chose ? "" : (resolution.response?.text ?? "");
@@ -171,12 +177,23 @@ export function AskCard({
 			);
 		}
 		return (
-			<Card className={cn(CARD, "flex-row items-start gap-3 rounded-[20px] px-4 py-2.5")}>
-				<span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+			<Card
+				className={cn(
+					CARD,
+					"rounded-[20px] px-4 py-2.5 wrap-anywhere",
+					selection ? "gap-2" : "flex-row items-start gap-3",
+				)}
+			>
+				<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 					{subject(request)}
 					{note === "" ? null : <span className="text-muted-foreground">{note}</span>}
 				</span>
-				<span className="flex max-w-[40%] items-start gap-1.5 text-right wrap-anywhere text-muted-foreground">
+				<span
+					className={cn(
+						"flex items-start gap-1.5 text-muted-foreground",
+						selection ? "self-end" : "max-w-[40%] text-right",
+					)}
+				>
 					{resolution.outcome === "ignored" ? (
 						<MinusIcon className="mt-0.5 size-4 flex-none" />
 					) : resolution.outcome === "approved" || resolution.outcome === "answered" ? (
@@ -197,30 +214,20 @@ export function AskCard({
 
 	const label = (option: InputOption) =>
 		email ? (option.id === "approve" ? "Send email" : "Discard") : option.label;
-	const isPrimary = (option: InputOption) => option.style === "primary" || option.id === "approve";
+	const isPrimary = (option: InputOption) =>
+		!selection && (option.style === "primary" || option.id === "approve");
 	const primaryLast = [
 		...options.filter((option) => !isPrimary(option)),
 		...options.filter((option) => isPrimary(option)),
 	];
 	const typing = !signoff && note.trim() !== "";
+	const sending = options.length === 0 || typing;
 	const variantOf = (option: InputOption) =>
 		isPrimary(option) ? "default" : option.style === "danger" ? "destructive" : "secondary";
 
 	const foot = (
-		<div className={FOOT}>
-			{(typing ? [] : primaryLast).map((option) => (
-				<Button
-					key={option.id}
-					size="sm"
-					className="text-sm"
-					variant={variantOf(option)}
-					disabled={answering}
-					onClick={() => onAnswer(option.id)}
-				>
-					{label(option)}
-				</Button>
-			))}
-			{options.length === 0 || typing ? (
+		<div className={cn(FOOT, selection && !sending && "justify-start px-3")}>
+			{sending ? (
 				<Button
 					size="sm"
 					className="text-sm"
@@ -229,7 +236,20 @@ export function AskCard({
 				>
 					Send
 				</Button>
-			) : null}
+			) : (
+				primaryLast.map((option) => (
+					<Button
+						key={option.id}
+						size="sm"
+						className="text-sm"
+						variant={variantOf(option)}
+						disabled={answering}
+						onClick={() => onAnswer(option.id)}
+					>
+						{label(option)}
+					</Button>
+				))
+			)}
 		</div>
 	);
 
