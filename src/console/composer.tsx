@@ -623,6 +623,7 @@ export function Composer({
 						<Textarea
 							ref={area}
 							rows={1}
+							enterKeyHint="send"
 							value={text}
 							className="field-sizing-content max-h-[200px] min-h-0 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-1.5 text-sm leading-6 shadow-none placeholder:truncate placeholder:text-faint focus-visible:ring-0 md:text-sm dark:bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 							placeholder={`Message ${member.name}`}
@@ -666,11 +667,7 @@ export function Composer({
 										return;
 									}
 								}
-								if (
-									event.key === "Enter" &&
-									(event.ctrlKey || event.metaKey) &&
-									!event.nativeEvent.isComposing
-								) {
+								if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
 									event.preventDefault();
 									void send(text);
 								}
@@ -712,7 +709,7 @@ export function Composer({
 							disabled={!hasText}
 							className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
 							aria-label="Send"
-							title="Send (Ctrl+Enter)"
+							title="Send (Enter)"
 						>
 							<ArrowUpIcon />
 						</Button>
