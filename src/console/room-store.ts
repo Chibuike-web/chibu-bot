@@ -981,7 +981,9 @@ export class RoomStore {
 						this.optimistic = [];
 						this.pushError("No reply", "Send your message again.");
 					}
-					break;
+					waitingForSession = 0;
+					await this.nap(3_000);
+					continue;
 				}
 				if (!response.ok || response.body === null) {
 					await this.nap(3_000);

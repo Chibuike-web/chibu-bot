@@ -114,6 +114,37 @@ describe("following a room", () => {
 		);
 	});
 
+	it("shows an answer the app started in a chat nobody has written in", async () => {
+		vi.useFakeTimers();
+		try {
+			let started = false;
+			const reply = {
+				key: "e1",
+				cursor: 1,
+				type: "content.completed",
+				data: { kind: "text", value: "Done.", phase: "reply" },
+			};
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () =>
+					started
+						? new Response(`${JSON.stringify(reply)}\n`, { headers: { "x-bot-session": "s1" } })
+						: new Response(null, { status: 204 }),
+				),
+			);
+			const store = new RoomStore("bot-bot_1");
+			const stop = store.subscribe(() => undefined);
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect(store.getSnapshot()).toMatchObject({ loaded: true, items: [] });
+			started = true;
+			await vi.advanceTimersByTimeAsync(3_000);
+			expect(store.getSnapshot().items).toMatchObject([{ kind: "bot", text: "Done." }]);
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("asks for the message again when no reply ever starts", async () => {
 		vi.useFakeTimers();
 		try {
