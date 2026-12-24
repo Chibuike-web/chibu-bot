@@ -179,13 +179,22 @@ describe("following a room", () => {
 		}
 	});
 
-	it("sends a message again in place of the one a lost connection left unanswered", async () => {
+	it.each([
+		{
+			label: "Connection problem",
+			message: "Gateway request timed out: Cannot connect to API",
+		},
+		{
+			label: "Too many requests right now",
+			message: "GatewayRateLimitError: Rate limit exceeded for deepseek/deepseek-v3.1",
+		},
+	])("sends a message again in place of the one left unanswered: $label", async (failure) => {
 		const line = (index: number, type: string, data: object) =>
 			`${JSON.stringify({ key: `e1_${index}`, meta: { at: `2026-12-24T02:40:0${index}.000Z` }, cursor: index, type, data })}\n`;
 		const consumed = { parts: [{ kind: "text", text: "hello" }] };
 		const lost = {
 			outcome: "failed",
-			error: { message: "Gateway request timed out: Cannot connect to API" },
+			error: { message: failure.message },
 		};
 		let lines = line(1, "delivery.consumed", consumed) + line(2, "turn.settled", lost);
 		const sent: unknown[] = [];
@@ -207,7 +216,7 @@ describe("following a room", () => {
 		await vi.waitFor(() =>
 			expect(store.getSnapshot().items).toMatchObject([
 				{ kind: "you", text: "hello" },
-				{ label: "Connection problem", resend: "hello" },
+				{ label: failure.label, resend: "hello" },
 			]),
 		);
 		await store.retryReply("hello");

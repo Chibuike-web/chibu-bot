@@ -41,7 +41,7 @@ export interface Notice {
 	readonly detail?: string;
 	readonly tone?: "error";
 	/** Something the person can do about it, offered as a button. */
-	readonly action?: "start-over" | "open-connectors" | "open-models" | "try-again";
+	readonly action?: "start-over" | "open-connectors" | "open-models" | "try-again" | "try-later";
 	readonly resend?: string | undefined;
 	/** A teammate's face to show in place of the icon, by id or name. */
 	readonly face?: string;
@@ -107,8 +107,9 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 	if (/rate limit exceeded/i.test(message)) {
 		return {
 			label: "Too many requests right now",
-			detail: "Wait a minute, then send your message again.",
+			detail: "Wait a minute, then try again.",
 			tone: "error",
+			action: "try-later",
 		};
 	}
 	if (lostConnection(message)) {
@@ -876,8 +877,8 @@ export class RoomStore {
 					const notice = failureNotice(text(error.message) ?? "The turn failed.");
 					const last = this.items.at(-1);
 					// Only when the message got nothing but the error: sending it again after more could start the same job twice.
-					const resend =
-						notice.action === "try-again" && last?.kind === "you" ? last.text : undefined;
+					const canResend = notice.action === "try-again" || notice.action === "try-later";
+					const resend = canResend && last?.kind === "you" ? last.text : undefined;
 					this.items.push({
 						kind: "notice",
 						key,
