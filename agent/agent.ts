@@ -9,9 +9,9 @@ import {
 	defaultModelFor,
 	gatewaySelection,
 	levelOf,
+	liveSelection,
 	reasoningFor,
 	sessionUsage,
-	withOutputLimit,
 } from "./lib/models";
 
 /**
@@ -63,13 +63,13 @@ async function hqChoice(ctx: DynamicModelContext): Promise<HqChoice> {
 /**
  * Chosen once a turn and kept with the session, so every step of the turn runs
  * on the same model, on any instance. A model picked in the console is handed
- * over live with its output limit (see `withOutputLimit`).
+ * over with its output limit (see `liveSelection`).
  */
 const hqOnGateway = defineDynamic(async (ctx: DynamicModelContext) => {
 	const choice = await ctx.memo(["model", ctx.turn?.id ?? null], () => hqChoice(ctx));
-	if (choice.picked === null) return choice.selection;
+	if (choice.picked === null) return liveSelection(choice.selection, null);
 	const { listedModel } = await import("./lib/gateway-models");
-	return withOutputLimit(choice.selection, await listedModel(choice.picked));
+	return liveSelection(choice.selection, await listedModel(choice.picked));
 });
 
 /**
