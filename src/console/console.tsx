@@ -251,6 +251,7 @@ export function Console() {
 			onUsage={() => openPage("usage")}
 			onSettings={() => openPage("settings")}
 			onHover={setHover}
+			onComputer={(id) => setComputer({ botId: id, requestId: null })}
 			unread={unread}
 			onUnread={markUnread}
 			onChanged={refresh}
