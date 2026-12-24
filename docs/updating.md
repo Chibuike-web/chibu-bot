@@ -37,8 +37,8 @@ What does not move:
 - **Live runs.** They live in eve's Workflow state, which stays where it
   is. An open job arrives with its run dropped, its thread says it moved,
   and the watchdog picks it up and continues from its journal.
-- **Conversations' sessions.** Each thread starts a fresh session and keeps
-  its history on screen. Memory carries what the team knows.
+- **Conversations' sessions.** Each thread starts a fresh session, which is
+  told the thread's last 40 messages. Memory carries what the team knows.
 - **The computer.** Its backup moves, and restores onto the new computer
   only when it is the same kind (Vercel Sandbox, or local Docker) and CPU.
 
