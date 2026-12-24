@@ -241,7 +241,7 @@ export function AskCard({
 					<Button
 						key={option.id}
 						size="sm"
-						className="text-sm"
+						className="h-auto min-h-7 max-w-full py-0.5 text-left text-sm whitespace-normal"
 						variant={variantOf(option)}
 						disabled={answering}
 						onClick={() => onAnswer(option.id)}
