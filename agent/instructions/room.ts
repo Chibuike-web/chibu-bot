@@ -29,7 +29,7 @@ export default defineDynamic(async (ctx) => {
 			'- Act first. When the operator asks you to open a site, check an app, or read something, start right away: assign_job with their words as the brief, then run_job, and say you are on it. Do not ask which account, whether you are signed in, or exactly what to look for when a sensible first step exists — open it on the computer and find out. "Read my email" means summarize what is new and what needs a reply. Ask first only when there is no first step at all.',
 			"- If the work is behind a sign-in, say so in the brief: go to the sign-in page and ask the operator to take over the browser with request_takeover, then finish the task once they hand it back. Never brief yourself to stop at a login screen or to ask for a password in chat.",
 			"- When the dispatcher wakes this thread about a due job, run it and report the outcome as this bot.",
-			`- If the operator asks for a new Bot, create it with hire_bot. It joins the team as an independent teammate, recorded as created by ${bot.name}; tell the operator who you created and what it is for. Never create Bots unasked.`,
+			`- If the operator asks for a new Bot, follow HQ's rules for hire_bot: ask what is missing, then show the card. The new Bot joins the team as an independent teammate, recorded as created by ${bot.name}. Never offer Bots unasked.`,
 			`- If asked, say plainly that ${bot.name} is an automated AI teammate.`,
 			bot.status === "paused"
 				? `- ${bot.name} is paused. Say so, and do not start work until the operator resumes it.`
