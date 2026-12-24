@@ -217,12 +217,14 @@ export function ComputerView({
 	}, []);
 
 	const state = member.status === "paused" ? "Paused" : PRESENCE_LABEL[member.presence];
-	const down = screen === "error" || screen === "starting";
+	const off =
+		screen === "error" || (screen === "connecting" && member.computer.browser === "error");
+	const down = off || screen === "starting";
 	const status = controlling
 		? "You're in control"
 		: heldByOther
 			? `${control.by} has control`
-			: screen === "error"
+			: off
 				? "Off"
 				: screen === "starting"
 					? "Starting"
@@ -267,7 +269,7 @@ export function ComputerView({
 						<i
 							className={cn(
 								"size-1.5 flex-none rounded-full bg-muted-foreground/50",
-								screen === "error" && "bg-destructive",
+								off && "bg-destructive",
 								screen === "starting" && "bg-warning",
 								(screen === "live" || screen === "relay") && "bg-success",
 							)}

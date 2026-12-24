@@ -450,7 +450,7 @@ export function Sidebar({
 								sideOffset={8}
 								align="start"
 								alignOffset={0}
-								className="w-76 rounded-xl p-0"
+								className="w-76 rounded-xl p-0 data-closed:hidden"
 							>
 								<ScreenPeek member={member} site={site} onOpen={openComputer} />
 							</HoverCardContent>
