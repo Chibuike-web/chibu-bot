@@ -434,6 +434,7 @@ export function Mascot({
 		};
 		const squish = { value: 0, velocity: 0 };
 		const onDown = (event: PointerEvent) => {
+			if (event.button !== 0) return;
 			element.setPointerCapture(event.pointerId);
 			spin.drag = {
 				id: event.pointerId,

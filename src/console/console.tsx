@@ -154,10 +154,12 @@ export function Console() {
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
+		profileEditor.setEditingId(null);
 	};
 
 	const showPanel = (open: boolean) => {
 		if (open && !panelOpen) setPanelOpenings((count) => count + 1);
+		if (!open) profileEditor.setEditingId(null);
 		if (isTablet) setTabletPanelOpen(open);
 		else save("bot.panel", open ? "open" : "closed");
 	};
