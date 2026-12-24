@@ -2,9 +2,12 @@ const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 
 /** Short, readable, collision-resistant ids: `bot_k3f9x2`, `job_9dq4mt`. */
 export function newId(prefix: string): string {
+	return idFrom(prefix, crypto.getRandomValues(new Uint8Array(6)));
+}
+
+export function idFrom(prefix: string, bytes: Uint8Array): string {
 	let out = "";
-	for (const byte of crypto.getRandomValues(new Uint8Array(6)))
-		out += ALPHABET[byte % ALPHABET.length];
+	for (const byte of bytes.subarray(0, 6)) out += ALPHABET[byte % ALPHABET.length];
 	return `${prefix}_${out}`;
 }
 
