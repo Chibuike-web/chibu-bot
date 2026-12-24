@@ -4,6 +4,7 @@ import type { RuntimeSandboxSession, SandboxRunOptions } from "eve/sandbox";
 import { defineTool, type ToolContext } from "eve/tools";
 import { always } from "eve/tools/approval";
 import { bash, type BashToolOutput } from "eve/tools/bash";
+import { editFile, type EditFileToolOutput } from "eve/tools/edit_file";
 import { readFile } from "eve/tools/read_file";
 import { writeFile } from "eve/tools/write_file";
 
@@ -23,8 +24,8 @@ import { SHELL_HELPER, SHELL_REFUSED_EXIT, SHELL_REFUSED_MARK } from "./shell-he
  * same computer as every Bot's `bash`. Instructions alone telling a Bot not to
  * drive the browser from the shell would leave the approval gate in front of
  * every consequential click one prompt injection away from bypassed. So the
- * Bot's `bash`, `read_file` and `write_file` run as the computer's unprivileged
- * `bot` user, which cannot read the browser's files nor connect to its ports
+ * Bot's `bash`, `read_file`, `write_file` and `edit_file` run as the computer's
+ * unprivileged `bot` user, which cannot read the browser's files nor connect to its ports
  * (see `shell-helper.ts` for the fence), while eve, the gated browser tools,
  * the console, backups and the operator's terminal keep the computer's own user.
  *
@@ -364,6 +365,13 @@ type WriteFileOutput = Exclude<
 	AsyncIterable<unknown>
 >;
 
+function withWritableFolders(error: unknown): unknown {
+	if (!(error instanceof Error) || !/permission denied/i.test(error.message)) return error;
+	return new Error(
+		`${error.message}. This folder is not writable; write under ${WRITABLE} instead.`,
+	);
+}
+
 /** eve's `write_file`, writing as the Bot's own user. */
 export const isolatedWriteFile = shellIsolationOff()
 	? defineTool({ ...writeFile, approval: always() })
@@ -374,10 +382,20 @@ export const isolatedWriteFile = shellIsolationOff()
 					// eve's write_file answers with one result, never a stream.
 					return (await writeFile.execute(input, withIsolatedShell(ctx))) as WriteFileOutput;
 				} catch (error) {
-					if (!(error instanceof Error) || !/permission denied/i.test(error.message)) throw error;
-					throw new Error(
-						`${error.message}. This folder is not writable; write under ${WRITABLE} instead.`,
-					);
+					throw withWritableFolders(error);
+				}
+			},
+		});
+
+export const isolatedEditFile = shellIsolationOff()
+	? defineTool({ ...editFile, approval: always() })
+	: defineTool({
+			...editFile,
+			async execute(input, ctx) {
+				try {
+					return (await editFile.execute(input, withIsolatedShell(ctx))) as EditFileToolOutput;
+				} catch (error) {
+					throw withWritableFolders(error);
 				}
 			},
 		});

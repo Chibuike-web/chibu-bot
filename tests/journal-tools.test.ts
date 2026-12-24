@@ -32,6 +32,11 @@ vi.mock("../agent/lib/computer/shell", () => ({
 		inputSchema: { parse: (value: unknown) => value },
 		execute: async (input: { filePath: string }) => ({ existed: false, path: input.filePath }),
 	},
+	isolatedEditFile: {
+		description: "edit",
+		inputSchema: { parse: (value: unknown) => value },
+		execute: async (input: { path: string }) => ({ path: input.path, replacements: 1 }),
+	},
 }));
 
 const WORKSPACE = "default";
@@ -144,6 +149,21 @@ describe("the teammate's journal", () => {
 				kind: "file",
 				text: "Wrote /workspace/bots/atlas/report.md",
 				data: { path: "/workspace/bots/atlas/report.md", bytes: 5 },
+			},
+		]);
+	});
+
+	it("notes a file edited where the team keeps work, and skips scratch", async () => {
+		const { read } = await running();
+		const editFile = await tool("edit_file");
+		const edits = [{ oldText: "a", newText: "b" }];
+		await editFile.execute({ path: "/workspace/shared/plan.md", edits }, ctxFor("sess_A"));
+		await editFile.execute({ path: "/workspace/sessions/run-1/tmp.txt", edits }, ctxFor("sess_A"));
+		expect((await read()).journal).toMatchObject([
+			{
+				kind: "file",
+				text: "Edited /workspace/shared/plan.md",
+				data: { path: "/workspace/shared/plan.md" },
 			},
 		]);
 	});
