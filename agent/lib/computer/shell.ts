@@ -273,6 +273,10 @@ export function isolatedSandbox(
 				kill: async () => undefined,
 			});
 		},
+		async readFile(options) {
+			const bytes = await readBinaryFile(options);
+			return bytes === null ? null : new Blob([new Uint8Array(bytes)]).stream();
+		},
 		readBinaryFile,
 		async readTextFile(options) {
 			const bytes = await readBinaryFile(options);
