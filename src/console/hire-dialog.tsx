@@ -29,7 +29,7 @@ const NEED_MAX = 2_000;
 const CARD = "rounded-2xl bg-secondary px-2 py-1";
 const NOT_JOINED = "Couldn't join just now. Nothing was lost.";
 
-type Step = "start" | "team" | "meet" | "edit";
+type Step = "team" | "meet" | "edit";
 
 interface NewBot {
 	readonly id: string;
@@ -105,7 +105,8 @@ export function HireDialog({ open, ...props }: HireProps & { open: boolean }) {
 }
 
 function HireSteps({ taken, onClose, onHired }: HireProps) {
-	const [step, setStep] = useState<Step>("start");
+	const [index, setIndex] = useState(0);
+	const [step, setStep] = useState<Step>("team");
 	const [templates] = useState(() =>
 		TEMPLATES.map((template) => ({ ...template, botId: newId("bot") })),
 	);
@@ -121,51 +122,56 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 	const failed = team.filter((entry) => hires[entry.id]?.state === "failed");
 	const wanted = team.filter((entry) => hires[entry.id]?.state !== "off");
 
+	const openStep = (name: Step) => {
+		setStep(name);
+		setIndex(1);
+	};
 	const proposeTeam = (bots: readonly ProposedBot[]) => {
 		setTeam(bots.map(fromProposal));
 		setHires(Object.fromEntries(bots.map((entry) => [entry.id, { state: "picked" }])));
-		setStep("team");
+		openStep("team");
 	};
 	const meet = (chosen: NewBot) => {
 		setOriginal(chosen);
 		setBot(chosen);
-		setStep(chosen.template === undefined ? "edit" : "meet");
+		openStep(chosen.template === undefined ? "edit" : "meet");
 	};
 	const finish = async (botId: string) => {
 		onClose();
 		await onHired(botId);
 	};
 	const goBack = () => {
-		setBot(original);
-		setStep(step === "edit" && bot?.template !== undefined ? "meet" : "start");
+		if (step === "edit" && bot?.template !== undefined) {
+			setBot(original);
+			setStep("meet");
+		} else setIndex(0);
 	};
 	const hiring = { busy, startBusy, onDone: finish };
 
-	let title: string;
-	switch (step) {
-		case "start":
-			title = "Who do you need?";
-			break;
-		case "team":
-			if (failed.length === 0 || joined.length + failed.length < wanted.length)
-				title = "Meet your team";
-			else if (joined.length === 0) title = "Nobody could join";
-			else if (joined.length === 1 && failed.length === 1)
-				title = `${joined[0]?.name} joined, ${failed[0]?.name} didn't`;
-			else title = `${joined.length} joined, ${failed.length} didn't`;
-			break;
-		case "meet":
-			title = `Meet ${bot?.name}`;
-			break;
-		case "edit":
-			title = bot?.template === undefined ? "Write the job yourself" : `Change ${original?.name}`;
-			break;
+	let title = "Who do you need?";
+	if (index === 1) {
+		switch (step) {
+			case "team":
+				if (failed.length === 0 || joined.length + failed.length < wanted.length)
+					title = "Meet your team";
+				else if (joined.length === 0) title = "Nobody could join";
+				else if (joined.length === 1 && failed.length === 1)
+					title = `${joined[0]?.name} joined, ${failed[0]?.name} didn't`;
+				else title = `${joined.length} joined, ${failed.length} didn't`;
+				break;
+			case "meet":
+				title = `Meet ${bot?.name}`;
+				break;
+			case "edit":
+				title = bot?.template === undefined ? "Write the job yourself" : `Change ${original?.name}`;
+				break;
+		}
 	}
 
 	return (
 		<>
-			<DialogHeader className={cn("border-b-0", step !== "start" && "pl-2")}>
-				{step === "start" ? null : (
+			<DialogHeader className={cn("border-b-0", index === 1 && "pl-2")}>
+				{index === 1 ? (
 					<Button
 						type="button"
 						variant="ghost"
@@ -178,15 +184,25 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 					>
 						<ChevronLeftIcon />
 					</Button>
-				)}
+				) : null}
 				<DialogTitle className="truncate">{title}</DialogTitle>
 			</DialogHeader>
 			<div
-				className="min-h-0 overflow-y-auto transition-[height] duration-250 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+				className="min-h-0 overflow-clip transition-[height] duration-250 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
 				style={{ height: view.height || undefined }}
 			>
-				<div ref={viewRef} className="px-4 pb-4">
-					{step === "start" ? (
+				<div
+					className="flex items-start transition-transform duration-400 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+					style={{ transform: `translateX(-${index * 100}%)` }}
+				>
+					<div
+						ref={index === 0 ? viewRef : undefined}
+						inert={index !== 0}
+						className={cn(
+							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none overflow-y-auto px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
+							index !== 0 && "opacity-0",
+						)}
+					>
 						<StartStep
 							need={need}
 							templates={templates}
@@ -195,16 +211,38 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 							onTeamProposed={proposeTeam}
 							onChosen={meet}
 						/>
-					) : null}
-					{step === "team" ? (
-						<TeamStep team={team} hires={hires} onHiresChange={setHires} {...hiring} />
-					) : null}
-					{step === "meet" && bot ? (
-						<MeetStep bot={bot} onEdit={() => setStep("edit")} {...hiring} />
-					) : null}
-					{step === "edit" && bot && original ? (
-						<EditStep bot={bot} original={original} taken={taken} onChange={setBot} {...hiring} />
-					) : null}
+					</div>
+					<div
+						ref={index === 1 ? viewRef : undefined}
+						inert={index !== 1}
+						className={cn(
+							"max-h-[calc(100dvh-5rem-env(safe-area-inset-bottom))] w-full flex-none overflow-y-auto px-4 pb-4 transition-opacity duration-400 motion-reduce:transition-none",
+							index !== 1 && "opacity-0",
+						)}
+					>
+						{step === "team" ? (
+							<TeamStep
+								key={team[0]?.id}
+								team={team}
+								hires={hires}
+								onHiresChange={setHires}
+								{...hiring}
+							/>
+						) : null}
+						{step === "meet" && bot ? (
+							<MeetStep key={bot.id} bot={bot} onEdit={() => setStep("edit")} {...hiring} />
+						) : null}
+						{step === "edit" && bot && original ? (
+							<EditStep
+								key={bot.id}
+								bot={bot}
+								original={original}
+								taken={taken}
+								onChange={setBot}
+								{...hiring}
+							/>
+						) : null}
+					</div>
 				</div>
 			</div>
 		</>
