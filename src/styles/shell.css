@@ -16,7 +16,18 @@
 	--animate-av-boop: av-boop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
 	/* A face that needs you: a ring that swells and fades, again and again. */
 	--animate-calling: calling 1.8s ease-out infinite;
+	--animate-busy-dot: busy-dot 1.2s ease-in-out infinite;
 
+	@keyframes busy-dot {
+		0%,
+		60%,
+		100% {
+			opacity: 0.3;
+		}
+		30% {
+			opacity: 1;
+		}
+	}
 	@keyframes av-boop {
 		30% {
 			scale: 1.08 0.9;

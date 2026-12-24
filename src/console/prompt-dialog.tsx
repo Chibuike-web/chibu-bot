@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Form } from "@base-ui/react/form";
+import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -104,8 +105,21 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 										: undefined
 								}
 								disabled={busy}
+								aria-busy={busy}
 							>
-								{busy ? "…" : shown.confirm}
+								<span className="relative">
+									<span className={cn(busy && "opacity-0")}>{shown.confirm}</span>
+									{busy ? (
+										<span
+											aria-hidden="true"
+											className="absolute inset-0 flex items-center justify-center gap-1 *:size-1 *:rounded-full *:bg-current *:motion-safe:animate-busy-dot"
+										>
+											<i />
+											<i className="[animation-delay:0.2s]!" />
+											<i className="[animation-delay:0.4s]!" />
+										</span>
+									) : null}
+								</span>
 							</Button>
 						</DialogFooter>
 					</Form>
