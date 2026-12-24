@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildTimeline, failureNotice } from "../src/console/room-store";
+import { buildTimeline, failureNotice, systemNotice } from "../src/console/room-store";
 import type { ActivityEvent, Member } from "../src/console/types";
 
 /** Each thread shows its own work: a hand-off reads as a conversation, and other threads' jobs stay out. */
@@ -70,28 +70,48 @@ describe("buildTimeline", () => {
 		expect(items.map((item) => item.kind)).toEqual(["steps"]);
 	});
 
-	it("marks a failed stretch of work as continued once the job is tried again", () => {
-		const here = { room: "bot-bot_w", title: "Paris population" };
-		const failed = event({ kind: "job.failed", text: "boom", data: here });
-		const said = {
-			kind: "you" as const,
-			key: "m1",
-			at: "2026-10-14T10:01:00.000Z",
-			text: "hi",
-		};
-		const again = event({
-			kind: "job.assigned",
-			at: "2026-10-14T10:02:00.000Z",
-			text: "again",
-			data: here,
+	describe("a job in the Bot's own thread", () => {
+		const data = { room: "bot-bot_w", title: "Paris population" };
+		const at = (minute: number) => `2026-10-14T10:0${minute}:00.000Z`;
+		const said = { kind: "you" as const, key: "m1", at: at(2), text: "hi" };
+		const failed = event({ kind: "job.failed", at: at(1), text: "boom", data });
+		const again = event({ kind: "job.assigned", at: at(3), text: "again", data });
+		const finished = event({ kind: "job.done", at: at(4), text: "done", data });
+		const kindsOf = (item: unknown) =>
+			(item as { events: ActivityEvent[] }).events.map((entry) => entry.kind);
+
+		it("stays one row through a message, a failure and a retry", () => {
+			const items = buildTimeline(wiki, [said], [failed, again, finished], [hq, wiki]);
+			expect(items.map((item) => item.kind)).toEqual(["steps", "you"]);
+			expect(kindsOf(items[0])).toEqual(["job.failed", "job.assigned", "job.done"]);
 		});
-		expect(buildTimeline(wiki, [said], [failed], [hq, wiki])[0]).toMatchObject({
-			continued: false,
+
+		it("says how it stands in its row, not in a line beside it", () => {
+			const taken = {
+				kind: "notice" as const,
+				key: "n",
+				at: at(3),
+				icon: "folder" as const,
+				label: "Took it on",
+				jobId: "job_1",
+			};
+			const kinds = (activity: ActivityEvent[]) =>
+				buildTimeline(wiki, [taken], activity, [hq, wiki]).map((item) => item.kind);
+			expect(kinds([again])).toEqual(["steps"]);
+			expect(kinds([])).toEqual(["notice"]);
 		});
-		const steps = buildTimeline(wiki, [said], [failed, again], [hq, wiki]).filter(
-			(item) => item.kind === "steps",
-		);
-		expect(steps.map((item) => item.continued)).toEqual([true, false]);
+
+		it("gets a new row when it runs again after it finished", () => {
+			const next = event({ kind: "job.started", at: at(5), text: "started", data });
+			const items = buildTimeline(wiki, [], [again, finished, next], [hq, wiki]);
+			expect(items.map(kindsOf)).toEqual([["job.assigned", "job.done"], ["job.started"]]);
+		});
+	});
+
+	it("leaves out what the app told the Bot", () => {
+		const due = systemNotice('Job job_1 is due: "Paris population". Run it now with run_job.');
+		const notice = { kind: "notice" as const, key: "n", at: "2026-10-14T10:00:00.000Z", ...due! };
+		expect(buildTimeline(wiki, [notice], [], [hq, wiki])).toEqual([]);
 	});
 
 	it("keeps another thread's job out of HQ's desk", () => {

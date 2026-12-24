@@ -20,7 +20,7 @@ export interface Busy {
 	readonly job: WorkInHand;
 }
 
-function busyIn(member: Member, members: readonly Member[], live: boolean): Busy[] {
+function busyIn(member: Member, members: readonly Member[]): Busy[] {
 	const out: Busy[] = [];
 	for (const candidate of members) {
 		for (const job of candidate.jobs) {
@@ -28,8 +28,8 @@ function busyIn(member: Member, members: readonly Member[], live: boolean): Busy
 			const askedHere = job.room === member.room;
 			const mineFromElsewhere = candidate.id === member.id && !askedHere;
 			if (!askedHere && !mineFromElsewhere) continue;
-			// The thread's own turn already shows that it is thinking.
-			if (candidate.id === member.id && live && askedHere) continue;
+			// Its own row in the thread already shows it.
+			if (candidate.id === member.id && askedHere) continue;
 			out.push({ bot: candidate, job });
 		}
 	}
@@ -77,7 +77,7 @@ export function ChatPane({
 		[member, room.items, activity, members],
 	);
 	const banner = member.kind === "hq" ? computerError : null;
-	const busy = useMemo(() => busyIn(member, members, room.live), [member, members, room.live]);
+	const busy = useMemo(() => busyIn(member, members), [member, members]);
 
 	const panelButton = (
 		<Button
