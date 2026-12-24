@@ -138,6 +138,7 @@ export function Sidebar({
 	onUsage,
 	onSettings,
 	onHover,
+	onComputer,
 	onUnread,
 	onChanged,
 	onEditProfile,
@@ -158,6 +159,7 @@ export function Sidebar({
 	onUsage: () => void;
 	onSettings: () => void;
 	onHover: (hover: Hover | null) => void;
+	onComputer: (id: string) => void;
 	onUnread: (id: string, unread: boolean) => void;
 	/** The roster changed on the server; re-read it. */
 	onChanged: () => Promise<void>;
@@ -174,6 +176,7 @@ export function Sidebar({
 	const [notice, setNotice] = useState<string | null>(null);
 	// The row or tile under the pointer, whose face is alive.
 	const [hovered, setHovered] = useState<string | null>(null);
+	const [peeking, setPeeking] = useState<string | null>(null);
 	const connected = useAppsConnected();
 
 	const needle = query.trim().toLowerCase();
@@ -355,14 +358,23 @@ export function Sidebar({
 
 		let line = member.preview?.text ?? member.title;
 		if (blocked) line = member.action ?? member.title;
-		if (needsYou) line = member.computer.handover?.reason ?? member.action ?? line;
+		if (needsYou) line = member.action ?? line;
 		if (site !== null) line = `On ${site}`;
 		line = withoutEmoji(line);
+
+		const onPeekChange = (open: boolean) => {
+			if (open) setPeeking(member.id);
+			else setPeeking((current) => (current === member.id ? null : current));
+		};
+		const openComputer = () => {
+			setPeeking(null);
+			onComputer(member.id);
+		};
 		return (
 			<ContextMenu key={member.id}>
 				{/* A right-click anywhere on the row opens its menu; so does the ⋯ that appears on hover. */}
 				<ContextMenuTrigger className="group/row relative select-auto">
-					<HoverCard>
+					<HoverCard open={peeking === member.id} onOpenChange={onPeekChange}>
 						<HoverCardTrigger
 							delay={200}
 							closeDelay={100}
@@ -438,9 +450,9 @@ export function Sidebar({
 								sideOffset={8}
 								align="start"
 								alignOffset={0}
-								className="flex w-76 flex-col gap-2 rounded-xl p-2"
+								className="w-76 rounded-xl p-0"
 							>
-								<ScreenPeek member={member} site={site} />
+								<ScreenPeek member={member} site={site} onOpen={openComputer} />
 							</HoverCardContent>
 						)}
 					</HoverCard>
@@ -778,24 +790,33 @@ export function Sidebar({
 	);
 }
 
-function ScreenPeek({ member, site }: { member: Member; site: string }) {
+function ScreenPeek({
+	member,
+	site,
+	onOpen,
+}: {
+	member: Member;
+	site: string;
+	onOpen: () => void;
+}) {
 	const screen = useScreen(member);
 	return (
-		<>
-			<span className="block aspect-video overflow-hidden rounded-md bg-muted">
+		<button
+			type="button"
+			className="flex w-full cursor-pointer flex-col gap-2 rounded-xl p-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+			aria-label={`Open ${member.name}'s computer`}
+			onClick={onOpen}
+		>
+			<span className="block aspect-video w-full overflow-hidden rounded-md bg-muted">
 				{screen === null ? null : (
-					<img
-						src={screen}
-						alt={`What ${member.name} is looking at`}
-						className="size-full object-cover object-top"
-					/>
+					<img src={screen} alt="" className="size-full object-cover object-top" />
 				)}
 			</span>
-			<span className="flex gap-1.5 px-1 pb-0.5">
+			<span className="flex w-full gap-1.5 px-1 pb-0.5">
 				<span className="truncate font-medium">{site}</span>
 				<span className="flex-none text-muted-foreground">Live</span>
 			</span>
-		</>
+		</button>
 	);
 }
 
