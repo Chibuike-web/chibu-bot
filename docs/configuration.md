@@ -207,9 +207,9 @@ request and its reply is lost, Bot cannot tell. So the relay must:
 
 ## The Bots' shell
 
-A Bot's `bash`, `read_file` and `write_file` (and HQ's) run on the computer as
-an unprivileged `bot` user, not the user the browser runs as: they cannot read
-the browser's profiles, the team's sign-ins or the gateway key, cannot type
+A Bot's `bash`, `read_file`, `write_file` and `edit_file` (and HQ's) run on the
+computer as an unprivileged `bot` user, not the user the browser runs as: they
+cannot read the browser's profiles, the team's sign-ins or the gateway key, cannot type
 into a screen, and cannot connect to Chrome's DevTools, VNC or agent-browser's
 stream. So a Bot cannot drive the browser around the approval gate from its
 shell.

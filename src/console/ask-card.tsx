@@ -69,6 +69,8 @@ function subject(request: InputRequest): string {
 			return `Read ${asText(input.path)}`;
 		case "write_file":
 			return `Write ${asText(input.path)}`;
+		case "edit_file":
+			return `Edit ${asText(input.path)}`;
 		default:
 			break;
 	}
