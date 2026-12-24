@@ -8,12 +8,12 @@ import type { DynamicModelContext } from "eve";
 import {
 	effortInBrief,
 	gatewaySelection,
+	liveSelection,
 	modelForEffort,
 	modelInBrief,
 	type ReasoningLevel,
 	reasoningFor,
 	sessionUsage,
-	withOutputLimit,
 } from "../../lib/models";
 
 const textOf = (message: ModelMessage): string =>
@@ -89,10 +89,10 @@ export default defineAgent({
 			modelFor(briefText((await ctx.messages()) as readonly ModelMessage[])),
 		);
 		const selection = gatewaySelection(model);
-		if (model.picked !== true) return selection;
-		// A model picked in the console is handed over live with its output limit (see `withOutputLimit`).
+		if (model.picked !== true) return liveSelection(selection, null);
+		// A model picked in the console is handed over with its output limit (see `liveSelection`).
 		const { listedModel } = await import("../../lib/gateway-models");
-		return withOutputLimit(selection, await listedModel(model.id));
+		return liveSelection(selection, await listedModel(model.id));
 	}),
 	...reasoningFor(process.env.BOT_TEAMMATE_REASONING, "medium"),
 	compaction: {

@@ -89,7 +89,7 @@ describe("a stopped teammate turn", () => {
 	it("gets its model when nothing stops it", async () => {
 		await boundRun();
 		const model = await teammateModel();
-		expect(await model(session())).toMatchObject({ model: expect.any(String) });
+		expect(await model(session())).toMatchObject({ model: { modelId: expect.any(String) } });
 	});
 
 	it("is refused its next model call once its job is cancelled", async () => {
