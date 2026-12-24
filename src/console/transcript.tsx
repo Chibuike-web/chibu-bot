@@ -5,10 +5,12 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 import {
 	CheckIcon,
+	ChevronDownIcon,
 	CircleAlertIcon,
 	CircleCheckIcon,
 	CircleXIcon,
 	ClockIcon,
+	CopyIcon,
 	DotIcon,
 	FilePenIcon,
 	FolderIcon,
@@ -32,6 +34,7 @@ import { jobFailure } from "../../agent/lib/job-failure";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import {
 	Trace,
@@ -54,6 +57,7 @@ import { MentionText, useTeam } from "./mentions";
 import { Prose } from "./prose";
 import {
 	type JobItem,
+	type Notice,
 	type NoticeIcon,
 	type RoomSnapshot,
 	type RoomStore,
@@ -304,6 +308,18 @@ export function Transcript({
 						);
 						break;
 					}
+					if (item.action === "try-again") {
+						rows.push(
+							<ConnectionCard
+								key={item.key}
+								notice={item}
+								name={member.name}
+								old={item.old}
+								store={store}
+							/>,
+						);
+						break;
+					}
 					if (error || item.action !== undefined) {
 						rows.push(
 							<Card key={item.key} size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
@@ -515,25 +531,15 @@ export function Transcript({
 	);
 }
 
-function JobCard({
-	item,
-	bot,
-	onSelect,
-}: {
-	item: JobItem & { readonly old?: boolean };
-	bot: Member | undefined;
-	onSelect?: (id: string) => void;
-}) {
+function useJobRetry(jobId: string | null, retried: boolean) {
 	const [retrying, setRetrying] = useState(false);
 	const [problem, setProblem] = useState<string | null>(null);
-	const name = bot?.name ?? "A Bot";
-	const again = retrying || item.retried;
 
 	const retry = async () => {
 		setRetrying(true);
 		setProblem(null);
 		try {
-			const response = await api(`/bot/v1/jobs/${encodeURIComponent(item.jobId ?? "")}/retry`, {
+			const response = await api(`/bot/v1/jobs/${encodeURIComponent(jobId ?? "")}/retry`, {
 				method: "POST",
 			});
 			if (response.ok) return;
@@ -543,6 +549,85 @@ function JobCard({
 		}
 		setRetrying(false);
 	};
+
+	return { again: retrying || retried, problem, retry };
+}
+
+function ConnectionCard({
+	notice,
+	name,
+	old,
+	store,
+}: {
+	notice: Notice;
+	name: string;
+	old: boolean | undefined;
+	store: RoomStore;
+}) {
+	const { resend } = notice;
+	const [copied, setCopied] = useState(false);
+	const advice =
+		resend === undefined
+			? "Check your internet connection, then send a message to carry on."
+			: notice.detail;
+	const explanation = `The connection dropped before ${name} could finish. A VPN or firewall can cause this. Turn it off or switch networks, then try again.`;
+
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(explanation);
+			setCopied(true);
+			setTimeout(() => setCopied(false), 1400);
+		} catch {
+			// Clipboard access can be refused; the text is still selectable.
+		}
+	};
+
+	return (
+		<Card size="sm" className={cn(EVENT_CARD, "flex-col gap-0 px-4", old && OLD)}>
+			<p className="m-0 flex items-center gap-2 font-medium">
+				<TriangleAlertIcon className="size-4 flex-none text-destructive" />
+				{notice.label}
+			</p>
+			<p className="m-0 mt-1 text-muted-foreground">{advice}</p>
+			<Collapsible className="mt-3.5">
+				<div className="flex min-h-8 items-center justify-between gap-3">
+					<CollapsibleTrigger className="group/details flex cursor-pointer items-center gap-1.5 rounded-md font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+						View details
+						<ChevronDownIcon className="size-3.5 text-muted-foreground transition-transform group-aria-expanded/details:rotate-180" />
+					</CollapsibleTrigger>
+					{resend === undefined ? null : (
+						<Button onClick={() => void store.retryReply(resend)}>Try again</Button>
+					)}
+				</div>
+				<CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
+					<div className="mt-3 flex items-start gap-2 rounded-lg bg-secondary p-3 text-muted-foreground">
+						<p className="m-0 min-w-0 flex-1">{explanation}</p>
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							onClick={() => void copy()}
+							aria-label={copied ? "Copied" : "Copy details"}
+						>
+							{copied ? <CheckIcon /> : <CopyIcon />}
+						</Button>
+					</div>
+				</CollapsibleContent>
+			</Collapsible>
+		</Card>
+	);
+}
+
+function JobCard({
+	item,
+	bot,
+	onSelect,
+}: {
+	item: JobItem & { readonly old?: boolean };
+	bot: Member | undefined;
+	onSelect?: (id: string) => void;
+}) {
+	const { again, problem, retry } = useJobRetry(item.jobId, item.retried);
+	const name = bot?.name ?? "A Bot";
 
 	return (
 		<Card size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
@@ -570,12 +655,12 @@ function JobCard({
 					<div className="mt-2.5 flex flex-wrap items-center gap-2">
 						{again ? <span className="text-muted-foreground">Started again</span> : null}
 						{!again && item.jobId !== null ? (
-							<Button variant="secondary" size="sm" onClick={() => void retry()}>
+							<Button size="sm" onClick={() => void retry()}>
 								Try again
 							</Button>
 						) : null}
 						{bot !== undefined && onSelect !== undefined ? (
-							<Button variant="ghost" size="sm" onClick={() => onSelect(bot.id)}>
+							<Button variant="secondary" size="sm" onClick={() => onSelect(bot.id)}>
 								{`Open ${bot.name}`}
 							</Button>
 						) : null}
@@ -739,8 +824,8 @@ function StepLine({
 
 /**
  * The steps a Bot logged for one job, as an AI Elements trace: one line with
- * the Bot's face, the job, how many steps and how long, shimmering while it
- * runs; open it for each step, and a long step opens to its whole text.
+ * the Bot's face, the job, how many steps and how long; open it for each
+ * step, and a long step opens to its whole text.
  */
 function StepsBlock({
 	block,
@@ -762,10 +847,14 @@ function StepsBlock({
 	const closed =
 		latest !== undefined && ["job.done", "job.failed", "job.cancelled"].includes(latest.kind);
 	const failed = latest?.kind === "job.failed";
-	const journal = useJournal(block.jobId, open, !closed);
+	const running = !closed && !block.continued;
+	const journal = useJournal(block.jobId, open, running);
 	if (latest === undefined || first === undefined) return null;
 	const count = journal?.lines.length ?? block.events.length;
-	const span = took(first.at, closed ? latest.at : new Date().toISOString());
+	const span = took(first.at, running ? new Date().toISOString() : latest.at);
+	let duration = `took ${span}`;
+	if (failed) duration = `failed after ${span}`;
+	if (running) duration = `${span} so far`;
 
 	return (
 		<Trace className="job-trace my-2 self-stretch text-sm">
@@ -781,8 +870,7 @@ function StepsBlock({
 						</TraceIcon>
 						<TraceTitle className="text-foreground">{title}</TraceTitle>
 						<TraceDescription>
-							{count} {count === 1 ? "step" : "steps"} ·{" "}
-							{closed ? (failed ? `failed after ${span}` : `took ${span}`) : `${span} so far`}
+							{count} {count === 1 ? "step" : "steps"} · {duration}
 						</TraceDescription>
 					</TraceLine>
 				</TraceCollapsibleTrigger>
@@ -831,7 +919,48 @@ function StepsBlock({
 					</Trace>
 				</TraceCollapsibleContent>
 			</TraceCollapsible>
+			{failed ? (
+				<FailedWork
+					// Without the key, a second failure would still say "Started again".
+					key={latest.id}
+					jobId={block.jobId}
+					reason={jobFailure(latest.text)}
+					retried={block.continued === true}
+				/>
+			) : null}
 		</Trace>
+	);
+}
+
+function FailedWork({
+	jobId,
+	reason,
+	retried,
+}: {
+	jobId: string | null;
+	reason: string;
+	retried: boolean;
+}) {
+	const { again, problem, retry } = useJobRetry(jobId, retried);
+	return (
+		<div className="flex flex-col items-start gap-2 pl-6 text-muted-foreground">
+			<p className="m-0">
+				{reason}
+				{again ? null : " Try again to carry on from where it stopped."}
+			</p>
+			{again ? (
+				<span>Started again</span>
+			) : (
+				<Button variant="secondary" size="sm" onClick={() => void retry()}>
+					Try again
+				</Button>
+			)}
+			{problem === null ? null : (
+				<p className="m-0 text-destructive" role="alert">
+					{problem}
+				</p>
+			)}
+		</div>
 	);
 }
 

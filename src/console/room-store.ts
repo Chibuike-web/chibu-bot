@@ -1,5 +1,5 @@
 import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
-import { jobFailure } from "../../agent/lib/job-failure";
+import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
 
 import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
 import {
@@ -40,7 +40,8 @@ export interface Notice {
 	readonly detail?: string;
 	readonly tone?: "error";
 	/** Something the person can do about it, offered as a button. */
-	readonly action?: "start-over" | "open-connectors" | "open-models";
+	readonly action?: "start-over" | "open-connectors" | "open-models" | "try-again";
+	readonly resend?: string | undefined;
 	/** A teammate's face to show in place of the icon, by id or name. */
 	readonly face?: string;
 	/** The job it is about, when it is about one. */
@@ -106,6 +107,14 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 			action: "open-models",
 		};
 	}
+	if (lostConnection(message)) {
+		return {
+			label: "Connection problem",
+			detail: "Check your internet connection and try again.",
+			tone: "error",
+			action: "try-again",
+		};
+	}
 	return { label: "Something went wrong", detail: "Send your message again.", tone: "error" };
 }
 
@@ -164,6 +173,7 @@ export interface StepsItem {
 	readonly at: string;
 	readonly jobId: string | null;
 	readonly events: readonly ActivityEvent[];
+	readonly continued?: boolean;
 }
 
 export interface JobItem {
@@ -393,6 +403,18 @@ export class RoomStore {
 	async resend(unsent: Unsent): Promise<void> {
 		this.unsent = this.unsent.filter((entry) => entry !== unsent);
 		await this.send(unsent.message);
+	}
+
+	async retryReply(message: string): Promise<void> {
+		this.dropFailedReply(message);
+		await this.send(message);
+	}
+
+	private dropFailedReply(message: string): void {
+		const failed = this.items.at(-1);
+		if (failed?.kind !== "notice" || failed.resend !== message) return;
+		this.items.pop();
+		this.items.pop();
 	}
 
 	async send(message: string): Promise<void> {
@@ -717,6 +739,7 @@ export class RoomStore {
 				const pending = this.optimistic.indexOf(message);
 				if (pending >= 0) this.optimistic.splice(pending, 1);
 				this.replied(message);
+				this.dropFailedReply(message);
 				this.items.push({ kind: "you", key, at, text: message });
 				break;
 			}
@@ -846,12 +869,18 @@ export class RoomStore {
 			case "turn.settled": {
 				if (data.outcome === "failed") {
 					const error = isRecord(data.error) ? data.error : {};
+					const notice = failureNotice(text(error.message) ?? "The turn failed.");
+					const last = this.items.at(-1);
+					// Only when the message got nothing but the error: sending it again after more could start the same job twice.
+					const resend =
+						notice.action === "try-again" && last?.kind === "you" ? last.text : undefined;
 					this.items.push({
 						kind: "notice",
 						key,
 						at,
 						icon: "alert",
-						...failureNotice(text(error.message) ?? "The turn failed."),
+						...notice,
+						resend,
 					});
 				}
 				this.settle();
@@ -1208,9 +1237,15 @@ export function buildTimeline(
 		}
 	}
 	const lastSaid = out.findLastIndex((item) => item.kind === "you");
-	const current = out.filter(
-		(item, index) => index > lastSaid || item.kind !== "notice" || item.tone !== "error",
-	);
+	const current = out
+		.filter((item, index) => index > lastSaid || item.kind !== "notice" || item.tone !== "error")
+		.map((item, index, all) => {
+			if (item.kind !== "steps") return item;
+			const continued = all
+				.slice(index + 1)
+				.some((later) => later.kind === "steps" && later.jobId === item.jobId);
+			return { ...item, continued };
+		});
 	return withBranches(current, member.branches ?? []);
 }
 
