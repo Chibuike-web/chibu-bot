@@ -7,11 +7,11 @@ import { isSystemMessage } from "../lib/rooms";
 import {
 	noteActive,
 	noteAsked,
+	notePickedUp,
 	notePending,
 	notePreview,
 	noteResolved,
 	noteSession,
-	noteTurnStarted,
 } from "../lib/roomstate";
 import { textOfParts } from "../lib/events";
 import { operator } from "../lib/session";
@@ -41,10 +41,12 @@ export default defineHook({
 	events: {
 		async "delivery.consumed"(event, ctx) {
 			if (!isRoot(ctx)) return;
+			const who = operator(ctx);
+			// A message that joins an open turn starts none; unrecorded, the watchdog would restart the thread.
+			await quietly(() => notePickedUp(who.workspaceId, who.room));
 			const auth = ctx.session.auth.current;
 			const message = textOfParts(event.data.parts);
 			if (auth?.principalType !== "user" || message === "" || isSystemMessage(message)) return;
-			const who = operator(ctx);
 			const at = new Date().toISOString();
 			await quietly(() => notePreview(who.workspaceId, who.room, "you", message, at));
 			await quietly(() => noteAsked(who.workspaceId, who.room, message, at));
@@ -64,7 +66,7 @@ export default defineHook({
 			if (!isRoot(ctx)) return;
 			const who = operator(ctx);
 			await quietly(() => noteSession(who.workspaceId, who.room, ctx.session.id));
-			await quietly(() => noteTurnStarted(who.workspaceId, who.room));
+			await quietly(() => notePickedUp(who.workspaceId, who.room));
 		},
 
 		// Every way a turn ends clears the room's busy state; a failure is also kept in the feed.
