@@ -189,16 +189,17 @@ export function AskCard({
 
 	const label = (option: InputOption) =>
 		email ? (option.id === "approve" ? "Send email" : "Discard") : option.label;
+	const isPrimary = (option: InputOption) => option.style === "primary" || option.id === "approve";
+	const primaryLast = [
+		...options.filter((option) => !isPrimary(option)),
+		...options.filter((option) => isPrimary(option)),
+	];
 	const variantOf = (option: InputOption) =>
-		option.style === "primary" || option.id === "approve"
-			? "default"
-			: option.style === "danger"
-				? "destructive"
-				: "secondary";
+		isPrimary(option) ? "default" : option.style === "danger" ? "destructive" : "secondary";
 
 	const foot = (
 		<div className={FOOT}>
-			{options.map((option) => (
+			{primaryLast.map((option) => (
 				<Button
 					key={option.id}
 					size="sm"
@@ -264,9 +265,6 @@ export function AskCard({
 					type goes straight to the page, never into the chat.
 				</div>
 				<div className={FOOT}>
-					<Button size="sm" className="text-sm" disabled={answering} onClick={onOpenComputer}>
-						Open computer
-					</Button>
 					<Button
 						size="sm"
 						className="text-sm"
@@ -275,6 +273,9 @@ export function AskCard({
 						onClick={() => onAnswer(skip)}
 					>
 						Skip
+					</Button>
+					<Button size="sm" className="text-sm" disabled={answering} onClick={onOpenComputer}>
+						Open computer
 					</Button>
 				</div>
 			</Card>
