@@ -317,6 +317,7 @@ describe("following a room", () => {
 				"Here are the notes.",
 			]),
 		);
+		expect(store.getSnapshot().liveLabel).toBeNull();
 		stop();
 	});
 

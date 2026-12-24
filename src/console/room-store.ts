@@ -794,6 +794,7 @@ export class RoomStore {
 				if (call.name.split("__").pop() === "run_job") {
 					// A job's run comes back as its call's result, after its task finishes the work.
 					this.awaitingJob = false;
+					this.liveLabel = null;
 					const result = isRecord(output) ? output : {};
 					const job = text(result.jobId);
 					if (data.outcome === "failed") {
