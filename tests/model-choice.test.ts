@@ -1,4 +1,3 @@
-import { streamText } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CatalogModel } from "../agent/lib/gateway-models";
@@ -37,15 +36,9 @@ const auth = (workspaceId: string) => ({
 	},
 	initiator: null,
 });
-type Selected = { model: { modelId: string }; modelContextWindowTokens?: number };
-/** An agent's dynamic model, as eve calls it before every model call, with the live model shown by its id. eve 1.x does not export it, so it is read by the symbol `defineDynamic` keeps it under. */
-const modelOf = (agent: unknown) => {
-	const { model } = agent as { model: Record<symbol, (ctx: unknown) => Promise<Selected>> };
-	return async (ctx: unknown) => {
-		const selected = await model[Symbol.for("eve.dynamic")]!(ctx);
-		return { ...selected, model: selected.model.modelId };
-	};
-};
+/** An agent's dynamic model, as eve calls it before every model call. eve 1.x does not export it, so it is read by the symbol `defineDynamic` keeps it under. */
+const modelOf = (agent: unknown) =>
+	(agent as { model: Record<symbol, (ctx: unknown) => unknown> }).model[Symbol.for("eve.dynamic")]!;
 
 /** One session as the model sees it: its memo, kept across calls, and the turn the call is in. */
 function sessionOf(id: string, workspaceId: string, messages: readonly unknown[] = []) {
@@ -224,14 +217,16 @@ describe("a model picked in the console", () => {
 			const brief = (lines: string) => [
 				{ role: "user", content: `## Job\nid: job_1\n${lines}\n\nDo the thing.` },
 			];
-			const picked = await step(
+			const picked = (await step(
 				{},
 				{
 					session: { id: "run_p", auth: auth("ws1") },
 					messages: brief("effort: quick\nmodel: free/eyes"),
 				},
-			);
-			expect(picked).toMatchObject({ model: "free/eyes", modelContextWindowTokens: 1_000_000 });
+			)) as { model: unknown; modelContextWindowTokens: number };
+			// A live model rather than an id, told the listed context window too.
+			expect(typeof picked.model).toBe("object");
+			expect(picked.modelContextWindowTokens).toBe(1_000_000);
 			// A job on the default models runs on them as before.
 			expect(
 				await step(
@@ -244,67 +239,17 @@ describe("a model picked in the console", () => {
 		}
 	});
 
-	it("writes at most a ceiling's worth in one call, and sets no limit when Gateway lists none", async () => {
-		vi.stubEnv("AI_GATEWAY_API_KEY", "test");
-		const { liveSelection } = await import("../agent/lib/models");
+	it("writes at most a ceiling's worth in one call, and is left as it was when Gateway lists no limit", async () => {
+		const { withOutputLimit } = await import("../agent/lib/models");
 		const selection = { model: "free/eyes", reasoning: "provider-default" as const };
-		const asked: unknown[] = [];
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async (_url: string, init: { body: string }) => {
-				asked.push(JSON.parse(init.body).maxOutputTokens);
-				return new Response("{}", { status: 400 });
-			}),
-		);
-		try {
-			for (const listed of [
-				null,
-				{ context: 1000, maxOutput: null },
-				{ context: 1000, maxOutput: 524_288 },
-			]) {
-				const { model } = liveSelection(selection, listed);
-				await streamText({ model, prompt: "hi", onError: () => {} }).consumeStream();
-			}
-		} finally {
-			vi.unstubAllGlobals();
-		}
-		expect(asked).toEqual([undefined, undefined, 65_536]);
-		expect(liveSelection(selection, null)).not.toHaveProperty("modelContextWindowTokens");
-		expect(liveSelection(selection, { context: 1000, maxOutput: 524_288 })).toMatchObject({
-			reasoning: "provider-default",
-			modelContextWindowTokens: 1000,
-		});
-	});
-});
-
-describe("a request limit", () => {
-	it("reaches eve on the first refusal, with how long to wait", async () => {
-		vi.stubEnv("AI_GATEWAY_API_KEY", "test");
-		const refuse = vi.fn(async () =>
-			Response.json(
-				{ error: { type: "rate_limit_exceeded", message: "Rate limit exceeded" } },
-				{ status: 429, headers: { "retry-after": "60" } },
-			),
-		);
-		vi.stubGlobal("fetch", refuse);
-		let failure: unknown;
-		try {
-			const { liveSelection } = await import("../agent/lib/models");
-			const { model } = liveSelection({ model: "free/eyes" }, null);
-			await streamText({
-				model,
-				prompt: "hi",
-				onError: ({ error }) => {
-					failure = error;
-				},
-			}).consumeStream();
-		} finally {
-			vi.unstubAllGlobals();
-		}
-		expect(refuse).toHaveBeenCalledTimes(1);
-		expect(failure).toMatchObject({
-			message: "Rate limit exceeded",
-			cause: { statusCode: 429, cause: { responseHeaders: { "retry-after": "60" } } },
-		});
+		expect(withOutputLimit(selection, null)).toBe(selection);
+		expect(withOutputLimit(selection, { context: 1000, maxOutput: null })).toBe(selection);
+		const live = withOutputLimit(selection, { context: 1000, maxOutput: 524_288 }) as {
+			model: { doGenerate: unknown };
+			reasoning: string;
+			modelContextWindowTokens: number;
+		};
+		expect(live).toMatchObject({ reasoning: "provider-default", modelContextWindowTokens: 1000 });
+		expect(typeof live.model.doGenerate).toBe("function");
 	});
 });

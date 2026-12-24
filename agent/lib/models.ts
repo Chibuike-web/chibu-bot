@@ -5,7 +5,6 @@ import {
 	gateway,
 	type JSONValue,
 	type LanguageModel,
-	type LanguageModelMiddleware,
 	wrapLanguageModel,
 } from "ai";
 
@@ -193,40 +192,25 @@ export const HELPER_MAX_OUTPUT = 4_096;
 
 const MAX_OUTPUT_CEILING = 65_536;
 
-// Eve waits out a request limit, but only when it can see one. The AI SDK's own retries
-// give up within seconds and hide it, so they are given an error they do not retry.
-const leaveLimitToEve: LanguageModelMiddleware = {
-	specificationVersion: "v4",
-	wrapStream: async ({ doStream }) => {
-		try {
-			return await doStream();
-		} catch (error) {
-			if (error instanceof Error && error.name === "GatewayRateLimitError") {
-				throw new Error(error.message, { cause: error });
-			}
-			throw error;
-		}
-	},
-};
-
-// Eve accepts a wrapped model only at step time, and a memo cannot hold one. Without an
-// explicit output limit, Gateway can truncate a long reply or file at 4,096 tokens.
-export function liveSelection<
+// Eve accepts a wrapped model only at step time. Without an explicit output limit,
+// Gateway can truncate a long reply or file at 4,096 tokens.
+export function withOutputLimit<
 	T extends { readonly model: string; readonly modelContextWindowTokens?: number },
 >(
 	selection: T,
 	listed: { readonly context: number | null; readonly maxOutput?: number | null } | null,
-): Omit<T, "model"> & { readonly model: LanguageModel } {
-	const model = wrapLanguageModel({
-		model: gateway(selection.model),
-		middleware: leaveLimitToEve,
-	});
+):
+	| T
+	| (Omit<T, "model"> & {
+			readonly model: LanguageModel;
+			readonly modelContextWindowTokens: number;
+	  }) {
 	const maxOutput = listed?.maxOutput;
-	if (maxOutput == null || maxOutput <= 0) return { ...selection, model };
+	if (maxOutput == null || maxOutput <= 0) return selection;
 	return {
 		...selection,
 		model: wrapLanguageModel({
-			model,
+			model: gateway(selection.model),
 			middleware: defaultSettingsMiddleware({
 				settings: { maxOutputTokens: Math.min(maxOutput, MAX_OUTPUT_CEILING) },
 			}),
