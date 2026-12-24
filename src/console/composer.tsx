@@ -79,10 +79,12 @@ const ONE_LINE_PX = 36;
 export function Composer({
 	member,
 	live,
+	offering,
 	store,
 }: {
 	member: Member;
 	live: boolean;
+	offering: boolean;
 	store: RoomStore;
 }) {
 	const [text, setText] = useState("");
@@ -626,7 +628,7 @@ export function Composer({
 							enterKeyHint="send"
 							value={text}
 							className="field-sizing-content max-h-[200px] min-h-0 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-2 py-1.5 text-sm leading-6 shadow-none placeholder:truncate placeholder:text-faint focus-visible:ring-0 md:text-sm dark:bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-							placeholder={`Message ${member.name}`}
+							placeholder={offering ? "Ask for a change" : `Message ${member.name}`}
 							onChange={(event) => {
 								setText(event.target.value);
 								if (event.target.value.trim() !== "") store.prewarm();
