@@ -49,7 +49,6 @@ export interface Notice {
 	readonly jobId?: string;
 	/** A small line rather than a notice, such as what was just remembered. */
 	readonly quiet?: true;
-	readonly internal?: true;
 }
 
 export function failureNotice(message: string): Omit<Notice, "icon"> {
@@ -255,15 +254,10 @@ export function teammateNote(text: string): { from: string; text: string } | nul
 /** Messages the runtime wrote into the room: the dispatcher, the standup, task notices. */
 export function systemNotice(text: string): Notice | null {
 	const due = /^Job (job_[a-z0-9]+) is due: "([\s\S]*)"\./.exec(text);
-	if (due) return { icon: "clock", label: "Due now", detail: due[2] ?? "", internal: true };
+	if (due) return { icon: "clock", label: "Due now", detail: due[2] ?? "", jobId: due[1] ?? "" };
 	if (/^Background task \S+ .*is completed\./.test(text)) {
 		const job = /"jobId":"(job_[a-z0-9]+)"/.exec(text)?.[1];
-		return {
-			icon: "check",
-			label: "Work came back",
-			internal: true,
-			...(job === undefined ? {} : { jobId: job }),
-		};
+		return { icon: "check", label: "Work came back", ...(job === undefined ? {} : { jobId: job }) };
 	}
 	if (/^Background task \S+ .*failed\./.test(text))
 		return { icon: "alert", label: "Work failed", tone: "error" };
@@ -819,7 +813,6 @@ export class RoomStore {
 							at,
 							icon: stopped ? "x" : "check",
 							label: stopped ? "Work cancelled" : "Work came back",
-							...(stopped ? {} : { internal: true as const }),
 							...(job === undefined ? {} : { jobId: job }),
 						});
 					}
@@ -1160,8 +1153,7 @@ export function buildTimeline(
 		const close = event.kind === "job.done" || event.kind === "job.failed";
 		const relevant =
 			member.kind === "bot"
-				? event.botId === member.id &&
-					(event.kind.startsWith("job.") || event.kind === "memory.saved")
+				? event.botId === member.id && event.kind.startsWith("job.")
 				: event.kind === "bot.hired" ||
 					event.kind === "bot.retired" ||
 					event.kind === "computer.takeover" ||
@@ -1268,7 +1260,6 @@ export function buildTimeline(
 	const rowJobs = new Set(out.flatMap((item) => (item.kind === "steps" ? [item.jobId] : [])));
 	const current = out.filter((item, index) => {
 		if (item.kind !== "notice") return true;
-		if (item.internal === true) return false;
 		if (item.jobId !== undefined && rowJobs.has(item.jobId)) return false;
 		return index > lastSaid || item.tone !== "error";
 	});

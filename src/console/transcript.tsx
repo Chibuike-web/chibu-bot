@@ -482,6 +482,7 @@ export function Transcript({
 		const last = timeline.at(-1);
 		const jobShowsWork =
 			last?.kind === "steps" &&
+			!["job.done", "job.failed", "job.cancelled"].includes(last.events.at(-1)?.kind ?? "") &&
 			outgoing === 0 &&
 			member.jobs.some((job) => job.id === last.jobId && job.status !== "blocked");
 		if (room.live && room.drafts.length === 0 && !jobShowsWork) {
