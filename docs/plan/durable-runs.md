@@ -110,11 +110,10 @@ is left is carrying the conversation itself into the new session.
   again (`sendToRoom` in `ops.ts`, `sessionIsGone` in `lib/session.ts`). The same path serves
   teammate notes, the outbox flush, the start-up sweep and rewind's re-dispatch. The thread
   says it moved.
-- `[done]` D0.3.2 A `session.started` dynamic instruction folds the predecessor's transcript
-  (eve's `transcriptReducer`) into the new session, capped at the last 40 messages, so a
-  recovered room remembers its conversation and not only Memory (`agent/instructions/earlier.ts`).
-  Our restarts move a room to a new address, so eve sets no `predecessor`; the room's own list
-  of earlier sessions names it (`predecessorIn` in `lib/roomstate.ts`).
+- `[done]` D0.3.2 The room's record keeps the thread's last 40 messages (`noteMessage` in
+  `lib/roomstate.ts`, written by `hooks/audit.ts`), and a new session's first turn is told them
+  (`agent/instructions/earlier.ts`), so a recovered room remembers its conversation and not only
+  Memory. They are not read from the old session: under `eve dev` a restart deletes it.
 - **Tests:** turn test: a session with a predecessor sees the earlier transcript in its
   first turn's instructions. QA: `qa/checks/recover.mjs` asks a question, strands the room
   through the QA route, asks a follow-up that needs the earlier answer, and expects it answered.
@@ -511,8 +510,8 @@ D1 and the backup generations.
   (eve's `transcriptReducer` after E4), and keep the old session readable under a "before
   the branch" divider. As built: `POST /bot/v1/rooms/:room/fork { eventId }` names the point
   by its stream event id, `lib/branch.ts` folds each of the thread's sessions with its own
-  reducer (sequences restart per session) up to it, the room keeps the result as a one-time
-  seed that `instructions/earlier.ts` hands to the next session, and "Branch from here" sits
+  reducer (sequences restart per session) up to it, the result replaces the room's kept messages,
+  which `instructions/earlier.ts` hands to the next session, and "Branch from here" sits
   on a Bot's replies only. The stream route reads a thread back while it has no session yet.
 - `[done]` D5.3.2 Jobs started after the branch point stay as they are; the divider lists
   the ones still going so nothing silently continues (`withBranches` in `room-store.ts`).
