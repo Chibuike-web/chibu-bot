@@ -58,6 +58,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +66,7 @@ import { api, errorMessage, SignedOutError } from "./api";
 import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
+import { useScreen } from "./panel";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { roomStore } from "./room-store";
 import { useThemePreference } from "./theme";
@@ -346,71 +348,102 @@ export function Sidebar({
 
 	const row = (member: Member) => {
 		const blocked = member.presence === "blocked" && member.status !== "paused";
-		const preview = withoutEmoji((blocked ? member.action : member.preview?.text) ?? member.title);
 		const needsYou = member.pending > 0 || member.presence === "waiting";
 		const isUnread = unread.has(member.id) && member.id !== selectedId;
 		const paused = member.status === "paused";
+		const site = needsYou || paused ? null : member.computer.site;
+
+		let line = member.preview?.text ?? member.title;
+		if (blocked) line = member.action ?? member.title;
+		if (needsYou) line = member.computer.handover?.reason ?? member.action ?? line;
+		if (site !== null) line = `On ${site}`;
+		line = withoutEmoji(line);
 		return (
 			<ContextMenu key={member.id}>
 				{/* A right-click anywhere on the row opens its menu; so does the ⋯ that appears on hover. */}
 				<ContextMenuTrigger className="group/row relative select-auto">
-					<button
-						type="button"
-						className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left aria-[current=false]:hover:bg-sidebar-accent aria-[current=true]:bg-selected"
-						aria-current={member.id === selectedId}
-						onClick={() => onSelect(member.id)}
-						onPointerEnter={() => setHovered(member.id)}
-						onPointerLeave={() => setHovered((current) => (current === member.id ? null : current))}
-					>
-						<span className="relative flex flex-none">
-							<LiveAvatar
-								member={member}
-								size={48}
-								alive={hovered === member.id}
-								calling={needsYou}
-								onHover={onHover}
-							/>
-							{isUnread ? (
-								<span
-									className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-destructive ring-2 ring-sidebar"
-									aria-label="Unread"
+					<HoverCard>
+						<HoverCardTrigger
+							delay={200}
+							closeDelay={100}
+							render={<button type="button" />}
+							className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left aria-[current=false]:hover:bg-sidebar-accent aria-[current=true]:bg-selected"
+							aria-current={member.id === selectedId}
+							onClick={() => onSelect(member.id)}
+							onPointerEnter={() => setHovered(member.id)}
+							onPointerLeave={() =>
+								setHovered((current) => (current === member.id ? null : current))
+							}
+						>
+							<span className="relative flex flex-none">
+								<LiveAvatar
+									member={member}
+									size={48}
+									alive={hovered === member.id}
+									onHover={(hover) => onHover(site === null ? hover : null)}
 								/>
-							) : null}
-						</span>
-						<span className="min-w-0 flex-1 group-focus-within/row:pr-9 group-hover/row:pr-9 group-has-data-popup-open/row:pr-9">
-							<span className="flex items-baseline gap-2">
+								{isUnread ? (
+									<span
+										className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-destructive ring-2 ring-sidebar"
+										aria-label="Unread"
+									/>
+								) : null}
+							</span>
+							<span className="min-w-0 flex-1 group-focus-within/row:pr-9 group-hover/row:pr-9 group-has-data-popup-open/row:pr-9">
+								<span className="flex items-baseline gap-2">
+									<span
+										className={cn(
+											"min-w-0 flex-1 truncate text-sm font-medium",
+											paused && "text-muted-foreground",
+										)}
+									>
+										{member.name}
+										{member.pinned ? (
+											<PinIcon
+												className="ml-1 inline size-3 align-[-2px] text-faint"
+												aria-label="Pinned"
+											/>
+										) : null}
+									</span>
+									<span className="flex-none text-sm text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible group-data-popup-open/row:invisible">
+										{needsYou ? (
+											<span className="block rounded-md bg-warning px-2 text-xs/5 font-medium text-background">
+												Needs you
+											</span>
+										) : (
+											<time>{shortWhen(member.preview?.at)}</time>
+										)}
+									</span>
+								</span>
 								<span
 									className={cn(
-										"min-w-0 flex-1 truncate text-sm font-medium",
-										paused && "text-muted-foreground",
+										"block truncate text-sm text-muted-foreground",
+										needsYou && "text-foreground",
+										blocked && "text-destructive",
 									)}
 								>
-									{member.name}
-									{member.pinned ? (
-										<PinIcon
-											className="ml-1 inline size-3 align-[-2px] text-faint"
-											aria-label="Pinned"
-										/>
+									{blocked ? (
+										<TriangleAlertIcon className="mr-1 inline size-3.5 align-[-2px]" />
 									) : null}
+									{site === null ? null : (
+										<MonitorIcon className="mr-1.5 inline size-3.5 align-[-2px]" />
+									)}
+									{paused ? `Paused · ${line}` : line}
 								</span>
-								<time className="flex-none text-sm text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible group-data-popup-open/row:invisible">
-									{shortWhen(member.preview?.at)}
-								</time>
 							</span>
-							<span
-								className={cn(
-									"block truncate text-sm text-muted-foreground",
-									needsYou && "text-warning",
-									blocked && "text-destructive",
-								)}
+						</HoverCardTrigger>
+						{site === null ? null : (
+							<HoverCardContent
+								side="right"
+								sideOffset={8}
+								align="start"
+								alignOffset={0}
+								className="flex w-76 flex-col gap-2 rounded-xl p-2"
 							>
-								{blocked ? (
-									<TriangleAlertIcon className="mr-1 inline size-3.5 align-[-2px]" />
-								) : null}
-								{paused ? `Paused · ${preview}` : preview}
-							</span>
-						</span>
-					</button>
+								<ScreenPeek member={member} site={site} />
+							</HoverCardContent>
+						)}
+					</HoverCard>
 					<DropdownMenu>
 						<DropdownMenuTrigger
 							render={
@@ -477,20 +510,23 @@ export function Sidebar({
 						member={member}
 						size={40}
 						alive={hovered === member.id}
-						calling={needsYou}
 						onHover={hoverBrief}
 					/>
-					{needsYou || isUnread ? (
+					{isUnread ? (
 						<span
-							className={cn(
-								"absolute top-0 right-0 size-3.5 rounded-full ring-2 ring-sidebar",
-								needsYou ? "bg-warning" : "bg-destructive",
-							)}
-							aria-label={needsYou ? "Needs you" : "Unread"}
+							className="absolute top-0 right-0 size-3.5 rounded-full bg-destructive ring-2 ring-sidebar"
+							aria-label="Unread"
 						/>
 					) : null}
 				</span>
-				<span className="max-w-full truncate text-sm text-muted-foreground">{member.name}</span>
+				{needsYou ? (
+					<span className="max-w-full truncate rounded-md bg-warning px-2 text-xs/5 font-medium text-background">
+						{member.name}
+						<span className="sr-only"> needs you</span>
+					</span>
+				) : (
+					<span className="max-w-full truncate text-sm text-muted-foreground">{member.name}</span>
+				)}
 			</button>
 		);
 		if (member.kind !== "bot") return face;
@@ -739,6 +775,27 @@ export function Sidebar({
 
 			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
 		</aside>
+	);
+}
+
+function ScreenPeek({ member, site }: { member: Member; site: string }) {
+	const screen = useScreen(member);
+	return (
+		<>
+			<span className="block aspect-video overflow-hidden rounded-md bg-muted">
+				{screen === null ? null : (
+					<img
+						src={screen}
+						alt={`What ${member.name} is looking at`}
+						className="size-full object-cover object-top"
+					/>
+				)}
+			</span>
+			<span className="flex gap-1.5 px-1 pb-0.5">
+				<span className="truncate font-medium">{site}</span>
+				<span className="flex-none text-muted-foreground">Live</span>
+			</span>
+		</>
 	);
 }
 
