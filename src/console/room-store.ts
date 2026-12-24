@@ -49,6 +49,7 @@ export interface Notice {
 	readonly jobId?: string;
 	/** A small line rather than a notice, such as what was just remembered. */
 	readonly quiet?: true;
+	readonly internal?: true;
 }
 
 export function failureNotice(message: string): Omit<Notice, "icon"> {
@@ -178,7 +179,6 @@ export interface StepsItem {
 	readonly at: string;
 	readonly jobId: string | null;
 	readonly events: readonly ActivityEvent[];
-	readonly continued?: boolean;
 }
 
 export interface JobItem {
@@ -255,10 +255,15 @@ export function teammateNote(text: string): { from: string; text: string } | nul
 /** Messages the runtime wrote into the room: the dispatcher, the standup, task notices. */
 export function systemNotice(text: string): Notice | null {
 	const due = /^Job (job_[a-z0-9]+) is due: "([\s\S]*)"\./.exec(text);
-	if (due) return { icon: "clock", label: "Due now", detail: due[2] ?? "" };
+	if (due) return { icon: "clock", label: "Due now", detail: due[2] ?? "", internal: true };
 	if (/^Background task \S+ .*is completed\./.test(text)) {
 		const job = /"jobId":"(job_[a-z0-9]+)"/.exec(text)?.[1];
-		return { icon: "check", label: "Work came back", ...(job === undefined ? {} : { jobId: job }) };
+		return {
+			icon: "check",
+			label: "Work came back",
+			internal: true,
+			...(job === undefined ? {} : { jobId: job }),
+		};
 	}
 	if (/^Background task \S+ .*failed\./.test(text))
 		return { icon: "alert", label: "Work failed", tone: "error" };
@@ -360,6 +365,7 @@ export class RoomStore {
 	private liveLabel: string | null = null;
 	private loaded = false;
 	private terminal = false;
+	private awaitingJob = false;
 
 	private sessionId: string | null = null;
 	private index = 0;
@@ -699,6 +705,7 @@ export class RoomStore {
 	private settle(): void {
 		this.live = false;
 		this.liveLabel = null;
+		this.awaitingJob = false;
 		this.drafts.clear();
 	}
 
@@ -738,9 +745,11 @@ export class RoomStore {
 				}
 				const notice = systemNotice(message);
 				if (notice !== null) {
+					if (notice.label === "Due now") this.awaitingJob = true;
 					this.items.push({ kind: "notice", key, at, ...notice });
 					break;
 				}
+				this.awaitingJob = false;
 				const pending = this.optimistic.indexOf(message);
 				if (pending >= 0) this.optimistic.splice(pending, 1);
 				this.replied(message);
@@ -751,7 +760,7 @@ export class RoomStore {
 			case "content.delta": {
 				const part = text(data.partId) ?? "";
 				if (typeof data.kind === "string") this.parts.set(part, data.kind);
-				if ((this.parts.get(part) ?? "text") !== "text") break;
+				if (this.awaitingJob || (this.parts.get(part) ?? "text") !== "text") break;
 				spoke(this.room);
 				this.drafts.set(part, (this.drafts.get(part) ?? "") + (text(data.delta) ?? ""));
 				break;
@@ -761,7 +770,8 @@ export class RoomStore {
 				this.drafts.delete(part);
 				this.parts.delete(part);
 				const said = data.kind === "text" ? textOfValue(data.value) : "";
-				if (said.trim() !== "") this.items.push({ kind: "bot", key, at, text: said });
+				const remark = this.awaitingJob && data.phase === "narration";
+				if (said.trim() !== "" && !remark) this.items.push({ kind: "bot", key, at, text: said });
 				break;
 			}
 			case "call.requested": {
@@ -769,6 +779,7 @@ export class RoomStore {
 				const name = text(capability.name) ?? "a tool";
 				const callId = text(data.callId);
 				if (callId !== undefined) this.calls.set(callId, { name, input: data.input });
+				if (name.split("__").pop() === "run_job") this.awaitingJob = true;
 				// The model managing its own background work is not something to show.
 				if (capability.kind === "control") break;
 				this.liveLabel =
@@ -782,6 +793,7 @@ export class RoomStore {
 				const output = data.output;
 				if (call.name.split("__").pop() === "run_job") {
 					// A job's run comes back as its call's result, after its task finishes the work.
+					this.awaitingJob = false;
 					const result = isRecord(output) ? output : {};
 					const job = text(result.jobId);
 					if (data.outcome === "failed") {
@@ -806,6 +818,7 @@ export class RoomStore {
 							at,
 							icon: stopped ? "x" : "check",
 							label: stopped ? "Work cancelled" : "Work came back",
+							...(stopped ? {} : { internal: true as const }),
 							...(job === undefined ? {} : { jobId: job }),
 						});
 					}
@@ -1066,7 +1079,7 @@ export function qaFixtureBots(activity: readonly ActivityEvent[]): ReadonlySet<s
 
 /**
  * The transcript: the room's own events, interleaved with the feed. In a Bot's
- * thread, consecutive steps it logged for one job fold into a single block.
+ * thread, a job is one block, from when it was given until it is finished.
  */
 export function buildTimeline(
 	member: Member,
@@ -1228,9 +1241,16 @@ export function buildTimeline(
 			}
 			continue;
 		}
-		const last = out[out.length - 1];
-		if (last?.kind === "steps" && last.jobId === event.jobId) {
-			out[out.length - 1] = { ...last, events: [...last.events, event] };
+		const index =
+			event.jobId == null
+				? out.length - 1
+				: out.findLastIndex((item) => item.kind === "steps" && item.jobId === event.jobId);
+		const block = out[index];
+		const finished =
+			block?.kind === "steps" &&
+			["job.done", "job.cancelled"].includes(block.events.at(-1)?.kind ?? "");
+		if (block?.kind === "steps" && block.jobId === event.jobId && !finished) {
+			out[index] = { ...block, events: [...block.events, event] };
 		} else {
 			out.push({
 				kind: "steps",
@@ -1242,15 +1262,13 @@ export function buildTimeline(
 		}
 	}
 	const lastSaid = out.findLastIndex((item) => item.kind === "you");
-	const current = out
-		.filter((item, index) => index > lastSaid || item.kind !== "notice" || item.tone !== "error")
-		.map((item, index, all) => {
-			if (item.kind !== "steps") return item;
-			const continued = all
-				.slice(index + 1)
-				.some((later) => later.kind === "steps" && later.jobId === item.jobId);
-			return { ...item, continued };
-		});
+	const rowJobs = new Set(out.flatMap((item) => (item.kind === "steps" ? [item.jobId] : [])));
+	const current = out.filter((item, index) => {
+		if (item.kind !== "notice") return true;
+		if (item.internal === true) return false;
+		if (item.jobId !== undefined && rowJobs.has(item.jobId)) return false;
+		return index > lastSaid || item.tone !== "error";
+	});
 	return withBranches(current, member.branches ?? []);
 }
 

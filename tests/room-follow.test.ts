@@ -232,6 +232,63 @@ describe("following a room", () => {
 		stop();
 	});
 
+	it("leaves out a Bot's remarks while it waits for a job, but never a reply or an answer to a person", async () => {
+		const consumed = (text: string) => ["delivery.consumed", { parts: [{ kind: "text", text }] }];
+		const said = (value: string, phase: string) => [
+			"content.completed",
+			{ kind: "text", value, phase },
+		];
+		const run = [
+			"call.requested",
+			{ callId: "c1", capability: { kind: "tool", name: "run_job" }, input: {} },
+		];
+		const events = [
+			consumed('Job job_1 is due: "Notes". Run it now with run_job.'),
+			said("I'll run that job now.", "narration"),
+			said("I couldn't start it.", "reply"),
+			consumed("Try it now"),
+			said("Starting.", "narration"),
+			run,
+			said("Still running.", "narration"),
+			consumed("How is it going?"),
+			said("Half done.", "narration"),
+			[
+				"call.settled",
+				{ callId: "c1", outcome: "completed", output: { jobId: "job_1", ran: true } },
+			],
+			said("Here are the notes.", "reply"),
+		];
+		const lines = events.map(
+			([type, data], index) =>
+				`${JSON.stringify({ key: `e${index}`, cursor: index + 1, type, data })}\n`,
+		);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (_url: string, init?: RequestInit) => {
+				const body = new ReadableStream<Uint8Array>({
+					start(controller) {
+						controller.enqueue(new TextEncoder().encode(lines.join("")));
+						init?.signal?.addEventListener("abort", () => controller.close());
+					},
+				});
+				return new Response(body, { headers: { "x-bot-session": "s1" } });
+			}),
+		);
+		const store = new RoomStore("bot-bot_1");
+		const stop = store.subscribe(() => undefined);
+		const replies = () =>
+			store.getSnapshot().items.flatMap((item) => (item.kind === "bot" ? [item.text] : []));
+		await vi.waitFor(() =>
+			expect(replies()).toEqual([
+				"I couldn't start it.",
+				"Starting.",
+				"Half done.",
+				"Here are the notes.",
+			]),
+		);
+		stop();
+	});
+
 	it("keeps the open stream when the message lands in the session being read", async () => {
 		const streams: string[] = [];
 		vi.stubGlobal(

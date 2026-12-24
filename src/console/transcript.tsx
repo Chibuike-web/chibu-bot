@@ -479,7 +479,12 @@ export function Transcript({
 				</div>,
 			);
 		});
-		if (room.live && room.drafts.length === 0) {
+		const last = timeline.at(-1);
+		const jobShowsWork =
+			last?.kind === "steps" &&
+			outgoing === 0 &&
+			member.jobs.some((job) => job.id === last.jobId && job.status !== "blocked");
+		if (room.live && room.drafts.length === 0 && !jobShowsWork) {
 			rows.push(
 				<div
 					key="working"
@@ -774,15 +779,6 @@ function useJournal(
 
 /** A page line links to the page; the rest are text. The label already says the verb, so a line that repeats it drops it. */
 
-/** How long a stretch of work took, in a few characters: "48s", "3m 05s", "1h 12m". */
-function took(fromIso: string, toIso: string): string {
-	const seconds = Math.max(0, Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 1000));
-	if (seconds < 60) return `${seconds}s`;
-	const minutes = Math.floor(seconds / 60);
-	if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
-	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-}
-
 const JOURNAL_ICONS: Readonly<Record<JournalLine["kind"], LucideIcon>> = {
 	progress: CheckIcon,
 	decision: GitBranchIcon,
@@ -835,7 +831,7 @@ function StepLine({
 
 /**
  * The steps a Bot logged for one job, as an AI Elements trace: one line with
- * the Bot's face, the job, how many steps and how long; open it for each
+ * the Bot's face, the job, where it stands and how many steps; open it for each
  * step, and a long step opens to its whole text.
  */
 function StepsBlock({
@@ -850,7 +846,6 @@ function StepsBlock({
 	onToggle: () => void;
 }) {
 	const latest = block.events[block.events.length - 1];
-	const first = block.events[0];
 	const title =
 		block.events
 			.map((event) => /"([^"]+)"/.exec(event.text)?.[1])
@@ -858,14 +853,20 @@ function StepsBlock({
 	const closed =
 		latest !== undefined && ["job.done", "job.failed", "job.cancelled"].includes(latest.kind);
 	const failed = latest?.kind === "job.failed";
-	const running = !closed && !block.continued;
-	const journal = useJournal(block.jobId, open, running);
-	if (latest === undefined || first === undefined) return null;
-	const count = journal?.lines.length ?? block.events.length;
-	const span = took(first.at, running ? new Date().toISOString() : latest.at);
-	let duration = `took ${span}`;
-	if (failed) duration = `failed after ${span}`;
-	if (running) duration = `${span} so far`;
+	const journal = useJournal(block.jobId, open, !closed);
+	if (latest === undefined) return null;
+	const steps = block.events.filter(
+		(event) => !["job.done", "job.failed", "job.cancelled"].includes(event.kind),
+	);
+	const count = journal?.lines.length ?? steps.length;
+	const job = member.jobs.find((entry) => entry.id === block.jobId);
+	const working = !closed && (job?.status === "running" || job?.status === "dispatched");
+	let state = "Up next";
+	if (working) state = "Working";
+	else if (job?.status === "blocked") state = "Waiting";
+	if (latest.kind === "job.done") state = "Done";
+	if (latest.kind === "job.cancelled") state = "Cancelled";
+	if (failed) state = "Couldn't finish";
 
 	return (
 		<Trace className="job-trace my-2 self-stretch text-sm">
@@ -879,9 +880,9 @@ function StepsBlock({
 								presence={latest.kind === "job.done" ? "done" : member.presence}
 							/>
 						</TraceIcon>
-						<TraceTitle className="text-foreground">{title}</TraceTitle>
+						<TraceTitle className={working ? "shimmer" : "text-foreground"}>{title}</TraceTitle>
 						<TraceDescription>
-							{count} {count === 1 ? "step" : "steps"} · {duration}
+							{state} · {count} {count === 1 ? "step" : "steps"}
 						</TraceDescription>
 					</TraceLine>
 				</TraceCollapsibleTrigger>
@@ -903,22 +904,18 @@ function StepsBlock({
 										onRewind={block.jobId ? () => rewindTo(block.jobId as string, index + 1) : null}
 									/>
 								))
-							: block.events
-									.filter(
-										(event) => !["job.done", "job.failed", "job.cancelled"].includes(event.kind),
-									)
-									.map((event) => (
-										<StepLine
-											key={event.id}
-											icon={CheckIcon}
-											text={
-												event.kind === "job.progress"
-													? event.text
-													: `${STEP_WORDS[event.kind] ?? "Did"}: ${event.text}`
-											}
-											at={event.at}
-										/>
-									))}
+							: steps.map((event) => (
+									<StepLine
+										key={event.id}
+										icon={CheckIcon}
+										text={
+											event.kind === "job.progress"
+												? event.text
+												: `${STEP_WORDS[event.kind] ?? "Did"}: ${event.text}`
+										}
+										at={event.at}
+									/>
+								))}
 						{closed ? (
 							<StepLine
 								icon={failed ? CircleXIcon : CircleCheckIcon}
@@ -936,23 +933,14 @@ function StepsBlock({
 					key={latest.id}
 					jobId={block.jobId}
 					reason={jobFailure(latest.text)}
-					retried={block.continued === true}
 				/>
 			) : null}
 		</Trace>
 	);
 }
 
-function FailedWork({
-	jobId,
-	reason,
-	retried,
-}: {
-	jobId: string | null;
-	reason: string;
-	retried: boolean;
-}) {
-	const { again, problem, retry } = useJobRetry(jobId, retried);
+function FailedWork({ jobId, reason }: { jobId: string | null; reason: string }) {
+	const { again, problem, retry } = useJobRetry(jobId, false);
 	return (
 		<div className="flex flex-col items-start gap-2 pl-6 text-muted-foreground">
 			<p className="m-0">
