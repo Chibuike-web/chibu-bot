@@ -108,10 +108,31 @@ describe("buildTimeline", () => {
 		});
 	});
 
-	it("leaves out what the app told the Bot", () => {
-		const due = systemNotice('Job job_1 is due: "Paris population". Run it now with run_job.');
-		const notice = { kind: "notice" as const, key: "n", at: "2026-10-14T10:00:00.000Z", ...due! };
-		expect(buildTimeline(wiki, [notice], [], [hq, wiki])).toEqual([]);
+	it("leaves out the app's reminder in the Bot's thread, and keeps HQ's lines", () => {
+		const line = (text: string) => ({
+			kind: "notice" as const,
+			key: "n",
+			at: "2026-10-14T10:01:30.000Z",
+			...systemNotice(text)!,
+		});
+		const due = line('Job job_1 is due: "Paris population". Run it now with run_job.');
+		const back = line('Background task run_job-1 is completed. {"jobId":"job_1"}');
+		const here = { ...asked, data: { ...asked.data, room: "bot-bot_w" } };
+		const kinds = (member: Member, notice: typeof due, activity: ActivityEvent[]) =>
+			buildTimeline(member, [notice], activity, [hq, wiki]).map((item) => item.kind);
+		expect(kinds(wiki, due, [here])).toEqual(["steps"]);
+		expect(kinds(hq, back, [done])).toEqual(["notice"]);
+	});
+
+	it("does not start a row for something remembered after the job finished", () => {
+		const here = { room: "bot-bot_w", title: "Paris population" };
+		const saved = event({
+			kind: "memory.saved",
+			at: "2026-10-14T10:02:00.000Z",
+			text: "Remembered: Paris is big",
+		});
+		const items = buildTimeline(wiki, [], [{ ...done, data: here }, saved], [hq, wiki]);
+		expect(items).toHaveLength(1);
 	});
 
 	it("keeps another thread's job out of HQ's desk", () => {

@@ -28,7 +28,6 @@ function busyIn(member: Member, members: readonly Member[]): Busy[] {
 			const askedHere = job.room === member.room;
 			const mineFromElsewhere = candidate.id === member.id && !askedHere;
 			if (!askedHere && !mineFromElsewhere) continue;
-			// Its own row in the thread already shows it.
 			if (candidate.id === member.id && askedHere) continue;
 			out.push({ bot: candidate, job });
 		}
