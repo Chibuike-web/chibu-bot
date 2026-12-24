@@ -89,7 +89,7 @@ export function renderBrief(
 			`Call job_brief with jobId "${job.id}" and runToken "${run.token}" first — it is the authoritative copy of this job, and it makes this session the job's run.`,
 			"If a tool says this run no longer owns the job, stop: another run has it, and nothing more you do will count.",
 			"Log each meaningful step with log_progress so the operator can follow along.",
-			"Save anything worth keeping with save_artifact before you finish.",
+			"Save anything worth keeping with save_artifact as you go, not only at the end.",
 			"If you are blocked on a decision only a human can make, ask_question instead of guessing.",
 			"Close the job with finish_job. Do not report success you have not verified.",
 		].join("\n"),
