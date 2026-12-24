@@ -11,7 +11,7 @@ const tool = defineTool({
 	description:
 		"Read one job in full: its brief, current status, result, artifacts, and the steps the bot logged along the way.",
 	inputSchema: z.object({ jobId: z.string() }),
-	label: { start: ({ jobId }) => `Check ${jobId}` },
+	label: { start: () => "Checking the job" },
 	async execute({ jobId }, ctx) {
 		const who = operator(ctx);
 		const job = await getJob(who.workspaceId, jobId);

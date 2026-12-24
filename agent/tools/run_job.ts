@@ -147,9 +147,7 @@ export default defineWorkflowTool({
 				"What the person wants changed, when they sent the job back without saying and you asked: the same bot revises with it.",
 			),
 	}),
-	label: {
-		start: ({ jobId }) => `Run ${jobId}`,
-	},
+	label: { start: () => "Starting the job" },
 	async serve(receive, ctx) {
 		"use workflow";
 		const call = await receive();

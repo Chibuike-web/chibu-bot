@@ -18,7 +18,7 @@ const tool = defineTool({
 	description:
 		"Stop a job and, if it repeats, stop the repetition. Work already delivered is not undone, and a finished job cannot be cancelled. Cancelling twice is harmless.",
 	inputSchema: z.object({ jobId: z.string() }),
-	label: { start: ({ jobId }) => `Cancel ${jobId}` },
+	label: { start: () => "Cancelling the job" },
 	async execute({ jobId }, ctx) {
 		const who = operator(ctx);
 		const cancelled = await cancelJobRun(who.workspaceId, jobId, { stopCommands: stopRunCommands });

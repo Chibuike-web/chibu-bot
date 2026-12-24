@@ -20,7 +20,7 @@ export default defineTool({
 				"The run token from your briefing message. It proves this session is the job's current run.",
 			),
 	}),
-	label: { start: ({ jobId }) => `Read job ${jobId}` },
+	label: { start: () => "Reading the brief" },
 	async execute({ jobId, runToken }, ctx) {
 		const who = operator(ctx);
 		// Binds this session to the run lease it was briefed with, in one step with
