@@ -7,8 +7,10 @@ import { exportEnabled } from "./store/transfer";
 import {
 	handoverBelongsTo,
 	liveControl,
+	readBotTabs,
 	readScreens,
 	workspaceScreen,
+	type BotTab,
 	type ScreenAllocation,
 	type ServiceState,
 } from "./computer/screens";
@@ -68,6 +70,7 @@ export interface MemberComputer {
 	readonly control: { readonly by: string; readonly until: string } | null;
 	/** When the still frame of the screen was last refreshed. */
 	readonly posterAt: string | null;
+	readonly site: string | null;
 	/** Where the computer runs, for people (see `hands/kinds.ts`). */
 	readonly kind: string;
 	/** This Bot is waiting for a person to do one step in the browser; on HQ, whichever Bot is. */
@@ -171,6 +174,7 @@ function sharedComputer(
 	running: Job | undefined,
 	jobId: string | null,
 	handover: NonNullable<ScreenAllocation["handover"]> | null,
+	site: string | null,
 ): MemberComputer {
 	const control = screen === null ? null : liveControl(screen);
 	return {
@@ -180,6 +184,7 @@ function sharedComputer(
 		browser: screen?.browser.state ?? "off",
 		control: control === null ? null : { by: control.by, until: control.until },
 		posterAt: screen?.posterAt ?? null,
+		site,
 		kind: currentKind().label,
 		handover:
 			handover === null
@@ -198,11 +203,12 @@ export async function buildBoard(
 	workspaceId: string,
 	options: { after?: string } = {},
 ): Promise<Board> {
-	const [bots, open, recent, screens, ledger, budget, hqWorker] = await Promise.all([
+	const [bots, open, recent, screens, tabs, ledger, budget, hqWorker] = await Promise.all([
 		listBots(workspaceId),
 		listOpenJobs(workspaceId),
 		recentActivity(workspaceId, { limit: FEED_WINDOW }),
 		readScreens(),
+		readBotTabs(workspaceId),
 		readLedger(workspaceId),
 		budgetStatus(workspaceId),
 		// HQ does work too; its jobs are recorded like a Bot's (see `bots.ts`).
@@ -228,6 +234,7 @@ export async function buildBoard(
 				rooms[0] ?? null,
 				recent.filter((event) => event.botId === HQ_BOT_ID),
 				screen,
+				tabs[HQ_BOT_ID],
 				now,
 				ledger.hq,
 			),
@@ -240,6 +247,7 @@ export async function buildBoard(
 					rooms[index + 1] ?? null,
 					recent.filter((event) => event.botId === bot.id),
 					screen,
+					tabs[bot.id],
 					now,
 					ledger.bots[bot.id] ?? NO_USAGE,
 				),
@@ -325,6 +333,7 @@ function hqMember(
 			running,
 			running?.id ?? null,
 			openHandover(screen?.handover ?? null, open),
+			own.computer.site,
 		),
 		routines: own.routines,
 		files: own.files,
@@ -368,6 +377,7 @@ function botMember(
 	room: RoomState | null,
 	events: readonly ActivityEvent[],
 	screen: ScreenAllocation | null,
+	tab: BotTab | undefined,
 	now: number,
 	usage: Usage,
 ): Member {
@@ -407,7 +417,13 @@ function botMember(
 		usage,
 		pending: room?.pending.length ?? 0,
 		answered: answeredIn(room),
-		computer: sharedComputer(screen, running, running?.id ?? lastRun?.jobId ?? null, handover),
+		computer: sharedComputer(
+			screen,
+			running,
+			running?.id ?? lastRun?.jobId ?? null,
+			handover,
+			running === undefined ? null : tab?.site || null,
+		),
 		routines: jobs
 			.filter((job) => isRoutine(job) || job.status === "scheduled")
 			.map((job) => ({

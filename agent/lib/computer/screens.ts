@@ -87,6 +87,8 @@ export interface BotTab {
 	readonly targetId: string;
 	readonly sessionId: string;
 	readonly at: string;
+	/** The site it is on. Only the host is kept: a full address can hold secrets. */
+	readonly site?: string;
 }
 
 const tabsKey = (workspaceId: string) => `computer/${COMPUTER_NAME}/tabs/${workspaceId}.json`;
@@ -104,6 +106,20 @@ export async function setBotTab(workspaceId: string, botId: string, tab: BotTab)
 		...(current ?? {}),
 		[botId]: tab,
 	}));
+}
+
+export async function setTabSite(
+	workspaceId: string,
+	botId: string,
+	sessionId: string,
+	url: string,
+): Promise<void> {
+	const site = URL.parse(url)?.hostname.replace(/^www\./, "") ?? "";
+	await updateDoc<Record<string, BotTab>>(tabsKey(workspaceId), (current) => {
+		const tab = current?.[botId];
+		if (tab === undefined || tab.sessionId !== sessionId || tab.site === site) return null;
+		return { ...current, [botId]: { ...tab, site } };
+	});
 }
 
 /** A tab a run opened, kept until its job is over so the tab can be closed then. */
