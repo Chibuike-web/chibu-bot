@@ -31,6 +31,7 @@ import {
 	handOffWait,
 	holdForSignoff,
 	holdUntilDue,
+	leaseIsLive,
 	patchJob,
 	releaseJob,
 	renewLease,
@@ -148,6 +149,21 @@ export default defineWorkflowTool({
 			),
 	}),
 	label: { start: () => "Starting the job" },
+	// Refused here, not in `serve`: a refusal from there arrives as a late result
+	// and makes the model reply a second time.
+	approval: async ({ session, toolInput }) => {
+		if (toolInput === undefined) return "not-applicable";
+		const job = await getJob(operator({ session }).workspaceId, toolInput.jobId);
+		if (job === null) return "not-applicable";
+		if (job.status === "done")
+			return { type: "denied", reason: "That job is already finished. Do not start it again." };
+		if (job.lease?.kind === "run" && leaseIsLive(job.lease))
+			return {
+				type: "denied",
+				reason: "A bot is already working on that job. Do not start it again.",
+			};
+		return "not-applicable";
+	},
 	async serve(receive, ctx) {
 		"use workflow";
 		const call = await receive();
