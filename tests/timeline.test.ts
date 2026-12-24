@@ -163,6 +163,16 @@ describe("a failed turn", () => {
 		expect(buildTimeline(hq, [], [unmarked], [hq])).toEqual([]);
 	});
 
+	it("stays out of HQ's desk when it was another thread's reply", () => {
+		const failed = event({
+			kind: "job.failed",
+			jobId: null,
+			text: "A turn failed (MODEL_CALL_FAILED): Gateway request failed",
+			data: { room: "bot-bot_w", turn: true },
+		});
+		expect(buildTimeline(hq, [], [failed], [hq, wiki])).toEqual([]);
+	});
+
 	it("clears once a new message is sent, while an error after it stays", () => {
 		const said = (key: string, at: string) => ({ kind: "you" as const, key, at, text: "hi" });
 		const failed = (key: string, at: string) => ({
