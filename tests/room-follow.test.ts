@@ -136,6 +136,49 @@ describe("following a room", () => {
 		}
 	});
 
+	it("keeps a message waiting, without an error, while the Bot is still working", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (url: string, init?: RequestInit) => {
+					if (url.includes("/stream")) return openStream("s1", init?.signal ?? undefined, []);
+					if (url.endsWith("/recover")) return new Response("{}", { status: 409 });
+					return new Response(JSON.stringify({ room: "desk", sessionId: "s1" }));
+				}),
+			);
+			const store = new RoomStore("desk");
+			await store.send("hello");
+			await vi.advanceTimersByTimeAsync(10 * 60_000);
+			expect(store.getSnapshot()).toMatchObject({ optimistic: ["hello"], items: [] });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("says no reply came when a restarted thread stays silent too", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (url: string, init?: RequestInit) =>
+					url.includes("/stream")
+						? openStream("s1", init?.signal ?? undefined, [])
+						: new Response(JSON.stringify({ room: "desk", sessionId: "s1" })),
+				),
+			);
+			const store = new RoomStore("desk");
+			await store.send("hello");
+			await vi.advanceTimersByTimeAsync(110_000);
+			expect(store.getSnapshot()).toMatchObject({
+				optimistic: [],
+				items: [{ label: "Thread restarted" }, { label: "No reply" }],
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("keeps the open stream when the message lands in the session being read", async () => {
 		const streams: string[] = [];
 		vi.stubGlobal(

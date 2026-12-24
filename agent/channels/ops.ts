@@ -554,9 +554,8 @@ const addressOf = async (workspaceId: string, room: string): Promise<string> =>
 	roomAddress(workspaceId, room, await roomGeneration(workspaceId, room));
 
 export default defineChannel<undefined, void, { workspaceId: string; room: string }>({
-	// A bot is mid-job more often than not; queueing keeps a new instruction from
-	// cancelling the turn that is reporting the last one.
-	turnPolicy: "queue",
+	// A job keeps its turn open until it ends, so "queue" would hold every message until then.
+	turnPolicy: "steer",
 
 	routes: [
 		/** Reaches the app only when nothing stands in front of it; see `lib/protection.ts`. */

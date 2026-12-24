@@ -56,7 +56,7 @@ export interface RoomState {
 	clearedAt?: string | null;
 	/** When a message was last handed to the room's session by the console or the API. */
 	sentAt?: string | null;
-	/** When the room's session last started a turn. Older than `sentAt` for too long means the session is wedged. */
+	/** When the room's session last started a turn or took a message into one. Older than `sentAt` for too long means the session is wedged. */
 	turnAt?: string | null;
 	/** How many times the room's session was restarted because it stopped answering. */
 	restarts?: number;
@@ -220,8 +220,8 @@ export function noteSent(
 	return updateRoom(workspaceId, room, (state) => ({ ...state, sentAt: at }));
 }
 
-/** A turn started: the room is busy, and whatever was sent has been picked up. */
-export function noteTurnStarted(
+/** A turn started or took a message in: the room is busy, and whatever was sent has been picked up. */
+export function notePickedUp(
 	workspaceId: string,
 	room: string,
 	at: string = new Date().toISOString(),

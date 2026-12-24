@@ -461,14 +461,13 @@ export class RoomStore {
 	 * alone by the server, in which case the wait simply continues.
 	 */
 	private async recover(message: string): Promise<void> {
-		this.recovered.add(message);
 		try {
 			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/recover`, {
 				method: "POST",
 				body: JSON.stringify({ message }),
 			});
 			if (response.status === 409) {
-				// Not wedged after all: a slow turn. Wait once more, then say so.
+				// Not wedged: the message waits for the open turn, which can last as long as a job.
 				this.expectReply(message);
 				return;
 			}
@@ -477,6 +476,7 @@ export class RoomStore {
 			if (!(error instanceof SignedOutError)) this.giveUp(message);
 			return;
 		}
+		this.recovered.add(message);
 		// Same thread, new session: drop the old follower and read the new one from its first event.
 		this.controller?.abort();
 		this.controller = null;
