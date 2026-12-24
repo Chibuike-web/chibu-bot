@@ -4,6 +4,7 @@ import { MonitorIcon, MonitorOffIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } fr
 import { type CSSProperties, type ReactNode, useMemo, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { Avatar, memberColor } from "./avatar";
 import { Composer } from "./composer";
@@ -44,8 +45,8 @@ export function ChatPane({
 	sidebarOpen,
 	onToggleSidebar,
 	panelOpen,
-	onTogglePanel,
-	onOpenPanel,
+	onPanelOpenChange,
+	details,
 	onOpenComputer,
 	onSelect,
 	computer,
@@ -60,8 +61,8 @@ export function ChatPane({
 	sidebarOpen: boolean;
 	onToggleSidebar: () => void;
 	panelOpen: boolean;
-	onTogglePanel: () => void;
-	onOpenPanel: () => void;
+	onPanelOpenChange: (open: boolean) => void;
+	details: ReactNode;
 	/** Opens the computer to answer a Bot's request to take over its browser. */
 	onOpenComputer: (requestId: string) => void;
 	onSelect: (id: string) => void;
@@ -77,6 +78,20 @@ export function ChatPane({
 	);
 	const banner = member.kind === "hq" ? computerError : null;
 	const busy = useMemo(() => busyIn(member, members, room.live), [member, members, room.live]);
+
+	const panelButton = (
+		<Button
+			variant="ghost"
+			size="icon"
+			className="absolute right-4 text-muted-foreground"
+			aria-label="Team computer"
+			aria-pressed={panelOpen}
+			title={member.computer.active ? "The team's computer is in use" : "Team computer"}
+			onClick={details === null ? () => onPanelOpenChange(!panelOpen) : undefined}
+		>
+			<MonitorIcon />
+		</Button>
+	);
 
 	return (
 		<TeamContext.Provider value={members}>
@@ -110,22 +125,27 @@ export function ChatPane({
 						type="button"
 						className="head-chip mx-auto inline-flex h-9 max-w-[60%] cursor-pointer items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-raised"
 						aria-label={`Show ${member.name}'s details`}
-						onClick={onOpenPanel}
+						onClick={() => onPanelOpenChange(true)}
 					>
 						<Avatar member={member} size={24} onHover={onHover} />
 						<span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
 					</button>
-					<Button
-						variant="ghost"
-						size="icon"
-						className="absolute right-4 text-muted-foreground"
-						aria-label="Team computer"
-						aria-pressed={panelOpen}
-						title={member.computer.active ? "The team's computer is in use" : "Team computer"}
-						onClick={onTogglePanel}
-					>
-						<MonitorIcon />
-					</Button>
+					{details === null ? (
+						panelButton
+					) : (
+						<Popover modal open={panelOpen} onOpenChange={onPanelOpenChange}>
+							<PopoverTrigger render={panelButton} />
+							<PopoverContent
+								align="end"
+								sideOffset={8}
+								collisionAvoidance={{ side: "none" }}
+								aria-label="Details"
+								className="max-h-[calc(var(--available-height)-1rem)] w-90 gap-0 overflow-hidden p-0"
+							>
+								{details}
+							</PopoverContent>
+						</Popover>
+					)}
 				</header>
 				<Transcript
 					member={member}

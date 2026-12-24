@@ -10,7 +10,6 @@ import {
 	type KeyboardEvent,
 } from "react";
 
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 import { save, useSaved } from "./saved";
@@ -103,9 +102,6 @@ function PanelResizer({
 	);
 }
 
-// Keep this array stable across renders, or the Drawer re-snaps the sheet.
-const SHEET_SNAP_POINTS = [0.6, 1];
-
 export function PanelFrame({
 	mode,
 	open,
@@ -114,7 +110,7 @@ export function PanelFrame({
 	computer,
 	children,
 }: {
-	mode: "sheet" | "dialog" | "side";
+	mode: "screen" | "side";
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onResizing: (resizing: boolean) => void;
@@ -124,41 +120,20 @@ export function PanelFrame({
 	const panel = usePanelWidth();
 	const dock = usePanelWidth("bot.dock-width", 600);
 
-	if (mode === "sheet")
+	if (mode === "screen")
 		return (
-			<Drawer.Root
-				open={open}
-				onOpenChange={onOpenChange}
-				swipeDirection="down"
-				snapPoints={SHEET_SNAP_POINTS}
-			>
+			<Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="right">
 				<Drawer.Portal>
-					<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_0.6_*_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-					<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
+					<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
 						<Drawer.Popup
 							aria-label="Details"
-							className="relative flex h-[95dvh] w-full translate-y-[calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[max(0px,calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y)))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-ending-style:pb-0 data-starting-style:translate-y-full data-starting-style:pb-0 data-swiping:select-none data-swiping:duration-0"
+							className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden bg-panel outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-x-full data-starting-style:translate-x-full data-swiping:select-none data-swiping:duration-0"
 						>
-							<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
-								<span className="h-1 w-9 rounded-full bg-selected" />
-							</div>
-							<div className="relative min-h-0 flex-1 touch-auto">{children}</div>
+							<div className="flex min-w-0 flex-1 touch-auto flex-col">{children}</div>
 						</Drawer.Popup>
 					</Drawer.Viewport>
 				</Drawer.Portal>
 			</Drawer.Root>
-		);
-	if (mode === "dialog")
-		return (
-			<Dialog open={open} onOpenChange={onOpenChange}>
-				<DialogContent
-					showCloseButton={false}
-					className="h-[min(760px,calc(100dvh-2rem))] w-[min(550px,calc(100%-2rem))] shadow-float sm:max-w-none"
-				>
-					<DialogTitle className="sr-only">Details</DialogTitle>
-					{children}
-				</DialogContent>
-			</Dialog>
 		);
 
 	// Animate the slot's width: grid columns sized `auto` do not animate.

@@ -6,7 +6,7 @@ import {
 	CalendarClockIcon,
 	CheckIcon,
 	ChevronDownIcon,
-	ChevronLeftIcon,
+	ChevronRightIcon,
 	DotIcon,
 	FileIcon,
 	FolderIcon,
@@ -169,12 +169,12 @@ function RowText({ title, children }: { title: ReactNode; children?: ReactNode }
 	);
 }
 
-/** What the panel shows: a tab, or a Bot's profile, which opens from the pencil on its face. */
 type PanelView = "activity" | "library" | "team" | "profile";
 
 const BOT_TABS = [
 	{ id: "activity", label: "Activity" },
 	{ id: "library", label: "Library" },
+	{ id: "profile", label: "Profile" },
 ] as const;
 const HQ_TABS = [
 	{ id: "activity", label: "Activity" },
@@ -183,7 +183,6 @@ const HQ_TABS = [
 
 /** The view a member shows when asked for one it does not have. */
 function viewFor(member: Pick<Member, "kind">, view: PanelView): PanelView {
-	if (member.kind === "bot" && view === "profile") return "profile";
 	const tabs = member.kind === "hq" ? HQ_TABS : BOT_TABS;
 	return tabs.some((tab) => tab.id === view) ? view : "activity";
 }
@@ -307,9 +306,13 @@ export function DetailsPanel({
 
 	const changeTab = (value: PanelView) => {
 		showView(value);
+		profileEditor.setEditingId(null);
 		if (body.current === null || hero.current === null) return;
 		body.current.scrollTop = Math.min(body.current.scrollTop, hero.current.offsetHeight);
 	};
+
+	const editing = profileEditor.editingId === member.id;
+	const editProfile = () => profileEditor.edit(member.id);
 
 	const tabList = (
 		<motion.div layoutId="details-tabs" layoutDependency={stuck}>
@@ -321,7 +324,7 @@ export function DetailsPanel({
 					<TabsTrigger
 						key={entry.id}
 						value={entry.id}
-						className="relative z-1 h-7 rounded-lg px-3 text-sm text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
+						className="relative z-1 h-7 rounded-lg px-2.5 text-sm text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
 					>
 						{entry.label}
 					</TabsTrigger>
@@ -332,10 +335,8 @@ export function DetailsPanel({
 	);
 
 	return (
-		// The slot in PanelFrame clips and slides; the panel keeps its own width inside it,
-		// and fills the dialog or bottom sheet it opens in on narrower windows.
 		<aside
-			className="panel absolute inset-y-0 right-0 flex min-w-0 flex-col bg-panel w-full lg:w-(--panel-width,300px) lg:border-l lg:pb-2.5"
+			className="panel @container flex min-h-0 w-full min-w-0 flex-1 flex-col bg-panel sm:bg-popover lg:w-(--panel-width,300px) lg:bg-panel lg:border-l lg:pb-2.5"
 			aria-label="Details"
 		>
 			<MotionConfig transition={{ type: "spring", duration: 0.35, bounce: 0 }} reducedMotion="user">
@@ -346,43 +347,28 @@ export function DetailsPanel({
 				>
 					<div
 						className={cn(
-							"grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 px-3 transition-shadow duration-200 sm:h-14",
-							stuck && "shadow-[inset_0_-1px_var(--border)]",
+							"relative z-1 grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center px-3 transition-shadow duration-200 sm:h-14",
+							stuck && "bg-panel shadow-[inset_0_-1px_var(--border)] sm:bg-popover lg:bg-panel",
 						)}
 					>
-						<div className="flex min-w-0 items-center gap-1">
-							{shown === "profile" ? (
-								<Button
-									variant="ghost"
-									size="icon"
-									className="text-muted-foreground"
-									aria-label="Back"
-									title="Back"
-									onClick={() => showView("activity")}
+						<AnimatePresence initial={false}>
+							{stuck ? (
+								<motion.span
+									key="face"
+									className="hidden @xs:block"
+									initial={{ opacity: 0, y: 6 }}
+									animate={{ opacity: 1, y: 0 }}
+									exit={{ opacity: 0, y: 6 }}
 								>
-									<ChevronLeftIcon />
-								</Button>
+									<Avatar member={member} size={24} />
+								</motion.span>
 							) : null}
-							<AnimatePresence initial={false}>
-								{stuck ? (
-									<motion.span
-										key="name"
-										className="inline-flex min-w-0 items-center gap-2"
-										initial={{ opacity: 0, y: 6 }}
-										animate={{ opacity: 1, y: 0 }}
-										exit={{ opacity: 0, y: 6 }}
-									>
-										<Avatar member={member} size={24} />
-										<span className="truncate text-sm font-medium">{member.name}</span>
-									</motion.span>
-								) : null}
-							</AnimatePresence>
-						</div>
-						<div className="flex">{stuck && shown !== "profile" ? tabList : null}</div>
+						</AnimatePresence>
+						<div className="col-start-2 flex">{stuck ? tabList : null}</div>
 						<Button
 							variant="ghost"
 							size="icon"
-							className="justify-self-end text-muted-foreground"
+							className="col-start-3 justify-self-end text-muted-foreground sm:hidden lg:inline-flex"
 							aria-label="Close"
 							title="Close"
 							onClick={onClose}
@@ -392,19 +378,26 @@ export function DetailsPanel({
 					</div>
 					<div
 						ref={body}
-						className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+						className="-mt-8 flex min-h-0 flex-1 flex-col overflow-y-auto lg:mt-0"
 						onScroll={onScroll}
 					>
 						<div ref={hero} className="flex flex-col items-center px-4 pb-3.5 text-center">
-							<div className="hero-face group/face relative rounded-full p-1.5">
-								<Mascot member={member} size={68} />
+							<div
+								data-base-ui-swipe-ignore
+								className="hero-face group/face relative rounded-full p-1.5"
+							>
+								<Mascot
+									member={member}
+									size={68}
+									onPress={member.kind === "bot" ? editProfile : undefined}
+								/>
 								{member.kind === "bot" ? (
 									<button
 										type="button"
 										className="absolute right-0.5 bottom-1 z-1 grid size-[22px] cursor-pointer place-items-center rounded-full bg-card text-muted-foreground opacity-0 shadow-float transition-[opacity,transform] duration-150 group-hover/face:opacity-100 hover:scale-[1.08] hover:text-foreground focus-visible:opacity-100"
 										aria-label={`Edit ${member.name}'s profile`}
 										title="Edit profile"
-										onClick={() => showView("profile")}
+										onClick={editProfile}
 									>
 										<PencilIcon className="size-3" />
 									</button>
@@ -426,53 +419,40 @@ export function DetailsPanel({
 								<span className="flex-none whitespace-nowrap">
 									{paused ? "Paused" : PRESENCE_LABEL[member.presence]}
 								</span>
-								{member.action && !paused ? (
-									<span className="truncate"> · {member.action}</span>
-								) : null}
 							</p>
 						</div>
-						{shown === "profile" ? (
-							<div
-								key={member.id}
-								className="flex flex-1 flex-col px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
-							>
+						<div className="mb-1 flex h-9 justify-center">{stuck ? null : tabList}</div>
+						<TabsContent
+							value={shown}
+							key={`${member.id}:${shown}`}
+							className={cn(
+								"px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in",
+								shown === "profile" && "flex flex-col",
+							)}
+						>
+							{shown === "activity" ? (
+								<ActivityTab
+									member={member}
+									members={members}
+									activity={activity}
+									user={user}
+									onTakeover={onTakeover}
+									onChanged={onChanged}
+								/>
+							) : null}
+							{shown === "library" ? <LibraryTab member={member} /> : null}
+							{shown === "profile" ? (
 								<SettingsPanel
 									member={member}
 									onChanged={onChanged}
-									editing={profileEditor.editingId === member.id}
-									onEditing={(editing) => profileEditor.setEditingId(editing ? member.id : null)}
+									editing={editing}
+									onEditingDone={() => profileEditor.setEditingId(null)}
 								/>
-							</div>
-						) : (
-							<>
-								<div className="mb-1 flex h-9 justify-center">{stuck ? null : tabList}</div>
-								<TabsContent
-									value={shown}
-									key={`${member.id}:${shown}`}
-									className="px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in"
-								>
-									{shown === "activity" ? (
-										<ActivityTab
-											member={member}
-											members={members}
-											activity={activity}
-											user={user}
-											onTakeover={onTakeover}
-											onChanged={onChanged}
-										/>
-									) : null}
-									{shown === "library" ? <LibraryTab member={member} /> : null}
-									{shown === "team" ? (
-										<TeamTab
-											member={member}
-											members={members}
-											onSelect={onSelect}
-											onHover={onHover}
-										/>
-									) : null}
-								</TabsContent>
-							</>
-						)}
+							) : null}
+							{shown === "team" ? (
+								<TeamTab member={member} members={members} onSelect={onSelect} onHover={onHover} />
+							) : null}
+						</TabsContent>
 					</div>
 				</Tabs>
 			</MotionConfig>
@@ -543,7 +523,7 @@ function ActivityTab({
 	onTakeover: () => void;
 	onChanged: () => Promise<void>;
 }) {
-	const [limit, setLimit] = useState(30);
+	const [limit, setLimit] = useState(5);
 	const events = useMemo(() => {
 		const mine = activity.filter((event) =>
 			member.kind === "hq" ? /^(job|bot|computer)\./.test(event.kind) : event.botId === member.id,
@@ -642,10 +622,11 @@ function ShowMore({ onClick }: { onClick: () => void }) {
 		<Button
 			variant="ghost"
 			size="xs"
-			className="mx-auto mt-1 flex text-sm font-normal text-muted-foreground"
+			className="-ml-2 flex text-sm text-muted-foreground"
 			onClick={onClick}
 		>
 			Show more
+			<ChevronRightIcon />
 		</Button>
 	);
 }
@@ -749,7 +730,7 @@ function LibraryTab({ member }: { member: Member }) {
 							);
 						})}
 						{group.files.length > 5 && !more[group.label] ? (
-							<CardRow className="justify-center p-0.5">
+							<CardRow className="py-1.5">
 								<ShowMore onClick={() => setMore((value) => ({ ...value, [group.label]: true }))} />
 							</CardRow>
 						) : null}
@@ -956,12 +937,12 @@ function SettingsPanel({
 	member,
 	onChanged,
 	editing,
-	onEditing,
+	onEditingDone,
 }: {
 	member: Member;
 	onChanged: () => Promise<void>;
 	editing: boolean;
-	onEditing: (editing: boolean) => void;
+	onEditingDone: () => void;
 }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -986,7 +967,7 @@ function SettingsPanel({
 			});
 			if (response.ok) {
 				await onChanged();
-				onEditing(false);
+				onEditingDone();
 			} else {
 				setError(await errorMessage(response, "Could not save the profile."));
 			}
@@ -1062,13 +1043,13 @@ function SettingsPanel({
 				</p>
 				{error ? <p className="m-0 text-sm text-destructive">{error}</p> : null}
 				{/* -mx-4 and -mb-6 cancel the profile wrapper's px-4 and pb-6 in DetailsPanel; change them together. */}
-				<div className="sticky bottom-0 -mx-4 -mb-6 mt-auto flex justify-end gap-2 border-t border-border bg-panel px-4 py-3">
+				<div className="sticky bottom-0 -mx-4 -mb-6 mt-auto flex justify-end gap-2 border-t border-border bg-panel px-4 py-3 sm:bg-popover lg:bg-panel">
 					<Button
 						type="button"
 						variant="secondary"
 						disabled={busy}
 						onClick={() => {
-							onEditing(false);
+							onEditingDone();
 							setError(null);
 						}}
 					>
@@ -1084,19 +1065,6 @@ function SettingsPanel({
 
 	return (
 		<>
-			{profile ? (
-				<div className="mb-4 flex flex-col gap-2.5 rounded-xl bg-secondary p-3">
-					<b className="text-sm font-medium">{member.name}</b>
-					<Button
-						variant="outline"
-						className="w-full rounded-full bg-card dark:bg-card"
-						onClick={() => onEditing(true)}
-					>
-						<PencilIcon data-icon="inline-start" /> Edit
-					</Button>
-				</div>
-			) : null}
-
 			{profile ? (
 				<>
 					<div className="mb-4 grid grid-cols-2 gap-2.5">

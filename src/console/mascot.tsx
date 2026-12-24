@@ -301,6 +301,7 @@ export function Mascot({
 	size = 68,
 	turn,
 	interactive = true,
+	onPress,
 	onReady,
 }: {
 	member: Member;
@@ -309,6 +310,7 @@ export function Mascot({
 	turn?: number;
 	/** Whether it can be spun and squished; off where it sits inside something clickable. */
 	interactive?: boolean;
+	onPress?: () => void;
 	/** Called once its first frame is on screen, so a stand-in can step aside without a flash. */
 	onReady?: () => void;
 }) {
@@ -320,6 +322,8 @@ export function Mascot({
 	const face = faceOf(member);
 	const ready = useRef(onReady);
 	ready.current = onReady;
+	const press = useRef(onPress);
+	press.current = onPress;
 
 	useEffect(() => {
 		const parent = host.current;
@@ -466,7 +470,10 @@ export function Mascot({
 			spin.drag = null;
 			spin.releasedAt = performance.now();
 			if (performance.now() - drag.at > 80) spin.velocity = 0;
-			if (!drag.moved) squish.velocity += 3.2;
+			if (!drag.moved) {
+				squish.velocity += 3.2;
+				if (event.type === "pointerup") press.current?.();
+			}
 			resume();
 		};
 		if (interactive) {

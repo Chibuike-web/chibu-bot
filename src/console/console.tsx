@@ -116,6 +116,7 @@ export function Console() {
 	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
 	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
+	const [panelOpenings, setPanelOpenings] = useState(0);
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
 	const rosterOpen = rosterChoice ?? isMobile;
@@ -156,6 +157,7 @@ export function Console() {
 	};
 
 	const showPanel = (open: boolean) => {
+		if (open && !panelOpen) setPanelOpenings((count) => count + 1);
 		if (isTablet) setTabletPanelOpen(open);
 		else save("bot.panel", open ? "open" : "closed");
 	};
@@ -201,7 +203,7 @@ export function Console() {
 
 	const details = (
 		<DetailsPanel
-			key={member.id}
+			key={`${member.id}:${panelOpenings}`}
 			member={member}
 			members={members}
 			activity={board.activity}
@@ -294,8 +296,8 @@ export function Console() {
 					sidebarOpen={sidebarOpen}
 					onToggleSidebar={() => save("bot.sidebar", sidebarOpen ? "closed" : "open")}
 					panelOpen={panelOpen}
-					onTogglePanel={() => showPanel(!panelOpen)}
-					onOpenPanel={() => showPanel(true)}
+					onPanelOpenChange={showPanel}
+					details={isTablet && !isMobile ? details : null}
 					onOpenComputer={(requestId) =>
 						setComputer({ botId: computerFor(member, members).id, requestId })
 					}
@@ -304,15 +306,17 @@ export function Console() {
 					computerError={board.computer.error}
 					onHover={setHover}
 				/>
-				<PanelFrame
-					mode={isMobile ? "sheet" : isTablet ? "dialog" : "side"}
-					open={panelOpen}
-					onOpenChange={showPanel}
-					onResizing={setResizing}
-					computer={computerView}
-				>
-					{details}
-				</PanelFrame>
+				{isTablet && !isMobile ? null : (
+					<PanelFrame
+						mode={isMobile ? "screen" : "side"}
+						open={panelOpen}
+						onOpenChange={showPanel}
+						onResizing={setResizing}
+						computer={computerView}
+					>
+						{details}
+					</PanelFrame>
+				)}
 			</div>
 
 			{isMobile ? (
