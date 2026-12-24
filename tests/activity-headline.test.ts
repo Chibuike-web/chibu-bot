@@ -35,6 +35,9 @@ describe("headline", () => {
 				"Failed after 3 attempts. Last error: GatewayRateLimitError: Rate limit exceeded for deepseek/deepseek-v3.1 on deepinfra: limit of 5 requests per minute reached. Retry after 42s.",
 			),
 		).toBe("Too many requests right now. Wait a minute.");
+		expect(jobFailure("AI Gateway rate-limited the request.")).toBe(
+			"Too many requests right now. Wait a minute.",
+		);
 		const refused = "Model deepseek-ai/DeepSeek-V3.1 does not accept image input";
 		const words = "This model can't see the screen. Choose one that can read images.";
 		expect(jobFailure(refused)).toBe(words);

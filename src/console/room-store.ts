@@ -104,7 +104,7 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 			action: "open-models",
 		};
 	}
-	if (/rate limit exceeded/i.test(message)) {
+	if (/rate limit exceeded|rate-limited the request/i.test(message)) {
 		return {
 			label: "Too many requests right now",
 			detail: "Wait a minute, then try again.",

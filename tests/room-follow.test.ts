@@ -188,6 +188,10 @@ describe("following a room", () => {
 			label: "Too many requests right now",
 			message: "GatewayRateLimitError: Rate limit exceeded for deepseek/deepseek-v3.1",
 		},
+		{
+			label: "Too many requests right now",
+			message: "AI Gateway rate-limited the request.",
+		},
 	])("sends a message again in place of the one left unanswered: $label", async (failure) => {
 		const line = (index: number, type: string, data: object) =>
 			`${JSON.stringify({ key: `e1_${index}`, meta: { at: `2026-12-24T02:40:0${index}.000Z` }, cursor: index, type, data })}\n`;

@@ -7,7 +7,8 @@ export function lostConnection(error: string): boolean {
 export function jobFailure(error: string): string {
 	if (/docker daemon/i.test(error)) return "The team computer is off.";
 	if (lostConnection(error)) return "The internet connection was lost.";
-	if (/rate limit exceeded/i.test(error)) return "Too many requests right now. Wait a minute.";
+	if (/rate limit exceeded|rate-limited the request/i.test(error))
+		return "Too many requests right now. Wait a minute.";
 	if (NO_IMAGES.test(error) || /reads text only/.test(error))
 		return "This model can't see the screen. Choose one that can read images.";
 	if (/connectOverCDP|Timeout \d+ms exceeded/i.test(error))
