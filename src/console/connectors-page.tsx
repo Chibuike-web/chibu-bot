@@ -1,5 +1,7 @@
 "use client";
 
+import type { Field as FieldPrimitive } from "@base-ui/react/field";
+import { Form } from "@base-ui/react/form";
 import {
 	BrainIcon,
 	ChevronDownIcon,
@@ -34,7 +36,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -1177,7 +1179,7 @@ function AddForm({
 	};
 
 	return (
-		<form className="flex min-h-0 flex-col" onSubmit={submit}>
+		<Form className="flex min-h-0 flex-col" onSubmit={submit}>
 			<DialogHeader>
 				<DialogTitle>
 					{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}
@@ -1201,13 +1203,17 @@ function AddForm({
 								) : null}
 							</Faint>
 						) : null}
-						<FormField label={`${adding.entry.label} key`} id={field("secret")}>
+						<FormField
+							label={`${adding.entry.label} key`}
+							id={field("secret")}
+							validate={requireText("Enter a key.")}
+						>
 							<Input
 								id={field("secret")}
 								type="password"
 								value={secret}
 								onChange={(event) => setSecret(event.target.value)}
-								required
+								aria-required
 								autoComplete="off"
 								placeholder="Stored encrypted; Bots never see it"
 								autoFocus
@@ -1216,23 +1222,27 @@ function AddForm({
 					</>
 				) : (
 					<>
-						<FormField label="Name" id={field("label")}>
+						<FormField label="Name" id={field("label")} validate={requireText("Enter a name.")}>
 							<Input
 								id={field("label")}
 								value={label}
 								onChange={(event) => setLabel(event.target.value)}
 								maxLength={60}
-								required
+								aria-required
 								placeholder="Linear"
 								autoFocus
 							/>
 						</FormField>
-						<FormField label="Server address" id={field("url")}>
+						<FormField
+							label="Server address"
+							id={field("url")}
+							validate={requireText("Enter an address.")}
+						>
 							<Input
 								id={field("url")}
 								value={url}
 								onChange={(event) => setUrl(event.target.value)}
-								required
+								aria-required
 								inputMode="url"
 								placeholder="https://mcp.example.com/mcp"
 							/>
@@ -1262,24 +1272,32 @@ function AddForm({
 							</Faint>
 						) : null}
 						{kind === "header" ? (
-							<FormField label="Header name" id={field("header")}>
+							<FormField
+								label="Header name"
+								id={field("header")}
+								validate={requireText("Enter a header name.")}
+							>
 								<Input
 									id={field("header")}
 									value={header}
 									onChange={(event) => setHeader(event.target.value)}
-									required
+									aria-required
 									placeholder="X-Api-Key"
 								/>
 							</FormField>
 						) : null}
 						{kind === "connect" ? (
 							<>
-								<FormField label="Vercel Connect connector" id={field("via")}>
+								<FormField
+									label="Vercel Connect connector"
+									id={field("via")}
+									validate={requireText("Enter a connector.")}
+								>
 									<Input
 										id={field("via")}
 										value={via}
 										onChange={(event) => setVia(event.target.value)}
-										required
+										aria-required
 										placeholder="linear/acme-linear"
 										autoComplete="off"
 									/>
@@ -1292,13 +1310,17 @@ function AddForm({
 							</>
 						) : null}
 						{kind === "none" || kind === "connect" ? null : (
-							<FormField label="Key value" id={field("value")}>
+							<FormField
+								label="Key value"
+								id={field("value")}
+								validate={requireText("Enter a key.")}
+							>
 								<Input
 									id={field("value")}
 									type="password"
 									value={secret}
 									onChange={(event) => setSecret(event.target.value)}
-									required
+									aria-required
 									autoComplete="off"
 									placeholder="Stored encrypted; Bots never see it"
 								/>
@@ -1328,7 +1350,7 @@ function AddForm({
 					{busy ? "Connecting…" : "Connect"}
 				</Button>
 			</DialogFooter>
-		</form>
+		</Form>
 	);
 }
 
@@ -1339,9 +1361,19 @@ const KIND_ITEMS: readonly { value: ConnectorKeyKind; label: string }[] = [
 	{ value: "connect", label: "Sign in through Vercel Connect" },
 ];
 
-function FormField({ label, id, children }: { label: string; id: string; children: ReactNode }) {
+function FormField({
+	label,
+	id,
+	validate,
+	children,
+}: {
+	label: string;
+	id: string;
+	validate?: FieldPrimitive.Root.Props["validate"];
+	children: ReactNode;
+}) {
 	return (
-		<Field className="gap-1.5">
+		<Field className="gap-1.5" validate={validate}>
 			<FieldLabel htmlFor={id} className="text-sm font-normal text-muted-foreground">
 				{label}
 			</FieldLabel>
