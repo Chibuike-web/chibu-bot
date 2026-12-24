@@ -18,18 +18,14 @@ const Mascot = dynamic(() => import("./mascot").then((module) => module.Mascot),
 export function LiveAvatar({
 	member,
 	size,
-	alive: hovered,
-	calling = false,
+	alive,
 	onHover,
 }: {
 	member: Member;
 	size: number;
 	alive: boolean;
-	/** It needs you: a ring calls for attention, and the live face shows it (worried brows, a sway). */
-	calling?: boolean;
 	onHover?: (hover: Hover | null) => void;
 }) {
-	const alive = hovered || calling;
 	return (
 		<span
 			className="group/face live-av relative inline-grid flex-none place-items-center"
@@ -41,18 +37,6 @@ export function LiveAvatar({
 				className="group-has-data-ready/face:opacity-0"
 				onHover={onHover}
 			/>
-			{calling ? (
-				<>
-					<span
-						aria-hidden="true"
-						className="pointer-events-none absolute -inset-1 rounded-full border-2 border-warning"
-					/>
-					<span
-						aria-hidden="true"
-						className="pointer-events-none absolute -inset-1 rounded-full border-2 border-warning motion-safe:animate-calling"
-					/>
-				</>
-			) : null}
 			{alive ? <LiveFace member={member} size={size} /> : null}
 		</span>
 	);
