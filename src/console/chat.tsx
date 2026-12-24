@@ -99,7 +99,7 @@ export function ChatPane({
 				style={{ "--thread-color": memberColor(member) } as CSSProperties}
 			>
 				{/* The header floats: a chip with the face and name over the top of the thread, which scrolls beneath it. */}
-				<header className="chat-head pointer-events-none absolute inset-x-0 top-0 z-4 flex h-14 items-center gap-2 bg-linear-to-b from-chat from-30% to-transparent px-4 *:pointer-events-auto">
+				<header className="chat-head pointer-events-none absolute inset-x-0 top-0 z-4 box-content flex h-14 items-center gap-2 bg-linear-to-b from-chat from-[calc(1rem+env(safe-area-inset-top))] to-transparent px-4 pt-[env(safe-area-inset-top)] *:pointer-events-auto">
 					<Button
 						variant="ghost"
 						size="icon"

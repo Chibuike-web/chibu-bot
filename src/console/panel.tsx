@@ -339,7 +339,7 @@ export function DetailsPanel({
 
 	return (
 		<aside
-			className="panel @container flex min-h-0 w-full min-w-0 flex-1 flex-col bg-panel sm:bg-popover lg:w-(--panel-width,300px) lg:bg-panel lg:border-l lg:pb-2.5"
+			className="panel @container flex min-h-0 w-full min-w-0 flex-1 flex-col bg-panel sm:bg-popover lg:w-(--panel-width,300px) lg:bg-panel lg:border-l lg:pt-[env(safe-area-inset-top)] lg:pb-2.5"
 			aria-label="Details"
 		>
 			<MotionConfig transition={{ type: "spring", duration: 0.35, bounce: 0 }} reducedMotion="user">

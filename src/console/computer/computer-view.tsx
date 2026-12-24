@@ -248,6 +248,7 @@ export function ComputerView({
 		<div
 			className={cn(
 				"computer flex flex-col overflow-hidden text-foreground",
+				fills && "pt-[env(safe-area-inset-top)]",
 				full
 					? "fixed inset-0 z-50 animate-computer-overlay-in bg-background"
 					: dock === "side"

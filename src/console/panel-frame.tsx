@@ -127,7 +127,7 @@ export function PanelFrame({
 					<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
 						<Drawer.Popup
 							aria-label="Details"
-							className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden bg-panel outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-x-full data-starting-style:translate-x-full data-swiping:select-none data-swiping:duration-0"
+							className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden bg-panel pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-x-full data-starting-style:translate-x-full data-swiping:select-none data-swiping:duration-0"
 						>
 							<div className="flex min-w-0 flex-1 touch-auto flex-col">{children}</div>
 						</Drawer.Popup>
