@@ -3,7 +3,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { buildBoard } from "../agent/lib/board";
 import { hireBot } from "../agent/lib/bots";
-import { bindSession, botTab, setBotTab, setTabSite } from "../agent/lib/computer/screens";
+import {
+	allocateScreen,
+	bindSession,
+	botTab,
+	setBotTab,
+	setHandover,
+	setTabSite,
+} from "../agent/lib/computer/screens";
 import { assignJob, patchJob } from "../agent/lib/jobs";
 import { refreshScreen } from "../agent/subagents/teammate/lib/browser";
 
@@ -51,7 +58,7 @@ async function botOnTab(status: "running" | "scheduled") {
 		sessionId: SESSION,
 		at: new Date().toISOString(),
 	});
-	return bot.id;
+	return { id: bot.id, jobId: job.id };
 }
 
 async function siteOf(botId: string) {
@@ -60,7 +67,7 @@ async function siteOf(botId: string) {
 }
 
 it("names the site a working Bot is on, without the rest of the address", async () => {
-	const botId = await botOnTab("running");
+	const { id: botId } = await botOnTab("running");
 	await bindSession({ workspaceId: WORKSPACE, sessionId: SESSION, botId, jobId: "job-1", n: 1 });
 	const ctx = { session: { id: SESSION, auth: { current: null, initiator: null } } };
 	await refreshScreen(ctx as unknown as ToolContext);
@@ -69,17 +76,35 @@ it("names the site a working Bot is on, without the rest of the address", async 
 });
 
 it("names no site for a blank page or a Bot that is not working", async () => {
-	const working = await botOnTab("running");
+	const { id: working } = await botOnTab("running");
 	await setTabSite(WORKSPACE, working, SESSION, "about:blank");
 	expect(await siteOf(working)).toBeNull();
 
-	const idle = await botOnTab("scheduled");
+	const { id: idle } = await botOnTab("scheduled");
 	await setTabSite(WORKSPACE, idle, SESSION, "https://example.com/");
 	expect(await siteOf(idle)).toBeNull();
 });
 
 it("ignores a page from a run that no longer holds the tab", async () => {
-	const botId = await botOnTab("running");
+	const { id: botId } = await botOnTab("running");
 	await setTabSite(WORKSPACE, botId, "older-session", "https://example.com/");
 	expect(await siteOf(botId)).toBeNull();
+});
+
+it("says what a waiting Bot needs without repeating that it needs you", async () => {
+	const { id, jobId } = await botOnTab("running");
+	const screen = await allocateScreen(WORKSPACE);
+	await setHandover(screen.n, {
+		reason: "Sign in to the shop",
+		url: null,
+		at: new Date().toISOString(),
+		room: `bot-${id}`,
+		requestId: "request-1",
+		jobId,
+		botId: id,
+	});
+	const board = await buildBoard(WORKSPACE);
+	const member = board.members.find((entry) => entry.id === id);
+	expect(member?.presence).toBe("waiting");
+	expect(member?.action).toBe("Sign in to the shop");
 });

@@ -392,9 +392,7 @@ function botMember(
 	const derived = presenceOf(jobs, room, events, now);
 	// A Bot waiting for someone to take over its browser is waiting on you, not stuck.
 	const { presence, action } =
-		handover === null
-			? derived
-			: { presence: "waiting" as const, action: `Needs you: ${handover.reason}` };
+		handover === null ? derived : { presence: "waiting" as const, action: handover.reason };
 	const running = jobs.find((job) => job.status === "running");
 	const lastRun = events.find(
 		(event) =>
