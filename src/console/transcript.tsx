@@ -471,7 +471,7 @@ export function Transcript({
 					key={`busy:${bot.id}:${job.id}`}
 					className="work-trace my-2 max-w-[min(100%,560px)] gap-0.5 self-start text-sm"
 				>
-					<TraceLine status="running" className="text-foreground">
+					<TraceLine status="running">
 						<TraceIcon className="size-6">
 							<LiveAvatar member={bot} size={24} alive={index === 0} />
 						</TraceIcon>
@@ -771,13 +771,7 @@ function StepsBlock({
 		<Trace className="job-trace my-2 self-stretch text-sm">
 			<TraceCollapsible open={open} onOpenChange={onToggle}>
 				<TraceCollapsibleTrigger>
-					<TraceLine
-						{...(closed
-							? failed
-								? { status: "error" as const }
-								: {}
-							: { status: "running" as const })}
-					>
+					<TraceLine status={failed ? "error" : undefined}>
 						<TraceIcon>
 							<Avatar
 								member={member}
