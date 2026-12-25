@@ -57,6 +57,28 @@ describe("following a room", () => {
 		stop();
 	});
 
+	it("keeps reading when a message lands in a session the thread already runs to", async () => {
+		const aborted: string[] = [];
+		let streams = 0;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string, init?: RequestInit) => {
+				if (url.includes("/stream")) {
+					streams += 1;
+					return openStream("s1 s2", init?.signal ?? undefined, aborted);
+				}
+				return new Response(JSON.stringify({ room: "desk", sessionId: "s2" }));
+			}),
+		);
+		const store = new RoomStore("desk");
+		const stop = store.subscribe(() => undefined);
+		await vi.waitFor(() => expect(streams).toBe(1));
+		await store.send("hello");
+		expect(aborted).toEqual([]);
+		expect(streams).toBe(1);
+		stop();
+	});
+
 	it("keeps a message that could not be sent, and sends it again on request", async () => {
 		let online = false;
 		vi.stubGlobal(

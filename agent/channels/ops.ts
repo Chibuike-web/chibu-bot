@@ -139,6 +139,7 @@ import { acceptTrigger, recentTriggers, TRIGGER_PATH, verifiedTrigger } from "..
 import { sessionIsGone } from "../lib/gone";
 import { worldIsLocal } from "../lib/world";
 import { foldUntil } from "../lib/branch";
+import { pastSession, type SessionReadable } from "../lib/past-session";
 import { inThread } from "../lib/events";
 import { writeIntro } from "../lib/intro";
 import { templateById } from "../lib/templates";
@@ -512,39 +513,6 @@ function asAnswers(raw: unknown): unknown {
 	});
 }
 
-/** How to read a session's events: eve 0.84's fixed session handle. */
-type SessionReadable = {
-	readonly id?: string;
-	stream(options?: {
-		startIndex?: number;
-		follow?: boolean;
-		signal?: AbortSignal;
-	}): AsyncIterable<unknown>;
-};
-
-/**
- * How many lines a session that is no longer the room's recorded, read once:
- * an earlier session's history does not change. The last event's line, plus
- * one, the same way `foldUntil` counts it, so the thread's keys agree.
- */
-const recordedLengths = new Map<string, number>();
-async function recordedLength(session: SessionReadable): Promise<number> {
-	const id = session.id ?? "";
-	const known = recordedLengths.get(id);
-	if (known !== undefined) return known;
-	let length = 0;
-	try {
-		for await (const event of session.stream({ startIndex: -1, follow: false })) {
-			const line = (event as { meta?: { position?: { line?: number } } }).meta?.position?.line;
-			if (typeof line === "number") length = Math.max(length, line + 1);
-		}
-	} catch {
-		// Unreadable: count it as empty rather than block the thread.
-	}
-	if (id !== "") recordedLengths.set(id, length);
-	return length;
-}
-
 /** A session's recorded events, read once to the end. */
 const streamOf = (session: SessionReadable): AsyncIterable<unknown> =>
 	session.stream({ startIndex: 0, follow: false });
@@ -901,7 +869,12 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				...(state?.sessions ?? []).filter((id) => id !== current),
 				...(current === null ? [] : [current]),
 			];
-			const point = await foldUntil(thread, (id) => streamOf(attachSession(id)), eventId);
+			const read = async function* (id: string) {
+				yield* streamOf(
+					id === live?.id ? live : await pastSession(id, attachSession(id), state?.messages ?? []),
+				);
+			};
+			const point = await foldUntil(thread, read, eventId);
 			if (point === null) return json({ error: "That message is not in this thread." }, 404);
 
 			const at = new Date().toISOString();
@@ -1088,16 +1061,28 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				const live = await resolveSession(await addressOf(gate.access.workspaceId, room));
 				const state = await getRoomState(gate.access.workspaceId, room);
 				const sessionId = live?.id ?? state?.sessionId ?? null;
+				const past = (id: string) => pastSession(id, attachSession(id), state?.messages ?? []);
+				// The thread's earlier sessions are read back first, as recorded, so a new
+				// session never empties it; the reader's cursor runs across all of them.
+				const earlier = await Promise.all(earlierSessions(state, sessionId).map(past));
 				// Right after a branch the room has earlier sessions and no current one
 				// until the next message; the thread still reads back meanwhile.
-				if (sessionId === null && (state?.sessions ?? []).length === 0) return none();
-				const session = live ?? (sessionId === null ? null : attachSession(sessionId));
-				// The thread's earlier sessions are read back first, as recorded, so a new
-				// session never empties it; the reader's cursor runs across all of them,
-				// and the first session names the thread (see roomstate.ts).
-				const earlier = earlierSessions(state, sessionId);
-				// Never empty: with no current session, there is at least one earlier one.
-				const threadId = earlier[0] ?? sessionId ?? "";
+				let session = live ?? (sessionId === null ? null : attachSession(sessionId));
+				if (live === undefined && sessionId !== null) {
+					const last = await past(sessionId);
+					if (last.lost) {
+						earlier.push(last);
+						session = null;
+					}
+				}
+				const readable = earlier.filter((entry) => entry.length > 0);
+				if (session === null && readable.length === 0) return none();
+				// The reader starts again when this changes, so it must change whenever a session's
+				// length does: a lost one is shorter than it was.
+				const threadId = [
+					...readable.map((entry) => (entry.lost ? `${entry.id}:lost` : entry.id)),
+					...(session === null ? [] : [sessionId]),
+				].join(" ");
 
 				const requested = Number(new URL(request.url).searchParams.get("startIndex") ?? 0);
 				const startIndex = Number.isInteger(requested) && requested >= 0 ? requested : 0;
@@ -1149,16 +1134,15 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 								};
 								let skip = startIndex;
 								let offset = 0;
-								for (const id of earlier) {
+								for (const entry of readable) {
 									if (!open) return;
-									const length = await recordedLength(attachSession(id));
-									if (skip >= length) {
-										skip -= length;
-										offset += length;
+									if (skip >= entry.length) {
+										skip -= entry.length;
+										offset += entry.length;
 										continue;
 									}
 									await pipe(
-										attachSession(id).stream({
+										entry.stream({
 											startIndex: skip,
 											follow: false,
 											signal: reading.signal,
@@ -1166,7 +1150,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 										offset,
 									);
 									skip = 0;
-									offset += length;
+									offset += entry.length;
 								}
 								if (session === null) return;
 								try {

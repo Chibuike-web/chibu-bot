@@ -374,7 +374,8 @@ export class RoomStore {
 	private terminal = false;
 	private awaitingJob = false;
 
-	private sessionId: string | null = null;
+	/** The sessions the thread runs across, as the stream route names them in `x-bot-session`. */
+	private sessionIds: string | null = null;
 	private index = 0;
 	private idle = 0;
 	private following = false;
@@ -411,7 +412,7 @@ export class RoomStore {
 	 * first message makes the session anyway.
 	 */
 	prewarm(): void {
-		if (this.prewarmed || this.sessionId !== null) return;
+		if (this.prewarmed || this.sessionIds !== null) return;
 		this.prewarmed = true;
 		void api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/prewarm`, { method: "POST" }).catch(
 			() => undefined,
@@ -456,7 +457,11 @@ export class RoomStore {
 			// The message went into a different session than the one being read (after a
 			// branch, or once the server moved a stranded thread on): the open stream will
 			// never carry the reply, so read the room again from its start.
-			if (sessionId !== null && this.sessionId !== null && sessionId !== this.sessionId)
+			if (
+				sessionId !== null &&
+				this.sessionIds !== null &&
+				!this.sessionIds.split(" ").includes(sessionId)
+			)
 				this.switchSession();
 			void this.follow();
 			this.poke();
@@ -521,7 +526,7 @@ export class RoomStore {
 		this.controller?.abort();
 		this.controller = null;
 		this.following = false;
-		this.sessionId = null;
+		this.sessionIds = null;
 		this.index = 0;
 		this.terminal = false;
 		this.items.push({
@@ -652,7 +657,7 @@ export class RoomStore {
 		this.controller = null;
 		this.following = false;
 		this.reset();
-		this.sessionId = null;
+		this.sessionIds = null;
 	}
 
 	/** The thread was started over on the server: show it empty and follow whatever comes next. */
@@ -664,7 +669,7 @@ export class RoomStore {
 		this.following = false;
 		this.reset();
 		this.unsent = [];
-		this.sessionId = null;
+		this.sessionIds = null;
 		this.loaded = true;
 		this.emit();
 		void this.follow();
@@ -1037,15 +1042,15 @@ export class RoomStore {
 					continue;
 				}
 
-				const sessionId = response.headers.get("x-bot-session");
-				if (sessionId !== null && this.sessionId !== null && sessionId !== this.sessionId) {
-					// The room moved to a new session; the old cursor means nothing there.
+				const sessionIds = response.headers.get("x-bot-session");
+				if (sessionIds !== null && this.sessionIds !== null && sessionIds !== this.sessionIds) {
+					// The thread's sessions changed; the old cursor means nothing there.
 					void response.body.cancel();
 					this.reset();
-					this.sessionId = sessionId;
+					this.sessionIds = sessionIds;
 					continue;
 				}
-				this.sessionId = sessionId;
+				this.sessionIds = sessionIds;
 
 				const received = await this.read(response.body);
 				this.loaded = true;

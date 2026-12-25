@@ -50,8 +50,9 @@ export default defineHook({
 			if (message.trim() === "") return;
 			await quietly(() =>
 				noteMessage(who.workspaceId, who.room, {
-					id: event.data.deliveryId,
 					sessionId: ctx.session.id,
+					position: ctx.position,
+					at: ctx.now.toISOString(),
 					role: "user",
 					text: message,
 				}),
@@ -73,8 +74,9 @@ export default defineHook({
 			if (event.data.interrupted === true) return;
 			await quietly(() =>
 				noteMessage(who.workspaceId, who.room, {
-					id: event.data.partId,
 					sessionId: ctx.session.id,
+					position: ctx.position,
+					at: ctx.now.toISOString(),
 					role: "assistant",
 					text: message,
 				}),

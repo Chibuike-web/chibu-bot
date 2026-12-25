@@ -62,8 +62,10 @@ export interface RoomState {
 	restarts?: number;
 	/** Times a person took the thread back to an earlier message and carried on from there, oldest first. */
 	branches?: Branch[];
-	/** What a new session is told of the thread. Never read it from the old session instead: a restart can delete that. */
+	/** The thread's newest messages. Its sessions hold them too, but a restart can delete those. */
 	messages?: RoomMessage[];
+	/** After a branch: the conversation up to the message the person went back to, which newer messages carry on from. */
+	branchStart?: { readonly at: string; readonly messages: readonly SaidMessage[] };
 	updatedAt: string;
 }
 
@@ -84,11 +86,16 @@ export interface Branch {
 	}[];
 }
 
-export interface RoomMessage {
-	readonly id: string | null;
-	readonly sessionId: string | null;
+export interface SaidMessage {
 	readonly role: string;
 	readonly text: string;
+}
+
+export interface RoomMessage extends SaidMessage {
+	readonly sessionId: string;
+	/** Where the session recorded it. */
+	readonly position: { readonly line: number; readonly index: number };
+	readonly at: string;
 }
 
 const MAX_BRANCHES = 20;
@@ -297,7 +304,10 @@ export function noteMessage(
 	return updateRoom(workspaceId, room, (state) => {
 		const messages = state.messages ?? [];
 		const known = messages.some(
-			(entry) => entry.sessionId === message.sessionId && entry.id === message.id,
+			(entry) =>
+				entry.sessionId === message.sessionId &&
+				entry.position.line === message.position.line &&
+				entry.position.index === message.position.index,
 		);
 		if (known || state.sessionId !== message.sessionId) return state;
 		const kept = { ...message, text: message.text.slice(0, MESSAGE_CHARS) };
@@ -305,22 +315,31 @@ export function noteMessage(
 	});
 }
 
-/** Records a branch, and takes the thread's messages back to the ones it keeps. */
+/** The conversation a new session carries on from: what other sessions heard, or since a branch, its start and what followed. */
+export function earlierMessages(state: RoomState | null, sessionId: string): SaidMessage[] {
+	const start = state?.branchStart;
+	const heard = (state?.messages ?? []).filter(
+		(message) => message.sessionId !== sessionId && (start === undefined || message.at > start.at),
+	);
+	return [...(start?.messages ?? []), ...heard]
+		.slice(-MAX_MESSAGES)
+		.map(({ role, text }) => ({ role, text }));
+}
+
+/** Records a branch and the conversation the next session should start from. */
 export function noteBranch(
 	workspaceId: string,
 	room: string,
 	branch: Branch,
-	messages: readonly Pick<RoomMessage, "role" | "text">[],
+	messages: readonly SaidMessage[],
 ): Promise<void> {
 	return updateRoom(workspaceId, room, (state) => ({
 		...state,
 		branches: [...(state.branches ?? []), branch].slice(-MAX_BRANCHES),
-		messages: messages.map(({ role, text }) => ({
-			id: null,
-			sessionId: null,
-			role,
-			text: text.slice(0, MESSAGE_CHARS),
-		})),
+		branchStart: {
+			at: branch.at,
+			messages: messages.map(({ role, text }) => ({ role, text: text.slice(0, MESSAGE_CHARS) })),
+		},
 	}));
 }
 
