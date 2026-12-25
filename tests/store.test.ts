@@ -1,6 +1,7 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +40,17 @@ describe("fileKv", () => {
 		);
 		await expect(kv.put("jobs/new", "x", { expectedVersion: null })).resolves.toBeTypeOf("string");
 		expect((await kv.get("jobs/a"))?.value).toBe("two");
+	});
+
+	it("still writes when someone is reading the file at that moment", async () => {
+		const kv = fileKv(root);
+		await kv.put("rooms/desk", "old");
+		const reader = await open(join(root, "rooms", "desk"), "r");
+		const write = kv.put("rooms/desk", "new");
+		await setTimeout(100);
+		await reader.close();
+		await write;
+		expect((await kv.get("rooms/desk"))?.value).toBe("new");
 	});
 
 	it("lets exactly one of several simultaneous conditional writers win", async () => {
