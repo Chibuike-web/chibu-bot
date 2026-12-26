@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { defineTool } from "eve/tools";
 import type { ApprovalStatus } from "eve/tools/approval";
 import { z } from "zod";
@@ -36,13 +38,19 @@ const inputSchema = z.object({
 		.array(z.string().max(400))
 		.max(10)
 		.describe("The proposal's flagged list, exactly as the browser tool returned it."),
+	params: z
+		.record(z.string(), z.unknown())
+		.optional()
+		.describe(
+			"The proposal's params, whole and exactly as page_tool returned them. Leave out when the proposal has none.",
+		),
 });
 
 type Input = z.infer<typeof inputSchema>;
 
 export const tool = defineTool({
 	description:
-		"Ask a person to approve one browser action that another browser tool stopped at because it could send, spend, publish, delete or commit something, and carry it out if they do. Pass the proposal's id, action and flagged exactly as returned. Only use it when the brief calls for that action. If the page changed since, nothing happens and you are asked to propose it again.",
+		"Ask a person to approve one browser action that another browser tool stopped at because it could send, spend, publish, delete or commit something, and carry it out if they do. Pass every field of the proposal exactly as returned. Only use it when the brief calls for that action. If the page changed since, nothing happens and you are asked to propose it again.",
 	inputSchema,
 	approval: async ({ session, toolInput }): Promise<ApprovalStatus> => {
 		const input = toolInput as Partial<Input> | undefined;
@@ -95,6 +103,15 @@ export const tool = defineTool({
 			return {
 				type: "denied",
 				reason: `The flagged list must match the proposal exactly. It reads: ${JSON.stringify(proposal.reasons)}`,
+			};
+		}
+		if (!isDeepStrictEqual(input.params, proposal.tool?.params)) {
+			return {
+				type: "denied",
+				reason:
+					proposal.tool === undefined
+						? "This proposal has no params. Leave them out."
+						: `The params must match the proposal exactly. They read: ${JSON.stringify(proposal.tool.params)}`,
 			};
 		}
 		// Never "approved": only a person approves.

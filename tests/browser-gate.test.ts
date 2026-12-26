@@ -387,7 +387,12 @@ async function setup(page: FakePage = mailApp(), options: { lapsed?: boolean } =
 	};
 	/** Runs page_confirm as eve would: the approval policy first, then execute only once a person approved. */
 	const approveAndRun = async (
-		proposal: { proposal: string; action: string; flagged: string[] },
+		proposal: {
+			proposal: string;
+			action: string;
+			flagged: string[];
+			params?: Record<string, unknown>;
+		},
 		session = "sess_A",
 	) => {
 		const ctx = ctxFor(session) as unknown as { session: unknown };
@@ -1381,14 +1386,47 @@ describe("page tools (WebMCP)", () => {
 		);
 		expect(held).toMatchObject({ called: false, needsApproval: true, verdict: "consequential" });
 		const proposal = held.proposal as { proposal: string; action: string; flagged: string[] };
-		expect(proposal.action).toBe(
-			'Use the page\'s tool "addToCart" with {"id":7} on shop.example.com/products',
-		);
+		expect(proposal.action).toBe("Add to cart on shop.example.com/products");
+		expect(proposal).toMatchObject({ params: { id: 7 } });
 		expect(proposal.flagged).toEqual(['the page\'s tool is called "addToCart" ("add")']);
 		expect(toolCalls()).toEqual([]);
 		const done = await approveAndRun(proposal);
 		expect(done).toMatchObject({ done: true, status: "completed" });
 		expect(toolCalls()).toHaveLength(1);
+	});
+
+	it("asks a person only with everything the tool is given", async () => {
+		const { tools } = await setup(shopWithTools());
+		const params = { memo: "m".repeat(400), recipient: { account: "ACCT-1" }, amount: 4850 };
+		const held = await tools.pageTool.execute({ name: "addToCart", params }, ctxFor("sess_A"));
+		const proposal = held.proposal as { params?: unknown };
+		expect(proposal.params).toEqual(params);
+		const ask = (toolInput: object) =>
+			tools.confirm.approval({
+				...(ctxFor("sess_A") as unknown as { session: unknown }),
+				toolName: "page_confirm",
+				toolInput,
+				callId: "c1",
+				approvedTools: new Set(),
+			});
+		expect(await ask(proposal)).toBe("user-approval");
+		expect(await ask({ ...proposal, params: undefined })).toMatchObject({ type: "denied" });
+		const changed = await ask({ ...proposal, params: { ...params, amount: 48 } });
+		expect(changed).toMatchObject({ type: "denied" });
+		expect((changed as { reason: string }).reason).toContain('"amount":4850');
+	});
+
+	it("does not ask with params for an action that has none", async () => {
+		const { tools } = await setup();
+		const held = await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"));
+		const decision = await tools.confirm.approval({
+			...(ctxFor("sess_A") as unknown as { session: unknown }),
+			toolName: "page_confirm",
+			toolInput: { ...(held.proposal as object), params: { amount: 1 } },
+			callId: "c1",
+			approvedTools: new Set(),
+		});
+		expect(decision).toMatchObject({ type: "denied" });
 	});
 
 	it("holds a tool that says it only reads but posts, whatever its hints say", async () => {
