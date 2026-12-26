@@ -17,28 +17,26 @@ export interface PastSession extends SessionReadable {
 	readonly length: number;
 	/** It could not be read, so it reads back as the messages the room kept. */
 	readonly lost: boolean;
+	/** eve no longer has it, as after a restart under `eve dev`. A session that is lost but not gone may be readable the next time. */
+	readonly gone: boolean;
 }
 
-/** Its length, or null when it could not be read. */
-async function readLength(session: SessionReadable): Promise<number | null> {
+async function readLength(session: SessionReadable): Promise<number> {
 	let length = 0;
-	try {
-		for await (const event of session.stream({ startIndex: -1, follow: false })) {
-			const line = (event as { meta?: { position?: { line?: number } } }).meta?.position?.line;
-			if (typeof line === "number") length = Math.max(length, line + 1);
-		}
-	} catch {
-		return null;
+	for await (const event of session.stream({ startIndex: -1, follow: false })) {
+		const line = (event as { meta?: { position?: { line?: number } } }).meta?.position?.line;
+		if (typeof line === "number") length = Math.max(length, line + 1);
 	}
 	return length;
 }
 
-function lostSession(id: string, messages: readonly RoomMessage[]): PastSession {
+function lostSession(id: string, messages: readonly RoomMessage[], gone: boolean): PastSession {
 	const kept = messages.filter((message) => message.sessionId === id);
 	return {
 		id,
 		length: (kept.at(-1)?.position.line ?? -1) + 1,
 		lost: true,
+		gone,
 		async *stream({ startIndex = 0 } = {}) {
 			for (const { role, text, position, at } of kept) {
 				if (position.line < startIndex) continue;
@@ -64,8 +62,13 @@ export async function pastSession(
 	session: SessionReadable,
 	messages: readonly RoomMessage[],
 ): Promise<PastSession> {
-	const length = recordedLengths.get(id) ?? (await readLength(session));
-	if (length === null) return lostSession(id, messages);
-	recordedLengths.set(id, length);
-	return { id, length, lost: false, stream: (options) => session.stream(options) };
+	try {
+		const length = recordedLengths.get(id) ?? (await readLength(session));
+		recordedLengths.set(id, length);
+		return { id, length, lost: false, gone: false, stream: (options) => session.stream(options) };
+	} catch (error) {
+		// It crosses eve's worker boundary as a plain error, so it is known by name.
+		const gone = error instanceof Error && error.name === "WorkflowRunNotFoundError";
+		return lostSession(id, messages, gone);
+	}
 }
