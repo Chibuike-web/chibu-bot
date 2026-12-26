@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDownIcon, EyeIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronRightIcon, EyeIcon, TriangleAlertIcon } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
 
 import {
@@ -230,7 +230,7 @@ export function ModelsSection() {
 					</div>
 
 					<div className="@container flex flex-col gap-3">
-						<div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 divide-y divide-border overflow-hidden rounded-xl border border-border text-sm @xl:grid-cols-[minmax(0,1fr)_200px_64px_64px]">
+						<div className="grid grid-cols-[auto_minmax(0,1fr)_16px] gap-x-4 divide-y divide-border overflow-hidden rounded-xl border border-border text-sm @xl:grid-cols-[minmax(0,1fr)_180px_64px_64px_32px]">
 							<div
 								aria-hidden="true"
 								className="col-span-full hidden grid-cols-subgrid px-4 py-3 text-xs text-faint @xl:grid"
@@ -305,14 +305,13 @@ function RoleRow({
 			onClick={onPick}
 			className="col-span-full grid grid-cols-subgrid items-center gap-y-2 px-4 py-3 text-left outline-none last:rounded-b-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset enabled:cursor-pointer enabled:hover:bg-accent aria-expanded:bg-secondary @xl:gap-y-1"
 		>
-			<span className="col-span-full flex min-w-0 flex-col @xl:col-span-1">
+			<span className="col-span-2 flex min-w-0 flex-col @xl:col-span-1">
 				<b className="font-medium">{ROLES[row.role].label}</b>
 				<span className="text-muted-foreground">{ROLES[row.role].purpose}</span>
 			</span>
-			<span className="col-span-full flex min-w-0 items-center gap-2.5 @xl:col-span-1">
+			<span className="col-span-2 flex min-w-0 items-center gap-2.5 @xl:col-span-1">
 				<BrandMark brand={maker} label={maker} size={22} />
 				<span className="truncate font-medium">{model?.name ?? row.resolved.id}</span>
-				{editable ? <ChevronDownIcon className="size-3.5 flex-none text-faint" /> : null}
 			</span>
 			<span className="tabular-nums @xl:text-right">
 				<span className="text-muted-foreground @xl:sr-only">Reading </span>
@@ -322,10 +321,13 @@ function RoleRow({
 				<span className="text-muted-foreground @xl:sr-only">Writing </span>
 				{price(model, "outputPerM")}
 			</span>
+			{editable ? (
+				<ChevronRightIcon className="col-start-3 row-start-1 row-end-4 size-4 justify-self-end text-faint @xl:col-start-5 @xl:row-end-2" />
+			) : null}
 			{row.warnings.map((warning) => (
 				<span
 					key={warning}
-					className="col-span-full flex items-start gap-1.5 text-balance text-warning @xl:col-span-1 @xl:col-start-1"
+					className="col-span-2 flex items-start gap-1.5 text-balance text-warning @xl:col-span-1 @xl:col-start-1"
 				>
 					<TriangleAlertIcon className="mt-0.5 size-3.5 flex-none" />
 					{warning}
