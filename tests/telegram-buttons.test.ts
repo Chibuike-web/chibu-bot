@@ -54,14 +54,22 @@ async function pairAgain(chatId: string) {
 	});
 }
 
-/** Presses a button as Telegram reports it; returns the answers that reached a session. */
-async function press(chatId: number | null, secret?: string) {
+interface Identity {
+	readonly authenticator: string;
+	readonly issuer?: string;
+	readonly principalId: string;
+	readonly principalType: string;
+}
+
+/** Hands the channel an update as Telegram reports it; returns what reached a session, and as whom. */
+async function receive(update: object, secret?: string) {
 	const { default: channel } = await import("../agent/channels/telegram");
 	const { readTelegramLink } = await import("../agent/lib/telegram");
 	const { routes } = channel as unknown as {
 		routes: { handler: (request: Request, context: unknown) => Promise<Response> }[];
 	};
 	const answers: unknown[] = [];
+	const identities: Identity[] = [];
 	const work: Promise<unknown>[] = [];
 	calls = [];
 	const response = await routes[0]!.handler(
@@ -70,28 +78,16 @@ async function press(chatId: number | null, secret?: string) {
 			headers: {
 				"x-telegram-bot-api-secret-token": secret ?? (await readTelegramLink())!.secret,
 			},
-			body: JSON.stringify({
-				update_id: 1,
-				callback_query: {
-					id: "press_1",
-					from: { id: chatId ?? 7, is_bot: false, first_name: "Sam" },
-					data: "eve:0:0",
-					...(chatId === null
-						? {}
-						: {
-								message: {
-									message_id: 5,
-									text: "Send the email?",
-									chat: { id: chatId, type: "private" },
-								},
-							}),
-				},
-			}),
+			body: JSON.stringify({ update_id: 1, ...update }),
 		}),
 		{
 			from: () => ({
-				respond: async (given: unknown) => {
+				send: async (_message: unknown, options: { auth: Identity }) => {
+					identities.push(options.auth);
+				},
+				respond: async (given: unknown, options: { auth: Identity }) => {
 					answers.push(given);
+					identities.push(options.auth);
 					return { outcome: "accepted" };
 				},
 			}),
@@ -103,8 +99,28 @@ async function press(chatId: number | null, secret?: string) {
 	return {
 		status: response.status,
 		answers,
+		identities,
 		said: calls.filter((call) => call.method === "answerCallbackQuery").map((call) => call.body),
 	};
+}
+
+async function press(chatId: number | null, secret?: string) {
+	const message = {
+		message_id: 5,
+		text: "Send the email?",
+		chat: { id: chatId, type: "private" },
+	};
+	return receive(
+		{
+			callback_query: {
+				id: "press_1",
+				from: { id: chatId ?? 7, is_bot: false, first_name: "Sam" },
+				data: "eve:0:0",
+				...(chatId === null ? {} : { message }),
+			},
+		},
+		secret,
+	);
 }
 
 const REFUSED = {
@@ -120,6 +136,25 @@ describe("a button pressed in Telegram", () => {
 		expect(status).toBe(200);
 		expect(answers).toHaveLength(1);
 		expect(said).toEqual([expect.objectContaining({ callback_query_id: "press_1" })]);
+	});
+
+	it("counts as the person who wrote the message, or eve refuses Approve and Deny", async () => {
+		await connected();
+		const written = await receive({
+			message: {
+				message_id: 4,
+				date: 1,
+				from: { id: 7, is_bot: false, first_name: "Sam" },
+				chat: { id: 7, type: "private" },
+				text: "Send the email",
+			},
+		});
+		const pressed = await press(7);
+		expect(pressed.identities).toHaveLength(1);
+		const { authenticator, issuer, principalType, principalId } = pressed.identities[0]!;
+		expect(written.identities).toEqual([
+			expect.objectContaining({ authenticator, issuer, principalType, principalId }),
+		]);
 	});
 
 	it("does nothing in the old chat once another is paired, and says why", async () => {
@@ -147,9 +182,9 @@ describe("a button pressed in Telegram", () => {
 	it("is refused without this bot's secret, and after the bot is disconnected", async () => {
 		const telegram = await connected();
 		const secret = (await telegram.readTelegramLink())!.secret;
-		expect(await press(7, "wrong")).toEqual({ status: 401, answers: [], said: [] });
+		expect(await press(7, "wrong")).toEqual({ status: 401, answers: [], identities: [], said: [] });
 		await telegram.disconnectTelegram();
-		expect(await press(7, secret)).toEqual({ status: 401, answers: [], said: [] });
-		expect(await press(7, "")).toEqual({ status: 401, answers: [], said: [] });
+		expect(await press(7, secret)).toEqual({ status: 401, answers: [], identities: [], said: [] });
+		expect(await press(7, "")).toEqual({ status: 401, answers: [], identities: [], said: [] });
 	});
 });
