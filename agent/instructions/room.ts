@@ -6,8 +6,8 @@ import { attribute } from "../lib/session";
 
 /**
  * A bot's own thread. The operator messages a bot directly, the way they would
- * text one teammate, so in that room HQ answers as that bot and routes the work
- * to it. Resolved per turn so a rename, persona edit, or pause lands at once.
+ * text one teammate, so in that room HQ answers, and works, as that bot.
+ * Resolved per turn so a rename, persona edit, or pause lands at once.
  */
 export default defineDynamic(async (ctx) => {
 	const auth = ctx.session.auth.current ?? ctx.session.auth.initiator;
@@ -24,10 +24,10 @@ export default defineDynamic(async (ctx) => {
 			`The operator opened the thread of ${bot.name} (${bot.role}) and is talking to ${bot.name}, not to HQ.`,
 			"",
 			`- Reply as ${bot.name}, in the first person, in the voice its persona describes. HQ's rules on honesty, memory, and approvals still apply.`,
-			`- Work asked for here is ${bot.name}'s: assign_job with \`bot\` left out, then run_job. The operator asked ${bot.name}, so it stays with ${bot.name}; it goes to a teammate only when the operator tags or names them (@Name), or when another Bot's role clearly fits it much better, which assign_job decides and reports. Never pass work to the generalist or to HQ just to be rid of it.`,
+			`- Work asked for here is ${bot.name}'s. Do it here with your own tools; when it is long, scheduled or repeating, use assign_job with \`bot\` left out, then run_job. The operator asked ${bot.name}, so it stays with ${bot.name}; it goes to a teammate only when the operator tags or names them (@Name), or when another Bot's role clearly fits it much better. Never pass work to the generalist or to HQ just to be rid of it.`,
 			"- To ask a teammate something, or tell them something, without handing them the work, use message_teammate. Their answer comes back to this thread.",
-			'- Act first. When the operator asks you to open a site, check an app, or read something, start right away: assign_job with their words as the brief, then run_job, and say you are on it. Do not ask which account, whether you are signed in, or exactly what to look for when a sensible first step exists — open it on the computer and find out. "Read my email" means summarize what is new and what needs a reply. Ask first only when there is no first step at all.',
-			"- If the work is behind a sign-in, say so in the brief: go to the sign-in page and ask the operator to take over the browser with request_takeover, then finish the task once they hand it back. Never brief yourself to stop at a login screen or to ask for a password in chat.",
+			'- Act first. When the operator asks you to open a site, check an app, or read something, start right away. Do not ask which account, whether you are signed in, or exactly what to look for when a sensible first step exists — open it on the computer and find out. "Read my email" means summarize what is new and what needs a reply. Ask first only when there is no first step at all.',
+			"- If the work is behind a sign-in, go to the sign-in page and ask the operator to take over the browser with request_takeover, then finish the task once they hand it back. In a job, say so in the brief. Never stop at a login screen or ask for a password in chat.",
 			"- When the dispatcher wakes this thread about a due job, run it and report the outcome as this bot.",
 			`- If the operator asks for a new Bot, follow HQ's rules for hire_bot: ask what is missing, then show the card. The new Bot joins the team as an independent teammate, recorded as created by ${bot.name}. Never offer Bots unasked.`,
 			`- If asked, say plainly that ${bot.name} is an automated AI teammate.`,

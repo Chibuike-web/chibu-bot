@@ -8,13 +8,16 @@ vi.mock("ai", async (original) => ({
 	experimental_decide: vi.fn(),
 }));
 
-const everything = {
+const usual = {
 	roster: true,
 	jobs: true,
-	communication: true,
-	recipes: true,
+	communication: false,
+	recipes: false,
 	profile: true,
 	team: true,
+	browser: false,
+	email: false,
+	files: false,
 };
 const nothing = {
 	roster: { probability: 0.1 },
@@ -23,6 +26,9 @@ const nothing = {
 	recipes: { probability: 0.1 },
 	profile: { probability: 0.1 },
 	team: { probability: 0.1 },
+	browser: { probability: 0.1 },
+	email: { probability: 0.1 },
+	files: { probability: 0.1 },
 };
 
 describe("choosing HQ's tools for a turn", () => {
@@ -46,8 +52,19 @@ describe("choosing HQ's tools for a turn", () => {
 			recipes: false,
 			profile: false,
 			team: false,
+			browser: false,
+			email: false,
+			files: false,
 		});
 		expect(usage?.inputTokens).toBe(800);
+	});
+
+	it("looks at the team along with an email or a web page", async () => {
+		vi.mocked(decide).mockResolvedValueOnce({
+			answers: { ...nothing, email: { probability: 0.9 } },
+		} as never);
+		const { groups } = await classify("Email Ana the summary", "");
+		expect(groups).toMatchObject({ email: true, roster: true, browser: false, jobs: false });
 	});
 
 	it("judges a message sent twice on its own", async () => {
@@ -58,19 +75,19 @@ describe("choosing HQ's tools for a turn", () => {
 		});
 	});
 
-	it("shows every tool when Jev fails or has nothing to judge", async () => {
+	it("shows the usual tools when Jev fails or has nothing to judge", async () => {
 		vi.mocked(decide).mockRejectedValueOnce(new Error("fetch failed"));
-		expect(await classify("Who is on my team?", "")).toEqual({ groups: everything });
-		expect(await classify(" ", "")).toEqual({ groups: everything });
+		expect(await classify("Who is on my team?", "")).toEqual({ groups: usual });
+		expect(await classify(" ", "")).toEqual({ groups: usual });
 		expect(decide).toHaveBeenCalledTimes(1);
 	});
 
-	it("shows every tool, without asking, when Jev is off", async () => {
+	it("shows the usual tools, without asking, when Jev is off", async () => {
 		vi.resetModules();
 		vi.stubEnv("BOT_JEV", "off");
 		const { experimental_decide } = await import("ai");
 		const { classify: classifyWhenOff } = await import("../agent/lib/turn-tools");
-		expect(await classifyWhenOff("Who is on my team?", "")).toEqual({ groups: everything });
+		expect(await classifyWhenOff("Who is on my team?", "")).toEqual({ groups: usual });
 		expect(experimental_decide).not.toHaveBeenCalled();
 	});
 });

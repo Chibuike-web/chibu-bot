@@ -64,17 +64,17 @@ when a choice will hurt:
 
 While `BOT_ZDR` is on, it refuses models without Zero Data Retention.
 
-| Variable                                                    | Does                                                                                                                                                                         |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AI_GATEWAY_API_KEY`                                        | model access on Vercel (or link the project and use OIDC)                                                                                                                    |
-| `BOT_MODEL_QUICK` / `BOT_MODEL_STANDARD` / `BOT_MODEL_DEEP` | the model at each effort level; HQ routes between the last two                                                                                                               |
-| `BOT_HQ_MODEL`                                              | HQ's default model                                                                                                                                                           |
-| `BOT_TEAMMATE_MODEL` / `BOT_MEMORY_MODEL`                   | one default model for every Bot job / the helper's default model                                                                                                             |
-| `BOT_MODELS_EDITABLE`                                       | `off` makes the Models page read-only, for a deployment whose console tokens go to people who should not choose what its Gateway key pays for                                |
-| `BOT_JEV` / `BOT_JEV_MODEL` / `BOT_JEV_CONFIDENCE`          | the decision model behind memory and the browser gate; `off` disables it (see [Development](development.md#a-second-opinion-on-small-decisions))                             |
-| `TYPESAFE_AI_API_KEY`                                       | lets Jev pick which tools HQ sees each turn, calling TypeSafe directly, outside `BOT_ZDR` and `BOT_INFERENCE_REGION`; without it HQ sees every tool                          |
-| `BOT_ZDR`                                                   | `1` asks AI Gateway for Zero Data Retention on every call: only providers with a no-retention agreement serve it (Pro and Enterprise; see [Safety](safety.md#data-controls)) |
-| `BOT_INFERENCE_REGION`                                      | `us` keeps inference in that region; Gateway fails a call it cannot serve there rather than run it elsewhere                                                                 |
+| Variable                                                    | Does                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AI_GATEWAY_API_KEY`                                        | model access on Vercel (or link the project and use OIDC)                                                                                                                                |
+| `BOT_MODEL_QUICK` / `BOT_MODEL_STANDARD` / `BOT_MODEL_DEEP` | the model at each effort level; HQ routes between the last two                                                                                                                           |
+| `BOT_HQ_MODEL`                                              | HQ's default model                                                                                                                                                                       |
+| `BOT_TEAMMATE_MODEL` / `BOT_MEMORY_MODEL`                   | one default model for every Bot job / the helper's default model                                                                                                                         |
+| `BOT_MODELS_EDITABLE`                                       | `off` makes the Models page read-only, for a deployment whose console tokens go to people who should not choose what its Gateway key pays for                                            |
+| `BOT_JEV` / `BOT_JEV_MODEL` / `BOT_JEV_CONFIDENCE`          | the decision model behind memory and the browser gate; `off` disables it (see [Development](development.md#a-second-opinion-on-small-decisions))                                         |
+| `TYPESAFE_AI_API_KEY`                                       | lets Jev pick which tools HQ sees each turn, calling TypeSafe directly, outside `BOT_ZDR` and `BOT_INFERENCE_REGION`; without it HQ starts with the usual ones and searches for the rest |
+| `BOT_ZDR`                                                   | `1` asks AI Gateway for Zero Data Retention on every call: only providers with a no-retention agreement serve it (Pro and Enterprise; see [Safety](safety.md#data-controls))             |
+| `BOT_INFERENCE_REGION`                                      | `us` keeps inference in that region; Gateway fails a call it cannot serve there rather than run it elsewhere                                                                             |
 
 Free models are fine for trying things, with limits (checked 19 Oct 2026). On AI Gateway,
 `minimax/minimax-m3.1-flash` costs nothing and does everything here:
@@ -182,11 +182,13 @@ Content-Type: application/json
 {"actionId":"action_<32 hex>","to":["…"],"cc":[],"subject":"…","text":"…","jobId":"job_…"}
 ```
 
+`jobId` is `null` for an email sent from a chat rather than a job.
+
 Every send is first recorded in an action ledger (`agent/lib/actions.ts`,
 `actions/<workspace>/<actionId>.json`). The action id is derived from the job,
-the run, and a hash of exactly this payload, so a replayed step finds the first
-attempt's record and returns its receipt instead of sending again, and any
-change to the email is a new action that needs its own approval.
+the run (in a chat, the turn), and a hash of exactly this payload, so a replayed
+step finds the first attempt's record and returns its receipt instead of sending
+again, and any change to the email is a new action that needs its own approval.
 
 Bot still delivers **at least once** toward the relay: if the relay accepts a
 request and its reply is lost, Bot cannot tell. So the relay must:

@@ -1,4 +1,4 @@
-import { deliveries } from "eve/events";
+import { call, deliveries } from "eve/events";
 import { defineHook } from "eve/hooks";
 
 import { textOfParts } from "../lib/events";
@@ -8,6 +8,11 @@ import { classify, turnCapabilities } from "../lib/turn-tools";
 
 export default defineHook({
 	events: {
+		"call.settled"(event, ctx) {
+			const name = call(ctx.view, event.data.callId)?.name ?? "";
+			if (name !== "browse" && !name.startsWith("page_")) return;
+			turnCapabilities.update((groups) => ({ ...groups, browser: true }));
+		},
 		async "turn.started"(event, ctx) {
 			if (ctx.session.parent) return;
 			const { turnId, follows } = event.data;

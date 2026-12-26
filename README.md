@@ -28,11 +28,12 @@ Vercel.
 
 ## How it works
 
-You talk to **HQ**. HQ writes a brief and hands the job to the right **Bot**.
-The Bot works on the **team's computer**, a Linux machine with Chrome, a
-shell and files, and through **connectors** like GitHub, Linear and Notion.
-It stops for you when a step needs a person: a sign-in, a CAPTCHA, or an
-email about to go out. Jobs survive restarts, and memory builds on its own.
+You talk to **HQ**. When a **Bot** on the team does that kind of work, HQ writes
+a brief and hands it the job; otherwise HQ does it itself. Both work on the
+**team's computer**, a Linux machine with Chrome, a shell and files, and through
+**connectors** like GitHub, Linear and Notion. They stop for you when a step
+needs a person: a sign-in, a CAPTCHA, or an email about to go out. Jobs survive
+restarts, and memory builds on its own.
 
 ## The console
 

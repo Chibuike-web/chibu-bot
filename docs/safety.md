@@ -7,10 +7,16 @@ store decisions behind it are in
 ## Run fencing
 
 A job is worked by one run at a time, the holder of its lease. A Bot's session
-is bound to that run when it reads its brief, and every job write and every
+is bound to that run when it starts, and every job write and every
 outward action (email, connector call, browser action, `create_bot`) checks it
 still is. A run whose lease lapsed and was taken over, or whose job was
-cancelled, is refused, even holding an approval it was given earlier.
+cancelled, is refused, even holding an approval it was given earlier. So is a
+Bot at work whose run has not started.
+
+HQ, and a Bot answering in its own thread, can do the same work right in the
+chat. A chat has no job, so there is no run to check; every approval below
+applies to it just the same. A Bot paused or removed meanwhile is refused in its
+chat too, even holding an approval.
 
 Every lease also names the build of the code that holds it. Outside Vercel
 the Workflow state cannot resume a run across a code change, so after a
@@ -40,9 +46,7 @@ Bot is resumed.
 Every tool has a recorded effect, read or change. A tool nobody classified,
 one the server grew since its last check, or one whose name says it can run
 anything (SQL, HTTP, shell) counts as a change and needs approval under the
-"before changes" gate. HQ never asks, so it only gets reads a person confirmed
-(the "reads?" chips, or **Review** on the connector's page) or that the catalog
-vouches for.
+"before changes" gate. HQ and the Bots have the same tools and the same gate.
 
 Every call re-reads the connector, so switching it or a tool off, re-marking a
 tool, or rotating a key bites on the next call. An approval is recorded with
@@ -99,9 +103,9 @@ allow-list for anything sensitive.
 ## Email
 
 Each send is recorded in an action ledger before it goes out, with an id bound
-to the run and the exact payload, and the relay receives it as
-`Idempotency-Key`. Delivery toward the relay is at least once, so the relay
-must dedupe; see [Outbound email relay](configuration.md#outbound-email-relay).
+to the run (in a chat, the turn) and the exact payload, and the relay receives
+it as `Idempotency-Key`. Delivery toward the relay is at least once, so the
+relay must dedupe; see [Outbound email relay](configuration.md#outbound-email-relay).
 
 ## Budgets
 
@@ -169,6 +173,10 @@ so it cannot reach the browser, the team's sign-ins, or the gateway key. See
   allow-list before pointing a Bot at anything sensitive.
 - Page content is untrusted. An allow-list is the control that holds, not the
   instruction to ignore text on a page.
+- HQ can read a page in the same chat that runs the team. A page that talks it
+  into something still cannot send, buy, publish, hire or retire without a
+  person, but assigning a job, changing or pausing a Bot, and remembering
+  something do not ask. The activity feed shows them.
 - A local computer's Chrome runs without its own sandbox unless eve is given
   the seccomp wrapper in `scripts/`; Docker Compose does this by default.
 - Delivery is at-least-once. Anything a Bot does outwardly should be idempotent
