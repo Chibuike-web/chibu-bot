@@ -66,7 +66,7 @@ import {
 	type TimelineItem,
 } from "./room-store";
 import { suggestionsFor } from "./suggestions";
-import type { Member } from "./types";
+import type { ActivityEvent, Member } from "./types";
 
 const STEP_WORDS: Readonly<Record<string, string>> = {
 	"job.assigned": "Assigned",
@@ -139,6 +139,7 @@ export function Transcript({
 	member,
 	room,
 	timeline,
+	activity,
 	busy,
 	user,
 	store,
@@ -149,6 +150,7 @@ export function Transcript({
 	member: Member;
 	room: RoomSnapshot;
 	timeline: readonly TimelineItem[];
+	activity: readonly ActivityEvent[];
 	/** Teammates on work for this thread; see `busyIn` in chat.tsx. */
 	busy: readonly Busy[];
 	user: string;
@@ -418,6 +420,10 @@ export function Transcript({
 				case "ask": {
 					const request = room.asks.get(item.requestId);
 					if (request === undefined) break;
+					const callId = request.action?.callId;
+					const email = activity.find(
+						(event) => event.data?.email !== undefined && event.data.callId === callId,
+					);
 					rows.push(
 						<AskCard
 							key={item.key}
@@ -425,6 +431,7 @@ export function Transcript({
 							resolution={
 								room.resolutions.get(item.requestId) ?? answeredResolution(member, request)
 							}
+							emailState={email === undefined ? undefined : String(email.data?.email)}
 							answering={room.answering.has(item.requestId)}
 							note={notes.get(item.requestId) ?? ""}
 							user={user}

@@ -395,6 +395,12 @@ describe("send_email through the ledger", () => {
 		return { jobs, actions, sendEmail, jobBrief, job, claim, send, calls, fetchMock };
 	}
 
+	const recorded = async () => {
+		const { recentActivity } = await import("../agent/lib/activity");
+		const events = await recentActivity(WORKSPACE, { limit: 50 });
+		return events.filter((event) => event.data?.email !== undefined).map((event) => event.data);
+	};
+
 	it("sends once with the action id as idempotency key, and a replay returns the stored receipt", async () => {
 		const { actions, send, calls, sendEmail } = await setup();
 		await sendEmail.approval.response({
@@ -575,10 +581,21 @@ describe("send_email through the ledger", () => {
 		}
 	});
 
+	it.each([
+		[202, "succeeded"],
+		[422, "failed"],
+		[502, "delivery_unknown"],
+	])("records what a %i did to the email under its call, for the card", async (status, email) => {
+		const { send } = await setup(() => json(status, {}));
+		await send();
+		expect(await recorded()).toEqual([{ callId: "call_1", email }]);
+	});
+
 	it("returns a draft and touches no ledger when no sender is configured", async () => {
 		vi.stubEnv("BOT_EMAIL_WEBHOOK", undefined);
 		const { actions, send, fetchMock } = await setup();
 		expect(await send()).toMatchObject({ sent: false, status: "draft" });
+		expect(await recorded()).toEqual([{ callId: "call_1", email: "draft" }]);
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(await actions.listActions(WORKSPACE)).toEqual([]);
 	});
