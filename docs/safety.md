@@ -91,9 +91,11 @@ call goes through the same gate as a click. It asks when the tool's name reads
 like send, pay, delete or save (`add_to_cart` reads "add"), when the page marks
 the tool destructive, and on payment pages; any other call runs with the network
 guard on and asks if it sends anything but a read. A page that says its tool
-only reads gets no say: that is the page's claim. An approval holds for that
-page and for the tool as it described itself (name, description, schema); a
-page that changed its tool since gets asked about again.
+only reads gets no say: that is the page's claim. The approval card shows
+everything the tool is given, field by field, and a Bot that passes on anything
+else is refused before a person is asked. An approval holds for that page and
+for the tool as it described itself (name, description, schema); a page that
+changed its tool since gets asked about again.
 
 Not seen: requests a page's service worker makes on its own, WebSocket
 messages, a GET with side effects, and what a page sends more than a moment

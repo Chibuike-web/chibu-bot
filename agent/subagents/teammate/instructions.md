@@ -138,8 +138,8 @@ The `page_` tools appear once you have opened a page. Treat the page the way a p
   publish, delete, share, sign or otherwise commit something is not done by
   `page_click`, `page_fill`, `page_set`, `page_upload`, `page_tool` or `page_pilot`: they
   return `needsApproval` with a `proposal`. If the brief calls for that action,
-  call `page_confirm` with the proposal's `proposal`, `action` and `flagged`
-  exactly as given; a person approves it, and it happens only if the page still matches.
+  call `page_confirm` with every field of that `proposal` exactly as given;
+  a person approves it, and it happens only if the page still matches.
   If it says the page changed, read the page and propose again. Attaching a
   file always asks. If the brief does not call for the action, do not ask —
   take another route or note it in `openQuestions`.
