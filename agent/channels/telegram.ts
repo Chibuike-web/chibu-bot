@@ -1,4 +1,4 @@
-import { telegramChannel, type TelegramContext } from "eve/channels/telegram";
+import { defaultTelegramAuth, telegramChannel, type TelegramContext } from "eve/channels/telegram";
 
 import { roomAttributes, TELEGRAM_ROOM } from "../lib/rooms";
 import { noteAsked } from "../lib/roomstate";
@@ -69,11 +69,13 @@ export default telegramChannel({
 	},
 	async onMessage(ctx, message) {
 		const link = await readTelegramLink();
+		const auth = defaultTelegramAuth(message);
 		if (
 			link === null ||
 			message.chat.type !== "private" ||
 			message.from === undefined ||
-			message.from.isBot
+			message.from.isBot ||
+			auth === null
 		)
 			return null;
 		const text = (message.text || message.caption).trim();
@@ -108,10 +110,9 @@ export default telegramChannel({
 				() => undefined,
 			);
 		return {
+			// Must stay eve's own identity: eve signs button presses with it, and refuses Approve and Deny from anyone else.
 			auth: {
-				principalType: "user",
-				principalId: `telegram:${message.from.id}`,
-				authenticator: "telegram",
+				...auth,
 				attributes: {
 					...roomAttributes(link.workspaceId, TELEGRAM_ROOM),
 					name: nameOf(message.from),
