@@ -120,12 +120,14 @@ const LOST = Object.assign(new Error('No host in this realm holds session "s1".'
 	name: "WorkflowRunNotFoundError",
 });
 
-/** The room routes' handlers, with an eve that lost every session but `live`. */
+type Session = { id: string; stream: (options?: object) => AsyncIterable<unknown> };
+
+/** The room routes' handlers, with an eve that lost every session but `live` and `past`. */
 async function call(
 	method: string,
 	path: string,
-	live: { id: string; stream: (options?: object) => AsyncIterable<unknown> } | null,
-	init: { query?: string; body?: object } = {},
+	live: Session | null,
+	init: { query?: string; body?: object; past?: Session } = {},
 ): Promise<Response> {
 	const { default: ops } = await import("../agent/channels/ops");
 	type Route = {
@@ -151,7 +153,8 @@ async function call(
 		{
 			params: { room: "desk" },
 			resolveSession: async () => live ?? undefined,
-			attachSession: (id: string) => (id === live?.id ? live : lost(id)),
+			attachSession: (id: string) =>
+				[live, init.past].find((session) => session?.id === id) ?? lost(id),
 		},
 	);
 }
@@ -211,6 +214,32 @@ describe("the chat after a restart", () => {
 		const before = await call("GET", "stream", liveSession("s1", 1, "I moved to Austin."));
 		const after = await call("GET", "stream", null);
 		expect(after.headers.get("x-bot-session")).not.toBe(before.headers.get("x-bot-session"));
+	});
+
+	it("shows the kept messages when a read fails, and the whole session once it can be read", async () => {
+		await you("s1", 3, "I moved to Austin.");
+		await you("s2", 1, "Lunch?");
+		const lunch = liveSession("s2", 1, "Lunch?");
+		const full = {
+			id: "s1",
+			async *stream(options?: object) {
+				yield* liveSession("s1", 1, "Hello.").stream(options);
+				yield* liveSession("s1", 3, "I moved to Austin.").stream(options);
+			},
+		};
+		const failing = {
+			id: "s1",
+			async *stream(): AsyncGenerator<unknown> {
+				throw new Error("socket hang up");
+			},
+		};
+		const texts = async (response: Response) => (await shown(response)).map(([, text]) => text);
+
+		const during = await call("GET", "stream", lunch, { past: failing });
+		const after = await call("GET", "stream", lunch, { past: full });
+		expect(after.headers.get("x-bot-session")).not.toBe(during.headers.get("x-bot-session"));
+		expect(await texts(during)).toEqual(["I moved to Austin.", "Lunch?"]);
+		expect(await texts(after)).toEqual(["Hello.", "I moved to Austin.", "Lunch?"]);
 	});
 
 	it("is empty when nothing was kept", async () => {
