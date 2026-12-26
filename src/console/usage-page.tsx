@@ -6,17 +6,27 @@ import { tokens, usd, type UsageLike } from "../../agent/lib/usage-format";
 import { api, isRecord, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
 import type { Member } from "./types";
-import { ArrowLeftIcon, ChartColumnIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
-import { Bar, BarChart, XAxis } from "recharts";
+import {
+	ArrowLeftIcon,
+	ChartColumnIcon,
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	XIcon,
+} from "lucide-react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import {
+	Bar,
+	BarChart,
+	CartesianGrid,
+	Rectangle,
+	XAxis,
+	YAxis,
+	type BarShapeProps,
+	type MouseHandlerDataParam,
+} from "recharts";
 
 import { Button } from "@/components/ui/button";
-import {
-	ChartContainer,
-	ChartTooltip,
-	ChartTooltipContent,
-	type ChartConfig,
-} from "@/components/ui/chart";
+import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import {
 	Select,
 	SelectContent,
@@ -76,6 +86,12 @@ interface Report {
 
 const shortDay = (day: string) =>
 	new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
+		month: "short",
+		day: "numeric",
+	});
+const weekday = (day: string) =>
+	new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
+		weekday: "short",
 		month: "short",
 		day: "numeric",
 	});
@@ -253,6 +269,17 @@ const amount = (value: number, measure: Measure) => {
 	}
 };
 
+const axisLabel = (value: number, measure: Measure) => {
+	switch (measure) {
+		case "cost":
+			return value >= 0.01 ? usd(value) : `$${Number(value.toPrecision(2))}`;
+		case "tokens":
+			return tokens(value);
+		case "steps":
+			return value.toLocaleString();
+	}
+};
+
 function Total({ label, value, detail }: { label: string; value: string; detail?: string }) {
 	return (
 		<li className="flex min-w-0 flex-col gap-0.5 border-border p-3 last:odd:col-span-2 even:border-l nth-[n+3]:border-t sm:px-4 sm:py-3.5 sm:not-first:border-l sm:last:odd:col-span-1 sm:nth-[n+3]:border-t-0">
@@ -337,6 +364,139 @@ const INDICATOR = "rounded-lg bg-card shadow-raised dark:bg-selected dark:shadow
 const chartConfig = {
 	value: { color: "var(--brand)" },
 } satisfies ChartConfig;
+
+function DailyChart({ days, measure }: { days: readonly Day[]; measure: Measure }) {
+	const [picked, setPicked] = useState<string | null>(null);
+	const [hovered, setHovered] = useState<string | null>(null);
+
+	const shown =
+		days.find((day) => day.day === hovered) ??
+		days.find((day) => day.day === picked) ??
+		days.findLast((day) => day.usage.steps > 0);
+	if (shown === undefined) return null;
+
+	const index = days.indexOf(shown);
+	const goTo = (next: number) => {
+		const day = days[next];
+		if (day === undefined) return;
+		setPicked(day.day);
+		setHovered(null);
+	};
+	const onArrowKey = (event: ReactKeyboardEvent) => {
+		if (event.key === "ArrowLeft") goTo(index - 1);
+		if (event.key === "ArrowRight") goTo(index + 1);
+	};
+	const onHover = (state: MouseHandlerDataParam) =>
+		setHovered(state.activeLabel === undefined ? null : String(state.activeLabel));
+	const onPick = (state: MouseHandlerDataParam) => {
+		if (state.activeLabel !== undefined) setPicked(String(state.activeLabel));
+	};
+
+	const [topModel] = Object.entries(shown.usage.models).sort((a, b) => b[1] - a[1]);
+	const modelCount = Object.keys(shown.usage.models).length;
+	const lastDay = days[days.length - 1]?.day;
+
+	return (
+		<section className="flex flex-col gap-3" aria-label="Day by day">
+			<ChartContainer
+				config={chartConfig}
+				className="aspect-auto h-[172px] w-full sm:h-[212px] [&_.recharts-cartesian-axis-tick_text]:fill-faint"
+			>
+				<BarChart
+					accessibilityLayer={false}
+					data={days}
+					margin={{ top: 8, right: 0, bottom: 0, left: 0 }}
+					barCategoryGap="15%"
+					onMouseMove={onHover}
+					onMouseLeave={() => setHovered(null)}
+					onClick={onPick}
+				>
+					<CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 4" />
+					<YAxis
+						width="auto"
+						tickCount={3}
+						allowDecimals={measure === "cost"}
+						tickLine={false}
+						axisLine={false}
+						tickFormatter={(value: number) => axisLabel(value, measure)}
+					/>
+					<XAxis
+						dataKey="day"
+						interval="preserveStartEnd"
+						minTickGap={48}
+						tickLine={false}
+						axisLine={false}
+						tickFormatter={(day: string) => (day === lastDay ? "Today" : shortDay(day))}
+					/>
+					<Bar
+						dataKey={(day: Day) => measured(day.usage, measure)}
+						fill="var(--color-value)"
+						radius={[4, 4, 0, 0]}
+						maxBarSize={48}
+						isAnimationActive={false}
+						shape={(bar: BarShapeProps) => (
+							<Rectangle {...bar} fillOpacity={bar.index === index ? 1 : 0.5} />
+						)}
+					/>
+				</BarChart>
+			</ChartContainer>
+
+			<div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-4">
+				<div
+					role="group"
+					aria-label="Day"
+					className="flex items-center justify-between sm:justify-start sm:gap-1"
+					onKeyDown={onArrowKey}
+				>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="size-9 text-muted-foreground data-disabled:opacity-50 sm:size-7"
+						aria-label="Previous day"
+						focusableWhenDisabled
+						disabled={index === 0}
+						onClick={() => goTo(index - 1)}
+					>
+						<ChevronLeftIcon />
+					</Button>
+					<b className="text-center font-medium tabular-nums sm:min-w-24">{weekday(shown.day)}</b>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="size-9 text-muted-foreground data-disabled:opacity-50 sm:size-7"
+						aria-label="Next day"
+						focusableWhenDisabled
+						disabled={index === days.length - 1}
+						onClick={() => goTo(index + 1)}
+					>
+						<ChevronRightIcon />
+					</Button>
+				</div>
+				<p
+					className="m-0 flex min-w-0 flex-wrap justify-center gap-x-4 text-muted-foreground tabular-nums"
+					aria-live="polite"
+				>
+					{shown.usage.steps === 0 ? (
+						"Nothing ran"
+					) : (
+						<>
+							{shown.usage.costUsd > 0 ? (
+								<span className="text-foreground">{usd(shown.usage.costUsd)}</span>
+							) : null}
+							<span>{amount(measured(shown.usage, "tokens"), "tokens")}</span>
+							<span>{amount(shown.usage.steps, "steps")}</span>
+							{topModel === undefined ? null : (
+								<span className="hidden truncate sm:inline">
+									{modelCount === 1 ? topModel[0] : `Mostly ${topModel[0]}`}
+								</span>
+							)}
+						</>
+					)}
+				</p>
+			</div>
+		</section>
+	);
+}
 
 /**
  * The whole workspace's usage on one page: the chosen period's totals with the
@@ -567,45 +727,7 @@ export function UsagePage({
 					) : null}
 
 					{daily.some((day) => measured(day.usage, measure) > 0) ? (
-						<ChartContainer
-							config={chartConfig}
-							className="aspect-auto h-[172px] w-full sm:h-[212px]"
-						>
-							<BarChart
-								accessibilityLayer
-								data={daily}
-								margin={{ top: 4, right: 14, bottom: 0, left: 14 }}
-								barCategoryGap={2}
-							>
-								<XAxis
-									dataKey="day"
-									interval="preserveStartEnd"
-									minTickGap={48}
-									tickLine={false}
-									axisLine={false}
-									tickFormatter={shortDay}
-								/>
-								<ChartTooltip
-									cursor={false}
-									content={
-										<ChartTooltipContent
-											hideIndicator
-											labelFormatter={(_, payload) => {
-												const day = payload[0]?.payload as Day | undefined;
-												return day === undefined ? "" : shortDay(day.day);
-											}}
-											formatter={(value) => amount(Number(value), measure)}
-										/>
-									}
-								/>
-								<Bar
-									dataKey={(day: Day) => measured(day.usage, measure)}
-									fill="var(--color-value)"
-									fillOpacity={0.85}
-									radius={[3, 3, 0, 0]}
-								/>
-							</BarChart>
-						</ChartContainer>
+						<DailyChart days={daily} measure={measure} />
 					) : (
 						<p className="m-0 flex h-[172px] flex-col items-center justify-center gap-2 text-sm text-muted-foreground sm:h-[212px]">
 							<ChartColumnIcon className="size-4" />
