@@ -134,6 +134,21 @@ function Field({ label, value }: { label: string; value: string }) {
 	);
 }
 
+function RequestRows({ params }: { params: object }) {
+	const fields = requestFields(params);
+	if (fields.length === 0) return null;
+	return (
+		<dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border px-3 py-2.5 wrap-anywhere sm:grid-cols-[8rem_minmax(0,1fr)]">
+			{fields.map(({ label, value }, index) => (
+				<Fragment key={index}>
+					<dt className="text-muted-foreground">{label}</dt>
+					<dd className="whitespace-pre-wrap">{value}</dd>
+				</Fragment>
+			))}
+		</dl>
+	);
+}
+
 /** The card's top line: what it is, and an amber dot while it needs you. */
 function Head({ title, state }: { title: string; state: string }) {
 	return (
@@ -335,8 +350,6 @@ export function AskCard({
 		const flagged = Array.isArray(input.flagged)
 			? input.flagged.filter((entry): entry is string => typeof entry === "string")
 			: [];
-		const fields =
-			input.params !== null && typeof input.params === "object" ? requestFields(input.params) : [];
 		return (
 			<Card className={CARD}>
 				<Head title="Browser action" state="Needs you" />
@@ -346,16 +359,9 @@ export function AskCard({
 						This could send something from your account, so it waits for you.
 					</span>
 				</div>
-				{fields.length === 0 ? null : (
-					<dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border px-3 py-2.5 wrap-anywhere sm:grid-cols-[8rem_minmax(0,1fr)]">
-						{fields.map(({ label, value }, index) => (
-							<Fragment key={index}>
-								<dt className="text-muted-foreground">{label}</dt>
-								<dd className="whitespace-pre-wrap">{value}</dd>
-							</Fragment>
-						))}
-					</dl>
-				)}
+				{input.params !== null && typeof input.params === "object" ? (
+					<RequestRows params={input.params} />
+				) : null}
 				{flagged.length === 0 ? null : (
 					<details className="group border-t border-border px-3 pt-1.5 pb-2.5 text-muted-foreground">
 						<summary className="flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
@@ -400,19 +406,7 @@ export function AskCard({
 		<Card className={CARD}>
 			<Head title={title} state="Needs you" />
 			<div className={BODY}>{request.prompt}</div>
-			{request.kind === "tool-approval" ? (
-				<div className="pb-1">
-					{Object.entries(input)
-						.slice(0, 6)
-						.map(([key, value]) => (
-							<Field
-								key={key}
-								label={key}
-								value={typeof value === "string" ? value : JSON.stringify(value)}
-							/>
-						))}
-				</div>
-			) : null}
+			{request.kind === "tool-approval" ? <RequestRows params={input} /> : null}
 			{noteBox}
 			{foot}
 		</Card>
