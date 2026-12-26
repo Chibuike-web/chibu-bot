@@ -1,6 +1,7 @@
 // First: the build's Settings values over the environment, before anything below reads it (see settings/built.ts).
 import "./lib/settings/built";
 import { defineAgent, defineDynamic } from "eve";
+import { createCompactionHarness } from "eve/experimental/harness";
 
 import type { DynamicModelContext } from "eve";
 
@@ -90,6 +91,8 @@ export default defineAgent({
 	// that started it on a self-hosted server. Off unless named; see
 	// docs/research/shared-world.md and BOT_WORKFLOW_WORLD in docs/configuration.md.
 	experimental: {
+		// A share of the window alone would let a model with a million tokens send 800,000 on every step.
+		harness: createCompactionHarness({ thresholdTokens: 131_072 }),
 		workflow: {
 			// Threads and jobs read their transcripts back from their runs, so keep
 			// them for the World's default period, as eve did before 0.82 (which now

@@ -2,6 +2,7 @@
 import "../../lib/settings/built";
 import type { ModelMessage } from "ai";
 import { defineAgent, defineDynamic } from "eve";
+import { createCompactionHarness } from "eve/experimental/harness";
 
 import type { DynamicModelContext } from "eve";
 
@@ -98,8 +99,12 @@ export default defineAgent({
 	compaction: {
 		threshold: 0.75,
 	},
-	// A job's run keeps its transcript too, as HQ's does (see agent/agent.ts).
-	experimental: { workflow: { retention: "default" } },
+	experimental: {
+		// A share of the window alone would let a model with a million tokens send 750,000 on every step.
+		harness: createCompactionHarness({ thresholdTokens: 122_880 }),
+		// A job's run keeps its transcript too, as HQ's does (see agent/agent.ts).
+		workflow: { retention: "default" },
+	},
 	limits: {
 		sessionUsage: sessionUsage(Number(process.env.BOT_JOB_COST_LIMIT_USD ?? 5)),
 	},
