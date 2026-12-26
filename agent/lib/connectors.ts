@@ -674,6 +674,41 @@ export async function disconnectOAuth(workspaceId: string, id: string): Promise<
 	return updated !== null;
 }
 
+async function openTokens(connector: Connector | null): Promise<TokenSet | null> {
+	if (connector?.auth.kind !== "oauth" || connector.auth.sealed === null) return null;
+	try {
+		return JSON.parse(await unseal(connector.auth.sealed)) as TokenSet;
+	} catch {
+		return null;
+	}
+}
+
+/** Renewals under way, one per connector: a refresh token often works only once, so a second renewal would sign it out. */
+const renewals = new Map<string, Promise<TokenSet | null>>();
+
+/** Renews from the stored sign-in, because the caller's copy may be from before the last renewal. */
+async function renewTokens(workspaceId: string, id: string): Promise<TokenSet | null> {
+	const connector = await getConnector(workspaceId, id);
+	const tokens = await openTokens(connector);
+	if (connector?.auth.kind !== "oauth" || connector.auth.client === null) return tokens;
+	if (tokens === null || !needsRefresh(tokens)) return tokens;
+	const before = connector.auth.sealed;
+	try {
+		const fresh = await refreshTokens(connector.auth.metadata, connector.auth.client, tokens);
+		const sealed = await sealText(JSON.stringify(fresh));
+		const saved = await updateDoc<Connector>(key(workspaceId, id), (current) =>
+			current?.auth.kind !== "oauth" || current.auth.sealed !== before
+				? null
+				: { ...current, auth: { ...current.auth, sealed } },
+		);
+		if (saved !== null) return fresh;
+	} catch {
+		// The stored token may still work for a few minutes; the next call finds out.
+	}
+	// Someone disconnected, signed in again, or renewed from another server meanwhile: what is stored now is what counts.
+	return openTokens(await getConnector(workspaceId, id));
+}
+
 /**
  * A live access token for an OAuth connector, refreshed when within five
  * minutes of expiry and the refresh saved. Null when nobody has signed in or
@@ -686,40 +721,17 @@ export async function connectorToken(
 		return connector.auth.connectedAt === null
 			? null
 			: connectToken(connector.auth.connector, connector.workspaceId);
-	if (
-		connector.auth.kind !== "oauth" ||
-		connector.auth.sealed === null ||
-		connector.auth.client === null
-	)
-		return null;
-	let tokens: TokenSet;
-	try {
-		tokens = JSON.parse(await unseal(connector.auth.sealed)) as TokenSet;
-	} catch {
-		return null;
-	}
-	if (needsRefresh(tokens)) {
-		try {
-			tokens = await refreshTokens(connector.auth.metadata, connector.auth.client, tokens);
-			const sealed = await sealText(JSON.stringify(tokens));
-			const before = connector.auth.sealed;
-			const saved = await updateDoc<Connector>(
-				key(connector.workspaceId, connector.id),
-				(current) =>
-					current?.auth.kind !== "oauth" || current.auth.sealed !== before
-						? null
-						: { ...current, auth: { ...current.auth, sealed } },
-			);
-			// Nothing saved means someone disconnected or signed in again meanwhile: these tokens must not outlive that.
-			if (saved === null) {
-				const latest = await getConnector(connector.workspaceId, connector.id);
-				return latest === null ? null : connectorToken(latest);
-			}
-		} catch {
-			// The old token may still work for a few minutes; the next call finds out.
-			if (tokens.expiresAt !== null && tokens.expiresAt <= Date.now()) return null;
+	let tokens = await openTokens(connector);
+	if (tokens !== null && needsRefresh(tokens)) {
+		const id = key(connector.workspaceId, connector.id);
+		let renewal = renewals.get(id);
+		if (renewal === undefined) {
+			renewal = renewTokens(connector.workspaceId, connector.id).finally(() => renewals.delete(id));
+			renewals.set(id, renewal);
 		}
+		tokens = await renewal;
 	}
+	if (tokens === null || (tokens.expiresAt !== null && tokens.expiresAt <= Date.now())) return null;
 	return {
 		token: tokens.accessToken,
 		...(tokens.expiresAt === null ? {} : { expiresAt: tokens.expiresAt }),
