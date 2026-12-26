@@ -53,7 +53,8 @@ Use the console’s **Models** page to choose a Vercel AI Gateway model for each
 It lists Gateway's models, free ones first and then paid ones cheapest first, with prices and whether each can see
 screenshots. You can also type any `provider/model` id Gateway serves. **Free models only** puts every role on a free
 model. A role not set to one runs on the free default: a free model that can see screenshots when Gateway has one,
-otherwise the first free model in the list. Paid choices are kept, and come back when you turn it off.
+otherwise the first free model in the list. It can't be turned on while Gateway's list doesn't load. Paid choices are
+kept, and come back when you turn it off.
 
 Choices are saved per workspace and win over the variables below, which stay the defaults. A change applies from
 HQ's next message and each job's next run, within about 30 seconds, and a running job keeps its model. The page warns

@@ -146,6 +146,18 @@ describe("PUT /bot/v1/models", () => {
 		});
 	});
 
+	it("leaves the switch off when Gateway's list can't be read, and says why", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Response("{}", { status: 503 })),
+		);
+		expect(await call("PUT", { freeOnly: true })).toMatchObject({
+			status: 422,
+			body: { error: expect.stringContaining("didn't load") },
+		});
+		expect((await call("GET")).body.freeOnly).toBe(false);
+	});
+
 	it("refuses a body it cannot read", async () => {
 		expect((await call("PUT", { roles: { boss: "paid/smart" } })).status).toBe(400);
 		expect((await call("PUT", { freeOnly: "yes" })).status).toBe(400);

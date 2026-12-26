@@ -170,6 +170,23 @@ describe("saving", () => {
 		}
 	});
 
+	it("refuses free-only without a free model in the list, and always lets it be turned off", async () => {
+		const { readModelSettings, saveModelSettings } = await load();
+		expect(await saveModelSettings("ws", { freeOnly: true }, "op", { models: [] })).toMatchObject({
+			ok: false,
+			error: expect.stringContaining("didn't load"),
+		});
+		expect(
+			await saveModelSettings("ws", { freeOnly: true }, "op", { models: [model("paid/smart")] }),
+		).toMatchObject({ ok: false, error: expect.stringContaining("no free models") });
+		expect((await readModelSettings("ws")).freeOnly).toBe(false);
+
+		await saveModelSettings("ws", { freeOnly: true }, "op", catalog);
+		expect((await saveModelSettings("ws", { freeOnly: false }, "op", { models: [] })).ok).toBe(
+			true,
+		);
+	});
+
 	it("refuses a paid or unlisted model while free-only is on", async () => {
 		const { saveModelSettings } = await load();
 		await saveModelSettings("ws", { freeOnly: true }, "op", catalog);

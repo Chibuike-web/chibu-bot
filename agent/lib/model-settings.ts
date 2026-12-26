@@ -1,11 +1,5 @@
 import { isModelId } from "./model-id";
-import {
-	type Catalog,
-	type CatalogModel,
-	FREE_FALLBACK,
-	freeDefault,
-	gatewayCatalog,
-} from "./gateway-models";
+import { type Catalog, type CatalogModel, freeDefault, gatewayCatalog } from "./gateway-models";
 import {
 	contextToSend,
 	defaultModelFor,
@@ -129,7 +123,8 @@ export interface ModelSettingsInput {
 
 /**
  * Saves the workspace's model settings, checked against Gateway's list. Refuses
- * a paid or unlisted model while "Free models only" is on, and a model without
+ * a paid or unlisted model while "Free models only" is on, that switch when the
+ * list has no free model to use (or could not be read), and a model without
  * Zero Data Retention while the deployment asks for it (`BOT_ZDR`), since
  * Gateway would refuse every call to it.
  */
@@ -183,11 +178,20 @@ export async function saveModelSettings(
 				error: `${model.id} offers no Zero Data Retention, which this deployment asks for (BOT_ZDR). Gateway would refuse every call to it (${role}).`,
 			};
 	}
-	const freePick = freeOnly ? freeDefault(catalog) : null;
+	const freePick = freeOnly ? freeDefault(catalog) : undefined;
+	if (freeOnly && freePick === undefined) {
+		return {
+			ok: false,
+			error:
+				catalog.models.length === 0
+					? "Free models only needs AI Gateway's model list, which didn't load. Nothing was changed. Try again in a minute."
+					: "AI Gateway has no free models right now, so Free models only can't be used. Nothing was changed.",
+		};
+	}
 	const settings: ModelSettings = {
 		freeOnly,
 		roles,
-		freeDefault: freePick === null ? null : chosen(freePick, byId.get(freePick)),
+		freeDefault: freePick === undefined ? null : chosen(freePick.id, freePick),
 		at: new Date().toISOString(),
 		by,
 	};
@@ -231,10 +235,9 @@ export function resolveFrom(
 		free: model.free,
 		source,
 	});
-	if (settings.freeOnly) {
+	if (settings.freeOnly && settings.freeDefault !== null) {
 		if (set !== undefined && set.free) return as(set, "setting");
-		const free = settings.freeDefault ?? chosen(FREE_FALLBACK, undefined);
-		return { ...as(free, "free"), free: true };
+		return as(settings.freeDefault, "free");
 	}
 	return set === undefined ? fallback : as(set, "setting");
 }
