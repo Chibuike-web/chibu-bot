@@ -89,4 +89,14 @@ describe("renderBrief", () => {
 		expect(brief.indexOf("Where the last run got to")).toBeLessThan(brief.indexOf("## Done means"));
 		expect(brief).toContain('runToken "run_2"');
 	});
+
+	it("shows the person's own message next to the job", () => {
+		const brief = renderBrief(
+			bot,
+			job({ brief: "Write exactly 60 words.", asked: "Write a 60 word note." }),
+			{ token: "run_1" },
+		);
+		expect(brief).toContain("## What the person said\nWrite a 60 word note.");
+		expect(renderBrief(bot, job(), { token: "run_1" })).not.toContain("## What the person said");
+	});
 });

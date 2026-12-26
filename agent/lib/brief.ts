@@ -55,6 +55,14 @@ export function renderBrief(
 			"",
 			job.brief.trim(),
 		].join("\n"),
+		job.asked
+			? [
+					"## What the person said",
+					job.asked.trim(),
+					"",
+					"The job and its done list are a rewording of this message. Where the two differ on a length or a limit, follow the person. Do not take on other work the message mentions.",
+				].join("\n")
+			: null,
 		job.feedback
 			? [
 					"## Sent back for changes",
