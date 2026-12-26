@@ -21,6 +21,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Research better patterns before implementing something: how the library's docs and similar projects do it.
 - Rewrite the code that broke in a simpler way instead of patching the bug.
 
+# Testing with models
+
+- Test with made-up model replies first: replace `fetch` for the AI Gateway in a test copy that has its own `BOT_DATA_DIR`. It is free, and it shows what each step sends.
+- Use live models only for the last check. Read the AI Gateway balance and tell the owner what the check will cost before running it, then report what it did cost.
+
 # Design from the user's perspective
 
 - Start with the user's goal. What brought them here? What do they need to know to make a decision or take the next step?
