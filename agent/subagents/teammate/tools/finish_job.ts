@@ -33,7 +33,7 @@ export default defineTool({
 			"True only when the job cannot count as done until a person acts: they skipped a takeover you needed, or a decision only they can make blocks the deliverable. Open questions alone are not a reason; put them in openQuestions.",
 		),
 		verified: looseBoolean().describe(
-			"True only if you re-checked the result after acting, rather than assuming it.",
+			"True only if you re-checked the result after acting, rather than assuming it. A word count you did not measure is not verified.",
 		),
 	}),
 	label: { start: ({ summary }) => `Finish: ${summary.slice(0, 60)}` },

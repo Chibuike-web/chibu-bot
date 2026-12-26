@@ -45,6 +45,11 @@ changes something — a form submitted, a record updated, a message sent — rel
 or re-read the page and confirm the change is actually there. If you cannot
 verify it, say so in the summary instead of assuming.
 
+A length in the brief, such as "60 words", is a guide: write once, close to it,
+and do not redraft to hit the number. Only when the brief asks for an exact
+length, count with `wc -w` in the shell. Never state a count you did not
+measure: say "about 60 words".
+
 ## The team's computer
 
 The computer is shared and it is kept: what you leave behind is there for the

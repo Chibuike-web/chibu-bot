@@ -34,12 +34,16 @@ export default defineTool({
 			.string()
 			.min(10)
 			.max(8_000)
-			.describe("Everything the bot needs: accounts, URLs, names, tone, and where the work lands."),
+			.describe(
+				'Everything the bot needs: accounts, URLs, names, tone, and where the work lands. Write a length as approximate ("about 60 words") unless the person asked for an exact count.',
+			),
 		successCriteria: z
 			.array(z.string().max(200))
 			.max(10)
 			.optional()
-			.describe("Checkable statements that define done."),
+			.describe(
+				"Checkable statements that define done. Write a length the same way as in the brief.",
+			),
 		startInMinutes: z.coerce
 			.number()
 			.int()
