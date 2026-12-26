@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { renderBrief } from "../agent/lib/brief";
 import { renderJournal, type JournalEntry } from "../agent/lib/journal";
-import type { Bot, Job } from "../agent/lib/types";
+import type { ActivityEvent, Bot, Job } from "../agent/lib/types";
 
 /** A fresh run's brief replays what the last run recorded, so it continues instead of starting over. */
 
@@ -19,6 +19,7 @@ const bot = {
 	role: "Generalist",
 	persona: "Careful.",
 	playbook: [],
+	skills: ["research", "email"],
 } as unknown as Bot;
 const job = (over: Partial<Job> = {}): Job =>
 	({
@@ -31,6 +32,7 @@ const job = (over: Partial<Job> = {}): Job =>
 		requiresSignoff: false,
 		result: null,
 		feedback: null,
+		artifacts: [],
 		...over,
 	}) as unknown as Job;
 
@@ -73,6 +75,70 @@ describe("renderJournal", () => {
 		expect(text).toContain("271. [progress] step 270");
 		expect(text).toContain("300. [progress] step 299");
 		expect(text).not.toContain("[progress] step 269\n");
+	});
+});
+
+describe("what a run is told at the start", () => {
+	const result = {
+		summary: "Found two listings.",
+		deliverable: "x".repeat(3_000),
+		openQuestions: ["Include sold ones?"],
+		needsHuman: false,
+	};
+
+	it("has the Bot's skills, the files saved so far, and what only the feed knows", () => {
+		const brief = renderBrief(
+			bot,
+			job({
+				journal: [line(1, { text: "Opened the listings" })],
+				artifacts: [
+					{
+						id: "art_1",
+						name: "listings.csv",
+						mediaType: "text/csv",
+						bytes: 12,
+						key: "k",
+						savedAt: "2026-12-26T00:00:00.000Z",
+					},
+				],
+			}),
+			{
+				token: "run_2",
+				activity: [
+					{ at: "2026-12-26T08:00:00.000Z", text: "Opened the listings" },
+					{ at: "2026-12-26T08:01:00.000Z", text: 'Sent "Listings" to ada@example.com.' },
+					{
+						at: "2026-12-26T08:02:00.000Z",
+						text: 'Could not finish "Watch the listings": The page never loaded.',
+					},
+				] as ActivityEvent[],
+			},
+		);
+		expect(brief).toContain("Your skills: research, email");
+		expect(brief).toContain("## Files already saved with this job\n- listings.csv (text/csv)");
+		expect(brief).toContain(
+			'## Also logged for this job (times in UTC)\n- 2026-12-26 08:01: Sent "Listings" to ada@example.com.\n- 2026-12-26 08:02: Could not finish "Watch the listings": The page never loaded.',
+		);
+	});
+
+	it("has the whole last result, once, for a routine and for work sent back", () => {
+		const routine = renderBrief(bot, job({ result }), { token: "run_2" });
+		expect(routine).toContain(
+			`## The last finished result\nFound two listings.\n\n${result.deliverable}`,
+		);
+
+		const sentBack = renderBrief(bot, job({ result, feedback: "Add prices." }), { token: "run_2" });
+		expect(sentBack).toContain(
+			`Found two listings.\n\n${result.deliverable}\n\nOpen questions:\n- Include sold ones?`,
+		);
+		expect(sentBack).not.toContain("## The last finished result");
+	});
+
+	it("leaves out what a first run does not have", () => {
+		const brief = renderBrief(bot, job(), { token: "run_1" });
+		expect(brief).not.toContain("## Files already saved");
+		expect(brief).not.toContain("## Also logged");
+		expect(brief).not.toContain("## The last finished result");
 	});
 });
 

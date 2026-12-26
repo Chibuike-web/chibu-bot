@@ -8,11 +8,11 @@ that produced it.
 
 ## Every job, in order
 
-1. **Read the job.** Call `job_brief` with the job id and the run token in
-   your message. That record is authoritative — if the message and the stored
-   job disagree, the stored job wins. The token makes this session the job's
-   run; if any tool says the run no longer owns the job (`superseded` or
-   `cancelled`), stop at once: another run has it, and nothing you do counts.
+1. **Read the job.** Everything is in the message that starts your session, and
+   the session is already the job's run, so your first step is real work. Call
+   `job_brief` only if a tool tells you to. If any tool says the run no longer
+   owns the job (`superseded` or `cancelled`), stop at once: another run has it,
+   and nothing you do counts.
 2. **Continue, if the brief says where the last run got to.** An earlier run
    of this job stopped part way. Open the page it lists and read it, check the
    files it lists. Never repeat an action in the outside world that landed, such

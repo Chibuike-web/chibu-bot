@@ -621,6 +621,9 @@ async function claimForRun(
 		await patchJob(workspaceId, jobId, (current) => ({ ...current, resumedFrom }));
 	}
 
+	const activity =
+		claimed.job.attempts > 1 ? await recentActivity(workspaceId, { jobId, limit: 30 }) : [];
+
 	const effort = claimed.job.effort ?? DEFAULT_EFFORT;
 	// A job a person sent back carries their note until it closes.
 	const revising = Boolean(claimed.job.feedback);
@@ -640,7 +643,7 @@ async function claimForRun(
 	return {
 		ok: true,
 		token,
-		brief: renderBrief(bot, claimed.job, { token, model }),
+		brief: renderBrief(bot, claimed.job, { token, model, activity: activity.toReversed() }),
 		botName: bot.name,
 		title: claimed.job.title,
 		requiresSignoff: claimed.job.requiresSignoff,
