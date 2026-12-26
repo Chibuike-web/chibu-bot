@@ -31,6 +31,10 @@ interface Line {
 	readonly usage: UsageLike;
 }
 
+interface Day extends Line {
+	readonly day: string;
+}
+
 interface Report {
 	readonly worker?: { readonly at: string } | null;
 	readonly total: UsageLike;
@@ -48,7 +52,7 @@ interface Report {
 		readonly retired: boolean;
 	})[];
 	readonly models: readonly (Line & { readonly model: string })[];
-	readonly days: readonly (Line & { readonly day: string })[];
+	readonly days: readonly Day[];
 	readonly jobs: readonly (Line & {
 		readonly id: string;
 		readonly title: string;
@@ -82,6 +86,8 @@ const when = (at: string) =>
 		hour: "numeric",
 		minute: "2-digit",
 	});
+const monthName = (period: string) =>
+	new Date(`${period}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "long" });
 const share = (part: number, whole: number) =>
 	whole <= 0
 		? "—"
@@ -217,6 +223,46 @@ export function PageError({ children }: { children: ReactNode }) {
 	return <p className="m-0 px-4 py-6 text-sm text-destructive">{children}</p>;
 }
 
+type Measure = "cost" | "tokens" | "steps";
+
+const MEASURES: readonly { readonly value: Measure; readonly label: string }[] = [
+	{ value: "cost", label: "Cost" },
+	{ value: "tokens", label: "Tokens" },
+	{ value: "steps", label: "Steps" },
+];
+
+const measured = (usage: UsageLike, measure: Measure) => {
+	switch (measure) {
+		case "cost":
+			return usage.costUsd;
+		case "tokens":
+			return usage.inputTokens + usage.outputTokens;
+		case "steps":
+			return usage.steps;
+	}
+};
+
+const amount = (value: number, measure: Measure) => {
+	switch (measure) {
+		case "cost":
+			return usd(value);
+		case "tokens":
+			return `${tokens(value)} tokens`;
+		case "steps":
+			return `${value.toLocaleString()} ${value === 1 ? "step" : "steps"}`;
+	}
+};
+
+function Total({ label, value, detail }: { label: string; value: string; detail?: string }) {
+	return (
+		<li className="flex min-w-0 flex-col gap-0.5 border-border p-3 last:odd:col-span-2 even:border-l nth-[n+3]:border-t sm:px-4 sm:py-3.5 sm:not-first:border-l sm:last:odd:col-span-1 sm:nth-[n+3]:border-t-0">
+			<span className="text-muted-foreground">{label}</span>
+			<span className="text-xl font-medium tabular-nums">{value}</span>
+			{detail ? <span className="text-muted-foreground tabular-nums">{detail}</span> : null}
+		</li>
+	);
+}
+
 /** One figure in Details. */
 function Stat({ label, value, detail }: { label: ReactNode; value: ReactNode; detail?: string }) {
 	return (
@@ -283,19 +329,20 @@ const RANGES: readonly Range[] = [
 ];
 
 const quiet = "text-sm text-faint";
+const TABS = "relative gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9";
 const TRIGGER =
 	"relative z-1 h-7 rounded-lg px-3 text-sm text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent";
 const INDICATOR = "rounded-lg bg-card shadow-raised dark:bg-selected dark:shadow-none";
 
 const chartConfig = {
-	value: { label: "Spend", color: "var(--brand)" },
+	value: { color: "var(--brand)" },
 } satisfies ChartConfig;
 
 /**
- * The whole workspace's spend on one page: the spend over the chosen range,
- * against the one before it, with the budget under it, then by day, and all time by who, by model and by
- * job. Figures are the provider's own, so when a provider reports no price the
- * page says so instead of showing $0 as a fact.
+ * The whole workspace's usage on one page: the chosen period's totals with the
+ * month's budget under them, then day by day, and all time by who, by model and
+ * by job. Figures are the provider's own, so when a provider reports no price
+ * the page says so instead of showing $0 as a fact.
  */
 export function UsagePage({
 	onClose,
@@ -307,6 +354,7 @@ export function UsagePage({
 	const [report, setReport] = useState<Report | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [range, setRange] = useState<Range>(LAST_30_DAYS);
+	const [pickedMeasure, setPickedMeasure] = useState<Measure>("cost");
 	const [breakdown, setBreakdown] = useState<"who" | "models" | "jobs">("who");
 
 	const load = useCallback(async () => {
@@ -338,49 +386,47 @@ export function UsagePage({
 
 	const total = report?.total;
 	const unpriced = total !== undefined && total.steps > 0 && total.costUsd === 0;
-	// Everything shows dollars, or tokens where no provider priced anything.
-	const measure = (usage: UsageLike) =>
-		unpriced ? usage.inputTokens + usage.outputTokens : usage.costUsd;
-	const amount = (value: number) => (unpriced ? `${tokens(value)} tokens` : usd(value));
+	const measure = unpriced && pickedMeasure === "cost" ? "tokens" : pickedMeasure;
+	const measures = unpriced ? MEASURES.filter((option) => option.value !== "cost") : MEASURES;
 
-	const all = (report?.days ?? []).map((day) => ({
-		day: day.day,
-		value: measure(day.usage),
-		steps: day.usage.steps,
-	}));
+	const all = report?.days ?? [];
 	const inRange = range.days === null ? all : all.slice(-range.days);
-	const spent =
-		range.days !== null
-			? inRange.reduce((sum, day) => sum + day.value, 0)
-			: report === null
-				? 0
-				: measure(report.total);
-	const steps =
-		range.days === null
-			? (report?.total.steps ?? 0)
-			: inRange.reduce((sum, day) => sum + day.steps, 0);
+	const sum = (days: readonly Day[], read: (usage: UsageLike) => number) =>
+		days.reduce((added, day) => added + read(day.usage), 0);
+	const period = (read: (usage: UsageLike) => number) =>
+		range.days === null && total !== undefined ? read(total) : sum(inRange, read);
+	const spent = period((usage) => usage.costUsd);
+	const tokensIn = period((usage) => usage.inputTokens);
+	const tokensOut = period((usage) => usage.outputTokens);
+	const steps = period((usage) => usage.steps);
+
 	// The same length of time just before, when the ledger still has all of it.
 	const before =
 		range.days === null || all.length < range.days * 2
-			? null
-			: all.slice(-range.days * 2, -range.days).reduce((sum, day) => sum + day.value, 0);
-	const change =
-		before === null || before <= 0 ? null : Math.round(((spent - before) / before) * 100);
+			? 0
+			: sum(all.slice(-range.days * 2, -range.days), (usage) => usage.costUsd);
+	const change = before > 0 ? Math.round(((spent - before) / before) * 100) : null;
 	const today = all[all.length - 1];
-	const detail = [
-		steps === 0 ? null : `${steps} ${steps === 1 ? "step" : "steps"}`,
-		range.days !== 1 && today !== undefined && today.value > 0
-			? `${amount(today.value)} today`
-			: null,
-	]
-		.filter((part) => part !== null)
-		.join(" · ");
+	const spentDetail = () => {
+		if (unpriced) return "No prices reported";
+		if (change === 0) return `Same as before, ${usd(before)}`;
+		if (change !== null)
+			return `${change < 0 ? "Down" : "Up"} ${Math.abs(change)}% from ${usd(before)}`;
+		if (range.days !== 1 && today !== undefined && today.usage.costUsd > 0)
+			return `${usd(today.usage.costUsd)} today`;
+		return undefined;
+	};
+
+	const activeDays = inRange.filter((day) => day.usage.steps > 0);
+	const [busiest] = activeDays.toSorted(
+		(a, b) => measured(b.usage, measure) - measured(a.usage, measure),
+	);
+	const activeDetail = () => {
+		if (range.days === null) return `In the last ${inRange.length} days`;
+		if (busiest !== undefined) return `Busiest was ${shortDay(busiest.day)}`;
+		return undefined;
+	};
 	const daily = range.days === 1 ? all.slice(-7) : inRange;
-	const peak = Math.max(0, ...daily.map((day) => day.value));
-	const ticks =
-		daily.length === 0
-			? []
-			: [daily[0]!.day, daily[Math.floor(daily.length / 2)]!.day, daily[daily.length - 1]!.day];
 
 	const who = (
 		report === null
@@ -419,71 +465,91 @@ export function UsagePage({
 
 			{report ? (
 				<PageBody>
-					<section className="flex flex-col gap-4 px-1.5">
-						<div className="flex items-end justify-between gap-4">
-							<div className="flex flex-col gap-1">
-								<b className="text-3xl font-medium tracking-tight tabular-nums">{amount(spent)}</b>
-								{change === null && detail === "" ? null : (
-									<span className="text-sm text-muted-foreground">
-										{change === null ? null : (
-											<span
-												className={cn(
-													change < 0 && "text-success",
-													change > 0 && "text-destructive",
-												)}
-											>
-												{change === 0
-													? "Same as"
-													: `${change < 0 ? "↓" : "↑"} ${Math.abs(change)}% vs`}{" "}
-												{range.days === 1 ? "yesterday" : `the previous ${range.days} days`}
-											</span>
-										)}
-										{change !== null && detail !== "" ? " · " : null}
-										{detail}
-									</span>
-								)}
-							</div>
-							<div className="flex flex-none items-center gap-1.5 text-sm text-muted-foreground">
-								Spent in
-								<Select
-									items={RANGES}
-									value={range.value}
-									onValueChange={(next) =>
-										setRange(RANGES.find((option) => option.value === next) ?? range)
-									}
-								>
-									<SelectTrigger size="sm" aria-label="Period">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent align="end">
-										{RANGES.map((option) => (
-											<SelectItem key={option.value} value={option.value}>
-												{option.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<div className="flex items-center gap-3">
+							<Select
+								items={RANGES}
+								value={range.value}
+								onValueChange={(next) =>
+									setRange(RANGES.find((option) => option.value === next) ?? range)
+								}
+							>
+								<SelectTrigger aria-label="Period" className="data-[size=default]:h-9">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{RANGES.map((option) => (
+										<SelectItem key={option.value} value={option.value}>
+											{option.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							{range.days !== null && range.days > 1 && inRange[0] && today ? (
+								<span className={cn(quiet, "hidden sm:inline")}>
+									{shortDay(inRange[0].day)} to {shortDay(today.day)}
+								</span>
+							) : null}
 						</div>
+						<Tabs value={measure} onValueChange={(value) => setPickedMeasure(value as Measure)}>
+							<TabsList aria-label="Show" className={TABS}>
+								{measures.map((option) => (
+									<TabsTrigger key={option.value} value={option.value} className={TRIGGER}>
+										{option.label}
+									</TabsTrigger>
+								))}
+								<TabsIndicator className={INDICATOR} />
+							</TabsList>
+						</Tabs>
+					</div>
 
+					<section
+						aria-label={`Totals, ${range.label.toLowerCase()}`}
+						className="flex flex-col gap-4 text-sm"
+					>
+						<ul className="m-0 grid list-none grid-cols-2 rounded-xl border border-border bg-card p-0 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+							<Total label="Spent" value={unpriced ? "—" : usd(spent)} detail={spentDetail()} />
+							<Total
+								label="Tokens"
+								value={tokens(tokensIn + tokensOut)}
+								detail={
+									steps === 0 ? undefined : `${tokens(tokensIn)} in, ${tokens(tokensOut)} out`
+								}
+							/>
+							<Total
+								label="Steps"
+								value={steps.toLocaleString()}
+								detail={
+									range.days === null || range.days === 1 || activeDays.length === 0
+										? undefined
+										: `${Math.round(steps / activeDays.length).toLocaleString()} on an active day`
+								}
+							/>
+							{range.days === 1 ? null : (
+								<Total
+									label="Active days"
+									value={`${activeDays.length} of ${inRange.length}`}
+									detail={activeDetail()}
+								/>
+							)}
+						</ul>
 						{budget !== undefined && budget.limitUsd !== null ? (
-							<div className="flex flex-col gap-1.5">
-								<div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+							<div className="flex flex-col gap-2">
+								<div className="flex flex-wrap items-baseline justify-between gap-x-4 tabular-nums">
 									<span className="text-muted-foreground">
-										{`Budget · ${budget.period}: ${usd(budget.spentUsd)} of ${usd(budget.limitUsd)}`}
+										{monthName(budget.period)} budget{" "}
+										<b className="font-medium text-foreground">
+											{usd(budget.spentUsd)} of {usd(budget.limitUsd)}
+										</b>
 									</span>
-									<span className="text-faint">
-										{[
-											`${usd(budget.remainingUsd ?? 0)} left`,
-											budget.reservedUsd > 0
-												? `${usd(budget.reservedUsd)} held by ${budget.heldRuns} running ${budget.heldRuns === 1 ? "job" : "jobs"}`
-												: null,
-										]
-											.filter((part) => part !== null)
-											.join(" · ")}
+									<span className="text-muted-foreground">
+										{usd(budget.remainingUsd ?? 0)} left
+										{budget.reservedUsd > 0
+											? `, ${usd(budget.reservedUsd)} held by ${budget.heldRuns} running ${budget.heldRuns === 1 ? "job" : "jobs"}`
+											: null}
 									</span>
 								</div>
-								<span className="h-1.5 overflow-hidden rounded-full bg-secondary">
+								<span className="h-1 overflow-hidden rounded-full bg-secondary">
 									<span
 										className={cn(
 											"block h-full rounded-full",
@@ -500,68 +566,52 @@ export function UsagePage({
 						<PageNote>AI Gateway did not report prices, so usage is shown in tokens.</PageNote>
 					) : null}
 
-					<div
-						role="img"
-						aria-label={`Daily ${unpriced ? "tokens" : "spend"}, ${range.label.toLowerCase()}`}
-					>
-						{peak === 0 ? (
-							<p className="m-0 flex h-[120px] flex-col items-center justify-center gap-2 text-sm text-muted-foreground sm:h-[160px]">
-								<ChartColumnIcon className="size-4" />
-								{range.days === null
-									? "No spend yet"
-									: range.days === 1
-										? "No spend today"
-										: `No spend in the ${range.label.toLowerCase()}`}
-							</p>
-						) : (
-							<ChartContainer
-								config={chartConfig}
-								className="aspect-auto h-[120px] w-full sm:h-[160px]"
+					{daily.some((day) => measured(day.usage, measure) > 0) ? (
+						<ChartContainer
+							config={chartConfig}
+							className="aspect-auto h-[172px] w-full sm:h-[212px]"
+						>
+							<BarChart
+								accessibilityLayer
+								data={daily}
+								margin={{ top: 4, right: 14, bottom: 0, left: 14 }}
+								barCategoryGap={2}
 							>
-								<BarChart
-									accessibilityLayer
-									data={daily}
-									margin={{ top: 4, right: 14, bottom: 0, left: 14 }}
-									barCategoryGap={2}
-								>
-									<XAxis
-										dataKey="day"
-										ticks={ticks}
-										interval={0}
-										tickLine={false}
-										axisLine={false}
-										tickMargin={6}
-										fontSize={11}
-										tickFormatter={(day: string) => (day === ticks[2] ? "today" : shortDay(day))}
-									/>
-									<ChartTooltip
-										cursor={false}
-										content={
-											<ChartTooltipContent
-												hideIndicator
-												labelFormatter={(_, payload) => {
-													const row = payload[0]?.payload as
-														| { day: string; steps: number }
-														| undefined;
-													return row === undefined
-														? ""
-														: `${shortDay(row.day)} · ${row.steps} steps`;
-												}}
-												formatter={(value) => amount(Number(value))}
-											/>
-										}
-									/>
-									<Bar
-										dataKey="value"
-										fill="var(--color-value)"
-										fillOpacity={0.85}
-										radius={[3, 3, 0, 0]}
-										minPointSize={0}
-									/>
-								</BarChart>
-							</ChartContainer>
-						)}
-					</div>
+								<XAxis
+									dataKey="day"
+									interval="preserveStartEnd"
+									minTickGap={48}
+									tickLine={false}
+									axisLine={false}
+									tickFormatter={shortDay}
+								/>
+								<ChartTooltip
+									cursor={false}
+									content={
+										<ChartTooltipContent
+											hideIndicator
+											labelFormatter={(_, payload) => {
+												const day = payload[0]?.payload as Day | undefined;
+												return day === undefined ? "" : shortDay(day.day);
+											}}
+											formatter={(value) => amount(Number(value), measure)}
+										/>
+									}
+								/>
+								<Bar
+									dataKey={(day: Day) => measured(day.usage, measure)}
+									fill="var(--color-value)"
+									fillOpacity={0.85}
+									radius={[3, 3, 0, 0]}
+								/>
+							</BarChart>
+						</ChartContainer>
+					) : (
+						<p className="m-0 flex h-[172px] flex-col items-center justify-center gap-2 text-sm text-muted-foreground sm:h-[212px]">
+							<ChartColumnIcon className="size-4" />
+							{measure === "cost" ? "No spend" : "Nothing ran"} in the last {daily.length} days
+						</p>
+					)}
 
 					<PageSection title="All time">
 						<Tabs
@@ -569,10 +619,7 @@ export function UsagePage({
 							onValueChange={(value) => setBreakdown(value as "who" | "models" | "jobs")}
 							className="gap-3"
 						>
-							<TabsList
-								aria-label="Breakdown"
-								className="relative gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
-							>
+							<TabsList aria-label="Breakdown" className={TABS}>
 								<TabsTrigger value="who" className={TRIGGER}>
 									By Bot
 								</TabsTrigger>
@@ -610,9 +657,9 @@ export function UsagePage({
 														</>
 													}
 													note={row.note}
-													amount={amount(measure(row.usage))}
-													part={measure(row.usage)}
-													whole={measure(report.total)}
+													amount={amount(measured(row.usage, measure), measure)}
+													part={measured(row.usage, measure)}
+													whole={measured(report.total, measure)}
 												/>
 											);
 										})
@@ -622,9 +669,9 @@ export function UsagePage({
 											<ShareTile
 												key={row.model}
 												title={row.model}
-												amount={amount(measure(row.usage))}
-												part={measure(row.usage)}
-												whole={measure(report.total)}
+												amount={amount(measured(row.usage, measure), measure)}
+												part={measured(row.usage, measure)}
+												whole={measured(report.total, measure)}
 											/>
 										))
 									: null}
@@ -634,9 +681,9 @@ export function UsagePage({
 												key={job.id}
 												title={job.title}
 												detail={`${job.botName} · ${new Date(job.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-												amount={amount(measure(job.usage))}
-												part={measure(job.usage)}
-												whole={measure(report.total)}
+												amount={amount(measured(job.usage, measure), measure)}
+												part={measured(job.usage, measure)}
+												whole={measured(report.total, measure)}
 											/>
 										))
 									: null}
@@ -653,15 +700,6 @@ export function UsagePage({
 									report.total.steps === 0
 										? undefined
 										: `${report.total.steps} model ${report.total.steps === 1 ? "step" : "steps"}`
-								}
-							/>
-							<Stat
-								label="Tokens"
-								value={tokens(report.total.inputTokens + report.total.outputTokens)}
-								detail={
-									report.total.inputTokens + report.total.outputTokens === 0
-										? undefined
-										: `${tokens(report.total.inputTokens)} in · ${tokens(report.total.outputTokens)} out`
 								}
 							/>
 							<Stat
