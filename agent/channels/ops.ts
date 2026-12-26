@@ -38,7 +38,13 @@ import {
 	handoverBelongsTo,
 	teamScreen,
 } from "../lib/computer/screens";
-import { cancelJobRun, describeInterruption, interruptVia, within } from "../lib/cancel";
+import {
+	cancelJobRun,
+	describeInterruption,
+	interruptVia,
+	pauseBotRuns,
+	within,
+} from "../lib/cancel";
 import { forgetGeneration } from "../lib/computer-backup";
 import { computerControl } from "../lib/computer/control";
 import { stopRunCommands } from "../lib/computer/shell";
@@ -755,10 +761,18 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				}
 				if (message.length > MAX_MESSAGE_CHARS) return json({ error: "message is too long" }, 413);
 
+				const { workspaceId } = gate.access;
+				const botId = botIdForRoom(room);
+				const bot = botId === null ? null : await getBot(workspaceId, botId);
+				if (bot?.status === "paused")
+					return json(
+						{ error: `${bot.name} is paused. Resume ${bot.name}, then send this again.` },
+						409,
+					);
+
 				// The watchdog, for whoever sends next: a thread whose last message never
 				// started a turn is restarted before this one goes in, so an API caller
 				// who never sees the console is not stuck behind a dead session.
-				const { workspaceId } = gate.access;
 				const recovered = isWedged(await getRoomState(workspaceId, room))
 					? await restartWedgedRoom(workspaceId, room, attachSession)
 					: false;
@@ -1244,9 +1258,10 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
 		/**
 		 * Pause or resume a Bot, or edit its profile: name, job, and how it should
-		 * work. Retiring stays a conversation, because it needs approval.
+		 * work. Pausing stops what it is doing; resuming starts what waited.
+		 * Retiring stays a conversation, because it needs approval.
 		 */
-		PATCH("/bot/v1/bots/:botId", async (request, { params }) => {
+		PATCH("/bot/v1/bots/:botId", async (request, { attachSession, from, params, to }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
 			const workspaceId = gate.access.workspaceId;
@@ -1323,6 +1338,30 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			].filter((line) => line !== null);
 			if (changes.length > 0) {
 				await record({ workspaceId, kind: "bot.updated", botId: bot.id, text: changes.join(" ") });
+			}
+			if (status === "paused") {
+				await pauseBotRuns(bot, {
+					interrupt: interruptVia(attachSession, `${bot.name} was paused`),
+					stopCommands: stopRunCommands,
+				});
+				const room = roomForBot(bot.id);
+				// Cancelling the turn would also cancel a teammate's job or withdraw a finished one's sign-off.
+				const othersNeedTurn = (await listOpenJobs(workspaceId)).some(
+					(job) =>
+						job.room === room && (job.lease?.kind === "run" || job.lease?.kind === "signoff"),
+				);
+				if (!othersNeedTurn)
+					await within(from(await addressOf(workspaceId, room)).cancel()).catch(() => undefined);
+			}
+			if (status === "active" && before.status === "paused") {
+				await dispatchDue((job, message) =>
+					sendInto(from, attachSession, to)(
+						job.workspaceId,
+						job.room,
+						message,
+						job.botId === bot.id ? gate.access : undefined,
+					),
+				);
 			}
 			return json({ bot: { id: bot.id, name: bot.name, role: bot.role, status: bot.status } });
 		}),

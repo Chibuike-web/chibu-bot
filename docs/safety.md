@@ -28,6 +28,10 @@ and stops the Bot before its next model call (a context compaction included);
 a run waiting on an approval card ends within a minute. Either way nothing can
 mark the job done afterwards.
 
+Pausing a Bot stops its running jobs the same way but keeps them: they wait,
+its thread takes no messages, and each job carries on from its journal when the
+Bot is resumed.
+
 ## Connectors
 
 Every tool has a recorded effect, read or change. A tool nobody classified,

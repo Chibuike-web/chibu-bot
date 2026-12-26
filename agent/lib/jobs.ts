@@ -598,6 +598,29 @@ export async function deferRun(
 	return deferred ?? found.mine;
 }
 
+/**
+ * Takes a job off the run working on it, or about to, and puts it back to wait
+ * for its Bot to be resumed. The run finds itself superseded at its next look,
+ * as after a rewind. Null when nothing was working on the job.
+ */
+export async function pauseJob(
+	workspaceId: string,
+	jobId: string,
+): Promise<{ readonly job: Job; readonly lease: JobLease | null } | null> {
+	let lease: JobLease | null = null;
+	const job = await updateDoc<Job>(key(workspaceId, jobId), (current) => {
+		if (current === null) return null;
+		if (current.status !== "running" && current.status !== "dispatched") return null;
+		lease = current.lease;
+		return stamp({
+			...current,
+			status: isRoutine(current) ? "scheduled" : "queued",
+			lease: null,
+		});
+	});
+	return job === null ? null : { job, lease };
+}
+
 /** Whether `job` is already waiting as `deferRun` with these options leaves it. */
 function deferredBy(job: Job, options: { runAt: string; waitToken?: string }): boolean {
 	if (job.runAt !== options.runAt || (job.status !== "queued" && job.status !== "scheduled"))

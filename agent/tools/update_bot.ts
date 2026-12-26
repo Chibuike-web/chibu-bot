@@ -4,6 +4,11 @@ import { z } from "zod";
 
 import { record } from "../lib/activity";
 import { findBot, isReservedName, patchBot, RESERVED_NAME_REFUSAL, teachBot } from "../lib/bots";
+import { pauseBotRuns } from "../lib/cancel";
+import { stopRunCommands } from "../lib/computer/shell";
+import { dispatchDue } from "../lib/dispatch";
+import { enqueue } from "../lib/outbox";
+import { flushOutboxSoon } from "../lib/self";
 import { operator } from "../lib/session";
 
 const tool = defineTool({
@@ -62,6 +67,14 @@ const tool = defineTool({
 					? `${found.name} was updated.`
 					: `${found.name} learned: ${input.lesson}`,
 		});
+
+		if (input.status === "paused") await pauseBotRuns(found, { stopCommands: stopRunCommands });
+		if (input.status === "active" && found.status === "paused") {
+			await dispatchDue(async (job, message) => {
+				await enqueue({ workspaceId: job.workspaceId, room: job.room, message });
+			});
+			await flushOutboxSoon();
+		}
 
 		return { updated: true as const, bot: taught };
 	},

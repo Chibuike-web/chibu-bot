@@ -389,7 +389,13 @@ function botMember(
 	)
 		? own
 		: null;
-	const derived = presenceOf(jobs, room, events, now);
+	const derived = presenceOf(
+		// A paused Bot's jobs wait for it to be resumed; none of them is starting.
+		bot.status === "paused" ? jobs.filter((job) => job.status === "blocked") : jobs,
+		room,
+		events,
+		now,
+	);
 	// A Bot waiting for someone to take over its browser is waiting on you, not stuck.
 	const { presence, action } =
 		handover === null ? derived : { presence: "waiting" as const, action: handover.reason };
