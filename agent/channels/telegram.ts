@@ -2,6 +2,7 @@ import { telegramChannel, type TelegramContext } from "eve/channels/telegram";
 
 import { roomAttributes, TELEGRAM_ROOM } from "../lib/rooms";
 import { noteAsked } from "../lib/roomstate";
+import { showRequests } from "../lib/telegram-approval";
 import {
 	hasSecret,
 	pairTelegramChat,
@@ -61,6 +62,7 @@ export default telegramChannel({
 			return "{}";
 		},
 	},
+	events: { "interaction.opened": showRequests },
 	uploadPolicy: {
 		allowedMediaTypes: ["image/*", "application/pdf", "text/*"],
 		maxBytes: 10 * 1024 * 1024,
