@@ -27,7 +27,7 @@ export interface JournalEntry {
 	readonly kind: JournalKind;
 	/** One line, in the operator's words. */
 	readonly text: string;
-	/** For the next run: a page's `url`, a file's `path`, an artifact's `id`, a question's `requestId`. */
+	/** For the next run: a page's `url`, a file's `path`, an artifact's `id`, a question's `requestId`, finished text as `written`. */
 	readonly data?: Readonly<Record<string, string | number | boolean | null>>;
 }
 
@@ -150,7 +150,7 @@ export const REPLAY_LINES = 30;
  */
 export function renderJournal(
 	journal: readonly JournalEntry[],
-	options: { readonly limit?: number } = {},
+	options: { readonly limit?: number; readonly lastResultAt?: string | undefined } = {},
 ): string {
 	if (journal.length === 0) return "";
 	const limit = options.limit ?? REPLAY_LINES;
@@ -159,6 +159,11 @@ export function renderJournal(
 	const skipped = journal.length - recent.length;
 	const page = lastPage(journal);
 	const files = filesWritten(journal);
+	// A routine keeps its journal between cycles: text from before the last result is old work.
+	const lastResultAt = options.lastResultAt ?? "";
+	const written = journal
+		.filter((entry) => typeof entry.data?.written === "string" && entry.at > lastResultAt)
+		.slice(-REPLAY_LINES);
 	const asked = journal
 		.filter((entry) => entry.kind === "asked" || entry.kind === "handover")
 		.slice(-4);
@@ -178,6 +183,8 @@ export function renderJournal(
 	recent.forEach((entry, index) =>
 		lines.push(`${skipped + index + 1}. [${entry.kind}] ${entry.text}`),
 	);
+	if (written.length > 0) lines.push("", "Text already finished (do not write it again):");
+	for (const entry of written) lines.push("", `### ${entry.text}`, String(entry.data?.written));
 	if (page !== null) lines.push("", `Open page: ${page.url}`);
 	if (files.length > 0) lines.push("", `Files written: ${files.slice(-12).join(", ")}`);
 	if (asked.length > 0)

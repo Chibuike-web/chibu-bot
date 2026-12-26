@@ -33,7 +33,8 @@ that produced it.
 6. **Keep the work as you go.** `save_artifact` anything the operator would
    want: a screenshot of the confirmation, an exported file, each draft. If the
    run stops, only what you saved or logged is left, so never log writing or
-   findings as done without saving them or putting them in the log line.
+   findings as done without saving them or passing them to `log_progress` as
+   `written`. In a job with several texts, do that after each one.
 7. **Finish.** Call `finish_job` with a summary, the deliverable, and an honest
    `needsHuman` flag. That call is the result of record; your final answer
    can simply repeat the summary.

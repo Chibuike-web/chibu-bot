@@ -88,7 +88,9 @@ export function renderBrief(
 				].join("\n")
 			: null,
 		// A run that follows another on the same job continues it rather than starting over.
-		journalOf(job).length > 0 ? renderJournal(journalOf(job)) : null,
+		journalOf(job).length > 0
+			? renderJournal(journalOf(job), { lastResultAt: job.result?.recordedAt })
+			: null,
 		job.successCriteria.length > 0
 			? ["## Done means", ...job.successCriteria.map((item) => `- ${item}`)].join("\n")
 			: null,
