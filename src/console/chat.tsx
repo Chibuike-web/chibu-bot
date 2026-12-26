@@ -1,11 +1,12 @@
 "use client";
 
 import { MonitorIcon, MonitorOffIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, useMemo, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
+import { api, errorMessage, SignedOutError } from "./api";
 import { Avatar, memberColor } from "./avatar";
 import { Composer } from "./composer";
 import { TeamContext } from "./mentions";
@@ -35,6 +36,53 @@ function busyIn(member: Member, members: readonly Member[]): Busy[] {
 	return out;
 }
 
+/** Why a paused Bot does not answer, and the way back. */
+function PausedNotice({ member, onChanged }: { member: Member; onChanged: () => Promise<void> }) {
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+
+	const resume = async () => {
+		setBusy(true);
+		setError(null);
+		try {
+			const response = await api(`/bot/v1/bots/${encodeURIComponent(member.id)}`, {
+				method: "PATCH",
+				body: JSON.stringify({ status: "active" }),
+			});
+			if (response.ok) await onChanged();
+			else setError(await errorMessage(response, `Could not resume ${member.name}.`));
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setError(`Could not resume ${member.name}.`);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<div className="mx-auto mb-2 max-w-[760px]">
+			<div
+				className="flex items-center gap-3 rounded-xl border border-border bg-card py-2.5 pr-2.5 pl-3.5 text-sm"
+				role="status"
+			>
+				<div className="min-w-0 flex-1">
+					<p className="m-0 font-medium">{member.name} is paused</p>
+					<p className="m-0 text-muted-foreground">
+						Unfinished work waits, and new messages can&apos;t be sent.
+					</p>
+				</div>
+				<Button variant="secondary" size="sm" disabled={busy} onClick={() => void resume()}>
+					Resume
+				</Button>
+			</div>
+			{error === null ? null : (
+				<p className="m-0 mt-1.5 text-sm text-destructive" role="alert">
+					{error}
+				</p>
+			)}
+		</div>
+	);
+}
+
 export function ChatPane({
 	member,
 	members,
@@ -50,6 +98,7 @@ export function ChatPane({
 	onSelect,
 	computer,
 	computerError,
+	onChanged,
 	onHover,
 }: {
 	member: Member;
@@ -67,6 +116,7 @@ export function ChatPane({
 	onSelect: (id: string) => void;
 	computer: ReactNode;
 	computerError: string | null;
+	onChanged: () => Promise<void>;
 	onHover: (hover: Hover | null) => void;
 }) {
 	const store = roomStore(member.room);
@@ -80,6 +130,7 @@ export function ChatPane({
 			item.kind === "offer" && !item.old && room.offers.get(item.callId)?.outcome === "open",
 	);
 	const banner = member.kind === "hq" ? computerError : null;
+	const paused = member.status === "paused";
 	const busy = useMemo(() => busyIn(member, members), [member, members]);
 
 	const panelButton = (
@@ -160,7 +211,7 @@ export function ChatPane({
 					store={store}
 					onOpenComputer={onOpenComputer}
 					onSelect={onSelect}
-					className={banner === null ? "pb-28" : "pb-52 sm:pb-44"}
+					className={banner === null && !paused ? "pb-28" : "pb-52 sm:pb-44"}
 				/>
 				<div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] before:absolute before:inset-0 before:-z-10 before:bg-chat after:absolute after:inset-x-0 after:bottom-full after:-z-10 after:h-12 after:bg-chat after:[mask-image:linear-gradient(to_top,#000,rgb(0_0_0/0.987)_8.1%,rgb(0_0_0/0.951)_15.5%,rgb(0_0_0/0.896)_22.5%,rgb(0_0_0/0.825)_29%,rgb(0_0_0/0.741)_35.3%,rgb(0_0_0/0.648)_41.2%,rgb(0_0_0/0.55)_47.1%,rgb(0_0_0/0.45)_52.9%,rgb(0_0_0/0.352)_58.8%,rgb(0_0_0/0.259)_64.7%,rgb(0_0_0/0.175)_71%,rgb(0_0_0/0.104)_77.5%,rgb(0_0_0/0.049)_84.5%,rgb(0_0_0/0.013)_91.9%,transparent)] sm:pb-4 [&>*]:pointer-events-auto">
 					{banner === null ? null : (
@@ -184,6 +235,7 @@ export function ChatPane({
 							</div>
 						</div>
 					)}
+					{paused ? <PausedNotice member={member} onChanged={onChanged} /> : null}
 					<Composer member={member} live={room.live} offering={offering} store={store} />
 				</div>
 				{computer ? (

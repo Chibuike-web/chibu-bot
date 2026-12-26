@@ -512,7 +512,8 @@ function stoppedEarly(jobId: string, standing: Standing) {
 				jobId,
 				ran: true as const,
 				status: "superseded" as const,
-				reason: "The job was taken over or closed while the bot worked; this run recorded nothing.",
+				reason:
+					"The job was paused, taken over or closed while the bot worked; this run recorded nothing. Do not do the work yourself.",
 			};
 }
 
@@ -857,6 +858,10 @@ async function wakeRoom(workspaceId: string, jobId: string, waitToken: string): 
 		forMs: DISPATCH_LEASE_MS,
 	});
 	if (job === null) return;
+	if ((await getBot(workspaceId, job.botId))?.status === "paused") {
+		await releaseJob(workspaceId, jobId);
+		return;
+	}
 	await enqueue({ workspaceId, room: job.room, message: dueMessage(job) });
 	await flushOutboxSoon();
 }

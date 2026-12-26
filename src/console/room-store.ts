@@ -891,7 +891,8 @@ export class RoomStore {
 					} else if (
 						data.outcome === "completed" &&
 						result.ran === true &&
-						result.status !== "failed"
+						result.status !== "failed" &&
+						result.status !== "superseded"
 					) {
 						const stopped = result.status === "cancelled";
 						this.items.push({

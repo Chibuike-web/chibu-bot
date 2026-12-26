@@ -307,6 +307,7 @@ export function Console() {
 					onSelect={select}
 					computer={isTablet ? computerView : null}
 					computerError={board.computer.error}
+					onChanged={refresh}
 					onHover={setHover}
 				/>
 				{isTablet && !isMobile ? null : (

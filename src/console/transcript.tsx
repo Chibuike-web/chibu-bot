@@ -910,7 +910,7 @@ function StepsBlock({
 	const count = journal?.lines.length ?? steps.length;
 	const job = member.jobs.find((entry) => entry.id === block.jobId);
 	const working = !closed && (job?.status === "running" || job?.status === "dispatched");
-	let state = "Up next";
+	let state = member.status === "paused" ? "Paused" : "Up next";
 	if (working) state = "Working";
 	else if (job?.status === "blocked") state = "Waiting";
 	if (latest.kind === "job.done") state = "Done";
