@@ -129,6 +129,8 @@ export interface Job {
 	 * on leases written before runs were fenced.
 	 */
 	lease: JobLease | null;
+	/** The token of the run that last closed the job. Absent on jobs no run has closed. */
+	closedBy?: string;
 	sessionId: string | null;
 	agentId: string | null;
 	result: JobResult | null;
