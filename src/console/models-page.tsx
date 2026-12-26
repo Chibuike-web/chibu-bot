@@ -50,6 +50,7 @@ interface Report {
 	readonly zdr: boolean;
 	readonly freeOnly: boolean;
 	readonly freeDefault: Chosen | null;
+	readonly freeNotice: string | null;
 	readonly at: string | null;
 	readonly by: string | null;
 	readonly catalog: {
@@ -216,6 +217,12 @@ export function ModelsSection() {
 								onCheckedChange={handleFreeOnlyChange}
 							/>
 						</div>
+						{report.freeNotice ? (
+							<p className="m-0 flex items-start gap-1.5 px-4 text-sm text-warning">
+								<TriangleAlertIcon className="mt-0.5 size-3.5 flex-none" />
+								{report.freeNotice}
+							</p>
+						) : null}
 						{report.freeOnly && freeDefault?.vision ? (
 							<Faint className="px-4">
 								Other roles use {freeDefault.name}, a free model that can see screenshots.

@@ -32,8 +32,26 @@ const catalog = {
 	],
 };
 
+/** Gateway's list as it answers now; `null` when it can't be read. */
+function gatewayLists(models: readonly CatalogModel[] | null) {
+	const data = (models ?? []).map((entry) => ({
+		id: entry.id,
+		name: entry.name,
+		type: "language",
+		tags: entry.vision ? ["tool-use", "vision", "structured-output"] : ["tool-use"],
+		context_window: entry.context,
+		zdr: entry.zdr,
+		pricing: entry.free ? { input: "0", output: "0" } : { input: "0.000001", output: "0.000005" },
+	}));
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => new Response(JSON.stringify({ data }), { status: models ? 200 : 503 })),
+	);
+}
+
 beforeEach(() => {
 	vi.resetModules();
+	gatewayLists(null);
 	vi.unstubAllEnvs();
 	vi.stubEnv("BOT_STORE", "memory");
 	vi.stubEnv("BOT_HQ_MODEL", "");
@@ -125,6 +143,53 @@ describe("resolving a role's model", () => {
 		await saveModelSettings("ws", { freeOnly: false }, "op", catalog);
 		expect(await resolveModel("ws", "hq")).toMatchObject({ id: "paid/smart", source: "setting" });
 		expect(await resolveModel("ws", "deep")).toMatchObject({ id: "newco/just-launched" });
+	});
+
+	it("moves roles off a model that stopped being free, and says so", async () => {
+		const { modelsReport, resolveModel, runModel, saveModelSettings } = await load();
+		await saveModelSettings(
+			"ws",
+			{ roles: { quick: "free/text", deep: "paid/smart" } },
+			"op",
+			catalog,
+		);
+		await saveModelSettings("ws", { freeOnly: true }, "op", catalog);
+		gatewayLists([
+			model("free/eyes"),
+			model("free/text", { free: true, vision: false }),
+			model("paid/smart"),
+		]);
+		expect(await resolveModel("ws", "hq")).toMatchObject({
+			id: "free/text",
+			source: "free",
+			free: true,
+		});
+		expect(await runModel("ws", "deep")).toMatchObject({ id: "free/text", free: true });
+		expect(await resolveModel("ws", "quick")).toMatchObject({ id: "free/text", source: "setting" });
+		expect((await modelsReport("ws")).freeNotice).toBe(
+			"free/eyes is no longer free. The roles that used it now use free/text.",
+		);
+	});
+
+	it("moves a role whose own free model is gone from the list", async () => {
+		const { modelsReport, resolveModel, saveModelSettings } = await load();
+		await saveModelSettings("ws", { freeOnly: true, roles: { quick: "free/text" } }, "op", catalog);
+		gatewayLists([model("free/eyes", { free: true }), model("paid/smart")]);
+		expect(await resolveModel("ws", "quick")).toMatchObject({ id: "free/eyes", source: "free" });
+		expect((await modelsReport("ws")).freeNotice).toContain("free/text is no longer free");
+	});
+
+	it("stays on the saved free model when the list can't be read or has none left", async () => {
+		const { modelsReport, resolveModel, saveModelSettings } = await load();
+		const { forgetGatewayCatalog } = await import("../agent/lib/gateway-models");
+		await saveModelSettings("ws", { freeOnly: true }, "op", catalog);
+		expect(await resolveModel("ws", "hq")).toMatchObject({ id: "free/eyes", free: true });
+		expect((await modelsReport("ws")).freeNotice).toBeNull();
+
+		forgetGatewayCatalog();
+		gatewayLists([model("free/eyes"), model("paid/smart")]);
+		expect(await resolveModel("ws", "hq")).toMatchObject({ id: "free/eyes", free: false });
+		expect((await modelsReport("ws")).freeNotice).toContain("may cost money");
 	});
 
 	it("ignores legacy choices saved for another provider", async () => {

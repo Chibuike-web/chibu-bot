@@ -16,10 +16,11 @@ import { effectiveEnv, liveEnv } from "./settings/store";
  *
  * A setting saved here wins over the deployment's environment variables, which
  * stay the defaults (see `defaultModelFor`). Each chosen model is stored with
- * what Gateway's list said about it when it was saved, so resolving a model on
- * a turn never waits on the list. "Free models only" puts every role on a free
- * model: a role set to a free model keeps it; any other gets the free default,
- * also picked at save time, and its own choice back once the switch is off.
+ * what Gateway's list said about it when it was saved. "Free models only" puts
+ * every role on a free model: a role set to a free model keeps it; any other
+ * gets the free default, also picked at save time, and its own choice back once
+ * the switch is off. A model that stops being free is replaced as roles resolve
+ * (see `withFreeNow`).
  */
 export interface ChosenModel {
 	readonly id: string;
@@ -201,6 +202,56 @@ export async function saveModelSettings(
 	return { ok: true, settings };
 }
 
+/**
+ * The settings with "Free models only" as Gateway's list has it now: a model
+ * that is no longer free gives way to one that is. The saved free default stays
+ * when the list can't be read or has no free model left.
+ */
+function withFreeNow(settings: ModelSettings, catalog: Pick<Catalog, "models">): ModelSettings {
+	if (!settings.freeOnly || settings.freeDefault === null || catalog.models.length === 0)
+		return settings;
+	const freeIds = new Set(catalog.models.filter((model) => model.free).map((model) => model.id));
+	const roles: Partial<Record<ModelRole, ChosenModel>> = {};
+	for (const role of MODEL_ROLES) {
+		const model = settings.roles[role];
+		if (model !== undefined) roles[role] = { ...model, free: freeIds.has(model.id) };
+	}
+	if (freeIds.has(settings.freeDefault.id)) return { ...settings, roles };
+	const replacement = freeDefault(catalog);
+	return {
+		...settings,
+		roles,
+		freeDefault:
+			replacement === undefined
+				? { ...settings.freeDefault, free: false }
+				: chosen(replacement.id, replacement),
+	};
+}
+
+/** What the page says when `withFreeNow` replaced a model, or found no free one to use. */
+function freeNotice(
+	saved: ModelSettings,
+	now: ModelSettings,
+	catalog: Pick<Catalog, "models">,
+): string | null {
+	if (!saved.freeOnly || now.freeDefault === null || catalog.models.length === 0) return null;
+	const byId = new Map(catalog.models.map((model) => [model.id, model]));
+	const nameOf = (id: string) => byId.get(id)?.name ?? id;
+	const current = nameOf(now.freeDefault.id);
+	if (!now.freeDefault.free)
+		return `AI Gateway has no free models right now. Every role uses ${current}, which may cost money.`;
+	const replaced = new Set<string>();
+	for (const role of MODEL_ROLES) {
+		const { id } = resolveFrom(saved, role);
+		if (!byId.get(id)?.free) replaced.add(nameOf(id));
+	}
+	if (replaced.size === 0) return null;
+	const names = new Intl.ListFormat("en").format(replaced);
+	return replaced.size === 1
+		? `${names} is no longer free. The roles that used it now use ${current}.`
+		: `${names} are no longer free. The roles that used them now use ${current}.`;
+}
+
 /** The model a role runs on for this workspace: its setting, else the free default under "free only", else the deployment's default. */
 export async function resolveModel(workspaceId: string, role: ModelRole): Promise<ResolvedModel> {
 	const fallback: ResolvedModel = {
@@ -210,9 +261,10 @@ export async function resolveModel(workspaceId: string, role: ModelRole): Promis
 		free: false,
 		source: "default",
 	};
-	const settings = await readModelSettings(workspaceId).catch(() => EMPTY);
 	// Only choices made for this provider apply; "free only" is AI Gateway's.
-	return resolveFrom(forHere(settings), role, fallback);
+	const settings = forHere(await readModelSettings(workspaceId).catch(() => EMPTY));
+	if (!settings.freeOnly) return resolveFrom(settings, role, fallback);
+	return resolveFrom(withFreeNow(settings, await gatewayCatalog()), role, fallback);
 }
 
 /** `resolveModel` given the settings; for the page, which shows what each role resolves to. */
@@ -276,6 +328,7 @@ export interface ModelsReport {
 	readonly zdr: boolean;
 	readonly freeOnly: boolean;
 	readonly freeDefault: ChosenModel | null;
+	readonly freeNotice: string | null;
 	readonly at: string | null;
 	readonly by: string | null;
 	readonly catalog: Catalog;
@@ -293,13 +346,15 @@ export async function modelsReport(
 	workspaceId: string,
 	env: Readonly<Record<string, string | undefined>> = liveEnv(),
 ): Promise<ModelsReport> {
-	const settings = forHere(await readModelSettings(workspaceId), env);
+	const saved = forHere(await readModelSettings(workspaceId), env);
 	const catalog = await gatewayCatalog();
+	const settings = withFreeNow(saved, catalog);
 	return {
 		editable: modelsEditable(env),
 		zdr: zdrAsked(env),
 		freeOnly: settings.freeOnly,
 		freeDefault: settings.freeDefault,
+		freeNotice: freeNotice(saved, settings, catalog),
 		at: settings.at,
 		by: settings.by,
 		catalog,
