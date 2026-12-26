@@ -21,14 +21,16 @@ export function OfferCard({
 	offer,
 	request,
 	answering,
+	onTick,
 	onAnswer,
 }: {
 	offer: Offer;
 	request: InputRequest | undefined;
 	answering: boolean;
+	onTick: (botId: string, checked: boolean) => void;
 	onAnswer: (optionId: string, botIds: readonly string[]) => void;
 }) {
-	const [unticked, setUnticked] = useState<ReadonlySet<string>>(() => new Set());
+	const { unticked } = offer;
 	const [pressed, setPressed] = useState<string | null>(null);
 
 	const hiring =
@@ -45,13 +47,6 @@ export function OfferCard({
 			? labelOf("hire")
 			: `Hire ${ticked.length} ${ticked.length === 1 ? "Bot" : "Bots"}`;
 
-	const tick = (id: string, checked: boolean) =>
-		setUnticked((current) => {
-			const next = new Set(current);
-			if (checked) next.delete(id);
-			else next.add(id);
-			return next;
-		});
 	const press = (optionId: string, botIds: readonly string[]) => {
 		setPressed(optionId);
 		onAnswer(optionId, botIds);
@@ -75,7 +70,7 @@ export function OfferCard({
 								{choosing ? (
 									<Checkbox
 										checked={!unticked.has(bot.id)}
-										onCheckedChange={(checked) => tick(bot.id, checked)}
+										onCheckedChange={(checked) => onTick(bot.id, checked)}
 									/>
 								) : null}
 							</HireMark>

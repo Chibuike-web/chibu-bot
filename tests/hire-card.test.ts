@@ -53,7 +53,7 @@ async function read(events: Event[]) {
 	await vi.waitFor(() => expect(store.getSnapshot().offers.size).toBe(1));
 	stop();
 	const { items, offers } = store.getSnapshot();
-	return { kinds: items.map((item) => item.kind), offer: offers.get("call_1") };
+	return { kinds: items.map((item) => item.kind), offer: offers.get("call_1"), store };
 }
 
 describe("the hire card", () => {
@@ -84,5 +84,61 @@ describe("the hire card", () => {
 	it("doesn't stay open when its conversation ends", async () => {
 		const { offer } = await read([...OPEN, { type: "session.ended", data: { outcome: "failed" } }]);
 		expect(offer?.outcome).toBe("replaced");
+	});
+});
+
+describe("a yes typed under a card for several Bots", () => {
+	const TEAM: Event[] = OPEN.map((event) =>
+		event.type === "call.progress"
+			? {
+					type: "call.progress",
+					data: {
+						callId: "call_1",
+						output: {
+							message: "Here they are.",
+							bots: [
+								{ id: "bot_w", name: "Wren", hire: { state: "picked" } },
+								{ id: "bot_j", name: "Juno", hire: { state: "picked" } },
+							],
+						},
+					},
+				}
+			: event,
+	);
+
+	/** Unticks `botIds`, types `message`, and gives back what was sent to the server. */
+	async function type(message: string, ...botIds: string[]) {
+		const { store } = await read(TEAM);
+		for (const botId of botIds) store.tick("call_1", botId, false);
+		const sent = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
+		vi.stubGlobal("fetch", sent);
+		await store.send(message);
+		const posts = sent.mock.calls
+			.filter(([, init]) => init?.method === "POST")
+			.map(([url, init]) => [url.split("/").at(-1), JSON.parse(String(init.body))]);
+		return { posts, unsent: store.getSnapshot().unsent };
+	}
+
+	it.each(["yes", "hire her", "hire Juno"])(
+		"hires only the ticked Bot after %j",
+		async (message) => {
+			const { posts } = await type(message, "bot_w");
+			expect(posts).toEqual([
+				["respond", { responses: [{ requestId: "ask_1", optionId: "hire", text: "bot_j" }] }],
+			]);
+		},
+	);
+
+	it("goes out as typed when every Bot is ticked, or when it asks for something else", async () => {
+		expect((await type("yes")).posts).toEqual([["messages", { message: "yes" }]]);
+		expect((await type("hire both", "bot_w")).posts).toEqual([
+			["messages", { message: "hire both" }],
+		]);
+	});
+
+	it("hires nobody when no Bot is ticked, and says what to do", async () => {
+		const { posts, unsent } = await type("yes", "bot_w", "bot_j");
+		expect(posts).toEqual([]);
+		expect(unsent).toEqual([{ message: "yes", reason: "Tick the Bots you want to hire first." }]);
 	});
 });

@@ -457,6 +457,7 @@ export function Transcript({
 									requestId !== null &&
 									(room.answering.has(requestId) || room.resolutions.has(requestId))
 								}
+								onTick={(botId, checked) => store.tick(item.callId, botId, checked)}
 								onAnswer={(optionId, botIds) => {
 									if (requestId !== null) void store.answer(requestId, optionId, botIds.join(" "));
 								}}

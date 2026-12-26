@@ -1,7 +1,7 @@
 import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
 import { NO_IMAGES } from "../../agent/lib/gateway-errors";
 import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
-import type { Offer } from "../../agent/lib/offer";
+import { type Offer, saysYes } from "../../agent/lib/offer";
 
 import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
 import {
@@ -181,6 +181,7 @@ export type RoomItem =
 
 export interface OfferCard extends Offer {
 	readonly requestId: string | null;
+	readonly unticked: ReadonlySet<string>;
 	readonly outcome: "open" | "joined" | "declined" | "replaced";
 }
 
@@ -436,7 +437,38 @@ export class RoomStore {
 		this.items.pop();
 	}
 
+	tick(callId: string, botId: string, checked: boolean): void {
+		const offer = this.offers.get(callId);
+		if (offer === undefined) return;
+		const unticked = new Set(offer.unticked);
+		if (checked) unticked.delete(botId);
+		else unticked.add(botId);
+		this.offers.set(callId, { ...offer, unticked });
+		this.emit();
+	}
+
+	/** The server never sees the ticks, so a yes typed after unticking a Bot has to go out as a press of Hire. */
+	private async hireTicked(message: string): Promise<boolean> {
+		const offer = [...this.offers.values()].find(
+			({ outcome, bots, unticked }) =>
+				outcome === "open" && bots.some((bot) => unticked.has(bot.id)),
+		);
+		if (offer === undefined || offer.requestId === null || this.answering.has(offer.requestId))
+			return false;
+		const ticked = offer.bots.filter((bot) => !offer.unticked.has(bot.id));
+		const names = ticked.map((bot) => bot.name);
+		if (!saysYes(message, names)) return false;
+		if (ticked.length === 0) {
+			this.unsent.push({ message, reason: "Tick the Bots you want to hire first." });
+			this.emit();
+			return true;
+		}
+		await this.answer(offer.requestId, "hire", ticked.map((bot) => bot.id).join(" "));
+		return true;
+	}
+
 	async send(message: string): Promise<void> {
+		if (await this.hireTicked(message)) return;
 		this.optimistic.push(message);
 		this.loaded = true;
 		this.terminal = false;
@@ -810,6 +842,7 @@ export class RoomStore {
 				this.offers.set(callId, {
 					...(data.output as Offer),
 					requestId: shown?.requestId ?? null,
+					unticked: shown?.unticked ?? new Set(),
 					outcome: "open",
 				});
 				break;
