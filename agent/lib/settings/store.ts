@@ -83,6 +83,11 @@ const amount = (value: string | undefined) => {
 
 /** The spend caps a workspace may only lower: the deployment's (saved or env) is the ceiling. */
 const CEILINGS = new Set(["BOT_BUDGET_MONTHLY_USD", "BOT_BUDGET_DAILY_USD"]);
+const aboveCeiling = (asked: string, limit: string | undefined): boolean => {
+	const ceiling = amount(limit);
+	const wanted = amount(asked);
+	return ceiling !== null && (wanted === null || wanted > ceiling);
+};
 
 /**
  * The environment with saved settings laid over it, for the deployment and, given
@@ -110,9 +115,7 @@ export async function effectiveEnv(
 				continue;
 			}
 			if (CEILINGS.has(name) && scope === "workspace") {
-				const ceiling = amount(env[name]);
-				const asked = amount(value);
-				env[name] = ceiling !== null && (asked === null || asked > ceiling) ? env[name] : value;
+				if (!aboveCeiling(value, env[name])) env[name] = value;
 				continue;
 			}
 			env[name] = value;
@@ -226,13 +229,11 @@ export async function saveSettings(
 		const ceilingEnv = await effectiveEnv(undefined, base);
 		for (const { def, value } of plan) {
 			if (!CEILINGS.has(def.env) || value === null) continue;
-			const ceiling = amount(ceilingEnv[def.env]);
-			const asked = amount(value);
-			if (ceiling !== null && (asked === null || asked > ceiling))
+			if (aboveCeiling(value, ceilingEnv[def.env]))
 				return {
 					ok: false,
 					status: 403,
-					error: `${def.label} can't be above this deployment's, $${ceiling}.`,
+					error: `${def.label} can't be above this deployment's, $${amount(ceilingEnv[def.env])}.`,
 				};
 		}
 	}
@@ -280,6 +281,8 @@ export interface SettingView {
 	readonly isSet: boolean;
 	/** A saved value is hiding a variable that is set too. */
 	readonly overridesEnv: boolean;
+	/** The saved budget, when the environment's lower one applies instead and is the `value`. */
+	readonly overLimit: string | null;
 	readonly editable: boolean;
 	/** Saved, but the agent running now was built before it: it applies with the next deploy or rebuild. */
 	readonly pending: boolean;
@@ -316,6 +319,11 @@ export async function settingsReport(
 		// A change the running agent was not built with yet.
 		const inBuild = built?.values[def.env] ?? fromEnv;
 		const pending = def.tier === "rebuild" && !isSecret && (saved ?? fromEnv) !== inBuild;
+		const overLimit =
+			CEILINGS.has(def.env) && saved !== null && aboveCeiling(saved, fromEnv ?? undefined)
+				? saved
+				: null;
+		const applies = overLimit === null ? saved : null;
 		return {
 			env: def.env,
 			area: def.area,
@@ -325,10 +333,11 @@ export async function settingsReport(
 			tier: def.tier,
 			kind: def.kind,
 			fallback: def.fallback,
-			value: isSecret ? null : (saved ?? fromEnv),
-			source: saved !== null ? "setting" : fromEnv !== null ? "env" : "default",
+			value: isSecret ? null : (applies ?? fromEnv),
+			source: applies !== null ? "setting" : fromEnv !== null ? "env" : "default",
 			isSet: saved !== null || fromEnv !== null,
-			overridesEnv: saved !== null && fromEnv !== null,
+			overridesEnv: applies !== null && fromEnv !== null,
+			overLimit,
 			editable: editable && (def.scope === "workspace" || caller.owner),
 			pending,
 		};
