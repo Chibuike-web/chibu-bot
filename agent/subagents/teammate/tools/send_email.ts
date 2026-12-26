@@ -15,6 +15,7 @@ import {
 	type ActionReceipt,
 } from "../../../lib/actions";
 import { record } from "../../../lib/activity";
+import { getJob } from "../../../lib/jobs";
 import { guardSideEffect } from "../../../lib/run-guard";
 import { markPoint } from "../lib/journal";
 import { operator } from "../../../lib/session";
@@ -56,6 +57,9 @@ const staleAfterMs = () => timeoutMs() + 60_000;
  * - An attempt whose outcome is unknown (timeout, dropped connection, 5xx, a
  *   crash mid-send) is recorded `delivery_unknown` and is never resent from
  *   here; a person reconciles it.
+ *
+ * What became of the email is also recorded in the feed under the call's id: the
+ * approval card reads it there, since an approval alone does not mean it was sent.
  */
 export default defineTool({
 	description:
@@ -94,6 +98,15 @@ export default defineTool({
 		};
 
 		if (endpoint === undefined) {
+			const job = await getJob(who.workspaceId, input.jobId);
+			await record({
+				workspaceId: who.workspaceId,
+				kind: "job.progress",
+				botId: job?.botId ?? who.botId,
+				jobId: input.jobId,
+				text: `Drafted "${input.subject}" to ${input.to.join(", ")}. It was not sent, because no email service is set up.`,
+				data: { callId: ctx.callId, email: "draft" },
+			}).catch(() => undefined);
 			return {
 				sent: false as const,
 				status: "draft" as const,
@@ -203,18 +216,19 @@ export default defineTool({
 			};
 		}
 
-		if (settled.state === "succeeded" || settled.state === "delivery_unknown") {
-			await record({
-				workspaceId: who.workspaceId,
-				kind: "job.progress",
-				botId: job.botId,
-				jobId: input.jobId,
-				text:
-					settled.state === "succeeded"
-						? `Sent "${input.subject}" to ${input.to.join(", ")}.`
-						: `Email "${input.subject}" to ${input.to.join(", ")} may or may not have gone out; check the sender (action ${action.actionId}).`,
-			}).catch(() => undefined);
-		}
+		const to = input.to.join(", ");
+		let news = `Email "${input.subject}" to ${to} may or may not have gone out; check the sender (action ${action.actionId}).`;
+		if (settled.state === "succeeded") news = `Sent "${input.subject}" to ${to}.`;
+		if (settled.state === "failed")
+			news = `Email "${input.subject}" to ${to} was not sent; the email service refused it.`;
+		await record({
+			workspaceId: who.workspaceId,
+			kind: "job.progress",
+			botId: job.botId,
+			jobId: input.jobId,
+			text: news,
+			data: { callId: ctx.callId, email: settled.state },
+		}).catch(() => undefined);
 		return report(settled, false);
 	},
 });

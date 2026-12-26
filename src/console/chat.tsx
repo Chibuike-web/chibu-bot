@@ -154,6 +154,7 @@ export function ChatPane({
 					member={member}
 					room={room}
 					timeline={timeline}
+					activity={activity}
 					busy={busy}
 					user={user}
 					store={store}

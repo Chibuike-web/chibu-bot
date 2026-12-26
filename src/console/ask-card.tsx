@@ -90,13 +90,27 @@ function subject(request: InputRequest): string {
 		: humanTool(tool || "this");
 }
 
+/** What became of an approved email, by what `send_email` recorded in the feed. */
+const EMAIL_WORDS: Readonly<Record<string, string>> = {
+	succeeded: "Sent",
+	draft: "Drafted, not sent",
+	failed: "Not sent",
+	delivery_unknown: "May not have sent",
+};
+
 /** What the person decided, in a word or two. */
-function outcome(request: InputRequest, resolution: InputResolution): string {
+function outcome(
+	request: InputRequest,
+	resolution: InputResolution,
+	emailState: string | undefined,
+): string {
 	const email = isEmail(request);
 	const takeover = isTakeover(request);
 	switch (resolution.outcome) {
 		case "approved":
-			return email ? "Sent" : takeover ? "Handed back" : "Approved";
+			if (takeover) return "Handed back";
+			if (emailState === undefined) return "Approved";
+			return EMAIL_WORDS[emailState] ?? "Approved";
 		case "denied":
 			return email ? "Discarded" : takeover ? "Skipped" : "Denied";
 		case "ignored":
@@ -146,6 +160,7 @@ const FOOT = "flex flex-wrap justify-end gap-1.5 p-2.5";
 export function AskCard({
 	request,
 	resolution,
+	emailState,
 	answering,
 	note,
 	user,
@@ -155,6 +170,8 @@ export function AskCard({
 }: {
 	request: InputRequest;
 	resolution: InputResolution | undefined;
+	/** Undefined until the email the person approved was sent, drafted or refused. */
+	emailState: string | undefined;
 	answering: boolean;
 	note: string;
 	user: string;
@@ -168,6 +185,7 @@ export function AskCard({
 		const chose = resolution.response?.optionId !== undefined;
 		const typed = chose ? "" : (resolution.response?.text ?? "");
 		const note = chose ? (resolution.response?.text ?? "") : "";
+		const unsent = emailState !== undefined && emailState !== "succeeded";
 		if (typed !== "") {
 			return (
 				<Card className={cn(CARD, "gap-0.5 rounded-[20px] px-4 py-2.5 wrap-anywhere")}>
@@ -194,14 +212,14 @@ export function AskCard({
 						selection ? "self-end" : "max-w-[40%] text-right",
 					)}
 				>
-					{resolution.outcome === "ignored" ? (
+					{resolution.outcome === "ignored" || unsent ? (
 						<MinusIcon className="mt-0.5 size-4 flex-none" />
 					) : resolution.outcome === "approved" || resolution.outcome === "answered" ? (
 						<CheckIcon className="mt-0.5 size-4 flex-none text-success" />
 					) : (
 						<XIcon className="mt-0.5 size-4 flex-none text-destructive" />
 					)}
-					{outcome(request, resolution)}
+					{outcome(request, resolution, emailState)}
 				</span>
 			</Card>
 		);

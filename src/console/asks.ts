@@ -21,6 +21,7 @@ export interface InputRequest {
 	readonly allowFreeform?: boolean;
 	/** For an approval: the tool that asks, and what it was called with. */
 	readonly action?: {
+		readonly callId?: string;
 		readonly toolName: string;
 		readonly input?: Readonly<Record<string, unknown>>;
 	};
@@ -55,7 +56,7 @@ interface Opened {
 	};
 	readonly origin?: {
 		readonly interactionId: string;
-		readonly call?: { readonly name: string; readonly input?: unknown };
+		readonly call?: { readonly callId: string; readonly name: string; readonly input?: unknown };
 	};
 }
 
@@ -84,6 +85,7 @@ export function askOf(data: Opened, calls: ReadonlyMap<string, SeenCall>): Input
 	const call =
 		data.origin?.call ??
 		(data.subject.callId === undefined ? undefined : calls.get(data.subject.callId));
+	const callId = data.origin?.call?.callId ?? data.subject.callId;
 	const input = asRecord(call?.input);
 	return {
 		requestId: data.interactionId,
@@ -96,7 +98,13 @@ export function askOf(data: Opened, calls: ReadonlyMap<string, SeenCall>): Input
 			: { allowFreeform: data.request.allowFreeform }),
 		...(call === undefined
 			? {}
-			: { action: { toolName: call.name, ...(input === undefined ? {} : { input }) } }),
+			: {
+					action: {
+						...(callId === undefined ? {} : { callId }),
+						toolName: call.name,
+						...(input === undefined ? {} : { input }),
+					},
+				}),
 		...(data.origin === undefined ? {} : { originId: data.origin.interactionId }),
 	};
 }
