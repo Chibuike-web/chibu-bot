@@ -10,8 +10,9 @@
 # @agent-browser/sandbox. tests/computer-image.test.ts checks both.
 #
 # Local Docker builds it for this machine's CPU through eve
-# (DockerSandbox.dockerfile()). For Vercel Sandbox, build it for linux/amd64 and
-# push it to Vercel Container Registry, then set BOT_COMPUTER_IMAGE:
+# (DockerSandbox.dockerfile()), which gets only this file: a COPY finds nothing.
+# For Vercel Sandbox, build it for linux/amd64 and push it to Vercel Container
+# Registry, then set BOT_COMPUTER_IMAGE:
 #   vercel vcr build docker agent/sandbox --push
 
 ARG EVE_IMAGE=ghcr.io/vercel/eve:0.79.1

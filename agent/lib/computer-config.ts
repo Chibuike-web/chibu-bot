@@ -120,7 +120,12 @@ export function computerEnvironment(prepare: (sandbox: SandboxSession) => Promis
 				: image.kind === "image"
 					? DockerSandbox.image(image.reference, options)
 					: DockerSandbox.environment(options);
-		return TeamComputer.environment({ provider: "docker", environment, check: localModeError });
+		return TeamComputer.environment({
+			provider: "docker",
+			environment,
+			dockerfile: image.kind === "dockerfile" ? "agent/sandbox/Dockerfile" : undefined,
+			check: localModeError,
+		});
 	}
 	// What a new machine is made with; Settings changed since are pushed to it by `reconcile`.
 	return TeamComputer.environment({
