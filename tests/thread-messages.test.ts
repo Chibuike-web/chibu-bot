@@ -323,6 +323,57 @@ describe("a thread taken back to an earlier message", () => {
 		expect(told).not.toContain("Dinner?");
 	});
 
+	it("keeps an earlier session that is no longer among the kept messages, though reading it fails once", async () => {
+		await record("s1", 1, "turn.started", {});
+		for (let n = 1; n <= 40; n += 1) await you("s2", n, `Message ${n}.`);
+		await record("s2", 41, "turn.settled", { outcome: "completed" });
+		const eventAt = "2026-12-26T10:00:00.000Z";
+		const live = liveSession("s2", 1, "Lunch?", eventAt);
+		const past = failsOnce("s1", { 1: "I am allergic to nuts." });
+		expect((await call("POST", "fork", live, { body: { eventAt }, past })).status).toBe(200);
+		expect(await toldTo("s3")).toContain("I am allergic to nuts.");
+	});
+
+	it("leaves out what it already went back past when it goes back again", async () => {
+		const { getRoomState } = await import("../agent/lib/roomstate");
+		const goBackTo = async (text: string) => {
+			const messages = (await getRoomState("default", "desk"))?.messages;
+			const eventAt = messages?.find((message) => message.text === text)?.at;
+			expect((await call("POST", "fork", null, { body: { eventAt } })).status).toBe(200);
+		};
+		const later = () => new Promise((resolve) => setTimeout(resolve, 5));
+		await you("s1", 1, "I moved to Austin.");
+		await later();
+		await you("s1", 3, "Actually, Dallas.");
+		await record("s1", 4, "turn.settled", { outcome: "completed" });
+		await goBackTo("I moved to Austin.");
+		await later();
+		await you("s2", 1, "Lunch?");
+		await later();
+		await you("s2", 3, "Dinner?");
+		await record("s2", 4, "turn.settled", { outcome: "completed" });
+		await goBackTo("Lunch?");
+
+		const told = await toldTo("s3");
+		expect(told).toContain("I moved to Austin.");
+		expect(told).toContain("Lunch?");
+		expect(told).not.toContain("Dallas");
+		expect(told).not.toContain("Dinner?");
+
+		await later();
+		await you("s3", 1, "Never mind.");
+		await record("s3", 2, "turn.settled", { outcome: "completed" });
+		await goBackTo("Actually, Dallas.");
+		await later();
+		await you("s4", 1, "Tacos?");
+		await record("s4", 2, "turn.settled", { outcome: "completed" });
+		await goBackTo("Tacos?");
+		const toldOld = await toldTo("s5");
+		expect(toldOld).toContain("Actually, Dallas.");
+		expect(toldOld).toContain("Tacos?");
+		expect(toldOld).not.toContain("Lunch?");
+	});
+
 	it("changes nothing when the message can't be found", async () => {
 		await you("s1", 1, "Hello.");
 		await record("s1", 4, "turn.settled", { outcome: "completed" });

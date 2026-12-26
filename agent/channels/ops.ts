@@ -870,11 +870,13 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				...(current === null ? [] : [current]),
 			];
 			const read = async function* (id: string) {
-				yield* streamOf(
-					id === live?.id ? live : await pastSession(id, attachSession(id), state?.messages ?? []),
-				);
+				if (id === live?.id) return yield* streamOf(live);
+				const session = attachSession(id);
+				const past = await pastSession(id, session, state?.messages ?? []);
+				// The room keeps only its newest messages, so they stand in only for a session eve no longer has.
+				yield* streamOf(past.gone ? past : session);
 			};
-			const messages = await foldUntil(thread, read, eventAt);
+			const messages = await foldUntil(thread, read, eventAt, state?.branches ?? []);
 			if (messages === null)
 				return json({ error: "That message can't be found any more. Nothing was changed." }, 404);
 
