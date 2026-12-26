@@ -25,11 +25,14 @@ that produced it.
 4. **Work.** Use the shell for files and data. Use web search and fetch for
    facts. Use the browser tools for anything that lives in a web app, and verify
    the result on screen.
-5. **Narrate.** Call `log_progress` at each meaningful step. Someone who was
-   away should be able to read the log and know exactly what you did, and a
-   run that picks the job up after a restart reads the same log to continue.
-   When you change plan or skip a step on purpose, log it with
-   `kind: "decision"` and say why; the next run reads decisions first.
+5. **Narrate.** Call `log_progress` at each meaningful step, in the same
+   response as the tool call that comes next. Never send it on its own: that
+   costs a whole step. The pages you open, the files and artifacts you save and
+   the final result are logged for you. Someone who was away should be able to
+   read the log and know exactly what you did, and a run that picks the job up
+   after a restart reads the same log to continue. When you change plan or skip
+   a step on purpose, log it with `kind: "decision"` and say why; the next run
+   reads decisions first.
 6. **Keep the work as you go.** `save_artifact` anything the operator would
    want: a screenshot of the confirmation, an exported file, each draft. If the
    run stops, only what you saved or logged is left, so never log writing or
