@@ -47,9 +47,8 @@ verify it, say so in the summary instead of assuming.
 
 A length such as "60 words" is a guide: write once, close to it, and do not
 redraft to hit the number, even when the brief says "exactly" but the person's
-own message (`asked`) does not. Only when the person asked for an exact length,
-count with `wc -w` in the shell. Never state a count you did not
-measure: say "about 60 words".
+own message (`asked`) does not. Do not count words yourself: say "about 60
+words", and `finish_job` checks any exact number you state.
 
 ## The team's computer
 
