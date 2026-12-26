@@ -5,6 +5,7 @@ import { guardSideEffect } from "../../../lib/run-guard";
 
 import { actChecked, gate } from "../lib/gate";
 import { LOCATORS, missHint } from "../lib/target";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * One click, checked first. The element is read off the page and classified
@@ -13,7 +14,7 @@ import { LOCATORS, missHint } from "../lib/target";
  * that passes is made with the network guard on, and becomes a proposal too if
  * it tries to send anything but a read (see `actChecked`).
  */
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Click one thing on the page. Name it with an @ref from the latest snapshot, a CSS selector, or — with `by` — the control's own text, label, placeholder, test id, or role, which saves reading the page first. Reports what the click changed: `changed` is none (nothing happened; do not repeat it), some (`added` lists what appeared, with refs), or page (a new page; read it afresh). A click that could send, pay, publish, delete or commit something is not made: it comes back with needsApproval and a proposal for page_confirm.",
 	inputSchema: z.object({
@@ -63,3 +64,5 @@ export default defineTool({
 		return { clicked: true as const, target, ...seen };
 	},
 });
+
+export default oncePageOpen(tool);

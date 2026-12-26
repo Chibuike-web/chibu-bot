@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { callPageTool } from "../lib/gate";
 import { toolReturned, UNTRUSTED_TOOLS } from "../lib/page-tools";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * Calls one tool the page offers (WebMCP), checked first the way a click is
@@ -11,7 +12,7 @@ import { toolReturned, UNTRUSTED_TOOLS } from "../lib/page-tools";
  * `page_confirm`; any other is called with the network guard on, and becomes a
  * proposal too if it tries to send anything but a read.
  */
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Call one tool the current page offers (see page_tools), with parameters that match its input schema. Reports the tool's result and what it changed on the page, like page_click. A tool that could send, pay, publish, delete or save something is not called: it comes back with needsApproval and a proposal for page_confirm.",
 	inputSchema: z.object({
@@ -47,3 +48,5 @@ export default defineTool({
 		};
 	},
 });
+
+export default oncePageOpen(tool);

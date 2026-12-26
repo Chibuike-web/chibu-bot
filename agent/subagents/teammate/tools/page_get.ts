@@ -2,6 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { browser } from "../lib/browser";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * One fact from the page, instead of the page.
@@ -13,7 +14,7 @@ import { browser } from "../lib/browser";
  */
 const WHAT = ["text", "value", "attribute", "count", "title", "url"] as const;
 
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Read one fact from the page without reading the whole page: the text or value of an element, an attribute, how many elements match a selector, or the page's title or URL. Use it to check a field or count rows instead of taking a snapshot.",
 	inputSchema: z
@@ -66,3 +67,5 @@ export default defineTool({
 		};
 	},
 });
+
+export default oncePageOpen(tool);

@@ -4,10 +4,11 @@ import { z } from "zod";
 import { looseBoolean } from "../../../lib/tool-input";
 
 import { browser, sessionDirectory } from "../lib/browser";
+import { oncePageOpen } from "../lib/page-open";
 
 const MAX_INLINE_BYTES = 3 * 1024 * 1024;
 
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Capture what the page looks like right now. Use it to see a page you cannot make sense of from the tree, and to prove an action landed — then keep the file with save_artifact.",
 	inputSchema: z.object({
@@ -72,3 +73,5 @@ export default defineTool({
 		]);
 	},
 });
+
+export default oncePageOpen(tool);

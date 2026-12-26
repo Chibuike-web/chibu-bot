@@ -6,6 +6,7 @@ import { operator } from "../../../lib/session";
 
 import { carryOut, loadProposal, sameWords } from "../lib/gate";
 import { toolReturned, UNTRUSTED_TOOLS } from "../lib/page-tools";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * The only way a consequential browser action happens: a person approves it.
@@ -39,7 +40,7 @@ const inputSchema = z.object({
 
 type Input = z.infer<typeof inputSchema>;
 
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Ask a person to approve one browser action that another browser tool stopped at because it could send, spend, publish, delete or commit something, and carry it out if they do. Pass the proposal's id, action and flagged exactly as returned. Only use it when the brief calls for that action. If the page changed since, nothing happens and you are asked to propose it again.",
 	inputSchema,
@@ -135,3 +136,5 @@ export default defineTool({
 		};
 	},
 });
+
+export default oncePageOpen(tool);

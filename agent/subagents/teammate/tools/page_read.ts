@@ -5,6 +5,7 @@ import { browser, refreshScreen } from "../lib/browser";
 import { journalPage } from "../lib/journal";
 import { scriptUrl, webAddress } from "../lib/consequence";
 import { forgetLook } from "../lib/page";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * The page as text, always read from the Bot's own browser.
@@ -16,7 +17,7 @@ import { forgetLook } from "../lib/page";
  * So a URL here opens the page in the Bot's tab first, and the text is read
  * from the rendered page, with every sign-in the browser holds.
  */
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Read a page as clean text instead of a UI tree. Use it when you only need the content, an article, a docs page, a table, an email body, not the controls. With a URL it opens that page in your browser first, signed in as your browser is, then reads it. Without one it reads the page you have open.",
 	inputSchema: z.object({
@@ -59,3 +60,5 @@ export default defineTool({
 			: { text: null, source, error: result.error, detail: result.output };
 	},
 });
+
+export default oncePageOpen(tool);

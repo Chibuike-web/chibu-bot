@@ -6,6 +6,7 @@ import { looseBoolean } from "../../../lib/tool-input";
 import { guardSideEffect } from "../../../lib/run-guard";
 
 import { actChecked, gate } from "../lib/gate";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * Dropdowns and checkboxes, which clicking does not reliably set.
@@ -18,7 +19,7 @@ import { actChecked, gate } from "../lib/gate";
  * Checked like a click: ticking "I agree" or choosing a plan is a commitment,
  * and comes back as a proposal for `page_confirm` instead of happening.
  */
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Set a dropdown or a checkbox, by the state you want rather than by clicking. Give option to choose from a <select> (its visible label or its value), or checked to tick or untick a checkbox or radio. Reports what changed the same way page_click does. A choice that could commit to something (agreeing, subscribing, paying) comes back with needsApproval and a proposal for page_confirm.",
 	inputSchema: z
@@ -75,3 +76,5 @@ export default defineTool({
 		};
 	},
 });
+
+export default oncePageOpen(tool);

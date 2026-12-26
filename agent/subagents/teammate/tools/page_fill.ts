@@ -9,6 +9,7 @@ import { browser } from "../lib/browser";
 import { actChecked, gate, inspect, staleRef, staleResult } from "../lib/gate";
 import { act } from "../lib/page";
 import { LOCATORS, missHint, targetArgs } from "../lib/target";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * Typing is never gated: it changes nothing outside the page. The Enter that
@@ -17,7 +18,7 @@ import { LOCATORS, missHint, targetArgs } from "../lib/target";
  * straight through; anything else that could submit is typed, then handed
  * back as a proposal for `page_confirm` to press Enter once a person approves.
  */
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Clear a field and type into it. Name the field with an @ref, a CSS selector, or — with `by` — its label, placeholder, or text. Set submit to press Enter afterwards; unless the field is a search, the Enter waits for a person's approval (the result has needsApproval and a proposal for page_confirm). Reports what changed on the page the same way page_click does. Never pass a password or one-time code you were not explicitly given for this job.",
 	inputSchema: z.object({
@@ -122,3 +123,5 @@ export default defineTool({
 		return { filled: true as const, submitted: false as const, target, ...seen };
 	},
 });
+
+export default oncePageOpen(tool);

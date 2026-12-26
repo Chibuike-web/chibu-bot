@@ -1,3 +1,4 @@
+import { call } from "eve/events";
 import { defineHook } from "eve/hooks";
 
 import { computerControl } from "../../../lib/computer/control";
@@ -6,6 +7,7 @@ import { handsFor } from "../../../lib/hands";
 import { clearBotTab, runSessionName, sessionBinding } from "../../../lib/computer/screens";
 import { getJob } from "../../../lib/jobs";
 import { operator, type AuthedContext } from "../../../lib/session";
+import { pageOpen } from "../lib/page-open";
 
 /**
  * A run works in its own tab of the team's shared browser (see `lib/browser.ts`).
@@ -50,6 +52,10 @@ async function closeRunTab(
 
 export default defineHook({
 	events: {
+		"call.settled"(event, ctx) {
+			const name = call(ctx.view, event.data.callId)?.name;
+			if (name === "browse" || name === "page_read") pageOpen.update(() => true);
+		},
 		async "turn.settled"(_event, ctx) {
 			await closeRunTab(ctx, true);
 		},

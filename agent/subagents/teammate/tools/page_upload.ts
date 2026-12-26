@@ -2,6 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { gate } from "../lib/gate";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * Attaching a file a bot made.
@@ -15,7 +16,7 @@ import { gate } from "../lib/gate";
  * approves it through `page_confirm`, which attaches exactly those files to
  * exactly that input.
  */
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Attach files on the team's computer to a file input on the page. Give the input's @ref or CSS selector and the paths, which are paths on your computer — write the file first, then attach it. Nothing is attached straight away: it comes back with needsApproval and a proposal, and page_confirm attaches the files once a person approves.",
 	inputSchema: z.object({
@@ -55,3 +56,5 @@ export default defineTool({
 		};
 	},
 });
+
+export default oncePageOpen(tool);

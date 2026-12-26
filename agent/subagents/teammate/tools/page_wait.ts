@@ -2,8 +2,9 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { browser } from "../lib/browser";
+import { oncePageOpen } from "../lib/page-open";
 
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Wait for the page to reach a state: an element to appear, text to show up, or the URL to change. Wait for the thing you expect rather than a fixed delay.",
 	inputSchema: z.object({
@@ -42,3 +43,5 @@ export default defineTool({
 				};
 	},
 });
+
+export default oncePageOpen(tool);
