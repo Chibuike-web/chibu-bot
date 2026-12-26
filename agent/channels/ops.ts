@@ -956,12 +956,30 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return json({ room, sessionId: delivery.sessionId, answered: answers.length });
 		}),
 
+		/**
+		 * Stops the room's turn, and any one-off job of the room that was about to
+		 * start: nothing in the thread would run or show it again. A paused Bot's
+		 * jobs are left waiting for it.
+		 */
 		POST("/bot/v1/rooms/:room/cancel", async (request, { from, params }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
 			const room = await resolveRoom(gate.access, params.room);
 			if (room instanceof Response) return room;
-			return json(await from(await addressOf(gate.access.workspaceId, room)).cancel());
+			const { workspaceId } = gate.access;
+			try {
+				return json(await from(await addressOf(workspaceId, room)).cancel());
+			} finally {
+				// Also when the turn is already over: cancel() throws then, and the job would stay.
+				for (const job of await listOpenJobs(workspaceId)) {
+					const starting =
+						(job.status === "queued" || job.status === "dispatched") &&
+						Date.parse(job.runAt) <= Date.now();
+					if (job.room !== room || isRoutine(job) || !starting) continue;
+					if ((await getBot(workspaceId, job.botId))?.status === "paused") continue;
+					await cancelJobRun(workspaceId, job.id);
+				}
+			}
 		}),
 
 		/**
