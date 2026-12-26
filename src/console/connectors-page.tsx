@@ -13,7 +13,6 @@ import {
 	PencilIcon,
 	PlugIcon,
 	TerminalIcon,
-	TriangleAlertIcon,
 } from "lucide-react";
 import {
 	type FormEvent,
@@ -27,7 +26,6 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogBody,
@@ -51,7 +49,6 @@ import { cn } from "@/lib/utils";
 import { BrandMark } from "./brands";
 
 import {
-	guessedReads,
 	toolEffect,
 	type CatalogEntry,
 	type ConnectorGate,
@@ -92,7 +89,7 @@ interface ConnectorRow {
 	readonly createdBy: string;
 }
 
-/** What every Bot has without connecting anything. */
+/** What HQ and every Bot have without connecting anything. */
 const BUILT_IN: readonly { icon: LucideIcon; title: string; detail: string }[] = [
 	{ icon: GlobeIcon, title: "Browser", detail: "Signs in and works inside the web apps you use" },
 	{ icon: TerminalIcon, title: "Computer", detail: "A shell and files on its own machine" },
@@ -103,8 +100,8 @@ const BUILT_IN: readonly { icon: LucideIcon; title: string; detail: string }[] =
 
 const GATE_LABEL: Readonly<Record<ConnectorGate, string>> = {
 	none: "Never",
-	writes: "Before a Bot changes anything",
-	all: "Before each tool's first use in a job",
+	writes: "Before anything is changed",
+	all: "Before each tool's first use in a job or chat",
 };
 
 const GATE_ITEMS = (Object.keys(GATE_LABEL) as ConnectorGate[]).map((value) => ({
@@ -184,7 +181,7 @@ function Toggle({
 	);
 }
 
-/** "Ask me first": when a person is asked before a Bot uses the connector. */
+/** "Ask me first": when a person is asked before the connector is used. */
 function GateSelect({
 	value,
 	disabled,
@@ -361,7 +358,7 @@ type Adding = { kind: "catalog"; entry: CatalogEntry } | { kind: "custom" } | nu
 /**
  * Connectors, as a page: what is connected, what can be, and one screen per
  * connector with its account, its tools one by one, when a person is asked,
- * and the facts about it. Connect a service once and every Bot can use it.
+ * and the facts about it. Connect a service once and the whole team can use it.
  */
 export function ConnectorsPage({
 	initialId,
@@ -540,17 +537,6 @@ export function ConnectorsPage({
 					catalog={catalog.find((entry) => entry.id === selected.catalog) ?? null}
 					busy={busy === selected.id}
 					onPatch={(body) => patch(selected, body)}
-					onConfirmReads={(tools) =>
-						act(
-							selected.id,
-							() =>
-								api(`/bot/v1/connectors/${encodeURIComponent(selected.id)}/reviewed-reads`, {
-									method: "POST",
-									body: JSON.stringify({ tools }),
-								}),
-							"Could not confirm those reads.",
-						)
-					}
 					onCheck={() =>
 						act(
 							selected.id,
@@ -603,7 +589,7 @@ export function ConnectorsPage({
 			) : (
 				<PageBody>
 					<p className="m-0 px-1.5 text-sm text-muted-foreground">
-						Connect a service once and every Bot can use it. Keys are never shown to a Bot.
+						Connect a service once and the whole team can use it. Keys are never shown to a Bot.
 					</p>
 
 					{connectors.length > 0 && (
@@ -640,9 +626,6 @@ export function ConnectorsPage({
 															: (connector.check.error ?? "Not reachable")}
 													{" · asks "}
 													{GATE_LABEL[connector.gate].toLowerCase()}
-													{guessedReads(connector).length > 0
-														? ` · ${guessedReads(connector).length} to confirm for HQ`
-														: ""}
 												</>
 											}
 											aside={<Status tone={status.tone}>{status.text}</Status>}
@@ -726,7 +709,6 @@ function ConnectorDetail({
 	catalog,
 	busy,
 	onPatch,
-	onConfirmReads,
 	onCheck,
 	onKey,
 	onSignIn,
@@ -737,8 +719,6 @@ function ConnectorDetail({
 	catalog: CatalogEntry | null;
 	busy: boolean;
 	onPatch: (body: Record<string, unknown>) => Promise<boolean>;
-	/** Marks the chosen guessed reads reviewed, in one operator action. */
-	onConfirmReads: (tools: readonly string[]) => Promise<boolean>;
 	onCheck: () => Promise<boolean>;
 	onKey: (body: Record<string, unknown>) => Promise<boolean>;
 	onSignIn: () => Promise<void>;
@@ -749,11 +729,6 @@ function ConnectorDetail({
 	const [replacing, setReplacing] = useState(false);
 	const [secret, setSecret] = useState("");
 	const [confirmRemove, setConfirmRemove] = useState(false);
-	/** The guessed reads ticked for confirmation while the review is open; null when it is closed. */
-	const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-	const guessed = guessedReads(connector).sort((left, right) =>
-		humanTool(left).localeCompare(humanTool(right)),
-	);
 	const status = statusOf(connector);
 	const disabled = new Set(connector.disabledTools ?? []);
 	const tools = [...connector.check.tools].sort((left, right) =>
@@ -918,87 +893,6 @@ function ConnectorDetail({
 				</List>
 			</PageSection>
 
-			{guessed.length > 0 ? (
-				<PageSection title="Reads to confirm">
-					<List>
-						<Row>
-							<TriangleAlertIcon className="size-3.5 flex-none text-warning" />
-							<RowMain
-								title={
-									<>
-										{guessed.length === 1
-											? "1 tool guessed as a read needs"
-											: `${guessed.length} tools guessed as reads need`}{" "}
-										your confirmation before HQ can use
-										{guessed.length === 1 ? " it" : " them"}
-									</>
-								}
-							>
-								HQ never asks before it acts, so it only uses reads a person stands behind. Bots
-								keep using them meanwhile. Confirm only what you know does nothing but look;
-								anything that changes something stays a change.
-							</RowMain>
-							{picked === null ? (
-								<Button
-									variant="secondary"
-									disabled={busy}
-									onClick={() => setPicked(new Set(guessed))}
-								>
-									Review
-								</Button>
-							) : null}
-						</Row>
-						{picked ? (
-							<>
-								{guessed.map((tool) => (
-									<label key={tool} className={cn(rowCls, "cursor-pointer")}>
-										<Checkbox
-											checked={picked.has(tool)}
-											disabled={busy}
-											onCheckedChange={(checked) => {
-												const next = new Set(picked);
-												if (checked) next.add(tool);
-												else next.delete(tool);
-												setPicked(next);
-											}}
-										/>
-										<RowMain title={humanTool(tool)}>
-											<Code>{tool}</Code>
-										</RowMain>
-									</label>
-								))}
-								<Row className="flex-wrap gap-2">
-									<RowMain>
-										{picked.size} of {guessed.length} selected
-									</RowMain>
-									<Button
-										variant="secondary"
-										disabled={busy}
-										onClick={() =>
-											setPicked(picked.size === guessed.length ? new Set() : new Set(guessed))
-										}
-									>
-										{picked.size === guessed.length ? "Select none" : "Select all"}
-									</Button>
-									<Button variant="secondary" disabled={busy} onClick={() => setPicked(null)}>
-										Cancel
-									</Button>
-									<Button
-										disabled={busy || picked.size === 0}
-										onClick={async () => {
-											if (await onConfirmReads(guessed.filter((tool) => picked.has(tool))))
-												setPicked(null);
-										}}
-									>
-										{busy ? "Confirming…" : `Confirm ${picked.size} as reads`}
-									</Button>
-								</Row>
-							</>
-						) : null}
-					</List>
-				</PageSection>
-			) : null}
-
 			<PageSection title="Tools">
 				<List>
 					<button
@@ -1010,8 +904,8 @@ function ConnectorDetail({
 						<RowMain
 							title={tools.length === 0 ? "No tools listed" : `${on} of ${tools.length} enabled`}
 						>
-							Switch off what Bots should never touch. &quot;Changes&quot; marks what the gate asks
-							about.
+							Switch off what the team should never touch. &quot;Changes&quot; marks what the gate
+							asks about.
 						</RowMain>
 						<ChevronDownIcon
 							className={cn(
@@ -1022,7 +916,7 @@ function ConnectorDetail({
 					</button>
 					{toolsOpen
 						? tools.map((tool) => {
-								const { effect, reviewed } = toolEffect(connector, tool);
+								const effect = toolEffect(connector, tool);
 								const enabled = !disabled.has(tool);
 								return (
 									<Row key={tool}>
@@ -1042,19 +936,16 @@ function ConnectorDetail({
 											title={
 												effect === "write"
 													? "Counted as a change: the gate may ask first. Click if it only reads."
-													: reviewed
-														? "Counted as a read: never asks, and HQ may use it. Click if it changes something."
-														: "Guessed to read from its name: Bots use it without asking, HQ does not until you confirm. Click to confirm it only reads."
+													: "Counted as a read: the gate for changes does not ask. Click if it changes something."
 											}
 											disabled={busy}
-											// Confirming a guessed read records it as reviewed; otherwise the click flips it.
 											onClick={() =>
 												void onPatch({
-													policy: { [tool]: effect === "write" || !reviewed ? "read" : "write" },
+													policy: { [tool]: effect === "write" ? "read" : "write" },
 												})
 											}
 										>
-											{effect === "write" ? "changes" : reviewed ? "reads" : "reads?"}
+											{effect === "write" ? "changes" : "reads"}
 										</button>
 										<Toggle
 											checked={enabled}
@@ -1072,19 +963,19 @@ function ConnectorDetail({
 			<PageSection title="Access">
 				<List>
 					<Row>
-						<RowMain title="On for every Bot">
-							Off keeps the key and the settings, but no Bot can use it.
+						<RowMain title="On for the team">
+							Off keeps the key and the settings, but neither HQ nor any Bot can use it.
 						</RowMain>
 						<Toggle
 							checked={connector.enabled}
 							disabled={busy}
-							label="Enabled for Bots"
+							label="Enabled for the team"
 							onChange={(next) => void onPatch({ enabled: next })}
 						/>
 					</Row>
 					<Row>
 						<RowMain title="Ask me first">
-							When a person is asked before a Bot uses it. HQ only ever reads.
+							When a person is asked before HQ or a Bot uses it.
 						</RowMain>
 						<GateSelect
 							className="max-w-[46%]"

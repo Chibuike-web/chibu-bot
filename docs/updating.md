@@ -54,12 +54,10 @@ deployment can skip versions. Some releases also need a decision from you.
 
 ## Upgrading to this version
 
-- **Confirm HQ's connector reads.** HQ now uses only reads a person
-  confirmed, so after the upgrade it has no tools from a custom connector, and
-  only the catalog-vouched ones from a built-in. Open each connector under
-  **Connectors**; where it says tools guessed as reads need your confirmation,
-  click **Review**, untick anything that changes something, and confirm.
-  Bots keep working meanwhile.
+- **HQ works itself.** HQ now has the Bots' tools: the browser, email, files
+  and every connector tool. It asks you before the same things a Bot does, so
+  check that each connector under **Connectors** asks when you want it to. The
+  "reads?" confirmations are gone.
 - **Check the email relay.** If `BOT_EMAIL_WEBHOOK` is set, make sure the
   relay dedupes on `Idempotency-Key` and answers as the
   [contract](configuration.md#outbound-email-relay) describes.

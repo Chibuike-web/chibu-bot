@@ -174,7 +174,7 @@ describe("a Vercel Connect connector", () => {
 		});
 		if (!added.ok) throw new Error(added.error);
 		const { connectorConnection } = await import("../agent/lib/connector-connection");
-		const connection = connectorConnection(added.connector, "bot") as unknown as {
+		const connection = connectorConnection(added.connector) as unknown as {
 			auth: { getToken: () => Promise<{ token: string }> };
 			headers: () => Promise<Record<string, string>>;
 			approval: { request: (ctx: unknown) => Promise<unknown> };

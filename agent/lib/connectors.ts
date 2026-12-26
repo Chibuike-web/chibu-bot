@@ -2,8 +2,6 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 
 import {
 	catalogEntry,
-	guessedReads,
-	isReviewedRead,
 	mergePolicy,
 	type CatalogEntry,
 	type ConnectorGate,
@@ -74,7 +72,7 @@ export interface ConnectorCheck {
 export interface Connector {
 	readonly id: string;
 	readonly workspaceId: string;
-	/** The connection name a Bot calls tools under: `<name>__<tool>`. */
+	/** The connection name its tools are called under: `<name>__<tool>`. */
 	readonly name: string;
 	readonly label: string;
 	/** The catalog entry this came from, or null for a custom server. */
@@ -83,7 +81,7 @@ export interface Connector {
 	readonly description: string;
 	readonly auth: SealedAuth;
 	readonly enabled: boolean;
-	/** When a person is asked before a Bot uses it: never, before changes, or before every first use. */
+	/** When a person is asked before HQ or a Bot uses it: never, before changes, or before every first use. */
 	readonly gate: ConnectorGate;
 	/**
 	 * What each of the server's tools does, read or write, as this workspace has
@@ -93,8 +91,7 @@ export interface Connector {
 	readonly policy?: ToolPolicy;
 	/**
 	 * Tools whose `policy` entry a person set on the Connectors page, as
-	 * opposed to the name-based guess. Only a reviewed read (or one the catalog
-	 * vouches for) is offered to HQ. Absent on connectors stored before this
+	 * opposed to the name-based guess. Absent on connectors stored before this
 	 * existed, which makes every entry they have a guess.
 	 */
 	readonly reviewed?: readonly string[];
@@ -407,61 +404,10 @@ export async function updateConnector(
 	});
 }
 
-/**
- * Confirms, in one operator action, that tools guessed to read do only read,
- * so HQ may use them: the upgrade path for connectors stored before HQ needed
- * reviewed reads, which otherwise means one "reads?" click per tool.
- *
- * Only a tool that is a guessed read on the record as it stands when the write
- * lands (`guessedReads`) is marked reviewed; anything else asked for — a
- * write, a switched-off tool, one already reviewed, one the server no longer
- * lists — is left alone and reported back as skipped. `tools` omitted means
- * every guessed read. The policy entry stays "read" (it already is), the
- * permission version moves once in the same write, and nothing moves when
- * there was nothing to confirm.
- */
-export async function confirmGuessedReads(
-	workspaceId: string,
-	id: string,
-	tools?: readonly string[],
-): Promise<{ connector: Connector; confirmed: string[]; skipped: string[] } | null> {
-	let confirmed: string[] = [];
-	let skipped: string[] = [];
-	const updated = await updateDoc<Connector>(key(workspaceId, id), (current) => {
-		if (current === null) return null;
-		const guessed = guessedReads(current);
-		const wanted = tools === undefined ? guessed : [...new Set(tools)];
-		confirmed = wanted.filter((tool) => guessed.includes(tool));
-		skipped = wanted.filter((tool) => !guessed.includes(tool));
-		if (confirmed.length === 0) return current;
-		const policy: Record<string, ToolEffect> = { ...current.policy };
-		for (const tool of confirmed) policy[tool] = "read";
-		return {
-			...current,
-			policy,
-			reviewed: [...new Set([...(current.reviewed ?? []), ...confirmed])].sort(),
-			...bump(current),
-		};
-	});
-	return updated === null ? null : { connector: updated, confirmed, skipped };
-}
-
-/**
- * The tools a connector offers right now: what the server listed at the last
- * check, less what the operator switched off, and for HQ only the reads a
- * person (or the catalog) stands behind. A read guessed from a name alone is
- * not enough for HQ, which has no approval gate at all.
- */
-export function allowedTools(
-	connector: Pick<Connector, "check" | "disabledTools" | "policy" | "reviewed"> & {
-		readonly catalog?: string | null;
-	},
-	options: { readonly readsOnly?: boolean } = {},
-): string[] {
+/** The tools a connector offers right now: what the server listed at the last check, less what the operator switched off. */
+export function allowedTools(connector: Pick<Connector, "check" | "disabledTools">): string[] {
 	const off = new Set(connector.disabledTools ?? []);
-	return connector.check.tools.filter(
-		(tool) => !off.has(tool) && (!options.readsOnly || isReviewedRead(connector, tool)),
-	);
+	return connector.check.tools.filter((tool) => !off.has(tool));
 }
 
 /**
