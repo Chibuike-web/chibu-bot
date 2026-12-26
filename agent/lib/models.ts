@@ -66,7 +66,7 @@ export function modelForEffort(effort: JobEffort): string {
 export const DEFAULT_MEMORY_MODEL = "mistral/ministral-14b";
 const DEFAULT_HQ_MODEL = "deepseek/deepseek-v4.1-flash";
 
-export const MODEL_ROLES = ["hq", "standard", "quick", "deep", "helper"] as const;
+export const MODEL_ROLES = ["hq", "quick", "standard", "deep", "helper"] as const;
 export type ModelRole = (typeof MODEL_ROLES)[number];
 export const isModelRole = (value: unknown): value is ModelRole =>
 	typeof value === "string" && (MODEL_ROLES as readonly string[]).includes(value);

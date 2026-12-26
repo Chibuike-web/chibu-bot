@@ -103,8 +103,8 @@ describe("GET /bot/v1/models", () => {
 		expect(body.editable).toBe(true);
 		expect(body.roles.map((role: { role: string }) => role.role)).toEqual([
 			"hq",
-			"standard",
 			"quick",
+			"standard",
 			"deep",
 			"helper",
 		]);
