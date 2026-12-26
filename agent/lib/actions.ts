@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { isConflict, listDocs, readDoc, updateDoc, writeDoc } from "./store";
 
 /**
- * The action ledger: one durable record per irreversible thing a Bot does
- * outside the job record (an email today; a form submit or a payment later).
+ * The action ledger: one durable record per irreversible thing HQ or a Bot
+ * does outside the job record (an email today; a form submit or a payment later).
  *
  * The record exists so a retry can answer "did this already happen?" without
  * asking the world. Durable steps replay, the store can report a write that
@@ -66,8 +66,9 @@ export interface ActionError {
 export interface Action {
 	readonly actionId: string;
 	readonly workspaceId: string;
-	readonly jobId: string;
-	/** The run that asked for it: its lease token and teammate session. Part of the action's identity. */
+	/** Null for one asked for in a chat. */
+	readonly jobId: string | null;
+	/** The run that asked for it: its lease token (in a chat, its turn) and its session. Part of the action's identity. */
 	readonly run: { readonly token: string; readonly session: string };
 	readonly kind: ActionKind;
 	/** Who or what it acts on, for people reading the ledger: an email's recipients. */
@@ -76,7 +77,7 @@ export interface Action {
 	readonly argsHash: string;
 	/** The permission/policy revision the action was approved under, when the caller tracks one. */
 	readonly permissionVersion?: string;
-	/** Who asked for the work: the job's requester. */
+	/** Who asked for the work: the job's requester, or the person in the chat. */
 	readonly requester: string;
 	/** Who approved it, when the approval named a person. */
 	approver: string | null;
@@ -197,13 +198,15 @@ export function hashArgs(payload: unknown): string {
  */
 export function deriveActionId(input: {
 	readonly workspaceId: string;
-	readonly jobId: string;
+	readonly jobId: string | null;
 	readonly runToken: string;
 	readonly kind: ActionKind;
 	readonly argsHash: string;
 }): string {
 	const digest = sha256(
-		[input.workspaceId, input.jobId, input.runToken, input.kind, input.argsHash].join("\u0000"),
+		[input.workspaceId, input.jobId ?? "", input.runToken, input.kind, input.argsHash].join(
+			"\u0000",
+		),
 	);
 	return `action_${digest.slice(0, 32)}`;
 }
@@ -311,7 +314,7 @@ export function transition(action: Action, event: ActionEvent): Transition {
 
 export interface ProposeInput {
 	readonly workspaceId: string;
-	readonly jobId: string;
+	readonly jobId: string | null;
 	readonly run: { readonly token: string; readonly session: string };
 	readonly kind: ActionKind;
 	readonly target: readonly string[];

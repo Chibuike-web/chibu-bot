@@ -1037,14 +1037,14 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
 					const botId = botIdForRoom(room);
 					const bot = botId === null ? null : await getBot(workspaceId, botId);
-					if (bot !== null) {
-						const screen = await teamScreen(workspaceId);
-						if (
-							screen !== null &&
-							handoverBelongsTo(screen.handover ?? null, bot.id, cancelledJobs)
-						) {
-							await finishHandover(screen.n);
-						}
+					const screen = await teamScreen(workspaceId);
+					const handover = screen?.handover ?? null;
+					if (screen !== null && handover !== null) {
+						const over =
+							handover.jobId === null
+								? handover.room === room
+								: bot !== null && handoverBelongsTo(handover, bot.id, cancelledJobs);
+						if (over) await finishHandover(screen.n);
 					}
 					await record({
 						workspaceId,

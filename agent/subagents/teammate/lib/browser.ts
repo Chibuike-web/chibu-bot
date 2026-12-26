@@ -7,6 +7,7 @@ import { AGENT_BROWSER_SANDBOX_VERSION } from "@agent-browser/sandbox";
 import type { ToolContext } from "eve/tools";
 
 import { COMPUTER_PATHS } from "../../../lib/computer";
+import { ensureComputerRestored } from "../../../lib/computer-backup";
 import { AGENT_BROWSER_INSTALL } from "../../../lib/computer-config";
 import {
 	GUARD_TTL_MS,
@@ -20,6 +21,7 @@ import { COMPUTER_BIN } from "../../../lib/computer/script";
 import {
 	allocateScreen,
 	bindSession,
+	HQ_SCREEN_USER,
 	liveControl,
 	noteRunTab,
 	runSessionName as sessionNameOf,
@@ -58,7 +60,7 @@ import { effectiveEnv } from "../../../lib/settings/store";
 const preparedDirectories = sessionState<true>();
 
 /**
- * Each run works in its own tab of the team's one browser, so two Bots never
+ * Each run or chat works in its own tab of the team's one browser, so two never
  * fight over the same page. The tab belongs to the run's agent-browser session
  * and is labelled with it, so a later action finds it and the console can show
  * this Bot its own tab. The session name is the run's, kept to characters
@@ -397,18 +399,28 @@ const SCREEN_TRUSTED_MS = 30_000;
 const readyScreens = sessionState<{ n: number; at: number }>();
 
 /**
- * Binds this run to the team's screen, allocating one if the workspace has
- * none. Called by `job_brief`; starting the screen is left to the first
- * browser action.
+ * Binds this session to the team's screen, allocating one if the workspace has
+ * none. Called by `job_brief`, or by a chat's first browser action; starting
+ * the screen is left to the first browser action.
  */
 export async function bindScreen(
 	ctx: ToolContext,
 	botId: string,
-	jobId: string,
+	jobId: string | null,
 ): Promise<SessionBinding> {
 	const { workspaceId } = operator(ctx);
 	const screen = await allocateScreen(workspaceId, botId);
 	return bindSession({ sessionId: ctx.session.id, workspaceId, botId, jobId, n: screen.n });
+}
+
+/** This session's screen. A chat has no `job_brief` to set one up, so it gets one here; a Bot at work does not. */
+async function boundScreen(ctx: ToolContext): Promise<SessionBinding | null> {
+	const { workspaceId, botId } = operator(ctx);
+	const binding = await sessionBinding(workspaceId, ctx.session.id);
+	if (ctx.session.parent !== undefined) return binding;
+	// Every time: a chat outlives the computer, which may have been replaced since its last message.
+	await ensureComputerRestored(ctx);
+	return binding ?? bindScreen(ctx, botId ?? HQ_SCREEN_USER, null);
 }
 
 /** The team's screen, following it if the workspace was moved to another one meanwhile. */
@@ -504,8 +516,7 @@ async function browserCommand(
 			),
 		);
 	}
-	const { workspaceId } = operator(ctx);
-	const binding = await sessionBinding(workspaceId, ctx.session.id);
+	const binding = await boundScreen(ctx);
 	if (binding === null) {
 		return failure(
 			new Error("Call job_brief first: it sets up your screen on the team's computer."),
@@ -550,7 +561,7 @@ async function browserCommand(
 	const run = () => inTab(args);
 
 	// A video of the job's browser work, when it is on; never the reason an action fails.
-	if (args[0] !== "record") {
+	if (args[0] !== "record" && binding.jobId !== null) {
 		const recorder = async (command: readonly string[]) => {
 			try {
 				return shape(await inTab(command));

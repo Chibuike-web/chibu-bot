@@ -45,7 +45,7 @@ async function jobIsCancelled(sessionId: string, workspace: () => string): Promi
 		let jobId = jobs.get(sessionId);
 		if (jobId === undefined) {
 			const binding = await sessionBinding(workspaceId, sessionId);
-			if (binding === null) return false;
+			if (binding === null || binding.jobId === null) return false;
 			jobId = binding.jobId;
 			jobs.set(sessionId, jobId);
 		}

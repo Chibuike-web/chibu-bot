@@ -51,6 +51,40 @@ describe("closeFinishedTabs", () => {
 		]);
 	});
 
+	it("keeps a chat's tab while a Bot's run sweeps, until it sits unused with nobody asked to take it over", async () => {
+		const screens = await import("../agent/lib/computer/screens");
+		const { closeFinishedTabs } = await import("../agent/lib/computer/tab-sweep");
+		const tab = (sessionId: string, hoursAgo: number) => ({
+			n: 1,
+			sessionId,
+			jobId: null,
+			at: new Date(Date.now() - hoursAgo * 60 * 60_000).toISOString(),
+		});
+		const { n } = await screens.allocateScreen("ws", "hq");
+		await screens.noteRunTab("ws", "t_now", tab("sess_hq", 1));
+		await screens.noteRunTab("ws", "t_idle", tab("sess_old", 7));
+		await screens.noteRunTab("ws", "t_asking", tab("sess_asking", 7));
+		await screens.setHandover(n, {
+			reason: "Sign in to Gmail.",
+			url: null,
+			at: new Date().toISOString(),
+			room: "desk",
+			requestId: "ask_1",
+			jobId: null,
+			botId: "hq",
+			targetId: "t_asking",
+		});
+		const close = vi.fn(async (_n: number, _targetId: string) => ({ ok: true }));
+		const endRun = vi.fn(async () => ({ ok: true, ended: true }));
+		const sweep = () => closeFinishedTabs("ws", { browser: { close, endRun } } as never, "t_bot");
+
+		expect(await sweep()).toBe(1);
+		expect(close.mock.calls.map(([, targetId]) => targetId)).toEqual(["t_idle"]);
+		await screens.finishHandover(n);
+		expect(await sweep()).toBe(1);
+		expect(Object.keys(await screens.readRunTabs("ws"))).toEqual(["t_now"]);
+	});
+
 	it("as a job ends, never wakes a computer that is not running", async () => {
 		const io = vi.fn(async () => null);
 		vi.doMock("../agent/lib/computer/control", () => ({
