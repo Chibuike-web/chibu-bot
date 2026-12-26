@@ -184,6 +184,22 @@ const liveSession = (id: string, line: number, text: string) => ({
 	},
 });
 
+/** A session that can be read again after its first read failed. */
+const failsOnce = (id: string, lines: Record<number, string>): Session => {
+	let failed = false;
+	return {
+		id,
+		async *stream(options?: object) {
+			if (!failed) {
+				failed = true;
+				throw new Error("socket hang up");
+			}
+			for (const [line, text] of Object.entries(lines))
+				yield* liveSession(id, Number(line), text).stream(options);
+		},
+	};
+};
+
 describe("the chat after a restart", () => {
 	it("shows what was said before it, with nothing sent since", async () => {
 		await you("s1", 1, "I moved to Austin.");
@@ -242,6 +258,14 @@ describe("the chat after a restart", () => {
 		expect(await texts(after)).toEqual(["Hello.", "I moved to Austin.", "Lunch?"]);
 	});
 
+	it("shows a whole ended session though its first read fails, with only some of it kept", async () => {
+		await you("s1", 3, "I moved to Austin.");
+		const past = failsOnce("s1", { 1: "Hello.", 3: "I moved to Austin." });
+		expect(
+			(await shown(await call("GET", "stream", null, { past }))).map(([, text]) => text),
+		).toEqual(["Hello.", "I moved to Austin."]);
+	});
+
 	it("is empty when nothing was kept", async () => {
 		const rooms = await import("../agent/lib/roomstate");
 		await rooms.noteSession("default", "desk", "s1");
@@ -265,5 +289,27 @@ describe("a thread taken back to an earlier message", () => {
 			([, text]) => text,
 		);
 		expect(texts).toEqual(["I moved to Austin.", "Actually, Dallas.", "Lunch?"]);
+	});
+
+	it("goes back to the message that was picked, though reading an earlier session fails once", async () => {
+		await you("s1", 3, "I moved to Austin.");
+		await you("s2", 1, "Lunch?");
+		await you("s2", 7, "Dinner?");
+		await record("s2", 8, "turn.settled", { outcome: "completed" });
+		const past = failsOnce("s1", { 1: "Hello.", 3: "I moved to Austin.", 9: "Thanks." });
+		const live = {
+			...liveSession("s2", 1, "Lunch?"),
+			async *stream(options?: object) {
+				yield* liveSession("s2", 1, "Lunch?").stream(options);
+				yield* liveSession("s2", 7, "Dinner?").stream(options);
+			},
+		};
+		// s1 is 10 lines long, so line 1 of s2 is e11.
+		const fork = await call("POST", "fork", live, { body: { eventId: "e11_0" }, past });
+		expect(fork.status).toBe(200);
+
+		const told = await toldTo("s3");
+		expect(told).toContain("Lunch?");
+		expect(told).not.toContain("Dinner?");
 	});
 });

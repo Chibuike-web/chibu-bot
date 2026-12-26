@@ -870,9 +870,11 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				...(current === null ? [] : [current]),
 			];
 			const read = async function* (id: string) {
-				yield* streamOf(
-					id === live?.id ? live : await pastSession(id, attachSession(id), state?.messages ?? []),
-				);
+				if (id === live?.id) return yield* streamOf(live);
+				const session = attachSession(id);
+				const past = await pastSession(id, session, state?.messages ?? []);
+				// The kept messages end sooner than the session, which moves the id of every message after it.
+				yield* streamOf(past.gone ? past : session);
 			};
 			const point = await foldUntil(thread, read, eventId);
 			if (point === null) return json({ error: "That message is not in this thread." }, 404);
@@ -1070,7 +1072,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				let session = live ?? (sessionId === null ? null : attachSession(sessionId));
 				if (live === undefined && sessionId !== null) {
 					const last = await past(sessionId);
-					if (last.lost) {
+					if (last.gone) {
 						earlier.push(last);
 						session = null;
 					}
