@@ -20,15 +20,22 @@ const questions = {
 	recipes: ask("Manage reusable recipes"),
 	profile: ask("Use or edit the user's saved personal facts or preferences, including their name"),
 	team: ask("Use or edit saved team rules or conventions, excluding roster lookup"),
+	browser: ask("Open, read or act on a website or web app, including a webmail inbox"),
+	email: ask("Send an email"),
+	files: ask("Give the user a file to open or keep"),
 };
 type Capabilities = Record<keyof typeof questions, boolean>;
+/** What HQ uses most is listed; `eve__search` finds the rest. */
 const fallback: Capabilities = {
 	roster: true,
 	jobs: true,
-	communication: true,
-	recipes: true,
+	communication: false,
+	recipes: false,
 	profile: true,
 	team: true,
+	browser: false,
+	email: false,
+	files: false,
 };
 const model = "jev-1.16.0";
 
@@ -47,13 +54,19 @@ export async function classify(message: string, previous: string) {
 			maxRetries: 1,
 			abortSignal: AbortSignal.timeout(10000),
 		});
+		const browser = answers.browser.probability >= 0.5;
+		const email = answers.email.probability >= 0.5;
 		const groups: Capabilities = {
-			roster: answers.roster.probability >= 0.5,
+			// Work goes to the Bot that already does it, so HQ looks at the team first.
+			roster: answers.roster.probability >= 0.5 || browser || email,
 			jobs: answers.jobs.probability >= 0.5,
 			communication: answers.communication.probability >= 0.5,
 			recipes: answers.recipes.probability >= 0.5,
 			profile: answers.profile.probability >= 0.5,
 			team: answers.team.probability >= 0.5,
+			browser,
+			email,
+			files: answers.files.probability >= 0.5,
 		};
 		return { groups, usage: spent(usage, undefined, `typesafe-ai/${model}`) };
 	} catch {

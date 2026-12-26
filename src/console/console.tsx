@@ -42,11 +42,15 @@ function savedIds(json: string): Set<string> {
 /**
  * Whose thread the team's computer opens from. The screen is the same for
  * everyone; in a Bot's own thread it is that Bot's, and from HQ's desk it is the
- * Bot at work that is waiting on you, or HQ's own view when nobody is.
+ * member asking you to take over, then the Bot at work, or HQ's own view when
+ * nobody is.
  */
 function computerFor(member: Member, members: readonly Member[]): Member {
 	if (member.kind === "bot") return member;
 	const bots = members.filter((entry) => entry.kind === "bot");
+	const asking = bots.find((bot) => bot.computer.handover !== null);
+	if (asking !== undefined) return asking;
+	if (member.computer.handover !== null) return member;
 	return (
 		bots.find((bot) => bot.computer.active && bot.presence === "waiting") ??
 		bots.find((bot) => bot.computer.active) ??
@@ -180,9 +184,10 @@ export function Console() {
 	}, []);
 
 	const pending = members.reduce((count, entry) => count + entry.pending, 0);
-	const needed = members.filter(
-		(entry) => entry.kind === "bot" && entry.computer.handover !== null,
-	);
+	// HQ's desk shows any Bot's request too, so HQ is the one asking only when no Bot is.
+	const asking = members.filter((entry) => entry.computer.handover !== null);
+	const askingBots = asking.filter((entry) => entry.kind === "bot");
+	const needed = askingBots.length > 0 ? askingBots : asking;
 	// Banners a person closed, by the request they were for: a later handover shows again.
 	const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
 	const banners = needed.filter(
@@ -366,7 +371,7 @@ export function Console() {
 								size="icon-xs"
 								className="-ml-0.5 text-muted-foreground"
 								aria-label="Dismiss"
-								title="Dismiss. The Bot keeps waiting; open its computer from the roster."
+								title={`Dismiss. ${bot.name} keeps waiting; open the computer from its chat.`}
 								onClick={() => {
 									if (bot.computer.handover !== null) dismiss(bot.computer.handover.requestId);
 								}}
