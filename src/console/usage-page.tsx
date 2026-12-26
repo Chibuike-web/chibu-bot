@@ -585,7 +585,7 @@ export function UsagePage({
 								<TabsIndicator className={INDICATOR} />
 							</TabsList>
 
-							<ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 p-0">
+							<ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3 p-0">
 								{breakdown === "who" && report.total.steps === 0 ? (
 									<li className="px-1.5 text-sm text-muted-foreground">No spend yet.</li>
 								) : null}
