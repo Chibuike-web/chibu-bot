@@ -31,13 +31,7 @@ import {
 } from "../lib/bots";
 import { computerMode, localComputer } from "../lib/computer-config";
 import * as computer from "../lib/computer/http";
-import {
-	clearHandovers,
-	finishHandover,
-	forgetBot,
-	handoverBelongsTo,
-	teamScreen,
-} from "../lib/computer/screens";
+import { endHandovers, forgetBot, handoverBelongsTo, isRequestOf } from "../lib/computer/screens";
 import {
 	cancelJobRun,
 	describeInterruption,
@@ -948,9 +942,8 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				...(answer.optionId === undefined ? {} : { optionId: answer.optionId }),
 			}));
 			await noteAnswered(gate.access.workspaceId, room, answered);
-			await clearHandovers(
-				gate.access.workspaceId,
-				answered.map((answer) => answer.requestId),
+			await endHandovers(gate.access.workspaceId, (handover) =>
+				answered.some((answer) => isRequestOf(answer.requestId, handover)),
 			);
 			return json({ room, sessionId: delivery.sessionId, answered: answers.length });
 		}),
@@ -1036,15 +1029,11 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
 					const botId = botIdForRoom(room);
 					const bot = botId === null ? null : await getBot(workspaceId, botId);
-					const screen = await teamScreen(workspaceId);
-					const handover = screen?.handover ?? null;
-					if (screen !== null && handover !== null) {
-						const over =
-							handover.jobId === null
-								? handover.room === room
-								: bot !== null && handoverBelongsTo(handover, bot.id, cancelledJobs);
-						if (over) await finishHandover(screen.n);
-					}
+					await endHandovers(workspaceId, (handover) =>
+						handover.jobId === null
+							? handover.room === room
+							: bot !== null && handoverBelongsTo(handover, bot.id, cancelledJobs),
+					);
 					await record({
 						workspaceId,
 						kind: "bot.updated",

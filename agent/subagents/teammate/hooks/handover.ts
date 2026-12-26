@@ -2,7 +2,12 @@ import { call } from "eve/events";
 import { defineHook } from "eve/hooks";
 
 import { record } from "../../../lib/activity";
-import { clearHandovers, sessionBinding, setHandover } from "../../../lib/computer/screens";
+import {
+	addHandover,
+	endHandovers,
+	isRequestOf,
+	sessionBinding,
+} from "../../../lib/computer/screens";
 import { getJob } from "../../../lib/jobs";
 import { roomForBot } from "../../../lib/rooms";
 import { operator } from "../../../lib/session";
@@ -41,7 +46,7 @@ export default defineHook({
 					typeof input.reason === "string"
 						? input.reason.slice(0, 300)
 						: "Needs you to take over its browser";
-				await setHandover(binding.n, {
+				await addHandover(binding.n, {
 					reason,
 					url: typeof input.url === "string" ? input.url.slice(0, 500) : null,
 					at: new Date().toISOString(),
@@ -49,6 +54,7 @@ export default defineHook({
 					requestId: interactionId,
 					jobId: binding.jobId,
 					botId: binding.botId,
+					sessionId: ctx.session.id,
 					targetId: binding.targetId,
 				});
 				await record({
@@ -67,7 +73,9 @@ export default defineHook({
 		async "interaction.settled"(event, ctx) {
 			try {
 				const { workspaceId } = operator(ctx);
-				await clearHandovers(workspaceId, [event.data.interactionId]);
+				await endHandovers(workspaceId, (handover) =>
+					isRequestOf(event.data.interactionId, handover),
+				);
 			} catch {
 				// request_takeover clears it when the Bot resumes.
 			}

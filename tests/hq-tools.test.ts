@@ -245,23 +245,77 @@ it("HQ asks a person to take over from its own chat, and carries on when they ha
 		},
 		ctxFor(),
 	);
-	expect((await screens.teamScreen(WORKSPACE))?.handover).toMatchObject({
-		reason: "Sign in to Gmail.",
-		room: "desk",
-		botId: "hq",
+	expect((await screens.teamScreen(WORKSPACE))?.handovers).toMatchObject([
+		{
+			reason: "Sign in to Gmail.",
+			room: "desk",
+			botId: "hq",
+			jobId: null,
+			targetId: "tab_hq",
+		},
+	]);
+	// Another Bot asks at the same moment, and the person moves on to it.
+	await screens.addHandover(n, {
+		reason: "Sign in to the shop.",
+		url: null,
+		at: new Date().toISOString(),
+		room: "bot-bot_shop",
+		requestId: "ask_2",
 		jobId: null,
-		targetId: "tab_hq",
+		botId: "bot_shop",
+		sessionId: "sess_shop",
 	});
 
 	expect(await takeover.execute(input, ctxFor())).toMatchObject({
 		handedBack: true,
 		page: '- heading "Inbox"',
 	});
-	expect((await screens.teamScreen(WORKSPACE))?.handover).toBeNull();
+	expect((await screens.teamScreen(WORKSPACE))?.handovers).toMatchObject([{ requestId: "ask_2" }]);
 	expect(seen.browser).toEqual([["snapshot", "-i"]]);
 	// The sign-in they just did is backed up: no job will do it for a chat.
 	const { checkpointComputer } = await import("../agent/lib/computer-backup");
 	expect(checkpointComputer).toHaveBeenCalledTimes(1);
+});
+
+it("leaves the browser with a person who moved on to another Bot's request", async () => {
+	const screens = await import("../agent/lib/computer/screens");
+	const { n } = await screens.allocateScreen(WORKSPACE, "hq");
+	await screens.bindSession({
+		sessionId: "sess_hq",
+		workspaceId: WORKSPACE,
+		botId: "hq",
+		jobId: null,
+		n,
+	});
+	const at = new Date().toISOString();
+	const asked = { reason: "Sign in.", url: null, at, jobId: null };
+	await screens.addHandover(n, {
+		...asked,
+		room: "desk",
+		requestId: "ask_1",
+		botId: "hq",
+		sessionId: "sess_hq",
+	});
+	await screens.addHandover(n, {
+		...asked,
+		room: "bot-bot_shop",
+		requestId: "ask_2",
+		botId: "bot_shop",
+		sessionId: "sess_shop",
+	});
+	const until = new Date(Date.now() + 60_000).toISOString();
+	await screens.setControl(n, { by: "operator", since: at, until, requestId: "task_1:ask_2" });
+
+	const { request_takeover: takeover } = await offered("browser");
+	expect(await takeover.execute({ reason: "Sign in to Gmail." }, ctxFor())).toMatchObject({
+		handedBack: true,
+		page: null,
+		note: expect.stringContaining("another Bot's request"),
+	});
+	expect(await screens.teamScreen(WORKSPACE)).toMatchObject({
+		control: { requestId: "task_1:ask_2" },
+		handovers: [{ requestId: "ask_2" }],
+	});
 });
 
 it("a chat gets the computer's files back whenever it was replaced, not only the first time", async () => {

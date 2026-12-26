@@ -64,7 +64,7 @@ describe("closeFinishedTabs", () => {
 		await screens.noteRunTab("ws", "t_now", tab("sess_hq", 1));
 		await screens.noteRunTab("ws", "t_idle", tab("sess_old", 7));
 		await screens.noteRunTab("ws", "t_asking", tab("sess_asking", 7));
-		await screens.setHandover(n, {
+		await screens.addHandover(n, {
 			reason: "Sign in to Gmail.",
 			url: null,
 			at: new Date().toISOString(),
@@ -80,7 +80,7 @@ describe("closeFinishedTabs", () => {
 
 		expect(await sweep()).toBe(1);
 		expect(close.mock.calls.map(([, targetId]) => targetId)).toEqual(["t_idle"]);
-		await screens.finishHandover(n);
+		await screens.endHandovers("ws", () => true);
 		expect(await sweep()).toBe(1);
 		expect(Object.keys(await screens.readRunTabs("ws"))).toEqual(["t_now"]);
 	});

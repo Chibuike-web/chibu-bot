@@ -37,6 +37,8 @@ export interface Handover {
 	readonly jobId: string | null;
 	/** The Bot that asked. Older records may lack it; `jobId` still says whose it was. */
 	readonly botId?: string;
+	/** The session that asked. Older records may lack it. */
+	readonly sessionId?: string;
 	/** The tab the step is in, when one was open. */
 	readonly targetId?: string;
 }
@@ -53,6 +55,9 @@ export interface ScreenAllocation {
 	readonly posterAt: string | null;
 	/** Whose tab the latest still frame shows, so HQ and idle Bots still have one after runs end. */
 	readonly posterBotId?: string | null;
+	/** The requests waiting for a person, oldest first. */
+	readonly handovers?: readonly Handover[];
+	/** The one request older records hold; read through `waitingHandovers`. */
 	readonly handover?: Handover | null;
 }
 
@@ -286,7 +291,7 @@ export async function allocateScreen(
 			control: null,
 			posterAt: null,
 			posterBotId: null,
-			handover: null,
+			handovers: [],
 		};
 		return {
 			...table,
@@ -330,38 +335,40 @@ export function setControl(n: number, control: ScreenControl | null): Promise<vo
 	return patchScreen(n, (screen) => ({ ...screen, control, lastUsedAt: now() }));
 }
 
-export function setHandover(n: number, handover: Handover | null): Promise<void> {
-	return patchScreen(n, (screen) => ({ ...screen, handover }));
+export const waitingHandovers = (screen: ScreenAllocation | null): readonly Handover[] =>
+	screen?.handovers ?? (screen?.handover ? [screen.handover] : []);
+
+const withHandovers = (
+	{ handover: _single, ...screen }: ScreenAllocation,
+	handovers: readonly Handover[],
+): ScreenAllocation => ({ ...screen, handovers });
+
+export function addHandover(n: number, handover: Handover): Promise<void> {
+	return patchScreen(n, (screen) =>
+		withHandovers(screen, [
+			...waitingHandovers(screen).filter((entry) => entry.requestId !== handover.requestId),
+			handover,
+		]),
+	);
 }
 
-/** Ends a handover once the Bot has resumed. */
-export async function finishHandover(n: number): Promise<void> {
-	await updateDoc<ScreenTable>(TABLE_KEY, (current) => {
-		const screen = current?.screens.find((entry) => entry.n === n);
-		if (current === null || screen === undefined || (screen.handover ?? null) === null) return null;
-		return replace(current, { ...screen, handover: null });
-	});
-}
-
-/** Clears handovers whose requests were answered. Thread copies of an id carry a task prefix. */
-export async function clearHandovers(
+/** Ends the handovers `over` picks, and leaves any other Bot's waiting. */
+export async function endHandovers(
 	workspaceId: string,
-	answeredIds: readonly string[],
+	over: (handover: Handover) => boolean,
 ): Promise<void> {
 	await updateDoc<ScreenTable>(TABLE_KEY, (current) => {
 		if (current === null) return null;
-		let changed = false;
-		const screens = current.screens.map((screen) => {
-			const id = screen.handover?.requestId;
-			if (screen.workspaceId !== workspaceId || id === undefined) return screen;
-			if (!answeredIds.some((answered) => answered === id || answered.endsWith(`:${id}`)))
-				return screen;
-			changed = true;
-			return { ...screen, handover: null };
-		});
-		return changed ? { ...current, screens } : null;
+		const screen = workspaceScreen(current, workspaceId);
+		if (screen === null || !waitingHandovers(screen).some(over)) return null;
+		const left = waitingHandovers(screen).filter((entry) => !over(entry));
+		return replace(current, withHandovers(screen, left));
 	});
 }
+
+/** Whether `requestId` names this handover's request. Thread copies of an id carry a task prefix. */
+export const isRequestOf = (requestId: string | null, handover: Handover): boolean =>
+	requestId === handover.requestId || requestId?.endsWith(`:${handover.requestId}`) === true;
 
 /** An operator's control lapses on its own if the console stops renewing it. */
 export function liveControl(screen: ScreenAllocation): ScreenControl | null {
@@ -374,13 +381,8 @@ export function liveControl(screen: ScreenAllocation): ScreenControl | null {
  * A retired Bot leaves the team's screen as it is — the browser and its
  * sign-ins belong to the team — but a handover it was waiting on is over.
  */
-export async function forgetBot(workspaceId: string, botId: string): Promise<void> {
-	await updateDoc<ScreenTable>(TABLE_KEY, (current) => {
-		if (current === null) return null;
-		const screen = workspaceScreen(current, workspaceId);
-		if (screen === null || !handoverBelongsTo(screen.handover ?? null, botId)) return null;
-		return replace(current, { ...screen, handover: null });
-	});
+export function forgetBot(workspaceId: string, botId: string): Promise<void> {
+	return endHandovers(workspaceId, (handover) => handoverBelongsTo(handover, botId));
 }
 
 /**
@@ -388,22 +390,16 @@ export async function forgetBot(workspaceId: string, botId: string): Promise<voi
  * finished, failed, or was sent back: its request will never be answered, so
  * the handover it raised is cleared here rather than left to sit on the screen.
  */
-export async function forgetJob(workspaceId: string, jobId: string): Promise<void> {
-	await updateDoc<ScreenTable>(TABLE_KEY, (current) => {
-		if (current === null) return null;
-		const screen = workspaceScreen(current, workspaceId);
-		if (screen === null || (screen.handover ?? null)?.jobId !== jobId) return null;
-		return replace(current, { ...screen, handover: null });
-	});
+export function forgetJob(workspaceId: string, jobId: string): Promise<void> {
+	return endHandovers(workspaceId, (handover) => handover.jobId === jobId);
 }
 
 /** Whether a handover on the team's screen is this Bot's. */
 export function handoverBelongsTo(
-	handover: Handover | null,
+	handover: Handover,
 	botId: string,
 	jobIds: readonly string[] = [],
 ): boolean {
-	if (handover === null) return false;
 	if (handover.botId !== undefined) return handover.botId === botId;
 	return handover.jobId !== null && jobIds.includes(handover.jobId);
 }

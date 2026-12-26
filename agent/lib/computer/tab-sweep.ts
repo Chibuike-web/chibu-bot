@@ -2,7 +2,13 @@ import { handsFor } from "../hands";
 import { getJob } from "../jobs";
 import type { Hands } from "../hands/types";
 import { computerControl } from "./control";
-import { forgetRunTabs, readRunTabs, runSessionName, teamScreen } from "./screens";
+import {
+	forgetRunTabs,
+	readRunTabs,
+	runSessionName,
+	teamScreen,
+	waitingHandovers,
+} from "./screens";
 
 const OVER = new Set(["done", "failed", "cancelled"]);
 /** As long as a browser action waits for approval (`PROPOSAL_TTL_MS`), so a chat still has its page when the answer comes. */
@@ -28,12 +34,12 @@ export async function closeFinishedTabs(
 	keep?: string,
 ): Promise<number> {
 	const tabs = await readRunTabs(workspaceId);
-	const handover = (await teamScreen(workspaceId))?.handover;
+	const handovers = waitingHandovers(await teamScreen(workspaceId));
 	const finished: string[] = [];
 	for (const [targetId, tab] of Object.entries(tabs)) {
 		if (targetId === keep) continue;
 		if (tab.jobId === null) {
-			if (handover?.targetId === targetId) continue;
+			if (handovers.some((handover) => handover.targetId === targetId)) continue;
 			if (Date.now() - Date.parse(tab.at) < CHAT_TAB_IDLE_MS) continue;
 		} else {
 			const job = await getJob(workspaceId, tab.jobId).catch(() => undefined);
