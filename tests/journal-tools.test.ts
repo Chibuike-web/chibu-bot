@@ -103,6 +103,27 @@ describe("the teammate's journal", () => {
 		shell.exitCode = 0;
 	});
 
+	it("refuses a verified result whose summary states the wrong word count", async () => {
+		const { job, read } = await running();
+		const finishJob = await tool("finish_job");
+		const result = {
+			jobId: job.id,
+			summary: "Wrote a 5-word note.",
+			deliverable: "Welcome to the team.",
+			needsHuman: false,
+			verified: true,
+		};
+		expect(await finishJob.execute(result, ctxFor("sess_A"))).toMatchObject({
+			recorded: false,
+			reason: "word-count",
+			message: expect.stringContaining("the deliverable has 4"),
+		});
+		expect((await read()).result).toBeNull();
+
+		await finishJob.execute({ ...result, summary: "Wrote a 4-word note." }, ctxFor("sess_A"));
+		expect((await read()).result?.completion).toBe("verified");
+	});
+
 	it("keeps progress notes with their detail", async () => {
 		const { job, read } = await running();
 		const logProgress = await tool("log_progress");

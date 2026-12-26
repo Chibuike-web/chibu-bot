@@ -11,6 +11,7 @@ import { browser, sessionDirectory } from "../lib/browser";
 import { journal } from "../lib/journal";
 import { keepJobRecording, recordingOn } from "../lib/recording";
 import { looseBoolean } from "../../../lib/tool-input";
+import { countWords, wrongWordCount } from "../../../lib/word-count";
 import type { JobResult } from "../../../lib/types";
 
 /** Whether this run opened a tab of its own, which is the only way it records. */
@@ -33,12 +34,21 @@ export default defineTool({
 			"True only when the job cannot count as done until a person acts: they skipped a takeover you needed, or a decision only they can make blocks the deliverable. Open questions alone are not a reason; put them in openQuestions.",
 		),
 		verified: looseBoolean().describe(
-			"True only if you re-checked the result after acting, rather than assuming it. A word count you did not measure is not verified.",
+			"True only if you re-checked the result after acting, rather than assuming it. A word count in the summary is checked against the deliverable.",
 		),
 	}),
 	label: { start: ({ summary }) => `Finish: ${summary.slice(0, 60)}` },
 	async execute(input, ctx) {
 		const who = operator(ctx);
+
+		const wrongCount = wrongWordCount(input.summary, input.deliverable);
+		if (input.verified && wrongCount !== null) {
+			return {
+				recorded: false as const,
+				reason: "word-count" as const,
+				message: `Not recorded: the summary says ${wrongCount} words, but the deliverable has ${countWords(input.deliverable)}. If the person asked for an exact length, fix the deliverable. Otherwise do not redraft: call finish_job again with the real number in the summary.`,
+			};
+		}
 
 		// `verified` is the bot's own claim about its work, so it is kept with the
 		// result rather than only said in the feed: everything downstream — HQ's
