@@ -1,17 +1,41 @@
-import { defineTool } from "eve/tools";
+import { defineTool, type ToolContext } from "eve/tools";
 import { z } from "zod";
 
 import { recentActivity } from "../../../lib/activity";
 import { ensureComputerRestored } from "../../../lib/computer-backup";
 import { getBot } from "../../../lib/bots";
-import { bindRun, describeRunRefusal } from "../../../lib/jobs";
+import { bindRun, describeRunRefusal, type RunCheck } from "../../../lib/jobs";
 import { operator } from "../../../lib/session";
 import { bindScreen } from "../lib/browser";
 import { markPoint } from "../lib/journal";
 
+/**
+ * Makes this session the job's run and gets the computer ready for it. The
+ * session is bound to the run lease in one step with the check: from here on
+ * only it may write to the job, and the console follows the run through it. A
+ * later run's claim undoes it, and a run that was already superseded touches
+ * nothing, the computer included.
+ */
+export async function startRun(
+	ctx: ToolContext,
+	jobId: string,
+	runToken: string,
+): Promise<RunCheck> {
+	const { workspaceId } = operator(ctx);
+	const bound = await bindRun(workspaceId, jobId, runToken, ctx.session.id);
+	if (!bound.ok) return bound;
+	// Every job starts here, so this is where a replaced computer gets its files back.
+	await ensureComputerRestored(ctx);
+	// Every browser action this run takes happens on the Bot's own screen.
+	await bindScreen(ctx, bound.job.botId, jobId);
+	// Where this run begins is a point the job can be rewound to.
+	await markPoint(ctx, jobId, (bound.job.journal ?? []).length === 0 ? "start" : "resume");
+	return bound;
+}
+
 export default defineTool({
 	description:
-		"Read the authoritative record for the job you were given: the brief, the success criteria, your own persona and playbook, and what has already been logged. Call this first, every time.",
+		"Read the job's stored record again: the brief, the success criteria, your own persona and playbook, and what has already been logged. Your briefing message already has all of this, so call it only when a tool tells you to.",
 	inputSchema: z.object({
 		jobId: z.string().describe("The job id from your briefing message."),
 		runToken: z
@@ -23,11 +47,7 @@ export default defineTool({
 	label: { start: () => "Reading the brief" },
 	async execute({ jobId, runToken }, ctx) {
 		const who = operator(ctx);
-		// Binds this session to the run lease it was briefed with, in one step with
-		// the check: from here on only this session may write to the job, and the
-		// console follows the run through it. A later run's claim undoes it, and a
-		// run that was already superseded touches nothing, the computer included.
-		const bound = await bindRun(who.workspaceId, jobId, runToken, ctx.session.id);
+		const bound = await startRun(ctx, jobId, runToken);
 		if (!bound.ok) {
 			return {
 				found: false as const,
@@ -38,13 +58,7 @@ export default defineTool({
 						: describeRunRefusal(bound.reason, jobId),
 			};
 		}
-		// Every job starts here, so this is where a replaced computer gets its files back.
-		await ensureComputerRestored(ctx);
 		const job = bound.job;
-		// Every browser action this run takes happens on the Bot's own screen.
-		await bindScreen(ctx, job.botId, jobId);
-		// Where this run begins is a point the job can be rewound to.
-		await markPoint(ctx, jobId, (job.journal ?? []).length === 0 ? "start" : "resume");
 		const [bot, timeline] = await Promise.all([
 			getBot(who.workspaceId, job.botId),
 			recentActivity(who.workspaceId, { jobId, limit: 30 }),

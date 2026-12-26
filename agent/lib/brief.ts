@@ -2,16 +2,16 @@ import { currentKind, describeKind } from "./hands/kinds";
 import { journalOf, renderJournal } from "./journal";
 import { DEFAULT_EFFORT, modelLine } from "./models";
 import { describeSchedule } from "./schedule";
-import type { Bot, Job } from "./types";
+import type { ActivityEvent, Bot, Job } from "./types";
 
 /**
  * Everything a teammate needs, in one message.
  *
  * A subagent never sees the parent's conversation, so the brief is the whole
  * contract: who the bot is, what it learned last time, what was asked for, and
- * what counts as done. It also carries the run's lease token, which the bot
- * hands back to `job_brief` to prove it is the run that owns the job (see
- * `bindRun` in `jobs.ts`); the parent cannot know its child's session in advance.
+ * what counts as done. It also carries the run's lease token, which the
+ * teammate's start hook reads to prove its session is the run that owns the job
+ * (see `bindRun` in `jobs.ts`); the parent cannot know its child's session in advance.
  */
 export function renderBrief(
 	bot: Bot,
@@ -23,8 +23,25 @@ export function renderBrief(
 			readonly context?: number | null;
 			readonly reasoning?: boolean | null;
 		} | null;
+		/** The job's lines in the feed, oldest first, when it ran before. Only these say which emails went out and why a run failed. */
+		readonly activity?: readonly ActivityEvent[];
 	},
 ): string {
+	const lastResult =
+		job.result === null
+			? null
+			: [
+					job.result.summary,
+					"",
+					job.result.deliverable,
+					...(job.result.openQuestions.length > 0
+						? ["", "Open questions:", ...job.result.openQuestions.map((item) => `- ${item}`)]
+						: []),
+				].join("\n");
+	const journal = journalOf(job);
+	const activity = (run.activity ?? []).filter(
+		(event) => !journal.some((entry) => event.text.endsWith(entry.text)),
+	);
 	const sections = [
 		`You are ${bot.name}, ${bot.role}.`,
 		bot.persona.trim(),
@@ -33,6 +50,7 @@ export function renderBrief(
 					"\n",
 				)
 			: null,
+		bot.skills.length > 0 ? `Your skills: ${bot.skills.join(", ")}` : null,
 		[
 			"## Job",
 			`id: ${job.id}`,
@@ -69,11 +87,10 @@ export function renderBrief(
 					job.feedback.trim(),
 					"",
 					"A person reviewed your last result and wants the changes above. Revise that work rather than starting over:",
-					job.result === null
-						? "(no previous result was recorded)"
-						: `${job.result.summary}\n\n${job.result.deliverable.slice(0, 2_000)}`,
+					lastResult ?? "(no previous result was recorded)",
 				].join("\n")
 			: null,
+		lastResult !== null && !job.feedback ? `## The last finished result\n${lastResult}` : null,
 		job.rewound
 			? [
 					"## Rewound",
@@ -88,15 +105,26 @@ export function renderBrief(
 				].join("\n")
 			: null,
 		// A run that follows another on the same job continues it rather than starting over.
-		journalOf(job).length > 0
-			? renderJournal(journalOf(job), { lastResultAt: job.result?.recordedAt })
+		journal.length > 0 ? renderJournal(journal, { lastResultAt: job.result?.recordedAt }) : null,
+		activity.length > 0
+			? [
+					"## Also logged for this job (times in UTC)",
+					// A routine's list holds earlier cycles too: without the times, an old email reads as this cycle's.
+					...activity.map((event) => `- ${event.at.slice(0, 16).replace("T", " ")}: ${event.text}`),
+				].join("\n")
+			: null,
+		job.artifacts.length > 0
+			? [
+					"## Files already saved with this job",
+					...job.artifacts.map((artifact) => `- ${artifact.name} (${artifact.mediaType})`),
+				].join("\n")
 			: null,
 		job.successCriteria.length > 0
 			? ["## Done means", ...job.successCriteria.map((item) => `- ${item}`)].join("\n")
 			: null,
 		[
 			"## Working agreement",
-			`Call job_brief with jobId "${job.id}" and runToken "${run.token}" first — it is the authoritative copy of this job, and it makes this session the job's run.`,
+			`This session is already the job's run, so start on the work. Call job_brief with jobId "${job.id}" and runToken "${run.token}" only if a tool tells you to.`,
 			"If a tool says this run no longer owns the job, stop: another run has it, and nothing more you do will count.",
 			"Log each meaningful step with log_progress so the operator can follow along.",
 			"Save anything worth keeping with save_artifact as you go, not only at the end.",
