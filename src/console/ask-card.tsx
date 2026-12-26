@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, ChevronRightIcon, MinusIcon, XIcon } from "lucide-react";
+import { Fragment } from "react";
 
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
@@ -10,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import { hasBrand } from "./brands";
+import { requestFields } from "./request-fields";
 import { humanTool } from "./room-store";
 
 const APPROVAL_OPTIONS: readonly InputOption[] = [
@@ -333,6 +335,8 @@ export function AskCard({
 		const flagged = Array.isArray(input.flagged)
 			? input.flagged.filter((entry): entry is string => typeof entry === "string")
 			: [];
+		const fields =
+			input.params !== null && typeof input.params === "object" ? requestFields(input.params) : [];
 		return (
 			<Card className={CARD}>
 				<Head title="Browser action" state="Needs you" />
@@ -342,6 +346,16 @@ export function AskCard({
 						This could send something from your account, so it waits for you.
 					</span>
 				</div>
+				{fields.length === 0 ? null : (
+					<dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border px-3 py-2.5 wrap-anywhere sm:grid-cols-[8rem_minmax(0,1fr)]">
+						{fields.map(({ label, value }, index) => (
+							<Fragment key={index}>
+								<dt className="text-muted-foreground">{label}</dt>
+								<dd className="whitespace-pre-wrap">{value}</dd>
+							</Fragment>
+						))}
+					</dl>
+				)}
 				{flagged.length === 0 ? null : (
 					<details className="group border-t border-border px-3 pt-1.5 pb-2.5 text-muted-foreground">
 						<summary className="flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
