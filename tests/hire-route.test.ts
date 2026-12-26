@@ -24,10 +24,10 @@ beforeEach(() => {
 	vi.stubEnv("NODE_ENV", "test");
 });
 
-async function hire(body: unknown) {
+async function post(path: string, params: object, body: unknown) {
 	const ops = (await import("../agent/channels/ops")).default as unknown as { routes: Route[] };
 	const route = ops.routes.find(
-		(candidate) => candidate.method === "POST" && candidate.path === "/bot/v1/bots",
+		(candidate) => candidate.method === "POST" && candidate.path === path,
 	)!;
 	const response = await route.handler(
 		new Request("http://localhost/bot/v1/bots", {
@@ -35,10 +35,12 @@ async function hire(body: unknown) {
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify(body),
 		}),
-		{ params: {}, waitUntil: () => undefined },
+		{ params, waitUntil: () => undefined },
 	);
 	return { status: response.status, body: (await response.json()) as Record<string, any> };
 }
+
+const hire = (body: unknown) => post("/bot/v1/bots", {}, body);
 
 describe("POST /bot/v1/bots", () => {
 	it("keeps the id the console picked, so the face stays the same", async () => {
@@ -66,4 +68,23 @@ describe("POST /bot/v1/bots", () => {
 		expect(odd.status).toBe(201);
 		expect(odd.body.bot.id).toMatch(/^bot_[a-z2-9]{6}$/);
 	}, 120_000);
+});
+
+describe("POST /bot/v1/bots/:botId/duplicate", () => {
+	it.each([4, 33, 34, 35, 39, 40])(
+		"numbers every copy of a Bot with a %i-character name",
+		async (length) => {
+			const name = "W".repeat(length);
+			await hire({ ...WREN, name });
+			const copies: string[] = [];
+			for (let n = 1; n <= 11; n += 1) {
+				const { body } = await post("/bot/v1/bots/:botId/duplicate", { botId: WREN.id }, undefined);
+				copies.push(body.bot.name);
+			}
+			expect(copies[0]).toBe(`${name.slice(0, 35)} copy`);
+			expect(copies[1]).toBe(`${name.slice(0, 33)} copy 2`);
+			expect(copies[10]).toBe(`${name.slice(0, 32)} copy 11`);
+		},
+		120_000,
+	);
 });
