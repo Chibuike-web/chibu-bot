@@ -2,6 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { listTools, pickTool, UNTRUSTED_TOOLS } from "../lib/page-tools";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * What the page offers to do itself (WebMCP, see `lib/page-tools.ts`): a few
@@ -11,7 +12,7 @@ import { listTools, pickTool, UNTRUSTED_TOOLS } from "../lib/page-tools";
 const clip = (text: string, max: number): string =>
 	text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"List the tools the current page offers agents itself (WebMCP), or, with name, one tool's input schema. Most pages offer none. Where a page has a tool for what you need (search, filter, add to a list), page_tool is one call instead of several clicks.",
 	inputSchema: z.object({
@@ -62,3 +63,5 @@ export default defineTool({
 		};
 	},
 });
+
+export default oncePageOpen(tool);

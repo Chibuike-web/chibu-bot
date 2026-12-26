@@ -8,6 +8,7 @@ import { writeIntro } from "../../../lib/intro";
 import { within } from "../../../lib/cancel";
 
 export default defineTool({
+	deferred: true,
 	description:
 		"Add a new Bot to the team. Use it only when the operator or your job explicitly asks for a new Bot — never on your own initiative, and never to hand off your own job. The new Bot is an independent teammate: give it a sharp role and a persona that says how it works, what it must never do, and what good output looks like.",
 	inputSchema: z.object({

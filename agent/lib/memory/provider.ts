@@ -285,7 +285,8 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 			"turn.started": recall,
 		},
 		async tools(ctx) {
-			const deferred = options.owner === "hq" && slot !== "craft" && !turnCapabilities.get()[slot];
+			const deferred =
+				slot !== "craft" && (options.owner === "bot" || !turnCapabilities.get()[slot]);
 			const workspaceId = workspaceOf(ctx);
 			const source = async (): Promise<MemorySource> => {
 				const who = operator(ctx);
@@ -359,7 +360,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 							}),
 						}),
 				update: defineTool({
-					deferred,
+					deferred: deferred || slot === "craft",
 					description:
 						"Reword one memory by its id when the person's preference or situation moved on ('five bullets now, not three'). The old wording is kept in its history. Prefer this over forget-and-remember.",
 					inputSchema: z.object({
@@ -385,7 +386,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					},
 				}),
 				forget: defineTool({
-					deferred,
+					deferred: deferred || slot === "craft",
 					description:
 						"Forget one memory by its id, when the person says it was never true or must not be kept. For something that used to be true and changed, use update instead.",
 					inputSchema: z.object({ id: z.string() }),
@@ -398,7 +399,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					},
 				}),
 				search: defineTool({
-					deferred,
+					deferred: deferred || slot === "craft",
 					description:
 						"Look through everything remembered here for a topic, beyond what was recalled for this turn. Returns every saved field, and the notes that match.",
 					inputSchema: z.object({ query: z.string().min(2).max(200) }),

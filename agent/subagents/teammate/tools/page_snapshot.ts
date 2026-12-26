@@ -4,8 +4,9 @@ import { z } from "zod";
 import { looseBoolean } from "../../../lib/tool-input";
 
 import { isLook, look } from "../lib/page";
+import { oncePageOpen } from "../lib/page-open";
 
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Re-read the current page, settled, as an accessibility tree with @refs. Trimmed to headings, text, and interactive elements within a budget; set full to get everything agent-browser sees. Refs are positions in this read of the page: read again when you have navigated, when an action says the refs were renumbered, or when you need part of the page you have not seen.",
 	inputSchema: z.object({
@@ -23,3 +24,5 @@ export default defineTool({
 			: { page: null, error: seen.error, detail: seen.detail };
 	},
 });
+
+export default oncePageOpen(tool);
