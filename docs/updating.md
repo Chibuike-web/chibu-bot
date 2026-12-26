@@ -42,9 +42,10 @@ What does not move:
 - **The computer.** Its backup moves, and restores onto the new computer
   only when it is the same kind (Vercel Sandbox, or local Docker) and CPU.
 
-The file holds connector keys and OAuth tokens, sealed, together with the
-key they are sealed with, so treat it like a password. `--no-secrets`
-leaves them out; reconnect the connectors after the import.
+The file holds connector keys, OAuth tokens and the Telegram link, sealed,
+together with the key they are sealed with, so treat it like a password.
+`--no-secrets` leaves them out; reconnect the connectors and Telegram after
+the import.
 
 ## Stored data
 

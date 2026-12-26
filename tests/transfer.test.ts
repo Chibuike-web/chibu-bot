@@ -131,6 +131,18 @@ describe("export and import", () => {
 		);
 	});
 
+	it("takes the Telegram link with the workspace it belongs to, as a secret", async () => {
+		const transfer = await import("../agent/lib/store/transfer");
+		const source = await seeded();
+		const link = "telegram/link.json";
+		await source.put(link, JSON.stringify({ workspaceId: "default", token: "sealed" }));
+		expect(await transfer.keysToExport(source, { workspace: "default" })).toContain(link);
+		expect(await transfer.keysToExport(source, { workspace: "other" })).not.toContain(link);
+		expect(
+			await transfer.keysToExport(source, { workspace: "default", secrets: false }),
+		).not.toContain(link);
+	});
+
 	it("counts this server's secret, the Telegram link and the build's settings as secret", async () => {
 		const { isSecretKey } = await import("../agent/lib/store/transfer");
 		for (const key of [
