@@ -37,7 +37,7 @@ async function* read(sessionId: string): AsyncIterable<unknown> {
 
 describe("foldUntil", () => {
 	it("keeps the conversation up to and including the chosen message, across sessions", async () => {
-		const messages = await foldUntil(["s1", "s2"], read, "2026-10-15T10:05:00.000Z");
+		const messages = await foldUntil(["s1", "s2"], read, "2026-10-15T10:05:00.000Z", []);
 		expect(messages?.map((message) => message.text)).toEqual([
 			"I moved to Austin.",
 			"Noted.",
@@ -46,13 +46,13 @@ describe("foldUntil", () => {
 	});
 
 	it("stops early: nothing after the point is read", async () => {
-		expect(await foldUntil(["s1", "s2"], read, "2026-10-15T10:00:00.000Z")).toEqual([
+		expect(await foldUntil(["s1", "s2"], read, "2026-10-15T10:00:00.000Z", [])).toEqual([
 			{ role: "user", text: "I moved to Austin." },
 		]);
 	});
 
 	it("finds nothing for a time when no message was said", async () => {
-		expect(await foldUntil(["s1", "s2"], read, "2026-10-15T10:01:00.000Z")).toBeNull();
+		expect(await foldUntil(["s1", "s2"], read, "2026-10-15T10:01:00.000Z", [])).toBeNull();
 	});
 
 	it("keeps both of two messages said at the same time", async () => {
@@ -62,9 +62,25 @@ describe("foldUntil", () => {
 			yield said(1, "delivery.consumed", "Lunch?", at);
 			yield said(2, "content.completed", "Tacos.", "2026-10-15T10:00:02.000Z");
 		};
-		expect((await foldUntil(["s1"], together, at))?.map((message) => message.text)).toEqual([
+		expect((await foldUntil(["s1"], together, at, []))?.map((message) => message.text)).toEqual([
 			"Hello.",
 			"Lunch?",
+		]);
+	});
+
+	it.each([
+		["said between tools", { phase: "narration" }],
+		["stopped", { interrupted: true }],
+	])("keeps the chosen message when it was %s", async (_, more) => {
+		const reply = said(1, "content.completed", "Lisbon first.", "2026-10-15T10:00:01.000Z");
+		const unfinished = async function* () {
+			yield said(0, "delivery.consumed", "Plan a trip.", "2026-10-15T10:00:00.000Z");
+			yield { ...reply, data: { ...reply.data, ...more } };
+			yield said(2, "delivery.consumed", "No, Porto.", "2026-10-15T10:00:02.000Z");
+		};
+		expect(await foldUntil(["s1"], unfinished, reply.meta.at, [])).toEqual([
+			{ role: "user", text: "Plan a trip." },
+			{ role: "assistant", text: "Lisbon first." },
 		]);
 	});
 });
