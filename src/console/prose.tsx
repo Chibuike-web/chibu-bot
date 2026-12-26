@@ -4,8 +4,9 @@ import type { Element, ElementContent } from "hast";
 import { useState, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type {} from "remark-parse";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import type { PluggableList } from "unified";
+import type { PluggableList, Processor } from "unified";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,14 @@ const PAREN_NUMBER = /^(\s*)(\d+)\)\s+/gm;
 const normalize = (text: string) =>
 	text.replace(LOOSE_BULLET, "$1- ").replace(PAREN_NUMBER, "$1$2. ");
 
-const remarkPlugins: PluggableList = [[remarkGfm, { singleTilde: false }]];
+/** Some models start a sentence with spaces, which Markdown reads as code. Fenced code still works. */
+function remarkNoIndentedCode(this: Processor) {
+	const data = this.data();
+	data.micromarkExtensions ??= [];
+	data.micromarkExtensions.push({ disable: { null: ["codeIndented"] } });
+}
+
+const remarkPlugins: PluggableList = [[remarkGfm, { singleTilde: false }], remarkNoIndentedCode];
 
 const SAFE_PROTOCOLS = /^(https?:|mailto:|mention:)/i;
 
