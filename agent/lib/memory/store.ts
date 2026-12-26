@@ -323,7 +323,7 @@ export interface RememberOutcome {
 	readonly added: readonly MemoryEntry[];
 	/** Candidates that matched an entry already there, word for word. */
 	readonly duplicates: number;
-	/** Candidates that did not fit: the slot is full. */
+	/** Candidates that did not fit: the slot is full of memories that are still recalled. */
 	readonly refused: number;
 	/** True when this operation had already been captured; nothing was written. */
 	readonly replayed: boolean;
@@ -475,7 +475,7 @@ export async function applyOperations(
 					duplicates += 1;
 					continue;
 				}
-				if (live().length >= SLOTS[slot].maxEntries) {
+				if (recallable(entries, Date.parse(at)).length >= SLOTS[slot].maxEntries) {
 					refused += 1;
 					continue;
 				}

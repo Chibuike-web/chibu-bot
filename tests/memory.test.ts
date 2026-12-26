@@ -143,6 +143,24 @@ describe("memory store", () => {
 		expect(await readFresh("other", "profile")).toHaveLength(0);
 	});
 
+	it("makes room for new memories as old ones fade", async () => {
+		const facts = (from: string, count: number) =>
+			Array.from({ length: count }, (_, index) => ({
+				text: `${from} fact number ${index}.`,
+				kind: "fact" as const,
+			}));
+		const now = new Date("2026-09-23T12:00:00.000Z");
+		const longAgo = new Date(now.getTime() - FADE_AFTER_MS - 1000);
+		await remember("ws-full", "profile", facts("Old", 200), { who: "auto" }, { now: longAgo });
+		expect(
+			await remember("ws-full", "profile", facts("Same day", 1), { who: "auto" }, { now: longAgo }),
+		).toMatchObject({ refused: 1 });
+
+		const later = await remember("ws-full", "profile", facts("New", 201), { who: "auto" }, { now });
+		expect(later.added).toHaveLength(200);
+		expect(later.refused).toBe(1);
+	});
+
 	it("pins, rewrites, and forgets by id", async () => {
 		const saved = await remember(
 			"ws2",

@@ -60,7 +60,11 @@ const confidenceOf = (entry: Entry) => entry.confidence ?? DEFAULT_CONFIDENCE[en
 /** Not needed for ninety days: kept, but not recalled until brought back. */
 const isFaded = (entry: Entry) => {
 	if (entry.pinned || entry.retired) return false;
-	const last = Date.parse(entry.lastRecalledAt ?? entry.lastConfirmedAt ?? entry.at);
+	const last = Math.max(
+		Date.parse(entry.at),
+		Date.parse(entry.lastRecalledAt ?? entry.at),
+		Date.parse(entry.lastConfirmedAt ?? entry.at),
+	);
 	return Number.isFinite(last) && Date.now() - last > FADE_AFTER_MS;
 };
 const sureness = (entry: Entry) => {
@@ -266,7 +270,7 @@ export function MemoryPage({
 					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
 
 					{view.slots.map((slot) => {
-						const kept = slot.entries.filter((entry) => !entry.retired).length;
+						const kept = slot.entries.filter((entry) => !entry.retired && !isFaded(entry)).length;
 						const shown = slot.entries
 							.filter((entry) => !entry.retired && !isFaded(entry) && matches(entry.text))
 							.sort(
