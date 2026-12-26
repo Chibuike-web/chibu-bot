@@ -1,10 +1,14 @@
-import { randomBytes } from "node:crypto";
-
 import { telegramChannel, type TelegramContext } from "eve/channels/telegram";
 
 import { roomAttributes, TELEGRAM_ROOM } from "../lib/rooms";
 import { noteAsked } from "../lib/roomstate";
-import { pairTelegramChat, readTelegramLink, telegramToken } from "../lib/telegram";
+import {
+	hasSecret,
+	pairTelegramChat,
+	readTelegramLink,
+	telegramApi,
+	telegramToken,
+} from "../lib/telegram";
 
 /**
  * HQ on Telegram (see `docs/plan/telegram.md`). The bot is connected from the
@@ -15,11 +19,16 @@ import { pairTelegramChat, readTelegramLink, telegramToken } from "../lib/telegr
  * same secret, so both paths are one.
  */
 
-/** Before a bot is connected nothing can match it: an empty secret would read as "none set". */
-const UNSET = randomBytes(32).toString("base64url");
-
 const STRANGER =
 	"This is a private assistant. Its owner pairs a chat from the console: Settings → Telegram.";
+
+const UNPAIRED =
+	"This chat is no longer paired, so the button did nothing. Use the paired chat or the console.";
+
+interface ButtonPress {
+	readonly id: string;
+	readonly message?: { readonly chat: { readonly id: number } };
+}
 
 const nameOf = (
 	from:
@@ -34,7 +43,23 @@ const say = (ctx: TelegramContext, text: string) => ctx.telegram.post(text).catc
 export default telegramChannel({
 	credentials: {
 		botToken: async () => (await telegramToken()) ?? "",
-		webhookSecretToken: async () => (await readTelegramLink())?.secret ?? UNSET,
+		// Buttons must be checked here: eve acts on its own (Approve, a question's options) without calling `onMessage`.
+		async webhookVerifier(request, body) {
+			const link = await readTelegramLink();
+			if (link === null || !hasSecret(link, request.headers.get("x-telegram-bot-api-secret-token")))
+				return false;
+			const update = JSON.parse(body) as { readonly callback_query?: ButtonPress };
+			const press = update.callback_query;
+			if (press === undefined || String(press.message?.chat.id) === link.chat?.id) return true;
+
+			await telegramApi((await telegramToken(link)) ?? "", "answerCallbackQuery", {
+				callback_query_id: press.id,
+				text: UNPAIRED,
+				show_alert: true,
+			}).catch(() => undefined);
+			// An empty update: Telegram gets its 200 and does not send the press again.
+			return "{}";
+		},
 	},
 	uploadPolicy: {
 		allowedMediaTypes: ["image/*", "application/pdf", "text/*"],

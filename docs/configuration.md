@@ -303,7 +303,8 @@ own machine alike:
 3. Scan the code it shows with your phone's camera, or open the link, and press **Start** in Telegram.
 
 That chat is now paired. Every other chat that finds the bot gets one line saying it is private, and nothing reaches
-HQ from it. **Pair another chat** lets a new phone take over; **Disconnect** forgets the bot.
+HQ from it. **Pair another chat** lets a new phone take over, and buttons already sent to the old chat stop working;
+**Disconnect** forgets the bot.
 
 How messages arrive is chosen for you:
 
