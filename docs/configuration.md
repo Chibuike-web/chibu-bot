@@ -52,7 +52,8 @@ Use the console’s **Models** page to choose a Vercel AI Gateway model for each
 
 It lists Gateway's models, free ones first and then paid ones cheapest first, with prices and whether each can see
 screenshots. You can also type any `provider/model` id Gateway serves. **Free models only** puts every role on a free
-model; a role not set to one runs on the free model that can see screenshots (`minimax/minimax-m3.1-flash` today).
+model. A role not set to one runs on the free default: a free model that can see screenshots when Gateway has one,
+otherwise the first free model in the list. Paid choices are kept, and come back when you turn it off.
 
 Choices are saved per workspace and win over the variables below, which stay the defaults. A change applies from
 HQ's next message and each job's next run, within about 30 seconds, and a running job keeps its model. The page warns
@@ -76,22 +77,16 @@ While `BOT_ZDR` is on, it refuses models without Zero Data Retention.
 | `BOT_ZDR`                                                   | `1` asks AI Gateway for Zero Data Retention on every call: only providers with a no-retention agreement serve it (Pro and Enterprise; see [Safety](safety.md#data-controls))             |
 | `BOT_INFERENCE_REGION`                                      | `us` keeps inference in that region; Gateway fails a call it cannot serve there rather than run it elsewhere                                                                             |
 
-Free models are fine for trying things, with limits (checked 19 Oct 2026). On AI Gateway,
-`minimax/minimax-m3.1-flash` costs nothing and does everything here:
+Free models are fine for trying things, with limits (checked 26 Dec 2026):
 
-- it calls tools;
-- it sees screenshots, so the browser works;
-- it extracts memories.
-
-A full job ran on it end to end. Other free models fall short:
-
-- `nvidia/nemotron-3.5-lightning-free`, `stealth/cat-jam`, `stealth/glyph-cluster`, `poolside/laguna-s-2.1-free`
-  and `reflection/beam-free` take no images, so browser steps fail (the thread says so).
-- Those tested couldn't extract memories.
+- None of the free models on AI Gateway can see screenshots, so browser steps fail (the thread says so). For browser
+  work, give the Bots roles a paid model that can.
+- Memories may not save. The free Nemotron and Cat Jam models tested in October 2026 couldn't extract them.
+- What is free changes. `minimax/minimax-m3.1-flash` was free in October 2026 and is paid now.
 
 Free models offer no Zero Data Retention, and a stealth model can go away without notice; the Models page shows
-what is free today. Vercel's Token Pass (Pro, early access) is the cheaper
-paid option: $30 buys $80 of usage on the models it covers.
+what is free today. Vercel's Token Pass (Pro, early access) is the cheaper paid option: $30 buys $80 of usage on
+the models it covers.
 
 ## Spend
 
