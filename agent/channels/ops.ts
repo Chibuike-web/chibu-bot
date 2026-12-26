@@ -1343,9 +1343,10 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 					: await getBot(workspaceId, params.botId);
 			if (source === null) return json({ error: "no such bot" }, 404);
 			const taken = new Set((await listBots(workspaceId)).map((bot) => bot.name.toLowerCase()));
-			let name = `${source.name} copy`.slice(0, 40);
-			for (let n = 2; taken.has(name.toLowerCase()); n += 1)
-				name = `${source.name} copy ${n}`.slice(0, 40);
+			const nameEnding = (ending: string) =>
+				source.name.slice(0, 40 - ending.length).trimEnd() + ending;
+			let name = nameEnding(" copy");
+			for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = nameEnding(` copy ${n}`);
 			const hired = await hireBot({
 				workspaceId,
 				hiredBy: gate.access.user,
