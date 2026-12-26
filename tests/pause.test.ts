@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** Pausing a Bot stops its work and keeps it for later. */
+/** Pausing a Bot stops its work and keeps it for later; Stop in a thread leaves no job behind. */
 
 const stopped = vi.hoisted(() => ({ calls: [] as string[][] }));
 vi.mock("../agent/lib/computer/shell", async (original) => ({
@@ -181,5 +181,37 @@ describe("pausing a Bot", () => {
 		const { buildBoard } = await import("../agent/lib/board");
 		const board = await buildBoard(WORKSPACE);
 		expect(board.members.find((member) => member.id === bot.id)?.presence).toBe("idle");
+	}, 120_000);
+});
+
+describe("Stop in a thread", () => {
+	it("cancels a job that was about to start, and nothing planned for later", async () => {
+		const { log, assign, read, stop } = await setup();
+		const starting = await assign();
+		const later = await assign({ runAt: new Date(Date.now() + 3_600_000).toISOString() });
+		const routine = await assign({ everyMinutes: 60 });
+		const elsewhere = await assign({ room: "desk" });
+
+		expect((await stop()).body).toEqual({ status: "cancelled" });
+		expect(log).toEqual(["cancel turn"]);
+		expect((await read(starting.id)).status).toBe("cancelled");
+		for (const job of [later, routine, elsewhere])
+			expect((await read(job.id)).status).not.toBe("cancelled");
+	}, 120_000);
+
+	it("cancels the job even when the thread's turn is already over", async () => {
+		const { assign, endSession, read, stop } = await setup();
+		const job = await assign();
+		endSession();
+		await expect(stop()).rejects.toThrow();
+		expect((await read(job.id)).status).toBe("cancelled");
+	}, 120_000);
+
+	it("leaves a paused Bot's job waiting for it", async () => {
+		const { assign, markPaused, read, stop } = await setup();
+		const job = await assign();
+		await markPaused();
+		await stop();
+		expect((await read(job.id)).status).toBe("queued");
 	}, 120_000);
 });

@@ -178,6 +178,8 @@ export default defineTool({
 			schedule = candidate;
 		}
 
+		// Stop cancels the jobs it finds, so one created after it would be left waiting.
+		ctx.abortSignal.throwIfAborted();
 		const job = await assignJob({
 			workspaceId: who.workspaceId,
 			botId: bot.id,

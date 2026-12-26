@@ -28,6 +28,9 @@ and stops the Bot before its next model call (a context compaction included);
 a run waiting on an approval card ends within a minute. Either way nothing can
 mark the job done afterwards.
 
+Stop in a thread ends its turn and cancels a one-off job that was about to
+start there.
+
 Pausing a Bot stops its running jobs the same way but keeps them: they wait,
 its thread takes no messages, and each job carries on from its journal when the
 Bot is resumed.
