@@ -90,6 +90,27 @@ describe("renderBrief", () => {
 		expect(brief).toContain('runToken "run_2"');
 	});
 
+	it("gives back finished text, but not text from before the last result", () => {
+		const journal = [
+			line(1, { text: "Monday's note", data: { written: "Rain on Monday." } }),
+			line(3, { text: "Tuesday's note", data: { written: "Sun on Tuesday." } }),
+		];
+		const result = {
+			summary: "Wrote Monday's note.",
+			deliverable: "Rain on Monday.",
+			openQuestions: [],
+			needsHuman: false,
+			recordedAt: line(2).at,
+		};
+		const interrupted = renderBrief(bot, job({ journal }), { token: "run_2" });
+		expect(interrupted).toContain("### Monday's note\nRain on Monday.");
+		expect(interrupted).toContain("### Tuesday's note\nSun on Tuesday.");
+
+		const nextCycle = renderBrief(bot, job({ journal, result }), { token: "run_3" });
+		expect(nextCycle).not.toContain("### Monday's note");
+		expect(nextCycle).toContain("### Tuesday's note\nSun on Tuesday.");
+	});
+
 	it("shows the person's own message next to the job", () => {
 		const brief = renderBrief(
 			bot,

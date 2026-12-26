@@ -138,6 +138,21 @@ describe("the teammate's journal", () => {
 		]);
 	});
 
+	it("gives finished text back to the run that continues the job", async () => {
+		const { job, read } = await running();
+		const { renderJournal } = await import("../agent/lib/journal");
+		const logProgress = await tool("log_progress");
+		await logProgress.execute(
+			{ jobId: job.id, note: "1/8 green: done", written: "Bright, brisk green tea." },
+			ctxFor("sess_A"),
+		);
+		const journal = (await read()).journal ?? [];
+		expect(journal).toMatchObject([
+			{ text: "1/8 green: done", data: { written: "Bright, brisk green tea." } },
+		]);
+		expect(renderJournal(journal)).toContain("### 1/8 green: done\nBright, brisk green tea.");
+	});
+
 	it("records a page once per visit, not per action", async () => {
 		const { read } = await running();
 		const { journalPage, forgetPage } = await import("../agent/subagents/teammate/lib/journal");
