@@ -325,10 +325,7 @@ function RoleRow({
 				<ChevronRightIcon className="col-start-3 row-start-1 row-end-4 size-4 justify-self-end text-faint @xl:col-start-5 @xl:row-end-2" />
 			) : null}
 			{row.warnings.map((warning) => (
-				<span
-					key={warning}
-					className="col-span-2 flex items-start gap-1.5 text-balance text-warning @xl:col-span-1 @xl:col-start-1"
-				>
+				<span key={warning} className="col-span-full flex items-start gap-1.5 text-warning">
 					<TriangleAlertIcon className="mt-0.5 size-3.5 flex-none" />
 					{warning}
 				</span>
