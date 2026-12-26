@@ -82,6 +82,7 @@ export async function assignJob(input: {
 	requestedBy: string;
 	title: string;
 	brief: string;
+	asked?: string | null;
 	successCriteria?: string[];
 	runAt?: string;
 	everyMinutes?: number | null;
@@ -101,6 +102,7 @@ export async function assignJob(input: {
 		botId: input.botId,
 		title: input.title,
 		brief: input.brief,
+		...(input.asked == null ? {} : { asked: input.asked }),
 		successCriteria: input.successCriteria ?? [],
 		status: Date.parse(runAt) > Date.now() ? "scheduled" : "queued",
 		priority: input.priority ?? "normal",

@@ -56,6 +56,8 @@ export default defineTool({
 				id: job.id,
 				title: job.title,
 				brief: job.brief,
+				/** The person's own message; it wins over the brief on a length or a limit. */
+				asked: job.asked ?? null,
 				successCriteria: job.successCriteria,
 				requestedBy: job.requestedBy,
 				status: job.status,

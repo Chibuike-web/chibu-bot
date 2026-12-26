@@ -184,6 +184,7 @@ export default defineTool({
 			requestedBy: who.label,
 			title: input.title,
 			brief,
+			asked,
 			...(input.successCriteria
 				? { successCriteria: input.successCriteria }
 				: recipe !== null && recipe.successCriteria.length > 0
