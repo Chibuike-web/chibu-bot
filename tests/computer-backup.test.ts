@@ -99,6 +99,7 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 	vi.doUnmock("../agent/lib/activity");
 	vi.doUnmock("../agent/lib/computer/runtime");
+	vi.doUnmock("../agent/lib/computer/control");
 	vi.resetModules();
 });
 
@@ -153,5 +154,35 @@ describe("backing up a replaced computer", () => {
 		expect(replacement.state.driveClaimed).toBe(false);
 		expect(await manifest()).toEqual(saved);
 		expect(text(await store.readBytes(saved.archiveKey))).toContain("three weeks of work");
+	});
+});
+
+describe("backing up a local computer", () => {
+	const failing = ctxFor({
+		run: async () => {
+			throw new Error("the computer cannot be reached");
+		},
+	});
+
+	const withState = async (state: string) => {
+		vi.doMock("../agent/lib/computer/control", () => ({
+			computerControl: () => ({ availability: async () => ({ state }) }),
+		}));
+		return load({ BOT_COMPUTER: "local" });
+	};
+
+	it("says nothing when Docker is off", async () => {
+		const { backup, feed } = await withState("unavailable");
+		expect(await backup.ensureComputerRestored(failing)).toBe(false);
+		await backup.checkpointComputer(failing, { minIntervalMs: 0 });
+		expect(feed).toEqual([]);
+	});
+
+	it("reports a backup that fails while the computer is running", async () => {
+		const { backup, feed } = await withState("running");
+		await backup.checkpointComputer(failing, { minIntervalMs: 0 });
+		expect(feed).toEqual([
+			"computer.failed: Could not back up the computer: the computer cannot be reached",
+		]);
 	});
 });
