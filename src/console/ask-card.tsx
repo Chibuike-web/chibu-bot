@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import { hasBrand } from "./brands";
-import { requestFields } from "./request-fields";
+import { requestFields } from "../../agent/lib/request-fields";
 import { humanTool } from "./room-store";
 
 const APPROVAL_OPTIONS: readonly InputOption[] = [
