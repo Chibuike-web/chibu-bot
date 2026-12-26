@@ -4,6 +4,7 @@ import { record } from "./activity";
 import { COMPUTER_NAME, COMPUTER_PATHS } from "./computer";
 import { computerMode, localComputer } from "./computer-config";
 import { bindDrive, claimDrive, driveWanted, type DriveBinding } from "./computer-drive";
+import { computerControl } from "./computer/control";
 import { currentKind, sandboxHands, type ComputerIo, type HandsKindName } from "./hands";
 import { sandboxIo } from "./computer/runtime";
 import { sessionBinding } from "./computer/screens";
@@ -152,6 +153,10 @@ export async function forgetGeneration(io: Pick<ComputerIo, "run">): Promise<voi
 	verifiedAt = 0;
 }
 
+/** Docker is not running, so there is no computer to back up or restore; a tool that needs it says so itself. */
+const computerIsOff = async (): Promise<boolean> =>
+	computerMode() === "local" && (await computerControl().availability()).state === "unavailable";
+
 /** A backup restores onto the kind of computer it was taken on; one from before kinds were recorded restores anywhere it is found. */
 export function restoresOnto(manifest: { readonly kind?: string }, kind: HandsKindName): boolean {
 	return manifest.kind === undefined || manifest.kind === kind;
@@ -165,6 +170,7 @@ export function restoresOnto(manifest: { readonly kind?: string }, kind: HandsKi
  */
 export async function ensureComputerRestored(ctx: ToolContext): Promise<boolean> {
 	if (Date.now() - verifiedAt < VERIFIED_FOR_MS) return true;
+	if (await computerIsOff()) return false;
 	restoring ??= restoreIfReplaced(ctx).finally(() => {
 		restoring = null;
 	});
@@ -182,7 +188,8 @@ export async function checkpointComputer(
 	const minIntervalMs = options.minIntervalMs ?? backupEveryMs(await effectiveEnv());
 	// A backup already running covers this moment.
 	if (checkpointing !== null || Date.now() - lastCheckpointAt < minIntervalMs) return;
-	checkpointing = checkpoint(ctx, minIntervalMs).finally(() => {
+	if (await computerIsOff()) return;
+	checkpointing ??= checkpoint(ctx, minIntervalMs).finally(() => {
 		checkpointing = null;
 	});
 	await checkpointing;
