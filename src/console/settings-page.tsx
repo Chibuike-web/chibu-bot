@@ -86,6 +86,7 @@ interface Setting {
 	readonly source: "setting" | "env" | "default";
 	readonly isSet: boolean;
 	readonly overridesEnv: boolean;
+	readonly overLimit: string | null;
 	readonly editable: boolean;
 	readonly pending?: boolean;
 }
@@ -491,6 +492,13 @@ function Field({
 				{setting.help ? (
 					<span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
 						{setting.help}
+					</span>
+				) : null}
+				{setting.overLimit !== null ? (
+					<span className="text-sm text-warning">
+						{Number(setting.overLimit) > 0
+							? `Your saved $${setting.overLimit} is above the $${setting.value} limit in this server's environment, so $${setting.value} applies.`
+							: `You saved no limit, but this server's environment sets $${setting.value}, so $${setting.value} applies.`}
 					</span>
 				) : null}
 				{setting.pending ? (

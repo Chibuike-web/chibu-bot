@@ -164,6 +164,24 @@ describe("settingsReport", () => {
 		expect(all.map((setting) => setting.env)).not.toContain("BOT_HQ_MODEL");
 	});
 
+	it("shows the environment's budget when the saved one is above it", async () => {
+		vi.stubEnv("BOT_BUDGET_MONTHLY_USD", "100");
+		const { saveSettings, settingsReport } = await load();
+		const { workspaceLimits } = await import("../agent/lib/budget");
+		const shown = async () =>
+			(await settingsReport(owner)).settings.find(
+				(setting) => setting.env === "BOT_BUDGET_MONTHLY_USD",
+			);
+		for (const above of ["500", "0"]) {
+			await saveSettings(owner, { BOT_BUDGET_MONTHLY_USD: above });
+			expect(await shown()).toMatchObject({ value: "100", source: "env", overLimit: above });
+			expect(await workspaceLimits("default")).toMatchObject({ monthlyUsd: 100 });
+		}
+		await saveSettings(owner, { BOT_BUDGET_MONTHLY_USD: 40 });
+		expect(await shown()).toMatchObject({ value: "40", source: "setting", overLimit: null });
+		expect(await workspaceLimits("default")).toMatchObject({ monthlyUsd: 40 });
+	});
+
 	it("says where each value comes from, and when a saved one hides the environment's", async () => {
 		vi.stubEnv("BOT_BROWSER_PAGE_CHARS", "8000");
 		const { saveSettings, settingsReport } = await load();
