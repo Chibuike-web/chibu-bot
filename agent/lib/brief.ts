@@ -126,7 +126,7 @@ export function renderBrief(
 			"## Working agreement",
 			`This session is already the job's run, so start on the work. Call job_brief with jobId "${job.id}" and runToken "${run.token}" only if a tool tells you to.`,
 			"If a tool says this run no longer owns the job, stop: another run has it, and nothing more you do will count.",
-			"Log each meaningful step with log_progress so the operator can follow along.",
+			"Log each meaningful step with log_progress, sent together with the tool call that comes next, never on its own.",
 			"Save anything worth keeping with save_artifact as you go, not only at the end.",
 			"If you are blocked on a decision only a human can make, ask_question instead of guessing.",
 			"Close the job with finish_job. Do not report success you have not verified.",
