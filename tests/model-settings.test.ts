@@ -108,6 +108,25 @@ describe("resolving a role's model", () => {
 		expect(await resolveModel("ws", "hq")).toMatchObject({ source: "default" });
 	});
 
+	it("turns free-only on over a paid choice, and gives the choice back when it is off", async () => {
+		const { resolveModel, saveModelSettings } = await load();
+		await saveModelSettings(
+			"ws",
+			{ roles: { hq: "paid/smart", deep: "newco/just-launched" } },
+			"op",
+			catalog,
+		);
+		expect((await saveModelSettings("ws", { freeOnly: true }, "op", catalog)).ok).toBe(true);
+		expect(await resolveModel("ws", "hq")).toMatchObject({ id: "free/eyes", source: "free" });
+		expect(await resolveModel("ws", "deep")).toMatchObject({ id: "free/eyes", source: "free" });
+		expect(
+			(await saveModelSettings("ws", { roles: { quick: "free/text" } }, "op", catalog)).ok,
+		).toBe(true);
+		await saveModelSettings("ws", { freeOnly: false }, "op", catalog);
+		expect(await resolveModel("ws", "hq")).toMatchObject({ id: "paid/smart", source: "setting" });
+		expect(await resolveModel("ws", "deep")).toMatchObject({ id: "newco/just-launched" });
+	});
+
 	it("ignores legacy choices saved for another provider", async () => {
 		const { writeDoc } = await import("../agent/lib/store");
 		await writeDoc("models/ws.json", {
