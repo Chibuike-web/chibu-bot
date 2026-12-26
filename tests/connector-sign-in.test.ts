@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * A connector that runs its own sign-in keeps what it had when a new sign-in is
- * cancelled, and stays disconnected when a token refresh finishes late. The
- * server is a stand-in.
+ * cancelled, stays disconnected when a token refresh finishes late, and renews
+ * its token once however many calls need it. The server is a stand-in whose
+ * refresh tokens work once.
  */
 
 const MCP = "https://mcp.example/mcp";
 let tokenLifetime = 3600;
 let refreshing: Promise<void> | null = null;
+let issued = 0;
+let renewals = 0;
 
 beforeEach(() => {
 	vi.resetModules();
@@ -16,6 +19,8 @@ beforeEach(() => {
 	vi.stubEnv("BOT_COMPUTER_KEY", "k".repeat(40));
 	tokenLifetime = 3600;
 	refreshing = null;
+	issued = 0;
+	renewals = 0;
 	vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
 		const url = String(input);
 		if (url === MCP) {
@@ -34,10 +39,17 @@ beforeEach(() => {
 			});
 		if (url.endsWith("/register")) return Response.json({ client_id: "client" }, { status: 201 });
 		if (url.endsWith("/token")) {
-			if (String(init?.body).includes("grant_type=refresh_token")) await refreshing;
+			const asked = new URLSearchParams(String(init?.body));
+			if (asked.get("grant_type") === "refresh_token") {
+				renewals += 1;
+				await refreshing;
+				if (asked.get("refresh_token") !== `refresh_${issued}`)
+					return Response.json({ error: "invalid_grant" }, { status: 400 });
+			}
+			issued += 1;
 			return Response.json({
-				access_token: "access",
-				refresh_token: "refresh",
+				access_token: `access_${issued}`,
+				refresh_token: `refresh_${issued}`,
 				expires_in: tokenLifetime,
 			});
 		}
@@ -57,6 +69,8 @@ async function signedIn() {
 		return connectors.completeOAuth(state, code, error);
 	};
 	expect(await signIn("code", null)).toMatchObject({ error: null });
+	// Signing in reads the server's tools, which already renews a token this short.
+	renewals = 0;
 	return { connectors, id, signIn };
 }
 
@@ -81,5 +95,43 @@ describe("a connector with its own sign-in", () => {
 		finish();
 		expect(await token).toBeNull();
 		expect((await connectors.getConnector("ws", id))!.auth).toMatchObject({ sealed: null });
+	});
+
+	it("renews once when two calls need a new token at the same time", async () => {
+		tokenLifetime = 60;
+		const { connectors, id } = await signedIn();
+		tokenLifetime = 3600;
+		const connector = (await connectors.getConnector("ws", id))!;
+		const tokens = await Promise.all([
+			connectors.connectorToken(connector),
+			connectors.connectorToken(connector),
+		]);
+		expect(tokens.map((token) => token?.token)).toEqual([`access_${issued}`, `access_${issued}`]);
+		expect(renewals).toBe(1);
+	});
+
+	it("uses the renewed token when the caller read the connector before the renewal", async () => {
+		tokenLifetime = 60;
+		const { connectors, id } = await signedIn();
+		tokenLifetime = 3600;
+		const readEarlier = (await connectors.getConnector("ws", id))!;
+		await connectors.connectorToken(readEarlier);
+		expect((await connectors.connectorToken(readEarlier))?.token).toBe(`access_${issued}`);
+		expect(renewals).toBe(1);
+	});
+
+	it("uses the newer stored token when its own renewal is refused", async () => {
+		tokenLifetime = 60;
+		const { connectors, id, signIn } = await signedIn();
+		tokenLifetime = 3600;
+		let answer: () => void = () => undefined;
+		refreshing = new Promise((resolve) => {
+			answer = resolve;
+		});
+		const token = connectors.connectorToken((await connectors.getConnector("ws", id))!);
+		await vi.waitFor(() => expect(renewals).toBe(1));
+		await signIn("code", null);
+		answer();
+		expect((await token)?.token).toBe(`access_${issued}`);
 	});
 });
