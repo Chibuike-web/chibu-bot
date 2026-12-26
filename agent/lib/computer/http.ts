@@ -19,15 +19,18 @@ import {
 } from "../hands";
 import {
 	allocateScreen,
-	finishHandover,
+	endHandovers,
+	type Handover,
 	handoverBelongsTo,
 	HQ_SCREEN_USER,
+	isRequestOf,
 	liveControl,
 	readBotTabs,
 	setBrowserState,
 	setControl,
 	teamScreen,
 	touchScreen,
+	waitingHandovers,
 	type ScreenAllocation,
 	type ScreenControl,
 } from "./screens";
@@ -160,6 +163,12 @@ async function tabForMember(workspaceId: string, botId: string): Promise<string 
 	return recent?.targetId ?? null;
 }
 
+/** The request a member's view is about: its own, or on HQ's desk whoever asked first. */
+const handoverFor = (screen: ScreenAllocation | null, botId: string): Handover | null =>
+	waitingHandovers(screen).find(
+		(handover) => botId === HQ_SCREEN_USER || handoverBelongsTo(handover, botId),
+	) ?? null;
+
 /**
  * Bring a member's tab to the front of the shared window, best-effort: the one
  * it asked for help with, or else its own. HQ's desk shows whoever is asking.
@@ -169,10 +178,7 @@ async function activateFor(
 	botId: string,
 	screen: ScreenAllocation,
 ): Promise<void> {
-	const handover = screen.handover ?? null;
-	const asking = botId === HQ_SCREEN_USER || handoverBelongsTo(handover, botId);
-	const targetId =
-		(asking ? handover?.targetId : undefined) ?? (await tabForMember(workspaceId, botId));
+	const targetId = handoverFor(screen, botId)?.targetId ?? (await tabForMember(workspaceId, botId));
 	if (targetId === null) return;
 	await withComputer((hands) => hands.browser.activate(screen.n, targetId)).catch(() => undefined);
 }
@@ -296,7 +302,7 @@ export async function takeControl(
 	if (!started.ok) return started.response;
 	// Control should land on this member's own tab, not whatever was last on screen.
 	await activateFor(access.workspaceId, bot.id, screen);
-	const url = screen.handover?.url ?? null;
+	const url = handoverFor(screen, bot.id)?.url ?? null;
 	if (started.value.started && url !== null) {
 		// The browser restarted since the Bot asked. It reopens its last tabs; only
 		// if it came back empty does the page the Bot was on get opened.
@@ -361,7 +367,9 @@ export async function releaseControl(
 	if (bot === null) return noBot();
 	const screen = await teamScreen(access.workspaceId);
 	const current = screen === null ? null : liveControl(screen);
-	const handover = screen?.handover ?? null;
+	const handover =
+		waitingHandovers(screen).find((entry) => isRequestOf(current?.requestId ?? null, entry)) ??
+		handoverFor(screen, bot.id);
 	if (screen === null || current === null) {
 		return json({
 			released: true,
@@ -386,7 +394,11 @@ export async function releaseControl(
 		// step, so the handover is over.
 		const job = await getJob(access.workspaceId, handover.jobId).catch(() => null);
 		const over = job === null || ["done", "failed", "cancelled"].includes(job.status);
-		if (over) await finishHandover(screen.n).catch(() => null);
+		if (over)
+			await endHandovers(
+				access.workspaceId,
+				(entry) => entry.requestId === handover.requestId,
+			).catch(() => null);
 	}
 	if (options.handBack) {
 		await record({

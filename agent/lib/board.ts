@@ -5,10 +5,12 @@ import { computerMode, vercelCredentialsError, type ComputerMode } from "./compu
 import { currentKind, type HandsKind } from "./hands/kinds";
 import { exportEnabled } from "./store/transfer";
 import {
+	type Handover,
 	handoverBelongsTo,
 	liveControl,
 	readBotTabs,
 	readScreens,
+	waitingHandovers,
 	workspaceScreen,
 	type BotTab,
 	type ScreenAllocation,
@@ -173,7 +175,7 @@ function sharedComputer(
 	screen: ScreenAllocation | null,
 	running: Job | undefined,
 	jobId: string | null,
-	handover: NonNullable<ScreenAllocation["handover"]> | null,
+	handover: Handover | null,
 	site: string | null,
 ): MemberComputer {
 	const control = screen === null ? null : liveControl(screen);
@@ -332,7 +334,7 @@ function hqMember(
 			screen,
 			running,
 			running?.id ?? null,
-			openHandover(screen?.handover ?? null, open),
+			openHandovers(screen, open)[0] ?? null,
 			own.computer.site,
 		),
 		routines: own.routines,
@@ -350,13 +352,10 @@ function hqMember(
  * run clears it when the job ends; this keeps a record it missed, or one from
  * before it did, from holding a Bot in "needs you" for good.
  */
-function openHandover(
-	handover: ScreenAllocation["handover"],
-	open: readonly Job[],
-): NonNullable<ScreenAllocation["handover"]> | null {
-	if (handover === undefined || handover === null) return null;
-	if (handover.jobId !== null && !open.some((job) => job.id === handover.jobId)) return null;
-	return handover;
+function openHandovers(screen: ScreenAllocation | null, open: readonly Job[]): Handover[] {
+	return waitingHandovers(screen).filter(
+		(handover) => handover.jobId === null || open.some((job) => job.id === handover.jobId),
+	);
 }
 
 function failureLine(event: ActivityEvent): string {
@@ -381,14 +380,9 @@ function botMember(
 	now: number,
 	usage: Usage,
 ): Member {
-	const own = openHandover(screen?.handover ?? null, jobs);
-	const handover = handoverBelongsTo(
-		own,
-		bot.id,
-		jobs.map((job) => job.id),
-	)
-		? own
-		: null;
+	const jobIds = jobs.map((job) => job.id);
+	const handover =
+		openHandovers(screen, jobs).find((entry) => handoverBelongsTo(entry, bot.id, jobIds)) ?? null;
 	const derived = presenceOf(
 		// A paused Bot's jobs wait for it to be resumed; none of them is starting.
 		bot.status === "paused" ? jobs.filter((job) => job.status === "blocked") : jobs,

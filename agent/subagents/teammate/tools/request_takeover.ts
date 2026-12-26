@@ -5,11 +5,13 @@ import { z } from "zod";
 import { checkpointComputer } from "../../../lib/computer-backup";
 import { toolHands } from "../../../lib/hands";
 import {
-	finishHandover,
+	endHandovers,
+	isRequestOf,
 	liveControl,
 	sessionBinding,
 	setControl,
 	teamScreen,
+	waitingHandovers,
 } from "../../../lib/computer/screens";
 import { guardSideEffect } from "../../../lib/run-guard";
 import { operator } from "../../../lib/session";
@@ -58,9 +60,16 @@ export default defineTool({
 			text: `Asked a person to take over: ${reason.slice(0, 200)}`,
 			data: { reason: reason.slice(0, 400) },
 		});
+		const control = screen === null ? null : liveControl(screen);
+		const helpingAnother =
+			control !== null &&
+			waitingHandovers(screen).some(
+				(handover) =>
+					handover.sessionId !== ctx.session.id && isRequestOf(control.requestId, handover),
+			);
 		// Returning control releases it; a lock left behind must not stall the Bot.
-		if (screen !== null && liveControl(screen) !== null) await setControl(n, null);
-		await finishHandover(n);
+		if (control !== null && !helpingAnother) await setControl(n, null);
+		await endHandovers(who.workspaceId, (handover) => handover.sessionId === ctx.session.id);
 		try {
 			// Whatever they signed in to goes into the team's jar, which backups carry.
 			await (await toolHands(ctx)).identity.sync(n);
@@ -81,6 +90,13 @@ export default defineTool({
 		// A person may have gone anywhere in the browser while they had control.
 		forgetLook(ctx);
 		forgetPage(ctx);
+		if (helpingAnother)
+			return {
+				handedBack: true as const,
+				reason,
+				page: null,
+				note: "Your step is answered, but a person is using the browser for another Bot's request now. Do what does not need the browser, then read the page and confirm the step succeeded.",
+			};
 		const page = await browser(ctx, ["snapshot", "-i"]);
 		return {
 			handedBack: true as const,

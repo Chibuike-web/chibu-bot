@@ -8,7 +8,7 @@ import {
 	bindSession,
 	botTab,
 	setBotTab,
-	setHandover,
+	addHandover,
 	setTabSite,
 } from "../agent/lib/computer/screens";
 import { assignJob, patchJob } from "../agent/lib/jobs";
@@ -94,7 +94,7 @@ it("ignores a page from a run that no longer holds the tab", async () => {
 it("says what a waiting Bot needs without repeating that it needs you", async () => {
 	const { id, jobId } = await botOnTab("running");
 	const screen = await allocateScreen(WORKSPACE);
-	await setHandover(screen.n, {
+	await addHandover(screen.n, {
 		reason: "Sign in to the shop",
 		url: null,
 		at: new Date().toISOString(),
