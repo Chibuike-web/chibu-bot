@@ -9,7 +9,7 @@ import { holdPoint, journal } from "../lib/journal";
 
 export default defineTool({
 	description:
-		'Record one meaningful step you just took, in the operator\'s words. This is the log a person reads to see what you did while they were away, so write it for them, not for yourself. Use kind "decision" when you change plan or skip a step on purpose, and say why: a run that picks this job up after a restart reads decisions first.',
+		'Record one meaningful step you just finished, in the operator\'s words. Not for reading the brief, starting to write, or each draft: a short piece of writing needs no log before finish_job. This is the log a person reads to see what you did while they were away, so write it for them, not for yourself. Use kind "decision" when you change plan or skip a step on purpose, and say why: a run that picks this job up after a restart reads decisions first.',
 	inputSchema: z.object({
 		jobId: z.string(),
 		note: z
