@@ -11,7 +11,7 @@ import { browser, sessionDirectory } from "../lib/browser";
 import { journal } from "../lib/journal";
 import { keepJobRecording, recordingOn } from "../lib/recording";
 import { looseBoolean } from "../../../lib/tool-input";
-import { countWords, wrongWordCount } from "../../../lib/word-count";
+import { countWords, statesWrongWordCount } from "../../../lib/word-count";
 import type { JobResult } from "../../../lib/types";
 
 /** Whether this run opened a tab of its own, which is the only way it records. */
@@ -34,31 +34,29 @@ export default defineTool({
 			"True only when the job cannot count as done until a person acts: they skipped a takeover you needed, or a decision only they can make blocks the deliverable. Open questions alone are not a reason; put them in openQuestions.",
 		),
 		verified: looseBoolean().describe(
-			"True only if you re-checked the result after acting, rather than assuming it. A word count in the summary is checked against the deliverable.",
+			"True only if you re-checked the result after acting, rather than assuming it. A wrong word count in the summary makes the result unverified.",
 		),
 	}),
 	label: { start: ({ summary }) => `Finish: ${summary.slice(0, 60)}` },
 	async execute(input, ctx) {
 		const who = operator(ctx);
 
-		const wrongCount = wrongWordCount(input.summary, input.deliverable);
-		if (input.verified && wrongCount !== null) {
-			return {
-				recorded: false as const,
-				reason: "word-count" as const,
-				message: `Not recorded: the summary says ${wrongCount} words, but the deliverable has ${countWords(input.deliverable)}. If the person asked for an exact length, fix the deliverable. Otherwise do not redraft: call finish_job again with the real number in the summary.`,
-			};
-		}
+		// Corrected here rather than sent back: a Bot told its count is wrong redrafts to reach it.
+		const wrongCount = statesWrongWordCount(input.summary, input.deliverable);
+		const verified = input.verified && !wrongCount;
+		const summary = wrongCount
+			? `${input.summary} (The app counted ${countWords(input.deliverable)} words.)`
+			: input.summary;
 
 		// `verified` is the bot's own claim about its work, so it is kept with the
 		// result rather than only said in the feed: everything downstream — HQ's
 		// report, the operator, a later grader — needs to know which it was.
 		const draft: JobResult = {
-			summary: input.summary,
+			summary,
 			deliverable: input.deliverable,
 			openQuestions: input.openQuestions ?? [],
 			needsHuman: input.needsHuman,
-			completion: input.verified ? "verified" : "recorded",
+			completion: verified ? "verified" : "recorded",
 			recordedAt: new Date().toISOString(),
 		};
 
@@ -89,7 +87,7 @@ export default defineTool({
 			ctx,
 			{
 				kind: "progress",
-				text: `Recorded the result (${input.verified ? "verified" : "unverified"}): ${input.summary.slice(0, 200)}`,
+				text: `Recorded the result (${verified ? "verified" : "unverified"}): ${summary.slice(0, 200)}`,
 			},
 			input.jobId,
 		);
@@ -99,9 +97,9 @@ export default defineTool({
 			kind: "job.progress",
 			botId: job.botId,
 			jobId: input.jobId,
-			text: input.verified
-				? `Result recorded (verified): ${input.summary}`
-				: `Result recorded (unverified): ${input.summary}`,
+			text: verified
+				? `Result recorded (verified): ${summary}`
+				: `Result recorded (unverified): ${summary}`,
 		});
 
 		// The run's browser recording, when it made one (see `lib/recording.ts`).

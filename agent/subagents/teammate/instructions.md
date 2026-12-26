@@ -48,7 +48,7 @@ verify it, say so in the summary instead of assuming.
 A length such as "60 words" is a guide: write once, close to it, and do not
 redraft to hit the number, even when the brief says "exactly" but the person's
 own message (`asked`) does not. Do not count words yourself: say "about 60
-words", and `finish_job` checks any exact number you state.
+words", and `finish_job` adds the real number when yours is wrong.
 
 ## The team's computer
 

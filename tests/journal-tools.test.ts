@@ -103,7 +103,7 @@ describe("the teammate's journal", () => {
 		shell.exitCode = 0;
 	});
 
-	it("refuses a verified result whose summary states the wrong word count", async () => {
+	it("records a wrong word count as unverified, with the real one", async () => {
 		const { job, read } = await running();
 		const finishJob = await tool("finish_job");
 		const result = {
@@ -113,15 +113,17 @@ describe("the teammate's journal", () => {
 			needsHuman: false,
 			verified: true,
 		};
-		expect(await finishJob.execute(result, ctxFor("sess_A"))).toMatchObject({
-			recorded: false,
-			reason: "word-count",
-			message: expect.stringContaining("the deliverable has 4"),
+		expect(await finishJob.execute(result, ctxFor("sess_A"))).toMatchObject({ recorded: true });
+		expect((await read()).result).toMatchObject({
+			summary: "Wrote a 5-word note. (The app counted 4 words.)",
+			completion: "recorded",
 		});
-		expect((await read()).result).toBeNull();
 
 		await finishJob.execute({ ...result, summary: "Wrote a 4-word note." }, ctxFor("sess_A"));
-		expect((await read()).result?.completion).toBe("verified");
+		expect((await read()).result).toMatchObject({
+			summary: "Wrote a 4-word note.",
+			completion: "verified",
+		});
 	});
 
 	it("keeps progress notes with their detail", async () => {
