@@ -2,6 +2,7 @@ import { defineTool } from "eve/tools";
 import { always } from "eve/tools/approval";
 import { z } from "zod";
 
+import { checkpointComputer } from "../../../lib/computer-backup";
 import { toolHands } from "../../../lib/hands";
 import {
 	finishHandover,
@@ -42,7 +43,13 @@ export default defineTool({
 		const who = operator(ctx);
 		const binding = await sessionBinding(who.workspaceId, ctx.session.id);
 		if (binding === null) {
-			return { handedBack: false as const, note: "Call job_brief first: it sets up your screen." };
+			return {
+				handedBack: false as const,
+				note:
+					ctx.session.parent === undefined
+						? "Open the page with browse first, then ask."
+						: "Call job_brief first: it sets up your screen.",
+			};
 		}
 		const screen = await teamScreen(who.workspaceId);
 		const n = screen?.n ?? binding.n;
@@ -65,6 +72,8 @@ export default defineTool({
 		// signed in to is kept either way; only the bot's carrying on is refused.
 		const run = await guardSideEffect(ctx);
 		if (!run.ok) return { handedBack: true as const, reason, page: null, note: run.message };
+		// A job backs the computer up as it goes; a chat only here, so the sign-in is not lost with it.
+		if (run.job === null) await checkpointComputer(ctx);
 		await journal(ctx, {
 			kind: "handover",
 			text: "A person handed the browser back.",

@@ -40,6 +40,7 @@ const ctxFor = (sessionId: string, files: Record<string, Uint8Array> = {}) =>
 	({
 		session: {
 			id: sessionId,
+			parent: { callId: "call_run", sessionId: "sess_room", turn: { id: "t", sequence: 0 } },
 			auth: {
 				current: {
 					principalId: "runtime",
@@ -148,7 +149,7 @@ describe("fenced runs", () => {
 		});
 		expect(
 			await tools.saveArtifact.execute(
-				{ jobId: job.id, path: "work/a.txt" },
+				{ path: "work/a.txt" },
 				ctxFor("sess_A", { "work/a.txt": new TextEncoder().encode("from A") }),
 			),
 		).toMatchObject({ saved: false, reason: "superseded" });
@@ -184,7 +185,7 @@ describe("fenced runs", () => {
 		// B's own side writes still go through.
 		expect(
 			await tools.saveArtifact.execute(
-				{ jobId: job.id, path: "work/b.txt" },
+				{ path: "work/b.txt" },
 				ctxFor("sess_B", { "work/b.txt": new TextEncoder().encode("from B") }),
 			),
 		).toMatchObject({ saved: true });

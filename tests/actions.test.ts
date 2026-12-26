@@ -391,7 +391,7 @@ describe("send_email through the ledger", () => {
 		});
 		vi.stubGlobal("fetch", fetchMock);
 		const send = (patch: Partial<typeof EMAIL> = {}, session = "sess_A", callId = "call_1") =>
-			sendEmail.execute({ jobId: job.id, ...EMAIL, ...patch }, ctxFor(session, callId));
+			sendEmail.execute({ ...EMAIL, ...patch }, ctxFor(session, callId));
 		return { jobs, actions, sendEmail, jobBrief, job, claim, send, calls, fetchMock };
 	}
 

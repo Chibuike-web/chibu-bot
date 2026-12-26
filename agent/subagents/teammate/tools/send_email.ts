@@ -15,7 +15,7 @@ import {
 	type ActionReceipt,
 } from "../../../lib/actions";
 import { record } from "../../../lib/activity";
-import { getJob } from "../../../lib/jobs";
+import { HQ_BOT_ID } from "../../../lib/bot-record";
 import { guardSideEffect } from "../../../lib/run-guard";
 import { markPoint } from "../lib/journal";
 import { operator } from "../../../lib/session";
@@ -34,7 +34,7 @@ const staleAfterMs = () => timeoutMs() + 60_000;
  *
  * Outbound email is the canonical irreversible side effect, so it is gated on a
  * human every single time — the approval prompt surfaces on the operator's
- * channel while the bot's run parks durably, however long that takes.
+ * channel while the turn parks durably, however long that takes.
  *
  * Point BOT_EMAIL_WEBHOOK at your sender (Resend, Postmark, an internal relay).
  * With no webhook configured this returns a draft instead of sending, which is
@@ -48,9 +48,9 @@ const staleAfterMs = () => timeoutMs() + 60_000;
  *   built from exactly that input and its hash is part of the action's id, so
  *   the approval binds the bytes sent: a different payload is a different call,
  *   a different action and a fresh approval.
- * - The id also binds the run, so a replayed step (same run, same payload)
- *   finds the first attempt's record and returns its receipt instead of sending.
- *   An identical email asked for twice in one run is sent once.
+ * - The id also binds the run, or in a chat the turn, so a replayed step (same
+ *   run, same payload) finds the first attempt's record and returns its receipt
+ *   instead of sending. An identical email asked for twice in one run is sent once.
  * - The relay receives the id as `Idempotency-Key`, and must dedupe on it (see
  *   docs/configuration.md, "Outbound email relay"). That covers the gap the
  *   ledger cannot: the relay accepted, then the reply or the receipt write was lost.
@@ -65,7 +65,6 @@ export default defineTool({
 	description:
 		"Send an email on the operator's behalf. Requires human approval every time. With no sender configured it returns the draft instead of sending.",
 	inputSchema: z.object({
-		jobId: z.string(),
 		to: z.array(z.string().max(200)).min(1).max(20),
 		subject: z.string().min(1).max(200),
 		body: z.string().min(1).max(20_000),
@@ -88,37 +87,11 @@ export default defineTool({
 		// The webhook and its token come from Settings over the environment (the token sealed there).
 		const settings = await effectiveEnv();
 		const endpoint = settings.BOT_EMAIL_WEBHOOK?.trim() || undefined;
-		// Exactly what the relay receives, apart from the action id itself.
-		const payload = {
-			to: input.to,
-			cc: input.cc ?? [],
-			subject: input.subject,
-			text: input.body,
-			jobId: input.jobId,
-		};
-
-		if (endpoint === undefined) {
-			const job = await getJob(who.workspaceId, input.jobId);
-			await record({
-				workspaceId: who.workspaceId,
-				kind: "job.progress",
-				botId: job?.botId ?? who.botId,
-				jobId: input.jobId,
-				text: `Drafted "${input.subject}" to ${input.to.join(", ")}. It was not sent, because no email service is set up.`,
-				data: { callId: ctx.callId, email: "draft" },
-			}).catch(() => undefined);
-			return {
-				sent: false as const,
-				status: "draft" as const,
-				reason:
-					"No email webhook is set (Settings, Email), so nothing was sent. This draft is the deliverable: report it as unsent. Do not send it any other way (a mail website, another tool, or the computer).",
-				draft: { to: input.to, cc: payload.cc, subject: input.subject, body: input.body },
-			};
-		}
+		const cc = input.cc ?? [];
 
 		// Checked after approval, at the moment of sending: a job cancelled or
 		// taken over by another run while the approval waited sends nothing.
-		const guard = await guardSideEffect(ctx, input.jobId);
+		const guard = await guardSideEffect(ctx);
 		if (!guard.ok) {
 			return {
 				sent: false as const,
@@ -127,18 +100,43 @@ export default defineTool({
 				message: guard.message,
 			};
 		}
-		const job = guard.job;
+		const { job, jobId } = guard;
+		const botId = job?.botId ?? who.botId ?? HQ_BOT_ID;
+
+		if (endpoint === undefined) {
+			await record({
+				workspaceId: who.workspaceId,
+				kind: "job.progress",
+				botId,
+				jobId,
+				text: `Drafted "${input.subject}" to ${input.to.join(", ")}. It was not sent, because no email service is set up.`,
+				data: { callId: ctx.callId, email: "draft" },
+			}).catch(() => undefined);
+			return {
+				sent: false as const,
+				status: "draft" as const,
+				reason:
+					"No email webhook is set (Settings, Email), so nothing was sent. This draft is the deliverable: report it as unsent. Do not send it any other way (a mail website, another tool, or the computer).",
+				draft: { to: input.to, cc, subject: input.subject, body: input.body },
+			};
+		}
+
+		// Exactly what the relay receives, apart from the action id itself.
+		const payload = { to: input.to, cc, subject: input.subject, text: input.body, jobId };
 		// An email cannot be unsent; the files as they were before it are a point to rewind to.
-		await markPoint(ctx, input.jobId, "before email");
+		await markPoint(ctx, undefined, "before email");
 
 		const { action } = await proposeAction({
 			workspaceId: who.workspaceId,
-			jobId: input.jobId,
-			run: { token: job.lease!.token, session: ctx.session.id },
+			jobId,
+			run: {
+				token: job === null ? `${ctx.session.id}:${ctx.session.turn.id}` : job.lease!.token,
+				session: ctx.session.id,
+			},
 			kind: "email.send",
-			target: [...input.to, ...payload.cc],
+			target: [...input.to, ...cc],
 			payload,
-			requester: job.requestedBy,
+			requester: job?.requestedBy ?? who.label,
 			callId: ctx.callId,
 		});
 		const apply = (event: ActionEvent) => applyAction(who.workspaceId, action.actionId, event);
@@ -224,8 +222,8 @@ export default defineTool({
 		await record({
 			workspaceId: who.workspaceId,
 			kind: "job.progress",
-			botId: job.botId,
-			jobId: input.jobId,
+			botId,
+			jobId,
 			text: news,
 			data: { callId: ctx.callId, email: settled.state },
 		}).catch(() => undefined);

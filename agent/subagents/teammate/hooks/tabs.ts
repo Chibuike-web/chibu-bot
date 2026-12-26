@@ -22,8 +22,9 @@ import { pageOpen } from "../lib/page-open";
  * the end of a turn is where this looks: a job that is done, failed or
  * cancelled lets its tab go, and one still open (a sign-off, a takeover, a
  * routine's next cycle) keeps it. Any other finished job's recorded tab goes
- * too. Best-effort throughout: a tab that cannot be closed is tried again on
- * the next pass, and never fails the run.
+ * too. A chat has no job to finish: its tab stays for the next message, until
+ * the session ends or the sweep finds it unused. Best-effort throughout: a tab
+ * that cannot be closed is tried again on the next pass, and never fails the run.
  */
 async function closeRunTab(
 	ctx: AuthedContext & { readonly session: { readonly id: string } },
@@ -34,6 +35,7 @@ async function closeRunTab(
 		const binding = await sessionBinding(workspaceId, ctx.session.id);
 		if (binding === null) return;
 		if (whenOver) {
+			if (binding.jobId === null) return;
 			const job = await getJob(workspaceId, binding.jobId);
 			if (job !== null && !["done", "failed", "cancelled"].includes(job.status)) return;
 		}

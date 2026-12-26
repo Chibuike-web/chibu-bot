@@ -2,6 +2,7 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { record } from "../../../lib/activity";
+import { HQ_BOT_ID } from "../../../lib/bot-record";
 import { MAX_ARTIFACT_BYTES, saveArtifact } from "../../../lib/artifacts";
 import { attachArtifact, describeRunRefusal } from "../../../lib/jobs";
 import { guardSideEffect } from "../../../lib/run-guard";
@@ -22,23 +23,22 @@ const MEDIA_TYPES: Record<string, string> = {
 
 export default defineTool({
 	description:
-		"Copy a file out of your sandbox into durable storage and attach it to the job. Use it for screenshots that prove an action landed, exports, and final drafts — the sandbox is disposable, this is not.",
+		"Copy a file out of your sandbox into durable storage, where the operator can open it, attached to your job if you are on one. Use it for screenshots that prove an action landed, exports, and final drafts — the sandbox is disposable, this is not.",
 	inputSchema: z.object({
-		jobId: z.string(),
 		path: z.string().describe("Path in your sandbox, e.g. work/report.csv or /workspace/shot.png."),
 		name: z.string().max(80).optional().describe("Name the operator will see."),
 		mediaType: z.string().max(80).optional(),
 	}),
 	label: { start: ({ path }) => `Save ${path}` },
-	async execute({ jobId, path, name, mediaType }, ctx) {
+	async execute({ path, name, mediaType }, ctx) {
 		const who = operator(ctx);
 		// Checked before the copy so a superseded run stores nothing; the attach
 		// below checks again in the same step as the write.
-		const run = await guardSideEffect(ctx, jobId);
+		const run = await guardSideEffect(ctx);
 		if (!run.ok) {
 			return { saved: false as const, reason: run.reason, message: run.message };
 		}
-		const job = run.job;
+		const { job, jobId } = run;
 
 		const sandbox = await ctx.getSandbox();
 		const bytes = await sandbox.readBinaryFile({ path });
@@ -59,30 +59,26 @@ export default defineTool({
 			bytes,
 		});
 
-		const attached = await attachArtifact(who.workspaceId, jobId, artifact, ctx.session.id);
-		if (attached.ok) {
-			await journal(
-				ctx,
-				{
-					kind: "artifact",
-					text: `Saved ${fileName}`,
-					data: { id: artifact.id, name: fileName, path },
-				},
-				jobId,
-			);
-		}
-		if (!attached.ok) {
-			// Superseded mid-copy: the stored file is attached to nothing, and the job is left as the new run has it.
-			return {
-				saved: false as const,
-				reason: attached.reason,
-				message: describeRunRefusal(attached.reason, jobId),
-			};
+		if (jobId !== null) {
+			const attached = await attachArtifact(who.workspaceId, jobId, artifact, ctx.session.id);
+			if (!attached.ok) {
+				// Superseded mid-copy: the stored file is attached to nothing, and the job is left as the new run has it.
+				return {
+					saved: false as const,
+					reason: attached.reason,
+					message: describeRunRefusal(attached.reason, jobId),
+				};
+			}
+			await journal(ctx, {
+				kind: "artifact",
+				text: `Saved ${fileName}`,
+				data: { id: artifact.id, name: fileName, path },
+			});
 		}
 		await record({
 			workspaceId: who.workspaceId,
 			kind: "job.artifact",
-			botId: job.botId,
+			botId: job?.botId ?? who.botId ?? HQ_BOT_ID,
 			jobId,
 			text: `Saved ${artifact.name} (${artifact.bytes} bytes).`,
 			data: {

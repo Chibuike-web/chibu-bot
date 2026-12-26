@@ -37,6 +37,8 @@ export interface Handover {
 	readonly jobId: string | null;
 	/** The Bot that asked. Older records may lack it; `jobId` still says whose it was. */
 	readonly botId?: string;
+	/** The tab the step is in, when one was open. */
+	readonly targetId?: string;
 }
 
 export interface ScreenAllocation {
@@ -62,12 +64,13 @@ export interface ScreenTable {
 /** The id HQ uses when it is the one on the team's screen. */
 export const HQ_SCREEN_USER = "hq";
 
-/** Which Bot and screen a teammate session is working as. */
+/** Which Bot (or HQ) and screen a session is working as. */
 export interface SessionBinding {
 	readonly sessionId: string;
 	readonly workspaceId: string;
 	readonly botId: string;
-	readonly jobId: string;
+	/** Null for a chat, which works no job. */
+	readonly jobId: string | null;
 	readonly n: number;
 	readonly at: string;
 	/** The Bot's own tab in the shared browser, once its first browser action opens it. */
@@ -130,7 +133,9 @@ export const runSessionName = (sessionId: string): string =>
 export interface RunTab {
 	readonly n: number;
 	readonly sessionId: string;
-	readonly jobId: string;
+	/** Null for a chat's tab. */
+	readonly jobId: string | null;
+	/** When it was last used, to within a minute. */
 	readonly at: string;
 }
 
@@ -153,11 +158,17 @@ export async function noteRunTab(
 	}));
 }
 
+/** Forgets tabs that were closed, and whose tab each one was. */
 export async function forgetRunTabs(
 	workspaceId: string,
 	targetIds: readonly string[],
 ): Promise<void> {
 	if (targetIds.length === 0) return;
+	await updateDoc<Record<string, BotTab>>(tabsKey(workspaceId), (current) => {
+		if (current === null) return null;
+		const open = Object.entries(current).filter(([, tab]) => !targetIds.includes(tab.targetId));
+		return open.length === Object.keys(current).length ? null : Object.fromEntries(open);
+	});
 	await updateDoc<Record<string, RunTab>>(runTabsKey(workspaceId), (current) => {
 		if (current === null) return null;
 		return Object.fromEntries(
@@ -424,7 +435,7 @@ export async function bindSession(binding: Omit<SessionBinding, "at">): Promise<
 	return stored;
 }
 
-/** The Bot and screen a teammate session works as, set by `job_brief`. */
+/** The Bot and screen a session works as, set by `job_brief` or a chat's first browser action. */
 export async function sessionBinding(
 	workspaceId: string,
 	sessionId: string,

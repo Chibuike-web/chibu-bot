@@ -20,6 +20,7 @@ import {
 import {
 	allocateScreen,
 	finishHandover,
+	handoverBelongsTo,
 	HQ_SCREEN_USER,
 	liveControl,
 	readBotTabs,
@@ -159,11 +160,21 @@ async function tabForMember(workspaceId: string, botId: string): Promise<string 
 	return recent?.targetId ?? null;
 }
 
-/** Bring the member's tab to the front of the shared window, best-effort. */
-async function activateFor(workspaceId: string, botId: string, n: number): Promise<void> {
-	const targetId = await tabForMember(workspaceId, botId);
+/**
+ * Bring a member's tab to the front of the shared window, best-effort: the one
+ * it asked for help with, or else its own. HQ's desk shows whoever is asking.
+ */
+async function activateFor(
+	workspaceId: string,
+	botId: string,
+	screen: ScreenAllocation,
+): Promise<void> {
+	const handover = screen.handover ?? null;
+	const asking = botId === HQ_SCREEN_USER || handoverBelongsTo(handover, botId);
+	const targetId =
+		(asking ? handover?.targetId : undefined) ?? (await tabForMember(workspaceId, botId));
 	if (targetId === null) return;
-	await withComputer((hands) => hands.browser.activate(n, targetId)).catch(() => undefined);
+	await withComputer((hands) => hands.browser.activate(screen.n, targetId)).catch(() => undefined);
 }
 
 const noBot = () => json({ error: "no such bot" }, 404);
@@ -232,7 +243,7 @@ export async function openBrowser(
 	}
 	if (started.value.started || screen.browser.state !== "on") await setBrowserState(screen.n, "on");
 	// Watching this member: bring its tab to the front so the live picture is its work.
-	await activateFor(access.workspaceId, bot.id, screen.n);
+	await activateFor(access.workspaceId, bot.id, screen);
 	return connection(bot.id, screen, wantsControl ? "control" : "view", { host });
 }
 
@@ -284,7 +295,7 @@ export async function takeControl(
 	const started = await withComputer((hands) => hands.screen.ensure(screen.n, { wait: false }));
 	if (!started.ok) return started.response;
 	// Control should land on this member's own tab, not whatever was last on screen.
-	await activateFor(access.workspaceId, bot.id, screen.n);
+	await activateFor(access.workspaceId, bot.id, screen);
 	const url = screen.handover?.url ?? null;
 	if (started.value.started && url !== null) {
 		// The browser restarted since the Bot asked. It reopens its last tabs; only

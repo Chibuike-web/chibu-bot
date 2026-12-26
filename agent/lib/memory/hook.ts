@@ -161,7 +161,7 @@ export function memoryCaptureHook(
 				const workspaceId = operator(ctx).workspaceId;
 				try {
 					const binding = await io.binding(workspaceId, ctx.session.id);
-					if (binding === null) return;
+					if (binding === null || binding.jobId === null) return;
 					await io.denial(workspaceId, {
 						jobId: binding.jobId,
 						botId: binding.botId,

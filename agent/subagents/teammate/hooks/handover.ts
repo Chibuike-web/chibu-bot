@@ -8,13 +8,14 @@ import { roomForBot } from "../../../lib/rooms";
 import { operator } from "../../../lib/session";
 
 /**
- * A Bot at work asking a person to take over its browser.
+ * A Bot at work, or HQ in its chat, asking a person to take over its browser.
  *
- * The request is an approval inside the teammate's own session, which the
- * root agent's hooks never see, so the handover is recorded here: on the Bot's
- * screen, where the console's roster, banner, and computer view read it. It
- * clears when the request resolves, or when the Bot resumes (`request_takeover`).
- * Bookkeeping must never take down the Bot's turn, so failures are swallowed.
+ * The request is an approval inside the session that asks, so each agent runs
+ * this hook (HQ's is `agent/hooks/handover.ts`). The handover is recorded on
+ * the team's screen, where the console's roster, banner, and computer view read
+ * it. It clears when the request resolves, or when the work resumes
+ * (`request_takeover`). Bookkeeping must never take down the turn, so failures
+ * are swallowed.
  */
 const TAKEOVER_TOOL = /(^|__)request_takeover$/;
 
@@ -27,10 +28,10 @@ export default defineHook({
 			const asking = call(ctx.view, subject.callId);
 			if (asking === undefined || !TAKEOVER_TOOL.test(asking.name)) return;
 			try {
-				const { workspaceId } = operator(ctx);
+				const { workspaceId, room } = operator(ctx);
 				const binding = await sessionBinding(workspaceId, ctx.session.id);
 				if (binding === null) return;
-				const job = await getJob(workspaceId, binding.jobId);
+				const job = binding.jobId === null ? null : await getJob(workspaceId, binding.jobId);
 				const input = (
 					asking.input !== null && typeof asking.input === "object" && !Array.isArray(asking.input)
 						? asking.input
@@ -44,10 +45,11 @@ export default defineHook({
 					reason,
 					url: typeof input.url === "string" ? input.url.slice(0, 500) : null,
 					at: new Date().toISOString(),
-					room: job?.room ?? roomForBot(binding.botId),
+					room: binding.jobId === null ? room : (job?.room ?? roomForBot(binding.botId)),
 					requestId: interactionId,
 					jobId: binding.jobId,
 					botId: binding.botId,
+					targetId: binding.targetId,
 				});
 				await record({
 					workspaceId,

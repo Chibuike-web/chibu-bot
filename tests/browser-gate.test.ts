@@ -260,10 +260,14 @@ vi.mock("../agent/subagents/teammate/lib/browser", async (importOriginal) => {
 
 const WORKSPACE = "wsg";
 
+/** HQ's chat, which no other session started. Every other session here is a Bot at work. */
+const HQ = "sess_hq";
+const PARENT = { callId: "call_run", sessionId: HQ, turn: { id: "t", sequence: 0 } };
 const ctxFor = (sessionId: string) =>
 	({
 		session: {
 			id: sessionId,
+			...(sessionId === HQ ? {} : { parent: PARENT }),
 			auth: {
 				current: {
 					principalId: "runtime",
@@ -343,8 +347,10 @@ async function setup(page: FakePage = mailApp(), options: { lapsed?: boolean } =
 	fake.sent = [];
 	fake.unwatched = null;
 	const jobs = await import("../agent/lib/jobs");
-	const tool = async (name: string) =>
-		(await import(`../agent/subagents/teammate/tools/${name}.ts`)).default as Tool;
+	const tool = async (name: string) => {
+		const file = await import(`../agent/subagents/teammate/tools/${name}.ts`);
+		return (name.startsWith("page_") ? file.tool : file.default) as Tool;
+	};
 	const job = await jobs.assignJob({
 		workspaceId: WORKSPACE,
 		botId: "bot_1",
@@ -981,6 +987,41 @@ describe("approval bound to the action", () => {
 		expect((await jobs.cancelJob(WORKSPACE, job.id)).ok).toBe(true);
 		expect(await approveAndRun(proposal)).toMatchObject({ done: false, reason: "cancelled" });
 		expect(clicks()).toEqual([]);
+	});
+
+	it("does nothing for a Bot that has not read its job", async () => {
+		const { tools } = await setup();
+		expect(await tools.click.execute({ target: "@e5" }, ctxFor("sess_new"))).toMatchObject({
+			clicked: false,
+			reason: "unbound",
+		});
+		expect(clicks()).toEqual([]);
+	});
+});
+
+describe("HQ in its own chat, with no job", () => {
+	beforeEach(() => {
+		vi.resetModules();
+		vi.stubEnv("BOT_STORE", "memory");
+	});
+
+	it("opens a page and reads it", async () => {
+		const { tools } = await setup();
+		const page = await tools.browse.execute({ url: "https://mail.example.com/inbox" }, ctxFor(HQ));
+		expect(JSON.stringify(page)).toContain("Send");
+		expect(fake.acted.some((args) => args.includes("https://mail.example.com/inbox"))).toBe(true);
+	});
+
+	it("clicks Send only after a person approves it, and only once", async () => {
+		const { tools, approveAndRun } = await setup();
+		const held = await tools.click.execute({ target: "@e4" }, ctxFor(HQ));
+		expect(held).toMatchObject({ clicked: false, needsApproval: true });
+		expect(clicks()).toEqual([]);
+		const proposal = held.proposal as { proposal: string; action: string; flagged: string[] };
+		expect(await approveAndRun(proposal, HQ)).toMatchObject({ done: true });
+		expect(clicks()).toHaveLength(1);
+		expect(await tools.confirm.execute(proposal, ctxFor(HQ))).toMatchObject({ done: false });
+		expect(clicks()).toHaveLength(1);
 	});
 });
 
