@@ -993,16 +993,40 @@ export async function retryJob(workspaceId: string, jobId: string): Promise<Job 
 	return job;
 }
 
-/**
- * Whether a run still owns the job it is closing. Without a token the caller is
- * not a run (an operator action), so it always may. A run whose lease was taken
- * over by another run must not overwrite that run's outcome.
- */
-function owns(job: Job, token: string | undefined): boolean {
-	return token === undefined || job.lease === null || job.lease.token === token;
-}
+/** What closing came to. When it did not close, `job` is the cancelled record, or null for a job another run, or nobody, holds. */
+type Close =
+	| { readonly closed: true; readonly job: Job }
+	| { readonly closed: false; readonly job: Job | null };
 
-type CloseOutcome = "closed" | "cancelled" | "superseded";
+/**
+ * Writes a run's outcome on its job and ends its lease, while the run still
+ * holds it: a job paused, rewound or taken over meanwhile keeps what it has, and
+ * a cancelled one stays cancelled. Without a token the caller is not a run (an
+ * operator action), so it always may.
+ */
+async function closeRun(
+	workspaceId: string,
+	jobId: string,
+	token: string | undefined,
+	outcome: (job: Job) => Job,
+): Promise<Close> {
+	const unwritten: { close: Close } = { close: { closed: false, job: null } };
+	const written = await updateDoc<Job>(key(workspaceId, jobId), (current) => {
+		if (current === null) return null;
+		if (current.status === "cancelled") {
+			unwritten.close = { closed: false, job: current };
+			return null;
+		}
+		if (token !== undefined && current.lease?.token !== token) {
+			// This close already landed (a write reported as a conflict): success, not "taken over".
+			if (current.lease === null && current.closedBy === token)
+				unwritten.close = { closed: true, job: current };
+			return null;
+		}
+		return stamp({ ...outcome(current), lease: null, closedBy: token });
+	});
+	return written === null ? unwritten.close : { closed: true, job: written };
+}
 
 /**
  * Closes a run. Repeating jobs go back to `scheduled` with their next start
@@ -1016,55 +1040,37 @@ export async function completeJob(
 	result: JobResult,
 	options: { token?: string } = {},
 ): Promise<Job | null> {
-	const state: { outcome: CloseOutcome; cancelled: Job | null } = {
-		outcome: "superseded",
-		cancelled: null,
-	};
-	const written = await updateDoc<Job>(key(workspaceId, jobId), (current) => {
-		if (current === null) return null;
-		if (current.status === "cancelled") {
-			state.outcome = "cancelled";
-			state.cancelled = current;
-			return null;
-		}
-		if (!owns(current, options.token)) {
-			state.outcome = "superseded";
-			return null;
-		}
-		state.outcome = "closed";
+	const { closed, job } = await closeRun(workspaceId, jobId, options.token, (current) => {
 		const repeats = isRoutine(current);
-		return stamp({
+		return {
 			...current,
 			status: repeats ? "scheduled" : "done",
 			runAt: repeats ? nextRunAt(current) : current.runAt,
-			lease: null,
 			result,
 			feedback: null,
 			error: null,
-		});
+		};
 	});
-	const job = written ?? state.cancelled;
+	if (!closed) return job;
 
-	if (job !== null && written !== null && state.outcome === "closed") {
-		if (job.status === "done") await markClosed(workspaceId, jobId);
-		await patchBot(workspaceId, job.botId, (bot) => ({
-			...bot,
-			stats: { ...bot.stats, jobsCompleted: bot.stats.jobsCompleted + 1 },
-		}));
-		await record({
-			workspaceId,
-			kind: "job.done",
-			botId: job.botId,
-			jobId,
-			text: `Finished "${job.title}"${result.completion === "recovered" ? " (recovered, unverified)" : ""}${spent(job)}: ${result.summary}`,
-			data: {
-				room: job.room,
-				title: job.title,
-				summary: result.summary,
-				...(result.deliverable ? { deliverable: result.deliverable.slice(0, 4000) } : {}),
-			},
-		});
-	}
+	if (job.status === "done") await markClosed(workspaceId, jobId);
+	await patchBot(workspaceId, job.botId, (bot) => ({
+		...bot,
+		stats: { ...bot.stats, jobsCompleted: bot.stats.jobsCompleted + 1 },
+	}));
+	await record({
+		workspaceId,
+		kind: "job.done",
+		botId: job.botId,
+		jobId,
+		text: `Finished "${job.title}"${result.completion === "recovered" ? " (recovered, unverified)" : ""}${spent(job)}: ${result.summary}`,
+		data: {
+			room: job.room,
+			title: job.title,
+			summary: result.summary,
+			...(result.deliverable ? { deliverable: result.deliverable.slice(0, 4000) } : {}),
+		},
+	});
 	return job;
 }
 
@@ -1075,21 +1081,10 @@ export async function failJob(
 	options: { retryInMinutes?: number; token?: string; routineGoesOn?: boolean } = {},
 ): Promise<Job | null> {
 	const retry = options.retryInMinutes;
-	const state: { outcome: CloseOutcome } = { outcome: "superseded" };
-	const job = await updateDoc<Job>(key(workspaceId, jobId), (current) => {
-		if (current === null) return null;
-		if (current.status === "cancelled") {
-			state.outcome = "cancelled";
-			return null;
-		}
-		if (!owns(current, options.token)) {
-			state.outcome = "superseded";
-			return null;
-		}
-		state.outcome = "closed";
+	const { closed, job } = await closeRun(workspaceId, jobId, options.token, (current) => {
 		// A routine's run that failed is one cycle lost, not the routine: it runs again at its next time.
 		const nextCycle = retry === undefined && options.routineGoesOn === true && isRoutine(current);
-		return stamp({
+		return {
 			...current,
 			status: retry === undefined && !nextCycle ? "failed" : "scheduled",
 			runAt:
@@ -1098,26 +1093,24 @@ export async function failJob(
 					: nextCycle
 						? nextRunAt(current)
 						: current.runAt,
-			lease: null,
 			error,
-		});
+		};
 	});
+	if (!closed) return null;
 
-	if (job !== null && state.outcome === "closed") {
-		if (job.status === "failed") await markClosed(workspaceId, jobId);
-		await patchBot(workspaceId, job.botId, (bot) => ({
-			...bot,
-			stats: { ...bot.stats, jobsFailed: bot.stats.jobsFailed + 1 },
-		}));
-		await record({
-			workspaceId,
-			kind: "job.failed",
-			botId: job.botId,
-			jobId,
-			text: `Could not finish "${job.title}"${spent(job)}: ${error}${job.status === "scheduled" && isRoutine(job) ? ` It runs again at ${job.runAt}.` : ""}`,
-			data: { room: job.room, title: job.title, error },
-		});
-	}
+	if (job.status === "failed") await markClosed(workspaceId, jobId);
+	await patchBot(workspaceId, job.botId, (bot) => ({
+		...bot,
+		stats: { ...bot.stats, jobsFailed: bot.stats.jobsFailed + 1 },
+	}));
+	await record({
+		workspaceId,
+		kind: "job.failed",
+		botId: job.botId,
+		jobId,
+		text: `Could not finish "${job.title}"${spent(job)}: ${error}${job.status === "scheduled" && isRoutine(job) ? ` It runs again at ${job.runAt}.` : ""}`,
+		data: { room: job.room, title: job.title, error },
+	});
 	return job;
 }
 
@@ -1128,26 +1121,21 @@ export async function blockJob(
 	question: string,
 	options: { token?: string; result?: JobResult } = {},
 ): Promise<Job | null> {
-	const job = await updateDoc<Job>(key(workspaceId, jobId), (current) => {
-		if (current === null || current.status === "cancelled") return null;
-		if (!owns(current, options.token)) return null;
-		return stamp({
-			...current,
-			status: "blocked",
-			lease: null,
-			error: null,
-			result: options.result ?? current.result,
-		});
+	const { closed, job } = await closeRun(workspaceId, jobId, options.token, (current) => ({
+		...current,
+		status: "blocked",
+		error: null,
+		result: options.result ?? current.result,
+	}));
+	if (!closed) return null;
+
+	await record({
+		workspaceId,
+		kind: "job.blocked",
+		botId: job.botId,
+		jobId,
+		text: `Waiting on a human for "${job.title}": ${question}`,
 	});
-	if (job !== null) {
-		await record({
-			workspaceId,
-			kind: "job.blocked",
-			botId: job.botId,
-			jobId,
-			text: `Waiting on a human for "${job.title}": ${question}`,
-		});
-	}
 	return job;
 }
 
@@ -1163,30 +1151,25 @@ export async function sendBack(
 	note: string,
 	options: { token: string; result: JobResult },
 ): Promise<Job | null> {
-	const job = await updateDoc<Job>(key(workspaceId, jobId), (current) => {
-		if (current === null || current.status === "cancelled") return null;
-		if (!owns(current, options.token)) return null;
-		return stamp({
-			...current,
-			status: "queued",
-			runAt: new Date().toISOString(),
-			lease: null,
-			error: null,
-			result: options.result,
-			feedback: note,
-		});
+	const { closed, job } = await closeRun(workspaceId, jobId, options.token, (current) => ({
+		...current,
+		status: "queued",
+		runAt: new Date().toISOString(),
+		error: null,
+		result: options.result,
+		feedback: note,
+	}));
+	if (!closed) return null;
+
+	await record({
+		workspaceId,
+		kind: "job.blocked",
+		botId: job.botId,
+		jobId,
+		text: `Sent back "${job.title}" for changes: ${note}`,
+		// The person did this themselves; nothing to notify them of (see notify.ts).
+		data: { sentBack: true },
 	});
-	if (job !== null) {
-		await record({
-			workspaceId,
-			kind: "job.blocked",
-			botId: job.botId,
-			jobId,
-			text: `Sent back "${job.title}" for changes: ${note}`,
-			// The person did this themselves; nothing to notify them of (see notify.ts).
-			data: { sentBack: true },
-		});
-	}
 	return job;
 }
 

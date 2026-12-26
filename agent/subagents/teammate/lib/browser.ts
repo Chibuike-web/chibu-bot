@@ -36,6 +36,7 @@ import {
 	type ServiceState,
 	type SessionBinding,
 } from "../../../lib/computer/screens";
+import { guardSideEffect } from "../../../lib/run-guard";
 import { posterKey, saveScreen } from "../../../lib/screens";
 import { operator } from "../../../lib/session";
 import { webAddress } from "./consequence";
@@ -516,6 +517,8 @@ async function browserCommand(
 			),
 		);
 	}
+	const owner = await guardSideEffect(ctx);
+	if (!owner.ok) return failure(new Error(owner.message));
 	const binding = await boundScreen(ctx);
 	if (binding === null) {
 		return failure(
