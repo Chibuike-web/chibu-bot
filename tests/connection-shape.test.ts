@@ -10,7 +10,7 @@ import { resolveDynamicConnectionValue } from "../node_modules/eve/dist/src/comp
 
 /**
  * Every connection the connectors module hands eve must pass eve's own
- * validation, for every kind of key and both audiences. A field eve does not
+ * validation, for every kind of key. A field eve does not
  * accept fails the resolver at session start, and with it every turn.
  */
 const connector = (auth: Connector["auth"]): Connector =>
@@ -39,19 +39,17 @@ const kinds: Record<string, Connector["auth"]> = {
 
 describe("connector connections pass eve's validation", () => {
 	for (const [kind, auth] of Object.entries(kinds)) {
-		for (const audience of ["hq", "bot"] as const) {
-			it(`${kind} key, for ${audience}`, () => {
-				const definition = connectorConnection(connector(auth), audience);
-				expect(definition).not.toBeNull();
-				expect(() =>
-					resolveDynamicConnectionValue(definition, {
-						connectionName: "linear",
-						logicalPath: "connections/connectors.ts",
-						sourceId: "test",
-						exportName: "default",
-					} as never),
-				).not.toThrow();
-			});
-		}
+		it(`${kind} key`, () => {
+			const definition = connectorConnection(connector(auth));
+			expect(definition).not.toBeNull();
+			expect(() =>
+				resolveDynamicConnectionValue(definition, {
+					connectionName: "linear",
+					logicalPath: "connections/connectors.ts",
+					sourceId: "test",
+					exportName: "default",
+				} as never),
+			).not.toThrow();
+		});
 	}
 });

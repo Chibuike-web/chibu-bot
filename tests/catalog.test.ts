@@ -6,7 +6,6 @@ import {
 	classifyTool,
 	classifyTools,
 	effectOf,
-	isReviewedRead,
 	isWriteTool,
 	mergePolicy,
 	toolEffect,
@@ -140,12 +139,12 @@ describe("recorded tool policy", () => {
 	});
 });
 
-describe("toolEffect and review", () => {
+describe("toolEffect", () => {
 	it("does not trust a legacy auto read the current classifier would not make", () => {
 		const legacy = { policy: { mystery_tool: "read", get_issue: "read" } as const };
-		expect(toolEffect(legacy, "mystery_tool")).toEqual({ effect: "write", reviewed: false });
-		expect(toolEffect(legacy, "x__get_issue")).toEqual({ effect: "read", reviewed: false });
-		expect(toolEffect(legacy, "never_listed")).toEqual({ effect: "write", reviewed: false });
+		expect(toolEffect(legacy, "mystery_tool")).toBe("write");
+		expect(toolEffect(legacy, "x__get_issue")).toBe("read");
+		expect(toolEffect(legacy, "never_listed")).toBe("write");
 	});
 
 	it("treats an operator's decision as final either way", () => {
@@ -153,31 +152,7 @@ describe("toolEffect and review", () => {
 			policy: { mystery_tool: "read", get_issue: "write" } as const,
 			reviewed: ["mystery_tool", "get_issue"],
 		};
-		expect(toolEffect(source, "mystery_tool")).toEqual({ effect: "read", reviewed: true });
-		expect(toolEffect(source, "get_issue")).toEqual({ effect: "write", reviewed: true });
-	});
-
-	it("only counts reviewed reads (or the catalog's) as safe for HQ", () => {
-		const guessed = { policy: classifyTools(["get_issue", "create_issue"]) };
-		expect(isReviewedRead(guessed, "get_issue")).toBe(false);
-		expect(isReviewedRead({ ...guessed, reviewed: ["get_issue"] }, "get_issue")).toBe(true);
-		expect(isReviewedRead({ ...guessed, reviewed: ["create_issue"] }, "create_issue")).toBe(false);
-		// The catalog vouches for its own reads, even ones the classifier would not guess.
-		expect(
-			isReviewedRead(
-				{ catalog: "deepwiki", policy: classifyTools(["ask_question"]) },
-				"ask_question",
-			),
-		).toBe(true);
-		expect(
-			isReviewedRead({ catalog: "github", policy: classifyTools(["get_me"]) }, "github__get_me"),
-		).toBe(true);
-		// An operator who marks a catalog read as a change wins.
-		expect(
-			isReviewedRead(
-				{ catalog: "github", policy: { get_me: "write" }, reviewed: ["get_me"] },
-				"get_me",
-			),
-		).toBe(false);
+		expect(toolEffect(source, "mystery_tool")).toBe("read");
+		expect(toolEffect(source, "get_issue")).toBe("write");
 	});
 });
