@@ -306,6 +306,9 @@ That chat is now paired. Every other chat that finds the bot gets one line sayin
 HQ from it. **Pair another chat** lets a new phone take over, and buttons already sent to the old chat stop working;
 **Disconnect** forgets the bot.
 
+An approval too long for one Telegram message is sent whole first, over as many messages as it takes, and its buttons
+follow. If any part does not arrive, only Deny is offered.
+
 How messages arrive is chosen for you:
 
 - **On Vercel, or any `https` address on the internet:** a webhook to `/eve/v1/telegram`, checked with a secret made
