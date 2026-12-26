@@ -11,7 +11,7 @@ const tool = defineTool({
 		"Change a bot: rename it, rewrite its persona, pause or resume it, or teach it something it should remember on every future job.",
 	inputSchema: z.object({
 		bot: z.string().describe("Bot name or id."),
-		name: z.string().min(1).max(40).optional(),
+		name: z.string().trim().min(1).max(40).optional(),
 		role: z.string().min(1).max(120).optional(),
 		persona: z.string().min(20).max(4_000).optional(),
 		skills: z.array(z.string().max(40)).max(12).optional(),

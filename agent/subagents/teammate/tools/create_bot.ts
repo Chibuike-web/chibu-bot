@@ -12,7 +12,12 @@ export default defineTool({
 		"Add a new Bot to the team. Use it only when the operator or your job explicitly asks for a new Bot — never on your own initiative, and never to hand off your own job. The new Bot is an independent teammate: give it a sharp role and a persona that says how it works, what it must never do, and what good output looks like.",
 	inputSchema: z.object({
 		jobId: z.string().describe("The job that asked for the new Bot."),
-		name: z.string().min(1).max(40).describe("First name, as a person would say it: Ava, Milo."),
+		name: z
+			.string()
+			.trim()
+			.min(1)
+			.max(40)
+			.describe("First name, as a person would say it: Ava, Milo."),
 		role: z.string().min(1).max(120).describe("One line: what this Bot is for."),
 		persona: z
 			.string()

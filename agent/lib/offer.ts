@@ -3,6 +3,7 @@ import { z } from "zod";
 export const DRAFT_BOT = z.object({
 	name: z
 		.string()
+		.trim()
 		.min(1)
 		.max(40)
 		.describe("A short human first name nobody on the team has: Ava, Milo."),
