@@ -1193,7 +1193,7 @@ function BranchButton({
 		<Button
 			variant="ghost"
 			size="icon"
-			className="flex-none text-muted-foreground opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
+			className="flex-none text-muted-foreground opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100 pointer-coarse:opacity-100"
 			aria-label="Branch from here"
 			title={
 				disabled ? "Wait for the reply to finish" : "Branch from here: carry on from this message"
