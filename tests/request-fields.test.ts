@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { requestFields } from "../src/console/request-fields";
+import { requestFields } from "../agent/lib/request-fields";
 
 const rows = (params: object) => requestFields(params).map(({ label, value }) => [label, value]);
 
