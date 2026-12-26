@@ -9,7 +9,7 @@ import {
 	MODEL_ROLES,
 	type ModelRole,
 } from "./models";
-import { effectiveEnv, liveEnv } from "./settings/store";
+import { effectiveEnv, SETTINGS_UNREAD } from "./settings/store";
 
 /**
  * Which AI Gateway model each role runs on, chosen in the console's Models page.
@@ -48,7 +48,7 @@ export interface ModelSettings {
 
 function forHere(
 	settings: ModelSettings,
-	env: Readonly<Record<string, string | undefined>> = liveEnv(),
+	env: Readonly<Record<string, string | undefined>>,
 ): ModelSettings {
 	if (settings.endpoint != null) return EMPTY;
 	if (zdrAsked(env)) return { ...settings, freeOnly: false };
@@ -71,15 +71,26 @@ const key = (workspaceId: string) => `models/${workspaceId}.json`;
 
 const cache = new Map<string, { readonly settings: ModelSettings; readonly until: number }>();
 
-/** The workspace's model settings, cached for 30 seconds (another instance may serve the old ones that long). */
+const fromStored = (stored: ModelSettings | null): ModelSettings =>
+	stored === null ? EMPTY : { ...EMPTY, ...stored, roles: stored.roles ?? {} };
+
+/**
+ * The workspace's model settings, cached for 30 seconds (another instance may
+ * serve the old ones that long). When a read fails, the last copy stays in
+ * force; with none yet it throws, since "Free models only" may be on.
+ */
 export async function readModelSettings(workspaceId: string): Promise<ModelSettings> {
 	const hit = cache.get(workspaceId);
 	if (hit !== undefined && hit.until > Date.now()) return hit.settings;
 	// Loaded lazily, as `machine.ts` does: this module is reached from workflow code, which may not bundle the store.
 	const { readDoc } = await import("./store");
-	const stored = (await readDoc<ModelSettings>(key(workspaceId)).catch(() => null))?.value ?? null;
-	const settings: ModelSettings =
-		stored === null ? EMPTY : { ...EMPTY, ...stored, roles: stored.roles ?? {} };
+	let settings: ModelSettings;
+	try {
+		settings = fromStored((await readDoc<ModelSettings>(key(workspaceId)))?.value ?? null);
+	} catch (error) {
+		if (hit !== undefined) return hit.settings;
+		throw new Error(SETTINGS_UNREAD, { cause: error });
+	}
 	cache.set(workspaceId, { settings, until: Date.now() + CACHE_MS });
 	return settings;
 }
@@ -122,6 +133,8 @@ export interface ModelSettingsInput {
 	readonly roles?: Readonly<Partial<Record<ModelRole, string | null>>>;
 }
 
+type Saved = { ok: true; settings: ModelSettings } | { ok: false; error: string };
+
 /**
  * Saves the workspace's model settings, checked against Gateway's list. Refuses
  * a paid or unlisted model while "Free models only" is on, that switch when the
@@ -134,11 +147,28 @@ export async function saveModelSettings(
 	input: ModelSettingsInput,
 	by: string,
 	catalog: Pick<Catalog, "models">,
-	env: Readonly<Record<string, string | undefined>> = liveEnv(),
-): Promise<{ ok: true; settings: ModelSettings } | { ok: false; error: string }> {
-	if (!modelsEditable(env))
+	env?: Readonly<Record<string, string | undefined>>,
+): Promise<Saved> {
+	const settingsEnv = env ?? (await effectiveEnv());
+	if (!modelsEditable(settingsEnv))
 		return { ok: false, error: "Models are set by this deployment and cannot be changed here." };
-	const current = forHere(await readModelSettings(workspaceId), env);
+	const { updateDoc } = await import("./store");
+	let saved: Saved = { ok: false, error: "Could not save." };
+	await updateDoc<ModelSettings>(key(workspaceId), (stored) => {
+		saved = withChanges(forHere(fromStored(stored), settingsEnv), input, by, catalog, settingsEnv);
+		return saved.ok ? saved.settings : null;
+	});
+	cache.delete(workspaceId);
+	return saved;
+}
+
+function withChanges(
+	current: ModelSettings,
+	input: ModelSettingsInput,
+	by: string,
+	catalog: Pick<Catalog, "models">,
+	env: Readonly<Record<string, string | undefined>>,
+): Saved {
 	const freeOnly = input.freeOnly ?? current.freeOnly;
 	if (freeOnly && zdrAsked(env))
 		return {
@@ -189,17 +219,16 @@ export async function saveModelSettings(
 					: "AI Gateway has no free models right now, so Free models only can't be used. Nothing was changed.",
 		};
 	}
-	const settings: ModelSettings = {
-		freeOnly,
-		roles,
-		freeDefault: freePick === undefined ? null : chosen(freePick.id, freePick),
-		at: new Date().toISOString(),
-		by,
+	return {
+		ok: true,
+		settings: {
+			freeOnly,
+			roles,
+			freeDefault: freePick === undefined ? null : chosen(freePick.id, freePick),
+			at: new Date().toISOString(),
+			by,
+		},
 	};
-	const { writeDoc } = await import("./store");
-	await writeDoc(key(workspaceId), settings);
-	cache.delete(workspaceId);
-	return { ok: true, settings };
 }
 
 /**
@@ -262,7 +291,7 @@ export async function resolveModel(workspaceId: string, role: ModelRole): Promis
 		source: "default",
 	};
 	// Only choices made for this provider apply; "free only" is AI Gateway's.
-	const settings = forHere(await readModelSettings(workspaceId).catch(() => EMPTY));
+	const settings = forHere(await readModelSettings(workspaceId), await effectiveEnv());
 	if (!settings.freeOnly) return resolveFrom(settings, role, fallback);
 	return resolveFrom(withFreeNow(settings, await gatewayCatalog()), role, fallback);
 }
@@ -342,10 +371,8 @@ export interface ModelsReport {
 }
 
 /** Everything the Models page shows for a workspace. */
-export async function modelsReport(
-	workspaceId: string,
-	env: Readonly<Record<string, string | undefined>> = liveEnv(),
-): Promise<ModelsReport> {
+export async function modelsReport(workspaceId: string): Promise<ModelsReport> {
+	const env = await effectiveEnv();
 	const saved = forHere(await readModelSettings(workspaceId), env);
 	const catalog = await gatewayCatalog();
 	const settings = withFreeNow(saved, catalog);
@@ -402,12 +429,11 @@ export async function runModel(
 	reasoning: boolean | null;
 	level: ReturnType<typeof levelOf>;
 	free: boolean;
-} | null> {
+}> {
 	const [resolved, env] = await Promise.all([
-		resolveModel(workspaceId, effort).catch(() => null),
-		effectiveEnv(workspaceId).catch(() => process.env),
+		resolveModel(workspaceId, effort),
+		effectiveEnv(workspaceId),
 	]);
-	if (resolved === null) return null;
 	// How hard a Bot reasons, from Settings; written into the brief with the model, so the run keeps both.
 	const level = levelOf(env.BOT_TEAMMATE_REASONING);
 	const off = env.BOT_TEAMMATE_REASONING?.trim() === "off";
@@ -428,7 +454,7 @@ export async function sameModelNext(workspaceId: string, effort: JobEffort): Pro
 		runModel(workspaceId, effort),
 		runModel(workspaceId, effort === "quick" ? "standard" : "deep"),
 	]);
-	return now !== null && next !== null && now.id === next.id;
+	return now.id === next.id;
 }
 
 /** For tests. */

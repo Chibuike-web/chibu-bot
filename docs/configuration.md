@@ -27,6 +27,9 @@ where this copy runs. Each setting says where its value comes from (changed here
     where conversations are kept are fixed when the agent is built. `npm run build` and
     `npm start` lay the saved values over the environment and record what they used, `npm start` rebuilds when they
     changed, and on Vercel they apply with the next deploy. Until then the page marks the change as waiting.
+- **When the saved settings can't be read.** The last ones read stay in force. A server that has read none yet calls no
+  model until it can: HQ says so in the chat, and a job waits and tries again. Budgets, Free models only and Zero Data
+  Retention stay on.
 - **Secrets** (the email webhook token and the Postgres address) are sealed with
   the computer's key and never shown again. API keys are read on each call, never built in; the Postgres address is
   handed to a standalone server when it starts. An export

@@ -97,6 +97,14 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 			action: "open-models",
 		};
 	}
+	if (/saved settings could not be read/i.test(message)) {
+		return {
+			label: "Your settings didn't load",
+			detail: "Nothing was sent to the AI model. Wait a minute, then try again.",
+			tone: "error",
+			action: "try-later",
+		};
+	}
 	if (/free tier/i.test(message)) {
 		return {
 			label: "This model needs a paid plan",

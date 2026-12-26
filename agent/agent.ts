@@ -23,7 +23,7 @@ import {
  * stays out of whatever loads this definition.
  */
 type HqChoice = {
-	readonly selection: ReturnType<typeof gatewaySelection>;
+	readonly selection: Awaited<ReturnType<typeof gatewaySelection>>;
 	readonly picked: string | null;
 };
 
@@ -35,15 +35,15 @@ async function hqChoice(ctx: DynamicModelContext): Promise<HqChoice> {
 	]);
 	const workspaceId = operator(ctx).workspaceId;
 	const [resolved, env] = await Promise.all([
-		resolveModel(workspaceId, "hq").catch(() => null),
-		effectiveEnv(workspaceId).catch(() => process.env),
+		resolveModel(workspaceId, "hq"),
+		effectiveEnv(workspaceId),
 	]);
 	// How hard HQ reasons, from Settings; the agent's own setting when none is chosen.
 	const level = levelOf(env.BOT_HQ_REASONING);
 	const off = env.BOT_HQ_REASONING?.trim() === "off";
-	if (resolved === null || resolved.source === "default")
+	if (resolved.source === "default")
 		return {
-			selection: gatewaySelection({
+			selection: await gatewaySelection({
 				id: defaultModelFor("hq"),
 				reasoning: off ? false : null,
 				level,
@@ -51,7 +51,7 @@ async function hqChoice(ctx: DynamicModelContext): Promise<HqChoice> {
 			picked: null,
 		};
 	return {
-		selection: gatewaySelection({
+		selection: await gatewaySelection({
 			id: resolved.id,
 			context: contextToSend(resolved.context),
 			reasoning: off ? false : resolved.reasoning,

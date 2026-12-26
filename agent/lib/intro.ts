@@ -36,7 +36,7 @@ export async function writeIntro(bot: Bot): Promise<Bot["intro"]> {
 		model,
 		maxOutputTokens: HELPER_MAX_OUTPUT,
 		output: Output.object({ schema: INTRO }),
-		providerOptions: withGatewayOptions(),
+		providerOptions: await withGatewayOptions(),
 		system:
 			"You write the first thing a new AI teammate says in its empty chat thread, and three jobs to try. Plain words, no emoji, no exclamation marks, nothing it cannot do. It works in a browser and a shell on a shared computer, and asks before anything is sent or changed.",
 		prompt: [

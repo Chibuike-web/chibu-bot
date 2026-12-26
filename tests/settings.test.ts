@@ -258,12 +258,12 @@ describe("data controls and reasoning use what Settings say", () => {
 		const { saveSettings } = await load();
 		const { gatewaySelection, gatewayModelOptions, modelInBrief, modelLine } =
 			await import("../agent/lib/models");
-		expect(gatewayModelOptions().modelOptions).toBeUndefined();
+		expect((await gatewayModelOptions()).modelOptions).toBeUndefined();
 		await saveSettings(owner, { BOT_ZDR: true });
-		expect(JSON.stringify(gatewayModelOptions())).toContain("zeroDataRetention");
-		expect(gatewaySelection({ id: "a/b", level: "high" }).reasoning).toBe("high");
+		expect(JSON.stringify(await gatewayModelOptions())).toContain("zeroDataRetention");
+		expect((await gatewaySelection({ id: "a/b", level: "high" })).reasoning).toBe("high");
 		// A model that does not reason gets none, whatever Settings ask.
-		expect(gatewaySelection({ id: "a/b", reasoning: false, level: "high" }).reasoning).toBe(
+		expect((await gatewaySelection({ id: "a/b", reasoning: false, level: "high" })).reasoning).toBe(
 			"provider-default",
 		);
 		// The level rides in the brief with the model, so the run keeps it.

@@ -8,7 +8,7 @@ import {
 	wrapLanguageModel,
 } from "ai";
 
-import { liveEnv } from "./settings/store";
+import { effectiveEnv } from "./settings/store";
 
 /**
  * Which model does a job.
@@ -173,15 +173,15 @@ function resolveReasoning(model: ModelSelection) {
 	return {};
 }
 
-export function gatewaySelection(model: ModelSelection): {
+export async function gatewaySelection(model: ModelSelection): Promise<{
 	readonly model: string;
 	readonly modelOptions?: { readonly providerOptions: GatewayOptions };
 	readonly modelContextWindowTokens?: number;
 	readonly reasoning?: "provider-default" | ReasoningLevel;
-} {
+}> {
 	return {
 		model: model.id,
-		...gatewayModelOptions(),
+		...(await gatewayModelOptions()),
 		...(model.context ? { modelContextWindowTokens: model.context } : {}),
 		...resolveReasoning(model),
 	};
@@ -251,18 +251,18 @@ export function gatewayOptions(
 }
 
 /** `gatewayOptions` as eve wants it next to a model: `{ modelOptions: { providerOptions } }`, or nothing. */
-export function gatewayModelOptions(): {
+export async function gatewayModelOptions(): Promise<{
 	readonly modelOptions?: { readonly providerOptions: GatewayOptions };
-} {
-	const options = gatewayOptions(liveEnv());
+}> {
+	const options = gatewayOptions(await effectiveEnv());
 	return options === null ? {} : { modelOptions: { providerOptions: options } };
 }
 
 /** `gatewayOptions` as the AI SDK takes it on a call, merged into any provider options the call already has. */
-export function withGatewayOptions<T extends Record<string, Record<string, JSONValue>>>(
+export async function withGatewayOptions<T extends Record<string, Record<string, JSONValue>>>(
 	providerOptions?: T,
-): (T & Partial<GatewayOptions>) | undefined {
-	const options = gatewayOptions(liveEnv());
+): Promise<(T & Partial<GatewayOptions>) | undefined> {
+	const options = gatewayOptions(await effectiveEnv());
 	if (options === null) return providerOptions;
 	return { ...(providerOptions ?? ({} as T)), ...options };
 }

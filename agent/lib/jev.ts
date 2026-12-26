@@ -159,7 +159,7 @@ export async function judge<const QUESTIONS extends Record<string, EvaluationQue
 			model,
 			state: state as never,
 			questions,
-			providerOptions: withGatewayOptions(),
+			providerOptions: await withGatewayOptions(),
 			maxRetries: 0,
 			abortSignal:
 				options.abortSignal ?? AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),

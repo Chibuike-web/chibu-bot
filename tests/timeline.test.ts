@@ -258,6 +258,12 @@ describe("a failed turn", () => {
 });
 
 describe("failureNotice", () => {
+	it("says the settings didn't load, and lets the message be sent again", () => {
+		expect(
+			failureNotice("The saved settings could not be read. Try again in a minute."),
+		).toMatchObject({ label: "Your settings didn't load", action: "try-later" });
+	});
+
 	it("names AI Gateway's refusals plainly and never shows a raw error", () => {
 		expect(failureNotice('402 {"type":"quota_for_entity_exceeded"}').label).toBe(
 			"AI budget used up",

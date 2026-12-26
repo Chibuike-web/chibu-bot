@@ -4,7 +4,7 @@ import { DEFAULT_EFFORT, type JobEffort } from "./models";
 import { computerRates } from "./pricing";
 import { readDoc, store, updateDoc } from "./store";
 import type { Job } from "./types";
-import { effectiveEnv } from "./settings/store";
+import { effectiveEnv, SETTINGS_UNREAD } from "./settings/store";
 
 /**
  * What the workspace may spend, and what it has, per calendar month.
@@ -528,11 +528,11 @@ export async function admitRun(
 ): Promise<Admission> {
 	const attempt = async (): Promise<Admission> => {
 		const at = options.now ?? new Date();
-		const limits = options.limits ?? (await workspaceLimits(workspaceId));
 		const outcome: { admission: Admission } = {
 			admission: { ok: false, refusal: "unavailable", reason: "The budget could not be read." },
 		};
 		try {
+			const limits = options.limits ?? (await workspaceLimits(workspaceId));
 			await updateDoc<BudgetDoc>(key(workspaceId, periodOf(at)), (current) => {
 				const result = applyAdmit(current ?? emptyBudget(workspaceId, periodOf(at)), {
 					runToken,
@@ -579,7 +579,9 @@ export async function recordSpend(
 	options: { readonly id?: string; readonly now?: Date; readonly limits?: BudgetLimits } = {},
 ): Promise<SpendOutcome> {
 	const at = options.now ?? new Date();
-	const limits = options.limits ?? (await workspaceLimits(workspaceId));
+	// The money is spent whether or not the limits can be read: count it without them rather than lose it.
+	const limits =
+		options.limits ?? (await workspaceLimits(workspaceId).catch(() => budgetLimits({})));
 	const id = options.id ?? `spend_${crypto.randomUUID()}`;
 	const outcome: { value: SpendOutcome } = { value: { counted: false, halted: false } };
 	const apply = (current: BudgetDoc | null, period: string): BudgetDoc | null => {
@@ -659,7 +661,7 @@ async function close(
 	now?: Date,
 ): Promise<boolean> {
 	const at = now ?? new Date();
-	const limits = await workspaceLimits(workspaceId);
+	const limits = await workspaceLimits(workspaceId).catch(() => budgetLimits({}));
 	const by = `close_${crypto.randomUUID()}`;
 	const seen = { mine: false };
 	const { written } = await updateHolding(workspaceId, runToken, at, (current) => {
@@ -747,17 +749,22 @@ export async function admitClaimedRun(
 		readonly deferrals?: number;
 		readonly now?: Date;
 		readonly freeModel?: boolean;
+		/** The run's model could not be chosen, because the saved settings could not be read. */
+		readonly settingsUnread?: boolean;
 	} = {},
 ): Promise<ClaimedAdmission> {
-	const admission = await admitRun(
-		workspaceId,
-		runToken,
-		options.freeModel === true ? 0 : estimateForEffort(job.effort ?? DEFAULT_EFFORT),
-		{
-			jobId: job.id,
-			...(options.now === undefined ? {} : { now: options.now }),
-		},
-	);
+	const admission: Admission =
+		options.settingsUnread === true
+			? { ok: false, refusal: "unavailable", reason: SETTINGS_UNREAD }
+			: await admitRun(
+					workspaceId,
+					runToken,
+					options.freeModel === true ? 0 : estimateForEffort(job.effort ?? DEFAULT_EFFORT),
+					{
+						jobId: job.id,
+						...(options.now === undefined ? {} : { now: options.now }),
+					},
+				);
 	if (admission.ok) return { admitted: true };
 	if (admission.refusal !== "unavailable") {
 		await blockJob(workspaceId, job.id, admission.reason, { token: runToken });
@@ -786,7 +793,7 @@ export async function admitClaimedRun(
 			kind: "job.progress",
 			botId: job.botId,
 			jobId: job.id,
-			text: `"${job.title}" did not start: the workspace budget could not be checked. It will try again at ${retryAt}.`,
+			text: `"${job.title}" did not start: the ${options.settingsUnread === true ? "saved settings could not be read" : "workspace budget could not be checked"}. It will try again at ${retryAt}.`,
 			data: { budget: "unavailable", retryAt },
 		}).catch(() => undefined);
 	}

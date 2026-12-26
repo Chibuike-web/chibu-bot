@@ -11,8 +11,10 @@ import { SETTINGS, SETTINGS_BY_ENV, normalizeValue, type SettingDef } from "./re
  * over `process.env`: a saved value wins, the variable is the default.
  *
  * Read with a 30 s cache per process; a save clears this instance's cache, and
- * another instance may serve the old values that long. The store is loaded
- * lazily: some readers sit in modules that workflow bundles reach.
+ * another instance may serve the old values that long. When a read fails, the
+ * last copy stays in force; with none yet the read throws, so a budget or Zero
+ * Data Retention never turns off because the store had a bad minute. The store
+ * is loaded lazily: some readers sit in modules that workflow bundles reach.
  */
 interface SettingsDoc {
 	readonly values: Readonly<Record<string, string>>;
@@ -24,6 +26,7 @@ interface SettingsDoc {
 
 const EMPTY: SettingsDoc = { values: {}, sealed: {}, at: null, by: null };
 const CACHE_MS = 30_000;
+export const SETTINGS_UNREAD = "The saved settings could not be read. Try again in a minute.";
 const SEAL_LABEL = "bot-settings";
 export const DEPLOYMENT_KEY = "settings/_deployment.json";
 export const workspaceKey = (workspaceId: string) => `settings/${workspaceId}/settings.json`;
@@ -38,7 +41,13 @@ async function readSettingsDoc(key: string): Promise<SettingsDoc> {
 	const hit = cache.get(key);
 	if (hit !== undefined && hit.until > Date.now()) return hit.doc;
 	const { readDoc } = await import("../store");
-	const stored = (await readDoc<SettingsDoc>(key).catch(() => null))?.value ?? null;
+	let stored: SettingsDoc | null;
+	try {
+		stored = (await readDoc<SettingsDoc>(key))?.value ?? null;
+	} catch (error) {
+		if (hit !== undefined) return hit.doc;
+		throw new Error(SETTINGS_UNREAD, { cause: error });
+	}
 	// Older deployments could save local model names. Leave the stored document intact.
 	const values = { ...stored?.values };
 	if (key === DEPLOYMENT_KEY) {

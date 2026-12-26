@@ -89,7 +89,7 @@ export default defineAgent({
 		const model = await ctx.memo(["model", ctx.session.id], async () =>
 			modelFor(briefText((await ctx.messages()) as readonly ModelMessage[])),
 		);
-		const selection = gatewaySelection(model);
+		const selection = await gatewaySelection(model);
 		if (model.picked !== true) return selection;
 		// A model picked in the console is handed over live with its output limit (see `withOutputLimit`).
 		const { listedModel } = await import("../../lib/gateway-models");

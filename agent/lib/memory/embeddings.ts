@@ -91,7 +91,7 @@ export function gatewayEmbedder(workspaceId: string, model: string = embeddingMo
 		if (texts.length === 0) return [];
 		const options = {
 			model,
-			providerOptions: withGatewayOptions({ openai: { dimensions: DIMENSIONS } }),
+			providerOptions: await withGatewayOptions({ openai: { dimensions: DIMENSIONS } }),
 			maxRetries: 1,
 			abortSignal: AbortSignal.timeout(15_000),
 		};

@@ -7,12 +7,7 @@ import { z } from "zod";
 
 import { confidenceFloor, jevEnabled, judge, type Judgement, spent } from "../jev";
 import { probabilityOf, readVerdict } from "../jev-watch";
-import {
-	defaultModelFor,
-	DEFAULT_MEMORY_MODEL,
-	HELPER_MAX_OUTPUT,
-	withGatewayOptions,
-} from "../models";
+import { DEFAULT_MEMORY_MODEL, HELPER_MAX_OUTPUT, withGatewayOptions } from "../models";
 import { resolveModel } from "../model-settings";
 import { effectiveEnv } from "../settings/store";
 import { chargeUsage, reportedCost } from "../spend";
@@ -646,10 +641,6 @@ const SYSTEM: Record<CaptureMode, string> = {
 
 export { DEFAULT_MEMORY_MODEL };
 
-export function extractionModelId(): string {
-	return defaultModelFor("helper");
-}
-
 /**
  * The helper's model for a workspace (memory, intros, rosters): the console's
  * choice, then BOT_MEMORY_MODEL or the Gateway default.
@@ -657,8 +648,7 @@ export function extractionModelId(): string {
 export async function helperModel(
 	workspaceId: string,
 ): Promise<{ readonly model: string; readonly id: string }> {
-	const resolved = await resolveModel(workspaceId, "helper").catch(() => null);
-	const id = resolved?.id ?? extractionModelId();
+	const { id } = await resolveModel(workspaceId, "helper");
 	return { model: id, id };
 }
 
@@ -688,7 +678,7 @@ export const modelExtract: Extract = async (input, existing, fields) => {
 		model,
 		maxOutputTokens: HELPER_MAX_OUTPUT,
 		output: Output.object({ schema: OPERATIONS_SCHEMA }),
-		providerOptions: withGatewayOptions(),
+		providerOptions: await withGatewayOptions(),
 		system: SYSTEM[input.mode],
 		prompt: [
 			"# Already remembered",

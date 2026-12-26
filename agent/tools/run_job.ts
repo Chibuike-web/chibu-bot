@@ -577,7 +577,7 @@ async function claimForRun(
 	if (
 		job.status === "failed" &&
 		(job.effort ?? DEFAULT_EFFORT) !== "deep" &&
-		!(await sameModelNext(workspaceId, job.effort ?? DEFAULT_EFFORT))
+		!(await sameModelNext(workspaceId, job.effort ?? DEFAULT_EFFORT).catch(() => true))
 	) {
 		await patchJob(workspaceId, jobId, (current) => ({
 			...current,
@@ -604,11 +604,13 @@ async function claimForRun(
 	// The computer's sessions that finished since the last sweep count before this run is admitted.
 	await chargeComputerRuntimeSoon();
 	// The model this run runs on, chosen now and written into its brief (see `renderBrief`).
-	const model = await runModel(workspaceId, claimed.job.effort ?? DEFAULT_EFFORT);
+	// Without one the claim must go back: a throw here would leave the job locked, and a brief with no model runs on a paid default.
+	const model = await runModel(workspaceId, claimed.job.effort ?? DEFAULT_EFFORT).catch(() => null);
 	const admission = await admitClaimedRun(workspaceId, claimed.job, token, {
 		waitToken: options.waitToken,
 		deferrals: options.deferrals,
 		freeModel: model?.free === true,
+		settingsUnread: model === null,
 	});
 	if (!admission.admitted)
 		return {

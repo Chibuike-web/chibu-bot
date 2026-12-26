@@ -116,11 +116,11 @@ describe("AI Gateway data controls", () => {
 	it("merges into a call's own provider options and sits next to eve's model", async () => {
 		vi.stubEnv("BOT_ZDR", "1");
 		const { gatewayModelOptions, withGatewayOptions } = await import("../agent/lib/models");
-		expect(withGatewayOptions({ openai: { dimensions: 512 } })).toEqual({
+		expect(await withGatewayOptions({ openai: { dimensions: 512 } })).toEqual({
 			openai: { dimensions: 512 },
 			gateway: { zeroDataRetention: true },
 		});
-		expect(gatewayModelOptions()).toEqual({
+		expect(await gatewayModelOptions()).toEqual({
 			modelOptions: { providerOptions: { gateway: { zeroDataRetention: true } } },
 		});
 		vi.unstubAllEnvs();
