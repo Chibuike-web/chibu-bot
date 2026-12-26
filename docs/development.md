@@ -5,6 +5,7 @@ npm run dev          # console and agent together, http://localhost:3000/bot
 npm run dev:https    # the same over TLS, for the live screen from another device
 npm run agent:dev    # the agent alone, with eve's terminal UI
 npm test             # vitest over tests/
+npm run test:e2e     # Playwright over e2e/
 npm run typecheck && npm run build
 npm run reset        # back to zero: threads, roster, jobs, memory; --computer for a fresh machine too
 ```
@@ -29,6 +30,7 @@ agent/channels/ops.ts       the console API
 src/console/                the console
 scripts/                    setup, build, start, and the Docker wrapper for Chrome's sandbox
 tests/                      vitest
+e2e/                        browser tests, and the pretend model they run on
 qa/                         the suite that drives a running deployment
 docs/                       this folder, and decisions/ for design records
 ```
@@ -66,6 +68,14 @@ npm run metrics -- --days 7
 Run it before and after a change, on the same kind of work. What a job cost
 is on the job itself and in its Bot's panel, as the provider priced it; the
 report leaves it out rather than average numbers from different models.
+
+## Browser tests
+
+`npm run test:e2e` builds the app, starts it on port 3100, and uses the console
+in your installed Chrome, at desktop and phone size. `e2e/pretend-model.mjs`
+answers in place of AI Gateway, so a run costs nothing. Its data goes in
+`.e2e/`, and each test file has a workspace of its own. When a test fails, open
+its trace with `npx playwright show-trace <path>`. CI runs these after the build.
 
 ## Bots testing Bots
 
