@@ -5,7 +5,12 @@ import { setTimeout } from "node:timers/promises";
 
 import { KvConflictError, type Kv, type KvPutOptions } from "./kv";
 
-const encode = (key: string) => key.split("/").map(encodeURIComponent).join(sep);
+/** `encodeURIComponent` leaves ".." alone, and an id a model made up would then read files outside its folder. */
+const encodeSegment = (segment: string) =>
+	segment === "." || segment === ".."
+		? segment.replaceAll(".", "%2E")
+		: encodeURIComponent(segment);
+const encode = (key: string) => key.split("/").map(encodeSegment).join(sep);
 const decode = (path: string) => path.split(sep).map(decodeURIComponent).join("/");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 32);
 

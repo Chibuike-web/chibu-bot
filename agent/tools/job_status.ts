@@ -22,7 +22,8 @@ const tool = defineTool({
 		]);
 		return {
 			found: true as const,
-			job,
+			// The lease's token proves a run's identity, so a model must never see it.
+			job: { ...job, lease: undefined },
 			bot: bot === null ? null : { id: bot.id, name: bot.name },
 			timeline: activity.map((event) => ({ at: event.at, kind: event.kind, text: event.text })),
 		};

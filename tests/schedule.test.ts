@@ -46,6 +46,21 @@ describe("nextRun", () => {
 		expect(after.toISOString()).toBe("2026-03-09T13:00:00.000Z");
 	});
 
+	it("runs just after the jump when the clocks skip the time, on the day it was asked for", () => {
+		// New York skips 02:00 to 03:00 on 8 March 2026; Santiago skips midnight on Sunday 6 September.
+		const skipped = nextRun(
+			{ hour: 2, minute: 30, timezone: NY },
+			new Date("2026-03-07T12:00:00Z"),
+		);
+		expect(local(skipped)).toBe("2026-03-08 03:30");
+		const santiago = "America/Santiago";
+		const sunday = nextRun(
+			{ hour: 0, minute: 0, timezone: santiago, days: ["sun"] },
+			new Date("2026-09-03T12:00:00Z"),
+		);
+		expect(local(sunday, santiago)).toBe("2026-09-06 01:00");
+	});
+
 	it("keeps the local hour across an autumn fall-back", () => {
 		const schedule = { hour: 9, minute: 30, timezone: NY };
 		// From Saturday afternoon, over the night the clocks go back: 09:30 local

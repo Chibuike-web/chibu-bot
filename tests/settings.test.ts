@@ -385,6 +385,19 @@ describe("settings the build fixes", () => {
 		expect(await job()).toMatchObject({ pending: false });
 	});
 
+	it("never records a secret, or says one waits for a build", async () => {
+		const { builtKey, recordBuilt, saveSettings, settingsReport } = await load();
+		const address = "postgres://user:hidden@db.example/bot";
+		await saveSettings(owner, { WORKFLOW_POSTGRES_URL: address });
+		await recordBuilt({ ...process.env, WORKFLOW_POSTGRES_URL: address });
+		const { readDoc } = await import("../agent/lib/store");
+		expect(JSON.stringify(await readDoc(builtKey("local")))).not.toContain("hidden");
+		const setting = (await settingsReport(owner)).settings.find(
+			(entry) => entry.env === "WORKFLOW_POSTGRES_URL",
+		);
+		expect(setting).toMatchObject({ isSet: true, pending: false });
+	});
+
 	it("show where a value came from before the start script laid Settings over it", async () => {
 		const { envBeforeOverlay } = await load();
 		const base = {

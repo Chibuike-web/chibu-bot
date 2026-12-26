@@ -92,6 +92,15 @@ describe("fileKv", () => {
 		expect(await kv.list("memory/documents/")).toEqual(["memory/documents/mem%2Fscope key.md"]);
 	});
 
+	it("never leaves its folder for a key with dots in it", async () => {
+		const kv = fileKv(root);
+		await kv.put("secrets/internal.json", "private");
+		expect(await kv.get("jobs/default/../../secrets/internal.json")).toBeNull();
+		await kv.put("jobs/../secrets/internal.json", "other");
+		expect((await kv.get("secrets/internal.json"))?.value).toBe("private");
+		expect(await kv.list("jobs/")).toEqual(["jobs/../secrets/internal.json"]);
+	});
+
 	it("stores binary objects without versions", async () => {
 		const kv = fileKv(root);
 		expect(await kv.getBytes("computer/archive.tgz")).toBeNull();

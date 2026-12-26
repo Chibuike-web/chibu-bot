@@ -8,6 +8,7 @@ import {
 	type Judge,
 	type Proposal,
 } from "../agent/lib/memory/capture";
+import { recentActivity } from "../agent/lib/activity";
 import { renderCore, workspaceMemory } from "../agent/lib/memory/provider";
 import { nearest, select, tokens } from "../agent/lib/memory/rank";
 import {
@@ -265,6 +266,13 @@ describe("memory store", () => {
 		);
 		expect(again.added.map((entry) => entry.text)).toEqual(["Marco approves invoices now."]);
 		expect(again.duplicates).toBe(1);
+		const byHand = await remember(
+			"ws5",
+			"team",
+			[{ text: "Invoices need approval from Priya.", kind: "rule" }],
+			{ who: "you" },
+		);
+		expect(byHand.added).toHaveLength(1);
 	});
 
 	it("carries how sure the team is: by who saved it, by what Jev thought, and rising when said again", async () => {
@@ -307,6 +315,8 @@ describe("memory store", () => {
 		expect(isFaded(fresh, now)).toBe(false);
 		expect(isFaded(pinned, now)).toBe(false);
 		expect(isFaded(confirmedLately, now)).toBe(false);
+		const recalledLongAgo = { ...confirmedLately, lastRecalledAt: old };
+		expect(isFaded(recalledLongAgo, now)).toBe(false);
 		expect(recallable([fresh, stale, pinned, confirmedLately], now).map((row) => row.text)).toEqual(
 			["Fresh.", "Pinned.", "Confirmed."],
 		);
@@ -1024,6 +1034,27 @@ describe("the search tool", () => {
 			fields: [{ field: "name", value: "Solara" }],
 			matches: [{ text: "Wants invoices as PDF." }],
 		});
+	});
+});
+
+describe("saving from a chat", () => {
+	it("shows what a memory tool saved in the activity feed", async () => {
+		const ctx = {
+			memory: { scope: { value: "ws-feed" } },
+			session: { id: "sess_feed", auth: { current: null, initiator: null } },
+		} as never;
+		const tools = (await workspaceMemory("profile", { owner: "hq" }).tools!(ctx)) as unknown as {
+			remember: { execute(input: { text: string; kind: string }, ctx: never): Promise<unknown> };
+			set: { execute(input: { field: string; value: string }, ctx: never): Promise<unknown> };
+		};
+		await tools.remember.execute({ text: "Prefers tea.", kind: "preference" }, ctx);
+		await tools.set.execute({ field: "name", value: "Solara" }, ctx);
+		const feed = await recentActivity("ws-feed", { limit: 10 });
+		expect(
+			feed.filter((event) => event.kind === "memory.saved").map((event) => event.text),
+		).toEqual(
+			expect.arrayContaining(["Remembered: Prefers tea.", expect.stringMatching(/ is Solara$/)]),
+		);
 	});
 });
 

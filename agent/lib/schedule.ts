@@ -108,7 +108,9 @@ export function instantOf(wall: Omit<Wall, "second">, timezone: string): Date {
 	const naive = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
 	const first = new Date(naive - offsetAt(new Date(naive), timezone));
 	const corrected = new Date(naive - offsetAt(first, timezone));
-	return corrected;
+	if (corrected.getTime() + offsetAt(corrected, timezone) === naive) return corrected;
+	// The clocks skip this time tonight: the later instant is the one after the jump.
+	return corrected > first ? corrected : first;
 }
 
 /**
@@ -137,11 +139,7 @@ export function nextRun(schedule: Schedule, from: Date): Date {
 			schedule.timezone,
 		);
 		if (candidate.getTime() <= from.getTime()) continue;
-		if (wanted !== null) {
-			const local = wallClock(candidate, schedule.timezone);
-			const weekday = new Date(Date.UTC(local.year, local.month - 1, local.day)).getUTCDay();
-			if (!wanted.has(DAYS[weekday] as Day)) continue;
-		}
+		if (wanted !== null && !wanted.has(DAYS[day.getUTCDay()] as Day)) continue;
 		return candidate;
 	}
 	// Unreachable for any valid schedule; a day later beats an exception here.

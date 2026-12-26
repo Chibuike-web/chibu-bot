@@ -866,7 +866,8 @@ export function normalizeValue(
 				: typeof raw === "string" && raw.trim() !== ""
 					? Number(raw.trim())
 					: Number.NaN;
-		if (!Number.isFinite(value)) return { ok: false, error: `${def.label} is a number.` };
+		if (!Number.isFinite(value))
+			return { ok: false, error: `${def.label} is a number, such as 1000.` };
 		if (kind.integer === true && !Number.isInteger(value))
 			return { ok: false, error: `${def.label} is a whole number.` };
 		if (kind.min !== undefined && value < kind.min)

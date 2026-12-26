@@ -206,7 +206,13 @@ export function Console() {
 					: "Bot";
 	}, [pending, needed]);
 
-	if (board === null || member === undefined) return null;
+	const reconnecting = online ? null : (
+		<div className="fixed bottom-[calc(3.75rem+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-float">
+			Reconnecting…
+		</div>
+	);
+
+	if (board === null || member === undefined) return reconnecting;
 
 	const details = (
 		<DetailsPanel
@@ -425,11 +431,7 @@ export function Console() {
 			/>
 
 			{hover ? <HoverCard hover={hover} /> : null}
-			{online ? null : (
-				<div className="fixed bottom-[calc(3.75rem+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-float">
-					Reconnecting…
-				</div>
-			)}
+			{reconnecting}
 		</>
 	);
 }

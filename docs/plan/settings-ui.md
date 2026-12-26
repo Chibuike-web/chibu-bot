@@ -177,96 +177,96 @@ and the earlier text disagree, this section wins.
 
 ## Settings inventory
 
-| Setting                          | Area               | Scope              | Where             | Note                                                                                  |
-| -------------------------------- | ------------------ | ------------------ | ----------------- | ------------------------------------------------------------------------------------- |
-| `BOT_BUDGET_MONTHLY_USD`         | Spend              | workspace          | UI, live          | monthly cap                                                                           |
-| `BOT_BUDGET_DAILY_USD`           | Spend              | workspace          | UI, live          | daily cap                                                                             |
-| `BOT_HQ_COST_LIMIT_USD`          | Spend              | deployment (owner) | UI, after restart | eve's per-session cap, fixed at start (later: enforce in our hooks)                   |
-| `BOT_JOB_COST_LIMIT_USD`         | Spend              | deployment (owner) | UI, after restart | as above, per job; the job estimate reads it live                                     |
-| `BOT_COMPUTER_USD_PER_HOUR`      | Spend              | deployment (owner) | UI, live          | computer rate                                                                         |
-| `BOT_COMPUTER_USD_PER_CPU_HOUR`  | Spend              | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_COMPUTER_USD_PER_GB_HOUR`   | Spend              | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_HQ_MODEL`                   | Models             | workspace          | UI, live          | already on the Models page                                                            |
-| `BOT_TEAMMATE_MODEL`             | Models             | workspace          | UI, live          | already on the Models page                                                            |
-| `BOT_MODEL_QUICK`                | Models             | workspace          | UI, live          | already on the Models page                                                            |
-| `BOT_MODEL_STANDARD`             | Models             | workspace          | UI, live          | already on the Models page                                                            |
-| `BOT_MODEL_DEEP`                 | Models             | workspace          | UI, live          | already on the Models page                                                            |
-| `BOT_MEMORY_MODEL`               | Models             | workspace          | UI, live          | already on the Models page                                                            |
-| `BOT_HQ_REASONING`               | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection                                     |
-| `BOT_TEAMMATE_REASONING`         | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection                                     |
-| `BOT_MODELS_EDITABLE`            | Models             | deployment (owner) | .env only         | replaced by owner-only editing + BOT_SETTINGS_EDITABLE                                |
-| `BOT_ZDR`                        | Data controls      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_INFERENCE_REGION`           | Data controls      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_JEV`                        | Memory & decisions | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_JEV_MODEL`                  | Memory & decisions | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_JEV_CONFIDENCE`             | Memory & decisions | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_JEV_DEBUG`                  | Memory & decisions | deployment (owner) | .env only         | developer logging                                                                     |
-| `BOT_MEMORY_FLOOR`               | Memory & decisions | workspace          | UI, live          |                                                                                       |
-| `BOT_MEMORY_EMBEDDINGS`          | Memory & decisions | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_MEMORY_EMBEDDING_MODEL`     | Memory & decisions | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_EMAIL_WEBHOOK`              | Email              | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_EMAIL_WEBHOOK_TOKEN`        | Email              | deployment (owner) | UI, live          | secret, sealed                                                                        |
-| `BOT_EMAIL_WEBHOOK_TIMEOUT_MS`   | Email              | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_COMPUTER_IDLE_MINUTES`      | Team computer      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_COMPUTER_MAX_SCREENS`       | Team computer      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_COMPUTER_CONTROL_MINUTES`   | Team computer      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_COMPUTER_TOKEN_TTL_SECONDS` | Team computer      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_BACKUP_EVERY_MINUTES`       | Team computer      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_BACKUP_MAX_MB`              | Team computer      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_COMPUTER_DRIVE`             | Team computer      | deployment (owner) | UI, next start    | Vercel: mounts from the machine's next start                                          |
-| `BOT_COMPUTER_DRIVE_GB`          | Team computer      | deployment (owner) | UI, next start    |                                                                                       |
-| `BOT_SANDBOX_VCPUS`              | Team computer      | deployment (owner) | UI, next start    | Vercel: sandbox.update, next session; Docker: next start                              |
-| `BOT_SANDBOX_TIMEOUT_MINUTES`    | Team computer      | deployment (owner) | UI, next start    | Vercel: sandbox.update, live                                                          |
-| `BOT_SANDBOX_ALLOW_DOMAINS`      | Team computer      | deployment (owner) | UI, next start    | Vercel: sandbox.update network policy, live; Docker: next start                       |
-| `BOT_COMPUTER_CHROME_FLAGS`      | Team computer      | deployment (owner) | UI, next start    | next browser start                                                                    |
-| `BOT_COMPUTER_APT_MIRROR`        | Team computer      | deployment (owner) | UI, next start    | next install                                                                          |
-| `BOT_BROWSER_PROXY`              | Team computer      | deployment (owner) | UI, next start    | next browser start                                                                    |
-| `BOT_SHELL_TCP_PORTS`            | Team computer      | deployment (owner) | UI, next start    | next shell fence setup                                                                |
-| `BOT_SHELL_ISOLATION`            | Team computer      | deployment (owner) | .env only         | a security fence, fixed in the tool definitions at build                              |
-| `BOT_COMPUTER_IMAGE`             | Team computer      | deployment (owner) | UI, after restart | machines are built from it at start                                                   |
-| `BOT_COMPUTER`                   | Team computer      | deployment (owner) | UI, after restart | backend choice                                                                        |
-| `BOT_COMPUTER_LOCAL`             | Team computer      | deployment (owner) | UI, after restart |                                                                                       |
-| `BOT_COMPUTER_NAME`              | Team computer      | deployment (owner) | .env only         | renaming would orphan the sealing key, drive, backups and machine                     |
-| `BOT_COMPUTER_LOCAL_PORT`        | Team computer      | deployment (owner) | UI, after restart |                                                                                       |
-| `BOT_COMPUTER_LOCAL_BIND`        | Team computer      | deployment (owner) | UI, after restart |                                                                                       |
-| `BOT_COMPUTER_FORWARDER_IMAGE`   | Team computer      | deployment (owner) | UI, after restart |                                                                                       |
-| `BOT_COMPUTER_KEY`               | Team computer      | deployment (owner) | .env only         | secret the computer's tokens are signed with                                          |
-| `BOT_SANDBOX_PREINSTALL_BROWSER` | Team computer      | deployment (owner) | .env only         | build-time                                                                            |
-| `BOT_SANDBOX_REVISION`           | Team computer      | deployment (owner) | .env only         | build-time                                                                            |
-| `BOT_BROWSER_ALLOWED_DOMAINS`    | Browser            | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_BROWSER_PAGE_CHARS`         | Browser            | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_BROWSER_SETTLE_MS`          | Browser            | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_BROWSER_GUARD_MS`           | Browser            | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_BROWSER_MAX_OUTPUT`         | Browser            | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_PILOT_SECONDS`              | Browser            | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_WORKER`                     | Background work    | deployment (owner) | UI, live          | daemon asks the app each pass                                                         |
-| `BOT_WORKER_EVERY_SECONDS`       | Background work    | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_WORKER_VERBOSE`             | Background work    | deployment (owner) | .env only         | developer logging                                                                     |
-| `BOT_TICK_CRON`                  | Background work    | deployment (owner) | .env only         | a bad value can break the next deploy (Hobby allows daily only)                       |
-| `BOT_TICK_BATCH`                 | Background work    | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_TICK_ON_START`              | Background work    | deployment (owner) | .env only         | startup script                                                                        |
-| `BOT_STANDUP_CRON`               | Team               | deployment (owner) | .env only         | as above                                                                              |
-| `BOT_STANDUP_ROOM`               | Team               | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_TIMEZONE`                   | Team               | workspace          | UI, live          |                                                                                       |
-| `BOT_DEFAULT_BOT_NAME`           | Team               | workspace          | UI, live          |                                                                                       |
-| `BOT_ACTIVITY_RETAIN`            | Team               | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_EXPORT`                     | Data controls      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_UPDATE_CHECK`               | Data controls      | deployment (owner) | UI, live          |                                                                                       |
-| `BOT_STORE`                      | Bootstrap          | deployment (owner) | .env only         | where settings themselves are stored                                                  |
-| `BOT_STORE_PREFIX`               | Bootstrap          | deployment (owner) | .env only         |                                                                                       |
-| `BOT_DATA_DIR`                   | Bootstrap          | deployment (owner) | .env only         |                                                                                       |
-| `BOT_CONSOLE_TOKEN`              | Bootstrap          | deployment (owner) | .env only         | who may open the console                                                              |
-| `BOT_CONSOLE_TOKENS`             | Bootstrap          | deployment (owner) | .env only         |                                                                                       |
-| `BOT_CONSOLE_AUTH`               | Bootstrap          | deployment (owner) | .env only         |                                                                                       |
-| `BOT_CONSOLE_OPEN`               | Bootstrap          | deployment (owner) | .env only         |                                                                                       |
-| `BOT_DEFAULT_WORKSPACE`          | Bootstrap          | deployment (owner) | .env only         |                                                                                       |
-| `BOT_WORKSPACE`                  | Bootstrap          | deployment (owner) | .env only         | scripts only                                                                          |
-| `BOT_PUBLIC_URL`                 | Bootstrap          | deployment (owner) | .env only         | OAuth redirect address                                                                |
-| `BOT_DEV_ORIGINS`                | Bootstrap          | deployment (owner) | .env only         | next.config, dev only                                                                 |
-| `BOT_WORKFLOW_WORLD`             | Bootstrap          | deployment (owner) | .env only         | the agent definition                                                                  |
-| `BOT_QA`                         | Bootstrap          | deployment (owner) | .env only         | test faults                                                                           |
-| `BOT_BUILD_ID`                   | Bootstrap          | deployment (owner) | .env only         | build                                                                                 |
-| `BOT_VERSION`                    | Bootstrap          | deployment (owner) | .env only         | build                                                                                 |
-| `BOT_BUILD_ON_START`             | Bootstrap          | deployment (owner) | .env only         | startup script                                                                        |
-| `BOT_PREWARM_ON_START`           | Bootstrap          | deployment (owner) | .env only         | startup script                                                                        |
-| `BOT_SKIP_SANDBOX_PREWARM`       | Bootstrap          | deployment (owner) | .env only         | build script                                                                          |
+| Setting                          | Area               | Scope              | Where             | Note                                                                |
+| -------------------------------- | ------------------ | ------------------ | ----------------- | ------------------------------------------------------------------- |
+| `BOT_BUDGET_MONTHLY_USD`         | Spend              | workspace          | UI, live          | monthly cap                                                         |
+| `BOT_BUDGET_DAILY_USD`           | Spend              | workspace          | UI, live          | daily cap                                                           |
+| `BOT_HQ_COST_LIMIT_USD`          | Spend              | deployment (owner) | UI, after restart | eve's per-session cap, fixed at start (later: enforce in our hooks) |
+| `BOT_JOB_COST_LIMIT_USD`         | Spend              | deployment (owner) | UI, after restart | as above, per job; the job estimate reads it live                   |
+| `BOT_COMPUTER_USD_PER_HOUR`      | Spend              | deployment (owner) | UI, live          | computer rate                                                       |
+| `BOT_COMPUTER_USD_PER_CPU_HOUR`  | Spend              | deployment (owner) | UI, live          |                                                                     |
+| `BOT_COMPUTER_USD_PER_GB_HOUR`   | Spend              | deployment (owner) | UI, live          |                                                                     |
+| `BOT_HQ_MODEL`                   | Models             | workspace          | UI, live          | already on the Models page                                          |
+| `BOT_TEAMMATE_MODEL`             | Models             | workspace          | UI, live          | already on the Models page                                          |
+| `BOT_MODEL_QUICK`                | Models             | workspace          | UI, live          | already on the Models page                                          |
+| `BOT_MODEL_STANDARD`             | Models             | workspace          | UI, live          | already on the Models page                                          |
+| `BOT_MODEL_DEEP`                 | Models             | workspace          | UI, live          | already on the Models page                                          |
+| `BOT_MEMORY_MODEL`               | Models             | workspace          | UI, live          | already on the Models page                                          |
+| `BOT_HQ_REASONING`               | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection                    |
+| `BOT_TEAMMATE_REASONING`         | Models             | workspace          | UI, live          | on AI Gateway, returned with the model selection                    |
+| `BOT_MODELS_EDITABLE`            | Models             | deployment (owner) | .env only         | replaced by owner-only editing + BOT_SETTINGS_EDITABLE              |
+| `BOT_ZDR`                        | Data controls      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_INFERENCE_REGION`           | Data controls      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_JEV`                        | Memory & decisions | deployment (owner) | UI, live          |                                                                     |
+| `BOT_JEV_MODEL`                  | Memory & decisions | deployment (owner) | UI, live          |                                                                     |
+| `BOT_JEV_CONFIDENCE`             | Memory & decisions | deployment (owner) | UI, live          |                                                                     |
+| `BOT_JEV_DEBUG`                  | Memory & decisions | deployment (owner) | .env only         | developer logging                                                   |
+| `BOT_MEMORY_FLOOR`               | Memory & decisions | workspace          | UI, live          |                                                                     |
+| `BOT_MEMORY_EMBEDDINGS`          | Memory & decisions | deployment (owner) | UI, live          |                                                                     |
+| `BOT_MEMORY_EMBEDDING_MODEL`     | Memory & decisions | deployment (owner) | UI, live          |                                                                     |
+| `BOT_EMAIL_WEBHOOK`              | Email              | deployment (owner) | UI, live          |                                                                     |
+| `BOT_EMAIL_WEBHOOK_TOKEN`        | Email              | deployment (owner) | UI, live          | secret, sealed                                                      |
+| `BOT_EMAIL_WEBHOOK_TIMEOUT_MS`   | Email              | deployment (owner) | UI, live          |                                                                     |
+| `BOT_COMPUTER_IDLE_MINUTES`      | Team computer      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_COMPUTER_MAX_SCREENS`       | Team computer      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_COMPUTER_CONTROL_MINUTES`   | Team computer      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_COMPUTER_TOKEN_TTL_SECONDS` | Team computer      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_BACKUP_EVERY_MINUTES`       | Team computer      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_BACKUP_MAX_MB`              | Team computer      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_COMPUTER_DRIVE`             | Team computer      | deployment (owner) | UI, next start    | Vercel: mounts from the machine's next start                        |
+| `BOT_COMPUTER_DRIVE_GB`          | Team computer      | deployment (owner) | UI, next start    |                                                                     |
+| `BOT_SANDBOX_VCPUS`              | Team computer      | deployment (owner) | UI, next start    | Vercel: sandbox.update, next session; Docker: next start            |
+| `BOT_SANDBOX_TIMEOUT_MINUTES`    | Team computer      | deployment (owner) | UI, next start    | Vercel: sandbox.update, live                                        |
+| `BOT_SANDBOX_ALLOW_DOMAINS`      | Team computer      | deployment (owner) | UI, next start    | Vercel: sandbox.update network policy, live; Docker: next start     |
+| `BOT_COMPUTER_CHROME_FLAGS`      | Team computer      | deployment (owner) | UI, next start    | next browser start                                                  |
+| `BOT_COMPUTER_APT_MIRROR`        | Team computer      | deployment (owner) | UI, next start    | next install                                                        |
+| `BOT_BROWSER_PROXY`              | Team computer      | deployment (owner) | UI, next start    | next browser start                                                  |
+| `BOT_SHELL_TCP_PORTS`            | Team computer      | deployment (owner) | UI, next start    | next shell fence setup                                              |
+| `BOT_SHELL_ISOLATION`            | Team computer      | deployment (owner) | .env only         | a security fence, fixed in the tool definitions at build            |
+| `BOT_COMPUTER_IMAGE`             | Team computer      | deployment (owner) | UI, after restart | machines are built from it at start                                 |
+| `BOT_COMPUTER`                   | Team computer      | deployment (owner) | UI, after restart | backend choice                                                      |
+| `BOT_COMPUTER_LOCAL`             | Team computer      | deployment (owner) | UI, after restart |                                                                     |
+| `BOT_COMPUTER_NAME`              | Team computer      | deployment (owner) | .env only         | renaming would orphan the sealing key, drive, backups and machine   |
+| `BOT_COMPUTER_LOCAL_PORT`        | Team computer      | deployment (owner) | UI, after restart |                                                                     |
+| `BOT_COMPUTER_LOCAL_BIND`        | Team computer      | deployment (owner) | UI, after restart |                                                                     |
+| `BOT_COMPUTER_FORWARDER_IMAGE`   | Team computer      | deployment (owner) | UI, after restart |                                                                     |
+| `BOT_COMPUTER_KEY`               | Team computer      | deployment (owner) | .env only         | secret the computer's tokens are signed with                        |
+| `BOT_SANDBOX_PREINSTALL_BROWSER` | Team computer      | deployment (owner) | .env only         | build-time                                                          |
+| `BOT_SANDBOX_REVISION`           | Team computer      | deployment (owner) | .env only         | build-time                                                          |
+| `BOT_BROWSER_ALLOWED_DOMAINS`    | Browser            | deployment (owner) | UI, live          |                                                                     |
+| `BOT_BROWSER_PAGE_CHARS`         | Browser            | deployment (owner) | UI, live          |                                                                     |
+| `BOT_BROWSER_SETTLE_MS`          | Browser            | deployment (owner) | UI, live          |                                                                     |
+| `BOT_BROWSER_GUARD_MS`           | Browser            | deployment (owner) | UI, live          |                                                                     |
+| `BOT_BROWSER_MAX_OUTPUT`         | Browser            | deployment (owner) | UI, live          |                                                                     |
+| `BOT_PILOT_SECONDS`              | Browser            | deployment (owner) | UI, live          |                                                                     |
+| `BOT_WORKER`                     | Background work    | deployment (owner) | UI, live          | daemon asks the app each pass                                       |
+| `BOT_WORKER_EVERY_SECONDS`       | Background work    | deployment (owner) | UI, live          |                                                                     |
+| `BOT_WORKER_VERBOSE`             | Background work    | deployment (owner) | .env only         | developer logging                                                   |
+| `BOT_TICK_CRON`                  | Background work    | deployment (owner) | .env only         | a bad value can break the next deploy (Hobby allows daily only)     |
+| `BOT_TICK_BATCH`                 | Background work    | deployment (owner) | UI, live          |                                                                     |
+| `BOT_TICK_ON_START`              | Background work    | deployment (owner) | .env only         | startup script                                                      |
+| `BOT_STANDUP_CRON`               | Team               | deployment (owner) | .env only         | as above                                                            |
+| `BOT_STANDUP_ROOM`               | Team               | deployment (owner) | UI, live          |                                                                     |
+| `BOT_TIMEZONE`                   | Team               | workspace          | UI, live          |                                                                     |
+| `BOT_DEFAULT_BOT_NAME`           | Team               | workspace          | UI, live          |                                                                     |
+| `BOT_ACTIVITY_RETAIN`            | Team               | deployment (owner) | UI, live          |                                                                     |
+| `BOT_EXPORT`                     | Data controls      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_UPDATE_CHECK`               | Data controls      | deployment (owner) | UI, live          |                                                                     |
+| `BOT_STORE`                      | Bootstrap          | deployment (owner) | .env only         | where settings themselves are stored                                |
+| `BOT_STORE_PREFIX`               | Bootstrap          | deployment (owner) | .env only         |                                                                     |
+| `BOT_DATA_DIR`                   | Bootstrap          | deployment (owner) | .env only         |                                                                     |
+| `BOT_CONSOLE_TOKEN`              | Bootstrap          | deployment (owner) | .env only         | who may open the console                                            |
+| `BOT_CONSOLE_TOKENS`             | Bootstrap          | deployment (owner) | .env only         |                                                                     |
+| `BOT_CONSOLE_AUTH`               | Bootstrap          | deployment (owner) | .env only         |                                                                     |
+| `BOT_CONSOLE_OPEN`               | Bootstrap          | deployment (owner) | .env only         |                                                                     |
+| `BOT_DEFAULT_WORKSPACE`          | Bootstrap          | deployment (owner) | .env only         |                                                                     |
+| `BOT_WORKSPACE`                  | Bootstrap          | deployment (owner) | .env only         | scripts only                                                        |
+| `BOT_PUBLIC_URL`                 | Bootstrap          | deployment (owner) | .env only         | OAuth redirect address                                              |
+| `BOT_DEV_ORIGINS`                | Bootstrap          | deployment (owner) | .env only         | next.config, dev only                                               |
+| `BOT_WORKFLOW_WORLD`             | Bootstrap          | deployment (owner) | .env only         | the agent definition                                                |
+| `BOT_QA`                         | Bootstrap          | deployment (owner) | .env only         | test faults                                                         |
+| `BOT_BUILD_ID`                   | Bootstrap          | deployment (owner) | .env only         | build                                                               |
+| `BOT_VERSION`                    | Bootstrap          | deployment (owner) | .env only         | build                                                               |
+| `BOT_BUILD_ON_START`             | Bootstrap          | deployment (owner) | .env only         | startup script                                                      |
+| `BOT_PREWARM_ON_START`           | Bootstrap          | deployment (owner) | .env only         | startup script                                                      |
+| `BOT_SKIP_SANDBOX_PREWARM`       | Bootstrap          | deployment (owner) | .env only         | build script                                                        |

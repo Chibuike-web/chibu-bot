@@ -566,6 +566,8 @@ describe("webAddress", () => {
 			"file:///workspace/.computer/chrome/3/Default/Cookies",
 			" FILE:///workspace/.computer/identity",
 			"file:/etc/passwd",
+			"file:1/../workspace/.computer/identity/cookies.json",
+			"chrome:1",
 			"/workspace/.computer/chrome/",
 			"./notes.txt",
 			"~/secrets",

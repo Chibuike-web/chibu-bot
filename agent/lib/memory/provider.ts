@@ -8,6 +8,7 @@ import {
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 
+import { record } from "../activity";
 import { updateDoc } from "../store";
 import { sessionBinding } from "../computer/screens";
 import { getBot } from "../bots";
@@ -19,6 +20,7 @@ import { nearest, select } from "./rank";
 import {
 	applyOperations,
 	confidenceOf,
+	fieldFor,
 	FIELDS,
 	forget,
 	isMemoryKind,
@@ -288,11 +290,22 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 			const deferred =
 				slot !== "craft" && (options.owner === "bot" || !turnCapabilities.get()[slot]);
 			const workspaceId = workspaceOf(ctx);
+			const currentJob = () => sessionBinding(workspaceId, ctx.session.id).catch(() => null);
+			const showInFeed = async (text: string) => {
+				const job = await currentJob();
+				await record({
+					workspaceId,
+					kind: "memory.saved",
+					botId: job?.botId ?? null,
+					jobId: job?.jobId ?? null,
+					text,
+				}).catch(() => undefined);
+			};
 			const source = async (): Promise<MemorySource> => {
 				const who = operator(ctx);
 				if (options.owner === "hq") return { who: "hq", room: who.room };
 				// The job this session works on, from the screen job_brief bound (eve 0.84 gives tools no turn input).
-				const binding = await sessionBinding(workspaceId, ctx.session.id).catch(() => null);
+				const binding = await currentJob();
 				const bot =
 					binding === null ? null : await getBot(workspaceId, binding.botId).catch(() => null);
 				return { who: "bot", name: bot?.name, room: who.room, jobId: binding?.jobId ?? null };
@@ -316,8 +329,10 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 							await source(),
 						);
 						const entry = outcome.added[0];
-						if (entry !== undefined)
+						if (entry !== undefined) {
+							await showInFeed(`Remembered: ${entry.text}`);
 							return { saved: true as const, id: entry.id, text: entry.text };
+						}
 						if (outcome.duplicates > 0)
 							return { saved: false as const, reason: "Already remembered, word for word." };
 						if (outcome.refused > 0)
@@ -350,12 +365,20 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 										await source(),
 									);
 									const change = outcome.fields[0];
-									return change !== undefined
-										? { set: true as const, field, value: change.value, previous: change.previous }
-										: {
-												set: false as const,
-												reason: "Unchanged, unknown field, or it looks like a secret.",
-											};
+									if (change === undefined)
+										return {
+											set: false as const,
+											reason: "Unchanged, unknown field, or it looks like a secret.",
+										};
+									await showInFeed(
+										`Noted: ${fieldFor(slot, field)?.label ?? field} is ${change.value || "empty"}`,
+									);
+									return {
+										set: true as const,
+										field,
+										value: change.value,
+										previous: change.previous,
+									};
 								},
 							}),
 						}),
@@ -380,9 +403,10 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 							await source(),
 						);
 						const entry = outcome.updated[0];
-						return entry !== undefined
-							? { updated: true as const, id: entry.id, text: entry.text }
-							: { updated: false as const, reason: "No such memory, or nothing changed." };
+						if (entry === undefined)
+							return { updated: false as const, reason: "No such memory, or nothing changed." };
+						await showInFeed(`Updated: ${entry.text}`);
+						return { updated: true as const, id: entry.id, text: entry.text };
 					},
 				}),
 				forget: defineTool({

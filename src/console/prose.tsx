@@ -168,7 +168,7 @@ const components: Components = {
 		) : null,
 	a: ({ href, children }) =>
 		href && MENTION_HREF.test(href) ? (
-			<Mention id={decodeURIComponent(MENTION_HREF.exec(href)?.[1] ?? "")}>{children}</Mention>
+			<Mention encodedId={MENTION_HREF.exec(href)?.[1] ?? ""}>{children}</Mention>
 		) : href ? (
 			<a
 				href={href}
@@ -180,6 +180,20 @@ const components: Components = {
 			</a>
 		) : (
 			<span>{children}</span>
+		),
+	// Never an <img>: it loads on its own, so a page a Bot read could send private text out in the address.
+	img: ({ src, alt }) =>
+		src ? (
+			<a
+				href={String(src)}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="text-inherit underline underline-offset-2"
+			>
+				{alt || "Image"}
+			</a>
+		) : (
+			<span>{alt}</span>
 		),
 	pre: ({ node, children }) => <CodeBlock node={node}>{children}</CodeBlock>,
 	table: ({ node, children }) => (
@@ -208,8 +222,8 @@ const components: Components = {
 };
 
 /** A tag in a reply: the teammate's chip, or the plain text if they have left. */
-function Mention({ id, children }: { id: string; children: ReactNode }) {
-	const member = useTeam().find((entry) => entry.id === id);
+function Mention({ encodedId, children }: { encodedId: string; children: ReactNode }) {
+	const member = useTeam().find((entry) => encodeURIComponent(entry.id) === encodedId);
 	return member === undefined ? <span>{children}</span> : <MentionChip member={member} />;
 }
 

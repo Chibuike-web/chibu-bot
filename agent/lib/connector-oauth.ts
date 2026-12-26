@@ -113,6 +113,13 @@ async function authorizationServerMetadata(
 	return null;
 }
 
+function coversAddress(resource: string, address: URL): boolean {
+	if (!URL.canParse(resource)) return false;
+	const { origin, pathname } = new URL(resource);
+	const parent = `${pathname.replace(/\/$/, "")}/`;
+	return origin === address.origin && `${address.pathname}/`.startsWith(parent);
+}
+
 export type Discovery =
 	| { readonly kind: "open" }
 	| { readonly kind: "oauth"; readonly metadata: OAuthMetadata }
@@ -147,33 +154,52 @@ export async function discover(url: string, fetcher: Fetcher = fetch): Promise<D
 	const challenge = response.headers.get("www-authenticate");
 	const named = resourceMetadataUrl(challenge);
 	const target = new URL(url);
+	// The console opens the sign-in address, so a `javascript:` one would run there. Plain http is for a server on this machine.
+	const isWebAddress = (address: string) =>
+		URL.canParse(address) && ["https:", target.protocol].includes(new URL(address).protocol);
 	// RFC 9728 puts the metadata under the resource's path, then at the origin.
 	const candidates = [
 		named,
 		`${target.origin}/.well-known/oauth-protected-resource${target.pathname.replace(/\/$/, "")}`,
 		`${target.origin}/.well-known/oauth-protected-resource`,
-	].filter((candidate): candidate is string => candidate !== null);
+	].filter((candidate): candidate is string => candidate !== null && isWebAddress(candidate));
 	let resource: Record<string, unknown> | null = null;
 	for (const candidate of [...new Set(candidates)]) {
 		resource = await json(fetcher, candidate);
 		if (resource !== null && strings(resource.authorization_servers).length > 0) break;
 		resource = null;
 	}
+	const resourceId = str(resource?.resource) ?? url;
+	// A server that names another service here would be sent that service's token.
+	if (!coversAddress(resourceId, target))
+		return {
+			kind: "unreachable",
+			error: "The server's sign-in is for a different address, so it can't be trusted.",
+		};
 	const issuer =
 		resource === null
 			? target.origin
 			: (strings(resource.authorization_servers)[0] ?? target.origin);
-	const server = await authorizationServerMetadata(fetcher, issuer);
+	const server = isWebAddress(issuer) ? await authorizationServerMetadata(fetcher, issuer) : null;
 	if (server === null) return { kind: "key" };
+	const authorizationEndpoint = str(server.authorization_endpoint)!;
+	const tokenEndpoint = str(server.token_endpoint)!;
+	const registrationEndpoint = str(server.registration_endpoint);
+	if (
+		!isWebAddress(authorizationEndpoint) ||
+		!isWebAddress(tokenEndpoint) ||
+		(registrationEndpoint !== null && !isWebAddress(registrationEndpoint))
+	)
+		return { kind: "unreachable", error: "The server's sign-in does not use https." };
 	const methods = strings(server.code_challenge_methods_supported);
 	return {
 		kind: "oauth",
 		metadata: {
-			resource: str(resource?.resource) ?? url,
+			resource: resourceId,
 			issuer: str(server.issuer) ?? issuer,
-			authorizationEndpoint: str(server.authorization_endpoint)!,
-			tokenEndpoint: str(server.token_endpoint)!,
-			registrationEndpoint: str(server.registration_endpoint),
+			authorizationEndpoint,
+			tokenEndpoint,
+			registrationEndpoint,
 			scopes:
 				strings(resource?.scopes_supported).length > 0
 					? strings(resource?.scopes_supported)

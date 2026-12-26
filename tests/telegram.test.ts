@@ -253,6 +253,9 @@ describe("polling on a laptop", () => {
 			["http://agent/eve/v1/telegram", link.secret, 11],
 		]);
 		expect((await telegram.readTelegramLink())!.offset).toBe(12);
+		// A poll that was open for another bot must not move this one's offset.
+		await telegram.saveTelegramOffset("41", 900);
+		expect((await telegram.readTelegramLink())!.offset).toBe(12);
 	});
 
 	it("does nothing for a webhook bot or none at all", async () => {

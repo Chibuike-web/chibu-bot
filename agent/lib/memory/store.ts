@@ -470,7 +470,8 @@ export async function applyOperations(
 			if (operation.op === "add") {
 				const checked = acceptable(operation);
 				if (!checked.ok) continue;
-				if (known().has(comparable(checked.text)) || forgottenTexts.has(comparable(checked.text))) {
+				const wasForgotten = source.who === "auto" && forgottenTexts.has(comparable(checked.text));
+				if (known().has(comparable(checked.text)) || wasForgotten) {
 					duplicates += 1;
 					continue;
 				}
@@ -626,7 +627,11 @@ export const liveEntries = (entries: readonly MemoryEntry[]): readonly MemoryEnt
 /** An entry nobody has needed for `FADE_AFTER_MS`: live, but left out of recall until brought back. Pinned entries never fade. */
 export const isFaded = (entry: MemoryEntry, now: number = Date.now()): boolean => {
 	if (entry.pinned || entry.retired) return false;
-	const last = Date.parse(entry.lastRecalledAt ?? entry.lastConfirmedAt ?? entry.at);
+	const last = Math.max(
+		Date.parse(entry.at),
+		Date.parse(entry.lastRecalledAt ?? entry.at),
+		Date.parse(entry.lastConfirmedAt ?? entry.at),
+	);
 	return Number.isFinite(last) && now - last > FADE_AFTER_MS;
 };
 

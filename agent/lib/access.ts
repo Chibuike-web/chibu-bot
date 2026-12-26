@@ -26,7 +26,9 @@ export interface Profile {
 	readonly source: "header" | "vercel" | "workspace" | "none";
 }
 
-export type Gate = { ok: true; access: Access } | { ok: false; status: 400 | 503; error: string };
+export type Gate =
+	| { ok: true; access: Access }
+	| { ok: false; status: 400 | 403 | 503; error: string };
 
 const WORKSPACE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const DEFAULT_WORKSPACE = process.env.BOT_DEFAULT_WORKSPACE ?? "default";
@@ -146,6 +148,9 @@ export async function authenticate(request: Request): Promise<Gate> {
 					: "This server is closed. Set BOT_CONSOLE_OPEN=1 to open it to anyone who can reach it, and keep it on a private network.",
 		};
 	}
+	// An open server has no sign-in to stop another website the owner visits from sending it commands.
+	if (request.method !== "GET" && request.headers.get("sec-fetch-site") === "cross-site")
+		return { ok: false, status: 403, error: "Another website can't use this server." };
 	const workspaceId =
 		request.headers.get("x-bot-workspace") ??
 		new URL(request.url).searchParams.get("workspace") ??

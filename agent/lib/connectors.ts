@@ -258,7 +258,7 @@ export async function addConnector(
 		if (found.kind === "oauth") {
 			oauth = found.metadata;
 			kind = "oauth";
-		} else if (kind === "oauth") {
+		} else if (kind === "oauth" || found.kind === "unreachable") {
 			return {
 				ok: false,
 				error:
@@ -382,6 +382,9 @@ export async function updateConnector(
 			policy = mergePolicy(policy, patch.check.tools, reviewed);
 			reviewed = (reviewed ?? []).filter((tool) => patch.check?.tools.includes(tool));
 		}
+		// A failed check lists no tools: emptying the record would take them from a connector that only had a bad minute.
+		const check =
+			patch.check?.ok === false ? { ...patch.check, tools: current.check.tools } : patch.check;
 		const permissions =
 			patch.enabled !== undefined ||
 			gate !== undefined ||
@@ -395,7 +398,7 @@ export async function updateConnector(
 			...(patch.description === undefined
 				? {}
 				: { description: patch.description.trim().slice(0, DESCRIPTION_MAX) }),
-			...(patch.check === undefined ? {} : { check: patch.check }),
+			...(check === undefined ? {} : { check }),
 			...(policy === undefined ? {} : { policy }),
 			...(reviewed === undefined ? {} : { reviewed }),
 			...(patch.tools === undefined ? {} : { disabledTools: [...disabled].sort() }),
@@ -699,11 +702,19 @@ export async function connectorToken(
 		try {
 			tokens = await refreshTokens(connector.auth.metadata, connector.auth.client, tokens);
 			const sealed = await sealText(JSON.stringify(tokens));
-			await updateDoc<Connector>(key(connector.workspaceId, connector.id), (current) =>
-				current === null || current.auth.kind !== "oauth"
-					? null
-					: { ...current, auth: { ...current.auth, sealed } },
+			const before = connector.auth.sealed;
+			const saved = await updateDoc<Connector>(
+				key(connector.workspaceId, connector.id),
+				(current) =>
+					current?.auth.kind !== "oauth" || current.auth.sealed !== before
+						? null
+						: { ...current, auth: { ...current.auth, sealed } },
 			);
+			// Nothing saved means someone disconnected or signed in again meanwhile: these tokens must not outlive that.
+			if (saved === null) {
+				const latest = await getConnector(connector.workspaceId, connector.id);
+				return latest === null ? null : connectorToken(latest);
+			}
 		} catch {
 			// The old token may still work for a few minutes; the next call finds out.
 			if (tokens.expiresAt !== null && tokens.expiresAt <= Date.now()) return null;

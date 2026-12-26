@@ -632,7 +632,7 @@ function TextControl({
 		event.preventDefault();
 		if (!dirty) return;
 		startSaving(async () => {
-			await onSave(draft.trim() === "" ? null : kind.type === "number" ? Number(draft) : draft);
+			await onSave(draft.trim() === "" ? null : draft);
 		});
 	};
 	const placeholder =

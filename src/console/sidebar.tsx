@@ -288,14 +288,16 @@ export function Sidebar({
 					const response = await api(`/bot/v1/rooms/${encodeURIComponent(member.room)}/reset`, {
 						method: "POST",
 					});
-					if (!response.ok) return await errorMessage(response, "Could not clear the chat.");
+					if (!response.ok) return "Could not clear the chat. Try again in a moment.";
 					// The open transcript, if it is this one, empties at once rather than on the next poll.
 					roomStore(member.room).restart();
 					onUnread(member.id, false);
 					await onChanged();
 					return null;
 				} catch (caught) {
-					return caught instanceof SignedOutError ? null : "Could not clear the chat.";
+					return caught instanceof SignedOutError
+						? null
+						: "Could not clear the chat. Try again in a moment.";
 				}
 			},
 		});

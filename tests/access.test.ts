@@ -41,6 +41,20 @@ describe("authenticate", () => {
 		expect(await authenticate(request())).toMatchObject({ ok: true, access: { owner: true } });
 	});
 
+	it("refuses a command another website sends to an open server", async () => {
+		const { authenticate } = await import("../agent/lib/access");
+		const post = (site: string) =>
+			new Request("http://localhost:3000/bot/v1/bots", {
+				method: "POST",
+				headers: { "sec-fetch-site": site },
+			});
+		expect(await authenticate(post("cross-site"))).toMatchObject({ ok: false, status: 403 });
+		expect(await authenticate(post("same-origin"))).toMatchObject({ ok: true });
+		expect(await authenticate(request({ "sec-fetch-site": "cross-site" }))).toMatchObject({
+			ok: true,
+		});
+	});
+
 	it("is open on a local dev server, where the caller may name the workspace", async () => {
 		const { authenticate } = await import("../agent/lib/access");
 		expect(await authenticate(request())).toEqual({

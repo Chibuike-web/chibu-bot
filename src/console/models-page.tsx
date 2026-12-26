@@ -12,6 +12,7 @@ import {
 	CommandList,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FieldError } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 
 import { api, errorMessage, SignedOutError } from "./api";
@@ -177,6 +178,10 @@ export function ModelsSection() {
 		() => new Map((report?.catalog.models ?? []).map((model) => [model.id, model])),
 		[report],
 	);
+	const openPicker = (role: Role) => {
+		setError(null);
+		setPicking(role);
+	};
 	const freeDefault = report?.freeDefault ? byId.get(report.freeDefault.id) : undefined;
 
 	return (
@@ -254,7 +259,7 @@ export function ModelsSection() {
 									model={byId.get(row.resolved.id)}
 									editable={report.editable}
 									picking={picking === row.role}
-									onPick={() => setPicking(row.role)}
+									onPick={() => openPicker(row.role)}
 								/>
 							))}
 						</div>
@@ -278,6 +283,7 @@ export function ModelsSection() {
 				<Picker
 					report={report}
 					role={picking}
+					error={error}
 					onClose={() => setPicking(null)}
 					onPick={async (id) => {
 						if (await save({ roles: { [picking]: id } })) setPicking(null);
@@ -345,11 +351,13 @@ function RoleRow({
 function Picker({
 	report,
 	role,
+	error,
 	onClose,
 	onPick,
 }: {
 	report: Report;
 	role: Role;
+	error: string | null;
 	onClose: () => void;
 	onPick: (id: string | null) => void;
 }) {
@@ -434,6 +442,7 @@ function Picker({
 						)}
 					</CommandList>
 				</Command>
+				{error ? <FieldError className="flex-none px-4 pt-2 pb-4">{error}</FieldError> : null}
 			</DialogContent>
 		</Dialog>
 	);

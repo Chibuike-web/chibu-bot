@@ -346,10 +346,13 @@ async function signIn(connectorId: string): Promise<string | null> {
 		method: "POST",
 	});
 	const body: unknown = await response.json().catch(() => null);
-	if (!response.ok || !isRecord(body) || typeof body.url !== "string")
-		return await errorMessage(response, "Could not start the sign-in.");
-	window.location.assign(body.url);
-	return null;
+	if (response.ok && isRecord(body) && typeof body.url === "string") {
+		window.location.assign(body.url);
+		return null;
+	}
+	return isRecord(body) && typeof body.error === "string"
+		? body.error
+		: "Could not start the sign-in.";
 }
 
 /** What is being added: a catalog entry that needs a key, or a custom MCP server. */
@@ -486,13 +489,17 @@ export function ConnectorsPage({
 						? body.connector.id
 						: null;
 				if (id === null) {
-					setError(await errorMessage(response, `Could not add ${entry.label}.`));
+					setError(
+						isRecord(body) && typeof body.error === "string"
+							? body.error
+							: `Could not add ${entry.label}.`,
+					);
 					return;
 				}
 				const failed = await signIn(id);
 				if (failed !== null) {
-					setError(failed);
 					await load();
+					setError(failed);
 				}
 			} catch (caught) {
 				if (!(caught instanceof SignedOutError)) setError(`Could not connect ${entry.label}.`);

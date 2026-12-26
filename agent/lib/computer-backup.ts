@@ -120,13 +120,17 @@ function archiveCommand(generation: string): string {
 	].join("\n");
 }
 
-const RESTORE_COMMAND = [
-	"set -e",
-	// Some images leave parts of the home directory to root, and tar then cannot recreate what is inside.
-	'sudo -n chown "$(id -u):$(id -g)" "$HOME/.local" "$HOME/.local/share" 2>/dev/null || true',
-	`tar -xzf ${RESTORE_PATH} -C /`,
-	`rm -f ${RESTORE_PATH}`,
-].join("\n");
+const restoreCommand = (generation: string) =>
+	[
+		"set -e",
+		// Some images leave parts of the home directory to root, and tar then cannot recreate what is inside.
+		'sudo -n chown "$(id -u):$(id -g)" "$HOME/.local" "$HOME/.local/share" 2>/dev/null || true',
+		// The archive carries the marker. It must appear only once every file is back, or a restore that stopped halfway
+		// reads as finished and the next backup replaces the good one.
+		`tar -xzf ${RESTORE_PATH} --exclude="${MARKER_PATH.slice(1)}" -C /`,
+		`printf '%s' '${generation}' > ${MARKER_PATH}`,
+		`rm -f ${RESTORE_PATH}`,
+	].join("\n");
 
 /** The computer's CPU architecture, or null when it cannot be read. */
 async function architecture(computer: Computer): Promise<string | null> {
@@ -265,7 +269,7 @@ async function restoreFromBackup(ctx: ToolContext): Promise<boolean> {
 		if (prepared.exitCode !== 0)
 			throw new Error(prepared.stderr.trim() || "could not prepare the computer's private folder");
 		await computer.writeBinaryFile({ path: RESTORE_PATH, content: archive });
-		const result = await computer.run({ command: RESTORE_COMMAND });
+		const result = await computer.run({ command: restoreCommand(manifest.generation) });
 		if (result.exitCode !== 0) {
 			throw new Error(result.stderr.trim() || `tar exited ${result.exitCode}`);
 		}

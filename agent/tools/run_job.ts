@@ -361,14 +361,17 @@ async function runCycle(
 		const nextCycle = await markFailed(workspaceId, jobId, error, claim.token);
 		// A routine lost only this cycle: say when it runs again, so nobody starts it over.
 		if (nextCycle !== null)
-			return answer({
-				jobId,
-				ran: true,
-				status: "scheduled",
-				error,
-				nextRunAt: nextCycle,
-				note: "This cycle failed; the routine keeps its schedule. Do not create it again.",
-			});
+			return {
+				kind: "routine",
+				reply: {
+					jobId,
+					ran: true,
+					status: "scheduled",
+					error,
+					nextRunAt: nextCycle,
+					note: "This cycle failed; the routine keeps its schedule. Do not create it again.",
+				},
+			};
 		return answer({ jobId, ran: true, status: "failed", error });
 	}
 	const result: JobResult = salvaged;

@@ -158,10 +158,11 @@ const READ_VERB =
  * Words that make a tool a general-purpose door rather than one narrow read:
  * a SQL or GraphQL runner, a raw HTTP or RPC request, a shell, a script. Such
  * a tool can do anything its input says, so whatever verb its name starts
- * with ("get_query_result", "fetch_url"), it counts as a change.
+ * with ("get_query_result", "fetch_url"), it counts as a change. So does a
+ * name with "and" or "or", which does a second thing ("find_and_replace").
  */
 const GENERIC_WORD =
-	/^(sql|query|queries|graphql|gql|http|https|url|curl|request|requests|rpc|invoke|call|raw|api|webhook|shell|bash|sh|terminal|exec|execute|run|command|cmd|script|eval|code_exec)$/;
+	/^(and|or|sql|query|queries|graphql|gql|http|https|url|curl|request|requests|rpc|invoke|call|raw|api|webhook|shell|bash|sh|terminal|exec|execute|run|command|cmd|script|eval|code_exec)$/;
 
 /** The words of a tool name, lowercased: `get_SQL-result` and `getSqlResult` both read as get, sql, result. */
 const words = (name: string): string[] =>

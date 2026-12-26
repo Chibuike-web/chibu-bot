@@ -49,15 +49,17 @@ const isSealingKey = (key: string): boolean => /^computer\/[^/]+\/access-key\.js
 
 /** Settings saved in the console, which can hold sealed secrets (see `settings/store.ts`). */
 const isSettingsKey = (key: string): boolean =>
-	/^settings\/(?:_deployment|[^/]+\/settings)\.json$/.test(key);
+	/^settings\/(?:_[^/]+|[^/]+\/settings)\.json$/.test(key);
 
 /** Push notifications: the deployment's signing keys (sealed), and each device's subscription, which lets anyone holding it notify that device. */
 const isPushKey = (key: string): boolean => /^push(?:-queue)?\//.test(key);
 
-/** Keys that hold credentials: connector keys and OAuth tokens, sealed, settings with sealed secrets, push keys and subscriptions, and the key they are sealed with. */
+/** Keys that hold credentials: connector keys and OAuth tokens, sealed, settings with sealed secrets, push keys and subscriptions, the Telegram link, this server's own secret, and the key they are sealed with. */
 export const isSecretKey = (key: string): boolean =>
 	/^connectors\//.test(key) ||
 	/^oauth-pending\//.test(key) ||
+	/^secrets\//.test(key) ||
+	/^telegram\//.test(key) ||
 	isSettingsKey(key) ||
 	isPushKey(key) ||
 	isSealingKey(key);

@@ -76,7 +76,7 @@ export async function pollOnce(deps: PollDeps): Promise<number | null> {
 			throw new TelegramError(`The Telegram route answered ${response.status}.`);
 		if (!response.ok)
 			console.warn(`[telegram] update ${update.update_id} was refused (${response.status}).`);
-		await saveTelegramOffset(update.update_id + 1);
+		await saveTelegramOffset(link.botId, update.update_id + 1);
 		handed += 1;
 	}
 	return handed;

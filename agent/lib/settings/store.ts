@@ -306,7 +306,7 @@ export async function settingsReport(
 		const isSecret = def.kind.type === "secret";
 		// A change the running agent was not built with yet.
 		const inBuild = built?.values[def.env] ?? fromEnv;
-		const pending = def.tier === "rebuild" && (saved ?? fromEnv) !== inBuild;
+		const pending = def.tier === "rebuild" && !isSecret && (saved ?? fromEnv) !== inBuild;
 		return {
 			env: def.env,
 			area: def.area,
@@ -431,7 +431,7 @@ export async function recordBuilt(
 	const values: Record<string, string> = {};
 	for (const def of SETTINGS) {
 		const value = env[def.env]?.trim();
-		if (def.tier === "rebuild" && value) values[def.env] = value;
+		if (def.tier === "rebuild" && def.kind.type !== "secret" && value) values[def.env] = value;
 	}
 	const { writeDoc } = await import("../store");
 	const key = builtKey(buildTarget(env));

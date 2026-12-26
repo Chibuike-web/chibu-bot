@@ -604,7 +604,9 @@ export function webAddress(url: string): boolean {
 	if (address === "about:blank") return true;
 	if (/^[a-z][a-z0-9+.-]*:\/\//.test(address)) return /^https?:\/\//.test(address);
 	if (/^[./~\\]/.test(address)) return false;
-	// A scheme without slashes is a host and port (`localhost:3000`) only when a port follows.
-	const scheme = /^([a-z][a-z0-9+.-]*):/.exec(address)?.[1];
-	return scheme === undefined || /^\d/.test(address.slice(scheme.length + 1));
+	const beforeColon = /^([a-z][a-z0-9+.-]*):/.exec(address)?.[1];
+	if (beforeColon === undefined) return true;
+	// A digit after the colon does not make it a port: `file:1/../workspace` opens a file.
+	const isHost = beforeColon === "localhost" || beforeColon.includes(".");
+	return isHost && /^\d/.test(address.slice(beforeColon.length + 1));
 }

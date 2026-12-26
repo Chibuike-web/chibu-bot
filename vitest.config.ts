@@ -7,6 +7,7 @@ import { defineConfig } from "vitest/config";
  * standalone server relies on is exercised in-process.
  */
 export default defineConfig({
+	resolve: { tsconfigPaths: true },
 	test: {
 		include: ["tests/**/*.test.ts"],
 		environment: "node",

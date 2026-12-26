@@ -42,9 +42,12 @@ function computer(files: Record<string, string>, drive?: { fresh: boolean }) {
 			return ok(`${state.archive.byteLength}\n`);
 		}
 		if (command.includes("tar -xzf")) {
+			// The archive carries the marker, and tar unpacks it before it fails.
+			if (!command.includes('--exclude="workspace/.computer/generation"')) state.marker = "gen_old";
 			if (state.restoreFails)
 				return { exitCode: 2, stdout: "", stderr: "tar: Unexpected EOF in archive" };
 			Object.assign(state.files, JSON.parse(text(state.upload)!));
+			state.marker = /printf '%s' '([^']+)'/.exec(command)?.[1] ?? state.marker;
 			return ok();
 		}
 		return ok();
@@ -132,6 +135,7 @@ describe("backing up a replaced computer", () => {
 		replacement.state.restoreFails = false;
 		await backup.checkpointComputer(ctxFor(replacement.sandbox), { minIntervalMs: 0 });
 		expect(replacement.state.files).toEqual({ "workspace/report.md": "three weeks of work" });
+		expect(replacement.state.marker).not.toBeNull();
 		const next = (await manifest())!;
 		expect(next.generation).not.toBe(saved.generation);
 		expect(text(await store.readBytes(next.archiveKey))).toContain("three weeks of work");

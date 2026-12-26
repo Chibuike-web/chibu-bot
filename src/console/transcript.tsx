@@ -1014,18 +1014,22 @@ function FailedWork({ jobId, reason }: { jobId: string | null; reason: string })
 
 /** Takes a job back to just after step `index` (1-based count of steps kept). */
 async function rewindTo(jobId: string, index: number): Promise<string> {
-	const response = await api(`/bot/v1/jobs/${encodeURIComponent(jobId)}/rewind`, {
-		method: "POST",
-		body: JSON.stringify({ index }),
-	});
-	const body = (await response.json().catch(() => null)) as {
-		error?: string;
-		files?: { restoredFrom?: number; skipped?: string };
-	} | null;
-	if (!response.ok) return body?.error ?? "Could not rewind.";
-	return body?.files?.restoredFrom !== undefined
-		? "Rewound; files restored, starting again."
-		: `Rewound; files not restored (${body?.files?.skipped ?? "unknown"}).`;
+	try {
+		const response = await api(`/bot/v1/jobs/${encodeURIComponent(jobId)}/rewind`, {
+			method: "POST",
+			body: JSON.stringify({ index }),
+		});
+		const body = (await response.json().catch(() => null)) as {
+			error?: string;
+			files?: { restoredFrom?: number };
+		} | null;
+		if (!response.ok) return body?.error ?? "Could not rewind.";
+		return body?.files?.restoredFrom !== undefined
+			? "Rewound; files restored, starting again."
+			: "Rewound and starting again. This job's files could not be put back.";
+	} catch {
+		return "Could not rewind. Check your connection and try again.";
+	}
 }
 
 function JournalRow({
@@ -1080,7 +1084,7 @@ function JournalRow({
 					<Button
 						variant="ghost"
 						size="xs"
-						className="invisible flex-none group-hover/step:visible focus-visible:visible"
+						className="flex-none opacity-0 transition-opacity group-hover/step:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
 						onClick={() => setAsking(true)}
 						title="Take the job back to just after this step"
 					>
