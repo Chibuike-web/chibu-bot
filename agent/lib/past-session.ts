@@ -15,11 +15,11 @@ export interface PastSession extends SessionReadable {
 	readonly id: string;
 	/** How many lines it recorded: the last event's line, plus one, the same way `foldUntil` counts it, so the thread's keys agree. */
 	readonly length: number;
-	/** eve no longer has it, so it reads back as the messages the room kept. */
+	/** It could not be read, so it reads back as the messages the room kept. */
 	readonly lost: boolean;
 }
 
-/** Its length, or null when eve no longer has the session, as after a restart under `eve dev`. */
+/** Its length, or null when it could not be read. */
 async function readLength(session: SessionReadable): Promise<number | null> {
 	let length = 0;
 	try {
@@ -27,10 +27,8 @@ async function readLength(session: SessionReadable): Promise<number | null> {
 			const line = (event as { meta?: { position?: { line?: number } } }).meta?.position?.line;
 			if (typeof line === "number") length = Math.max(length, line + 1);
 		}
-	} catch (error) {
-		// It crosses eve's worker boundary as a plain error, so it is known by name.
-		if (error instanceof Error && error.name === "WorkflowRunNotFoundError") return null;
-		// Unreadable: count it as empty rather than block the thread.
+	} catch {
+		return null;
 	}
 	return length;
 }
