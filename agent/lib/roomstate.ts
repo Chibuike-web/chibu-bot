@@ -71,9 +71,7 @@ export interface RoomState {
 
 /** A thread taken back to an earlier message. */
 export interface Branch {
-	/** The stream event (its `meta.id`) the thread went back to. */
-	readonly eventId: string;
-	/** When that message was said. */
+	/** When the message the thread went back to was said, which is how it is found again. */
 	readonly eventAt: string;
 	/** When the person branched. Messages between `eventAt` and this stay readable, on the old branch. */
 	readonly at: string;

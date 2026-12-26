@@ -265,7 +265,9 @@ export function Transcript({
 							<div className={cn(BUBBLE, THEIRS)}>
 								<Prose text={item.text} />
 							</div>
-							<BranchButton eventId={item.key} store={store} disabled={room.live} />
+							{!item.fromJob && (
+								<BranchButton eventAt={item.at} store={store} disabled={room.live} />
+							)}
 						</div>,
 					);
 					break;
@@ -1178,16 +1180,15 @@ function EmptyChat({
  * to one of your own messages would leave a question hanging.
  */
 function BranchButton({
-	eventId,
+	eventAt,
 	store,
 	disabled,
 }: {
-	eventId: string;
+	eventAt: string;
 	store: RoomStore;
 	disabled: boolean;
 }) {
 	const [busy, setBusy] = useState(false);
-	if (!eventId.startsWith("evt_")) return null;
 	return (
 		<Button
 			variant="ghost"
@@ -1200,7 +1201,7 @@ function BranchButton({
 			disabled={disabled || busy}
 			onClick={async () => {
 				setBusy(true);
-				await store.branch(eventId);
+				await store.branch(eventAt);
 				setBusy(false);
 			}}
 		>

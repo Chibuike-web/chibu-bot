@@ -171,7 +171,7 @@ async function shown(response: Response): Promise<[string, string][]> {
 	]);
 }
 
-const liveSession = (id: string, line: number, text: string) => ({
+const liveSession = (id: string, line: number, text: string, at = new Date().toISOString()) => ({
 	id,
 	cancel: async () => undefined,
 	async *stream({ startIndex = 0 }: { startIndex?: number } = {}) {
@@ -179,7 +179,7 @@ const liveSession = (id: string, line: number, text: string) => ({
 			yield {
 				type: "delivery.consumed",
 				data: { parts: [{ kind: "text", text }] },
-				meta: { position: { line, index: 0 }, at: new Date().toISOString() },
+				meta: { position: { line, index: 0 }, at },
 			};
 	},
 });
@@ -276,9 +276,13 @@ describe("the chat after a restart", () => {
 describe("a thread taken back to an earlier message", () => {
 	it("carries on from that message, and still shows what came after it", async () => {
 		await you("s1", 1, "I moved to Austin.");
+		// Messages of the same millisecond count as one point to go back to.
+		await new Promise((resolve) => setTimeout(resolve, 5));
 		await you("s1", 3, "Actually, Dallas.");
 		await record("s1", 4, "turn.settled", { outcome: "completed" });
-		const fork = await call("POST", "fork", null, { body: { eventId: "e1_0" } });
+		const { getRoomState } = await import("../agent/lib/roomstate");
+		const eventAt = (await getRoomState("default", "desk"))?.messages?.[0]?.at;
+		const fork = await call("POST", "fork", null, { body: { eventAt } });
 		expect(fork.status).toBe(200);
 		await you("s2", 1, "Lunch?");
 
@@ -291,25 +295,40 @@ describe("a thread taken back to an earlier message", () => {
 		expect(texts).toEqual(["I moved to Austin.", "Actually, Dallas.", "Lunch?"]);
 	});
 
-	it("goes back to the message that was picked, though reading an earlier session fails once", async () => {
-		await you("s1", 3, "I moved to Austin.");
+	it("goes back to the message that was picked, though its key has moved since", async () => {
+		await you("s1", 1, "Hello.");
 		await you("s2", 1, "Lunch?");
 		await you("s2", 7, "Dinner?");
 		await record("s2", 8, "turn.settled", { outcome: "completed" });
-		const past = failsOnce("s1", { 1: "Hello.", 3: "I moved to Austin.", 9: "Thanks." });
+		const lunchAt = "2026-12-26T10:00:00.000Z";
 		const live = {
 			...liveSession("s2", 1, "Lunch?"),
 			async *stream(options?: object) {
-				yield* liveSession("s2", 1, "Lunch?").stream(options);
+				yield* liveSession("s2", 1, "Lunch?", lunchAt).stream(options);
 				yield* liveSession("s2", 7, "Dinner?").stream(options);
 			},
 		};
-		// s1 is 10 lines long, so line 1 of s2 is e11.
-		const fork = await call("POST", "fork", live, { body: { eventId: "e11_0" }, past });
-		expect(fork.status).toBe(200);
+		const past = failsOnce("s1", { 1: "Hello.", 3: "How are you?", 9: "Thanks." });
+		const onPage = await shown(await call("GET", "stream", live, { past }));
+		expect(onPage).toContainEqual(["e3_0", "Lunch?"]);
+		expect(await shown(await call("GET", "stream", live, { past }))).toContainEqual([
+			"e11_0",
+			"Lunch?",
+		]);
 
+		const fork = await call("POST", "fork", live, { body: { eventAt: lunchAt }, past });
+		expect(fork.status).toBe(200);
 		const told = await toldTo("s3");
 		expect(told).toContain("Lunch?");
 		expect(told).not.toContain("Dinner?");
+	});
+
+	it("changes nothing when the message can't be found", async () => {
+		await you("s1", 1, "Hello.");
+		await record("s1", 4, "turn.settled", { outcome: "completed" });
+		const body = { eventAt: "2020-01-01T00:00:00.000Z" };
+		expect((await call("POST", "fork", null, { body })).status).toBe(404);
+		const { getRoomState } = await import("../agent/lib/roomstate");
+		expect((await getRoomState("default", "desk"))?.branches).toBeUndefined();
 	});
 });

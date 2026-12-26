@@ -50,7 +50,7 @@ describe("buildTimeline", () => {
 		const items = buildTimeline(wiki, [], [asked, step, done], [hq, wiki]);
 		expect(items.map((item) => item.kind)).toEqual(["peer", "bot"]);
 		expect(items[0]).toMatchObject({ kind: "peer", from: "HQ", text: "Paris population" });
-		expect(items[1]).toMatchObject({ kind: "bot", text: "About 2.1 million." });
+		expect(items[1]).toMatchObject({ kind: "bot", text: "About 2.1 million.", fromJob: true });
 	});
 
 	it("shows the job's result itself in the Bot's thread when the job kept one", () => {
