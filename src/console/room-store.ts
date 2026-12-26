@@ -161,6 +161,8 @@ export type RoomItem =
 			readonly key: string;
 			readonly at: string;
 			readonly text: string;
+			/** A job's result, shown here but not said in this thread, so the thread can't go back to it. */
+			readonly fromJob?: boolean;
 	  }
 	/** A teammate's message to this thread's member (see `agent/lib/teammail.ts`). */
 	| {
@@ -663,12 +665,19 @@ export class RoomStore {
 	 * was said after it stays where it is, faded under a divider the board
 	 * brings; the next message carries on from the chosen one.
 	 */
-	async branch(eventId: string): Promise<boolean> {
+	async branch(eventAt: string): Promise<boolean> {
 		try {
 			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/fork`, {
 				method: "POST",
-				body: JSON.stringify({ eventId }),
+				body: JSON.stringify({ eventAt }),
 			});
+			if (response.status === 404 || response.status === 409) {
+				this.pushError(
+					"Could not go back to that message",
+					await errorMessage(response, "Something went wrong. Try again in a moment."),
+				);
+				return false;
+			}
 			if (!response.ok) throw new Error(`fork refused: ${response.status}`);
 		} catch (error) {
 			if (error instanceof SignedOutError) return false;
@@ -1321,7 +1330,13 @@ export function buildTimeline(
 					typeof event.data?.summary === "string"
 						? event.data.summary
 						: event.text.slice(event.text.indexOf(": ") + 2);
-				out.push({ kind: "bot", key: event.id, at: event.at, text: deliverable ?? summary });
+				out.push({
+					kind: "bot",
+					key: event.id,
+					at: event.at,
+					text: deliverable ?? summary,
+					fromJob: true,
+				});
 			} else if (event.kind === "job.failed") {
 				out.push(jobItem(event));
 			}
@@ -1368,7 +1383,9 @@ export function withBranches(
 ): TimelineItem[] {
 	let out = [...items];
 	for (const branch of branches) {
-		const point = out.findIndex((item) => item.key === branch.eventId);
+		const point = out.findLastIndex(
+			(item) => (item.kind === "you" || item.kind === "bot") && item.at === branch.eventAt,
+		);
 		if (point < 0) continue;
 		let last = point;
 		let left = 0;

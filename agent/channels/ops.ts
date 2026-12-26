@@ -854,15 +854,15 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (room instanceof Response) return room;
 			const { workspaceId } = gate.access;
 			const body = await readJson(request);
-			const eventId =
-				typeof body?.eventId === "string" && /^e\d{1,9}_\d{1,6}$/.test(body.eventId)
-					? body.eventId
-					: null;
-			if (eventId === null) return json({ error: "eventId is required" }, 400);
+			const eventAt = typeof body?.eventAt === "string" ? body.eventAt : null;
+			if (eventAt === null) return json({ error: "eventAt is required" }, 400);
 
 			const state = await getRoomState(workspaceId, room);
 			if (state?.active === true)
-				return json({ error: "The thread is answering; branch once it is done." }, 409);
+				return json(
+					{ error: "Answer the open question or wait for the reply to finish, then try again." },
+					409,
+				);
 			const live = await resolveSession(await addressOf(workspaceId, room));
 			const current = live?.id ?? state?.sessionId ?? null;
 			const thread = [
@@ -870,33 +870,27 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				...(current === null ? [] : [current]),
 			];
 			const read = async function* (id: string) {
-				if (id === live?.id) return yield* streamOf(live);
-				const session = attachSession(id);
-				const past = await pastSession(id, session, state?.messages ?? []);
-				// The kept messages end sooner than the session, which moves the id of every message after it.
-				yield* streamOf(past.gone ? past : session);
+				yield* streamOf(
+					id === live?.id ? live : await pastSession(id, attachSession(id), state?.messages ?? []),
+				);
 			};
-			const point = await foldUntil(thread, read, eventId);
-			if (point === null) return json({ error: "That message is not in this thread." }, 404);
+			const messages = await foldUntil(thread, read, eventAt);
+			if (messages === null)
+				return json({ error: "That message can't be found any more. Nothing was changed." }, 404);
 
 			const at = new Date().toISOString();
 			const later = (await listJobs(workspaceId, { limit: 200 })).filter(
-				(job) => job.room === room && job.createdAt > point.eventAt,
+				(job) => job.room === room && job.createdAt > eventAt,
 			);
 			const jobs = later.map((job) => ({ id: job.id, title: job.title, status: job.status }));
-			await noteBranch(
-				workspaceId,
-				room,
-				{ eventId, eventAt: point.eventAt, at, by: gate.access.user, jobs },
-				point.messages,
-			);
+			await noteBranch(workspaceId, room, { eventAt, at, by: gate.access.user, jobs }, messages);
 			const generation = await restartWedgedRoom(workspaceId, room, attachSession, "branch");
 			return json({
 				room,
 				branched: true,
 				generation,
-				eventAt: point.eventAt,
-				messages: point.messages.length,
+				eventAt,
+				messages: messages.length,
 				jobs,
 			});
 		}),

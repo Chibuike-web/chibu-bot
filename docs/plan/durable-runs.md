@@ -509,8 +509,8 @@ D1 and the backup generations.
 - `[done]` D5.3.1 Fork: start a fresh session for the room (as recover does) seeded through
   a `session.started` dynamic instruction with the transcript up to the chosen index
   (eve's `transcriptReducer` after E4), and keep the old session readable under a "before
-  the branch" divider. As built: `POST /bot/v1/rooms/:room/fork { eventId }` names the point
-  by its stream event id, `lib/branch.ts` folds each of the thread's sessions with its own
+  the branch" divider. As built: `POST /bot/v1/rooms/:room/fork { eventAt }` names the point
+  by the time it was said, `lib/branch.ts` folds each of the thread's sessions with its own
   reducer (sequences restart per session) up to it, the room keeps the result as `branchStart`,
   which `instructions/earlier.ts` hands to the next session, and "Branch from here" sits
   on a Bot's replies only. The stream route reads a thread back while it has no session yet.

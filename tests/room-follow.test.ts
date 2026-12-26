@@ -117,7 +117,7 @@ describe("following a room", () => {
 		const offline = "Check your connection and try again.";
 		await store.answer("r1", "approve", "");
 		await store.startOver();
-		await store.branch("e1_1");
+		await store.branch("2026-10-15T10:00:00.000Z");
 		await vi.waitFor(() =>
 			expect(shown()).toEqual([
 				["Answer not sent", offline],
@@ -132,6 +132,21 @@ describe("following a room", () => {
 			expect(shown().at(-1)).toEqual([
 				"Could not start over",
 				"Something went wrong. Try again in a moment.",
+			]),
+		);
+	});
+
+	it("says so when the message to go back to can't be found", async () => {
+		const error = "That message can't be found any more. Nothing was changed.";
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Response(JSON.stringify({ error }), { status: 404 })),
+		);
+		const store = new RoomStore("desk");
+		expect(await store.branch("2026-10-15T10:00:00.000Z")).toBe(false);
+		await vi.waitFor(() =>
+			expect(store.getSnapshot().items).toMatchObject([
+				{ label: "Could not go back to that message", detail: error },
 			]),
 		);
 	});

@@ -37,9 +37,8 @@ async function* read(sessionId: string): AsyncIterable<unknown> {
 
 describe("foldUntil", () => {
 	it("keeps the conversation up to and including the chosen message, across sessions", async () => {
-		const point = await foldUntil(["s1", "s2"], read, "e2_0");
-		expect(point).toMatchObject({ eventAt: "2026-10-15T10:05:00.000Z", text: "Lunch downtown?" });
-		expect(point?.messages.map((message) => message.text)).toEqual([
+		const messages = await foldUntil(["s1", "s2"], read, "2026-10-15T10:05:00.000Z");
+		expect(messages?.map((message) => message.text)).toEqual([
 			"I moved to Austin.",
 			"Noted.",
 			"Lunch downtown?",
@@ -47,12 +46,26 @@ describe("foldUntil", () => {
 	});
 
 	it("stops early: nothing after the point is read", async () => {
-		const point = await foldUntil(["s1", "s2"], read, "e0_0");
-		expect(point?.messages).toEqual([{ role: "user", text: "I moved to Austin." }]);
+		expect(await foldUntil(["s1", "s2"], read, "2026-10-15T10:00:00.000Z")).toEqual([
+			{ role: "user", text: "I moved to Austin." },
+		]);
 	});
 
-	it("finds nothing for an id that is not a message in the thread", async () => {
-		expect(await foldUntil(["s1", "s2"], read, "e9_0")).toBeNull();
+	it("finds nothing for a time when no message was said", async () => {
+		expect(await foldUntil(["s1", "s2"], read, "2026-10-15T10:01:00.000Z")).toBeNull();
+	});
+
+	it("keeps both of two messages said at the same time", async () => {
+		const at = "2026-10-15T10:00:00.000Z";
+		const together = async function* () {
+			yield said(0, "delivery.consumed", "Hello.", at);
+			yield said(1, "delivery.consumed", "Lunch?", at);
+			yield said(2, "content.completed", "Tacos.", "2026-10-15T10:00:02.000Z");
+		};
+		expect((await foldUntil(["s1"], together, at))?.map((message) => message.text)).toEqual([
+			"Hello.",
+			"Lunch?",
+		]);
 	});
 });
 
@@ -63,7 +76,6 @@ const item = (key: string, kind: "you" | "bot", at: string, text = key): Timelin
 	text,
 });
 const branch = {
-	eventId: "evt_a",
 	eventAt: "2026-10-15T10:00:00.000Z",
 	at: "2026-10-15T10:10:00.000Z",
 	by: "Ava",
@@ -106,8 +118,20 @@ describe("withBranches", () => {
 		});
 	});
 
+	it("finds the point again after its key has moved", () => {
+		const items = [
+			item("e5_0", "bot", "2026-10-15T10:00:00.000Z", "Lunch?"),
+			item("e11_0", "bot", "2026-10-15T10:05:00.000Z", "Dinner?"),
+		];
+		const moved = items.map((entry) => ({ ...entry, key: `e9${entry.key}` }));
+		for (const thread of [items, moved]) {
+			const divider = withBranches(thread, [branch])[2];
+			expect(divider).toMatchObject({ label: "Went back to \u201cLunch?\u201d" });
+		}
+	});
+
 	it("leaves a thread alone when the point is not on screen", () => {
-		const items = [item("evt_x", "you", "2026-10-15T10:00:00.000Z")];
+		const items = [item("evt_x", "you", "2026-10-15T10:01:00.000Z")];
 		expect(withBranches(items, [branch])).toEqual(items);
 	});
 });
