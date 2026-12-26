@@ -18,17 +18,17 @@ export function countWords(text: string): number {
 }
 
 /**
- * The word count a summary states for its deliverable when that count is wrong, or null.
+ * Whether a summary states a wrong word count for its deliverable.
  * A count at half the real length or less, or twice it or more, is about something else,
- * such as the 5,000-word report the work was based on, so it must not be refused.
+ * such as the 5,000-word report the work was based on, so it must not be corrected.
  */
-export function wrongWordCount(summary: string, deliverable: string): number | null {
+export function statesWrongWordCount(summary: string, deliverable: string): boolean {
 	const words = countWords(deliverable);
 	for (const match of summary.matchAll(/(?:(\w+)\s+)?(?<![\d,~–-])(\d[\d,]*)[\s-]words?\b/gi)) {
 		const before = (match[1] ?? "").toLowerCase();
 		const stated = Number((match[2] ?? "").replaceAll(",", ""));
 		if (NOT_EXACT.has(before) || stated === words) continue;
-		if (stated > words / 2 && stated < words * 2) return stated;
+		if (stated > words / 2 && stated < words * 2) return true;
 	}
-	return null;
+	return false;
 }
