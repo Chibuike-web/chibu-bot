@@ -25,7 +25,7 @@ import { effectiveEnv, liveEnv } from "./settings/store";
  * what Gateway's list said about it when it was saved, so resolving a model on
  * a turn never waits on the list. "Free models only" puts every role on a free
  * model: a role set to a free model keeps it; any other gets the free default,
- * also picked at save time.
+ * also picked at save time, and its own choice back once the switch is off.
  */
 export interface ChosenModel {
 	readonly id: string;
@@ -165,9 +165,7 @@ export async function saveModelSettings(
 				error: `"${id.slice(0, 60)}" is not a model id. They look like provider/model, such as deepseek/deepseek-v4.1-flash.`,
 			};
 		}
-		roles[role] = chosen(id, byId.get(id));
-	}
-	for (const [role, model] of Object.entries(roles) as [ModelRole, ChosenModel][]) {
+		const model = chosen(id, byId.get(id));
 		if (freeOnly && !model.free) {
 			return {
 				ok: false,
@@ -176,6 +174,9 @@ export async function saveModelSettings(
 					: `${model.id} is not in AI Gateway's list, so it can't be checked as free.`,
 			};
 		}
+		roles[role] = model;
+	}
+	for (const [role, model] of Object.entries(roles) as [ModelRole, ChosenModel][]) {
 		if (zdrAsked(env) && model.zdr === "none")
 			return {
 				ok: false,
