@@ -550,7 +550,7 @@ function TeamStep({
 				})}
 			</div>
 			{settled || toRetry.length > 0 ? (
-				<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
+				<div className="flex flex-wrap justify-end gap-2 pt-12 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 					{firstJoined ? (
 						<Button
 							type="button"
@@ -572,7 +572,7 @@ function TeamStep({
 					) : null}
 				</div>
 			) : (
-				<div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+				<div className="flex flex-col gap-3 pt-12 sm:flex-row sm:items-center sm:justify-between">
 					<span className="text-muted-foreground">They ask before sending anything.</span>
 					<Button
 						type="button"
@@ -620,7 +620,7 @@ function MeetStep({
 			<div className={CARD}>
 				<BotRow bot={bot} hire={result} />
 			</div>
-			<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
+			<div className="flex flex-wrap justify-end gap-2 pt-12 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 				<Button type="button" variant="secondary" disabled={busy} onClick={onEdit}>
 					Edit
 				</Button>
@@ -697,7 +697,7 @@ function EditStep({
 				</Field>
 				{result?.state === "failed" ? <FieldError>{result.reason}</FieldError> : null}
 			</div>
-			<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
+			<div className="flex flex-wrap justify-end gap-2 pt-12 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 				{bot.template === undefined ? null : (
 					<Button
 						type="button"

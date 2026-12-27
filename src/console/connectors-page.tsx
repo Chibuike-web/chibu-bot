@@ -1128,7 +1128,7 @@ function AddForm({
 					{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}
 				</DialogTitle>
 			</DialogHeader>
-			<DialogBody>
+			<DialogBody className="pb-8">
 				{adding.kind === "catalog" ? (
 					<>
 						{adding.entry.keyHelp ? (
