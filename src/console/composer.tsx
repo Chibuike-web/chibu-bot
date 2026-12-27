@@ -758,7 +758,8 @@ export function Composer({
 							size="icon"
 							className={cn(
 								"text-muted-foreground",
-								listening && "text-destructive hover:text-destructive",
+								listening &&
+									"bg-secondary text-destructive hover:bg-selected hover:text-destructive",
 							)}
 							aria-label={listening ? "Stop dictating" : "Dictate"}
 							onClick={dictate}
