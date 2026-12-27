@@ -6,7 +6,7 @@ import { looseBoolean } from "../../../lib/tool-input";
 import { guardSideEffect } from "../../../lib/run-guard";
 
 import { browser } from "../lib/browser";
-import { actChecked, gate, inspect, staleRef, staleResult } from "../lib/gate";
+import { gate, inspect, staleRef, staleResult } from "../lib/gate";
 import { act } from "../lib/page";
 import { LOCATORS, missHint, targetArgs } from "../lib/target";
 import { oncePageOpen } from "../lib/page-open";
@@ -96,9 +96,7 @@ export const tool = defineTool({
 					error: run.message,
 				};
 			for (const step of checked.prepare) await browser(ctx, step);
-			const pressed = await actChecked(ctx, checked);
-			if ("held" in pressed)
-				return { filled: true as const, submitted: false as const, target, ...pressed.held };
+			const pressed = await act(ctx, checked.action);
 			if (!pressed.ok)
 				return {
 					filled: true as const,

@@ -1,18 +1,21 @@
 "use client";
 
 import { CheckIcon, ChevronRightIcon, MinusIcon, XIcon } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, startTransition, useState, useTransition } from "react";
 
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FieldError } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import { hasBrand } from "./brands";
 import { requestFields } from "../../agent/lib/request-fields";
+import { BusyLabel } from "./hire-dialog";
 import { humanTool } from "./room-store";
+import { allowSite } from "./work-sites";
 
 const APPROVAL_OPTIONS: readonly InputOption[] = [
 	{ id: "approve", label: "Approve", style: "primary" },
@@ -197,6 +200,8 @@ export function AskCard({
 	onOpenComputer: () => void;
 }) {
 	const selection = isSelection(request);
+	const [allowing, startAllowing] = useTransition();
+	const [allowError, setAllowError] = useState<string | null>(null);
 
 	if (resolution !== undefined) {
 		const chose = resolution.response?.optionId !== undefined;
@@ -247,6 +252,14 @@ export function AskCard({
 	const signoff = isSignoff(request);
 	const input = request.action?.input ?? {};
 
+	const site = isBrowserAction(request) ? asText(input.site) : "";
+	const allowAndApprove = () =>
+		startAllowing(async () => {
+			const problem = await allowSite(site);
+			startTransition(() => setAllowError(problem));
+			if (problem === null) onAnswer("approve");
+		});
+
 	const label = (option: InputOption) =>
 		email ? (option.id === "approve" ? "Send email" : "Discard") : option.label;
 	const isPrimary = (option: InputOption) =>
@@ -262,6 +275,18 @@ export function AskCard({
 
 	const foot = (
 		<div className={cn(FOOT, selection && !sending && "justify-start px-3")}>
+			{site === "" ? null : (
+				<Button
+					size="sm"
+					className="h-auto min-h-7 w-full py-0.5 text-sm wrap-anywhere whitespace-normal sm:mr-auto sm:w-auto"
+					variant="secondary"
+					disabled={answering || allowing}
+					aria-busy={allowing}
+					onClick={allowAndApprove}
+				>
+					<BusyLabel busy={allowing}>Always allow on {site}</BusyLabel>
+				</Button>
+			)}
 			{sending ? (
 				<Button
 					size="sm"
@@ -278,7 +303,7 @@ export function AskCard({
 						size="sm"
 						className="h-auto min-h-7 max-w-full py-0.5 text-left text-sm whitespace-normal"
 						variant={variantOf(option)}
-						disabled={answering}
+						disabled={answering || allowing}
 						onClick={() => onAnswer(option.id)}
 					>
 						{label(option)}
@@ -351,32 +376,37 @@ export function AskCard({
 			? input.flagged.filter((entry): entry is string => typeof entry === "string")
 			: [];
 		return (
-			<Card className={CARD}>
-				<Head title="Browser action" state="Needs you" />
-				<div className={BODY}>
-					<span className={LEAD}>{asText(input.action)}</span>
-					<span className="text-muted-foreground">
-						This could send something from your account, so it waits for you.
-					</span>
-				</div>
-				{input.params !== null && typeof input.params === "object" ? (
-					<RequestRows params={input.params} />
-				) : null}
-				{flagged.length === 0 ? null : (
-					<details className="group border-t border-border px-3 pt-1.5 pb-2.5 text-muted-foreground">
-						<summary className="flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
-							<ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
-							Details
-						</summary>
-						<ul className="flex flex-col gap-0.5 pt-1 pl-5 wrap-anywhere">
-							{flagged.map((line) => (
-								<li key={line}>{line}</li>
-							))}
-						</ul>
-					</details>
-				)}
-				{foot}
-			</Card>
+			<>
+				<Card className={CARD}>
+					<Head title="Browser action" state="Needs you" />
+					<div className={BODY}>
+						<span className={LEAD}>{asText(input.action)}</span>
+						<span className="text-muted-foreground">
+							{site === ""
+								? "This could send something from your account, so it waits for you."
+								: "You have not let Bots work on this site. If you do, only sending, paying, sharing, deleting and similar steps will ask."}
+						</span>
+					</div>
+					{input.params !== null && typeof input.params === "object" ? (
+						<RequestRows params={input.params} />
+					) : null}
+					{flagged.length === 0 ? null : (
+						<details className="group border-t border-border px-3 pt-1.5 pb-2.5 text-muted-foreground">
+							<summary className="flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+								<ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90" />
+								Details
+							</summary>
+							<ul className="flex flex-col gap-0.5 pt-1 pl-5 wrap-anywhere">
+								{flagged.map((line) => (
+									<li key={line}>{line}</li>
+								))}
+							</ul>
+						</details>
+					)}
+					{foot}
+				</Card>
+				{allowError === null ? null : <FieldError className="mb-2 px-3">{allowError}</FieldError>}
+			</>
 		);
 	}
 

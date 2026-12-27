@@ -3,7 +3,13 @@ import { createHash } from "node:crypto";
 import type { ToolContext } from "eve/tools";
 
 import { browser, payload, textOf } from "./browser";
-import { type Classification, CONSEQUENTIAL_WORDS, MONEY_PATH } from "./consequence";
+import {
+	type Classification,
+	COMMITTING_WORDS,
+	CONSEQUENTIAL_WORDS,
+	MONEY_PATH,
+	SITE_NOT_ALLOWED,
+} from "./consequence";
 
 /**
  * Tools a web page offers an agent itself (WebMCP): a shop's `search_products`,
@@ -15,8 +21,9 @@ import { type Classification, CONSEQUENTIAL_WORDS, MONEY_PATH } from "./conseque
  * Everything about a page tool is the page's to say, so nothing here trusts it:
  * the name, description, schema, annotations and result are untrusted, a
  * `readOnlyHint` never lets a call through, and a call goes through the same
- * gate as a click (see `gate.ts`): one whose name reads like send, pay, delete
- * or save waits for a person, and every other runs with the network guard on.
+ * gate as a button (see `gate.ts`): one whose name reads like send, pay or
+ * delete waits for a person, and every other does too unless they let Bots work
+ * on the site.
  */
 
 export interface PageTool {
@@ -133,9 +140,9 @@ export const nameWords = (name: string): string =>
  */
 export function classifyTool(tool: PageTool, url: string): Classification {
 	const reasons: string[] = [];
-	const said = CONSEQUENTIAL_WORDS.exec(nameWords(tool.name));
-	if (said !== null)
-		reasons.push(`the page's tool is called "${clip(tool.name, 80)}" ("${said[0]}")`);
+	const called = (word: string) => `the page's tool is called "${clip(tool.name, 80)}" ("${word}")`;
+	const committing = COMMITTING_WORDS.exec(nameWords(tool.name));
+	if (committing !== null) reasons.push(called(committing[0]));
 	if (tool.annotations.destructiveHint === true)
 		reasons.push("the page marks the tool destructive");
 	let path = "";
@@ -145,9 +152,11 @@ export function classifyTool(tool: PageTool, url: string): Classification {
 		// An address that does not parse says nothing about money.
 	}
 	if (MONEY_PATH.test(path)) reasons.push(`this is a payment or order page (${path})`);
-	return reasons.length === 0
-		? { verdict: "safe", reasons: [] }
-		: { verdict: "consequential", reasons };
+	if (reasons.length > 0) return { verdict: "consequential", reasons, siteCanAllow: false };
+	const changing = CONSEQUENTIAL_WORDS.exec(nameWords(tool.name));
+	return changing === null
+		? { verdict: "unknown", reasons: [SITE_NOT_ALLOWED], siteCanAllow: true }
+		: { verdict: "consequential", reasons: [called(changing[0])], siteCanAllow: true };
 }
 
 /** The agent-browser command that calls a tool in its frame. */

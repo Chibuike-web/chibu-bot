@@ -550,6 +550,16 @@ export const SETTINGS: readonly SettingDef[] = [
 		fallback: "Everything",
 	},
 	{
+		env: "BOT_BROWSER_WORK_SITES",
+		area: "Browser",
+		label: "Sites Bots may work on without asking",
+		help: "Comma separated. Sending, paying, publishing, sharing and deleting still ask.",
+		scope: "workspace",
+		tier: "live",
+		kind: { type: "list", placeholder: "www.notion.so, linear.app" },
+		fallback: "None",
+	},
+	{
 		env: "BOT_BROWSER_PAGE_CHARS",
 		area: "Browser",
 		label: "How much of a page a Bot reads per look",
@@ -568,16 +578,6 @@ export const SETTINGS: readonly SettingDef[] = [
 		tier: "live",
 		kind: ms(10_000),
 		fallback: "300 ms",
-	},
-	{
-		env: "BOT_BROWSER_GUARD_MS",
-		area: "Browser",
-		label: "Watch what a click sends for",
-		help: "",
-		scope: "deployment",
-		tier: "live",
-		kind: { type: "number", min: 200, max: 10_000, integer: true, unit: "ms" },
-		fallback: "1,200 ms",
 	},
 	{
 		env: "BOT_BROWSER_MAX_OUTPUT",

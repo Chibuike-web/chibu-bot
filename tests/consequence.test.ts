@@ -7,6 +7,7 @@ import {
 	bestMatches,
 	refsMatching,
 	scriptUrl,
+	siteAllowed,
 	webAddress,
 	treeFacts,
 	type TreeFacts,
@@ -90,19 +91,7 @@ describe("classifyAction", () => {
 	});
 
 	it("keeps plain movement safe, and does not read record verbs into a word that only contains them", () => {
-		for (const name of [
-			"Next",
-			"Back",
-			"Open",
-			"View",
-			"Search",
-			"Show more",
-			"Close",
-			"Updates",
-			"Saved items",
-			"Address",
-			"Completed tasks",
-		]) {
+		for (const name of ["Back", "Search", "Show more", "Close", "Next page"]) {
 			expect(
 				classifyAction(click({ tree: tree("button", name), dom: dom({ name }) })).verdict,
 				name,
@@ -116,6 +105,83 @@ describe("classifyAction", () => {
 				}),
 			).verdict,
 		).toBe("safe");
+	});
+
+	it("leaves every other button to whether the person allowed the site", () => {
+		for (const name of ["Next", "Open", "Continue", "Database", "Updates", "Saved items", "Save"]) {
+			const result = classifyAction(click({ tree: tree("button", name), dom: dom({ name }) }));
+			expect(result.siteCanAllow, name).toBe(true);
+			expect(result.verdict, name).not.toBe("safe");
+		}
+		const unlabelled = dom({ tag: "DIV", type: "", text: "Database" });
+		expect(classifyAction(click({ tree: tree("generic", ""), dom: unlabelled })).siteCanAllow).toBe(
+			true,
+		);
+		const toggle = {
+			url: "https://app.example.com/",
+			tree: tree("switch", "Email me"),
+			dom: dom({}),
+		};
+		expect(classifyAction({ kind: "check", ...toggle }).siteCanAllow).toBe(true);
+	});
+
+	it("never leaves these to the site: words that commit, a form, a payment page, or what it cannot read", () => {
+		const post = { method: "post", action: "https://app.example.com/x" };
+		for (const facts of [
+			{ tree: tree("button", "Share"), dom: dom({ name: "Share" }) },
+			{ tree: tree("generic", ""), dom: dom({ tag: "DIV", type: "", text: "Delete workspace" }) },
+			{ tree: tree("button", "Save"), dom: dom({ name: "Save", type: "submit", form: post }) },
+			{ tree: tree("button", "Continue"), dom: null },
+			{ tree: tree("generic", ""), dom: dom({ tag: "DIV", type: "" }) },
+			{
+				url: "https://shop.example.com/checkout",
+				tree: tree("button", "Continue"),
+				dom: dom({ name: "Continue" }),
+			},
+		]) {
+			const result = classifyAction(click(facts));
+			expect(result.verdict, JSON.stringify(facts)).not.toBe("safe");
+			expect(result.siteCanAllow, JSON.stringify(facts)).toBe(false);
+		}
+	});
+
+	it("opens a menu with no name without asking, but still asks for one it could not read", () => {
+		const menu = tree("button", "", { expands: true });
+		expect(classifyAction(click({ tree: menu, dom: dom({ name: "" }) })).verdict).toBe("safe");
+		const unread = classifyAction(click({ tree: menu, dom: null }));
+		expect(unread).toMatchObject({ verdict: "unknown", siteCanAllow: false });
+		const plain = classifyAction(click({ tree: tree("button", ""), dom: dom({ name: "" }) }));
+		expect(plain).toMatchObject({ verdict: "unknown", siteCanAllow: false });
+	});
+
+	it("leaves Empty database to the site, and always asks to empty anything else", () => {
+		const press = (name: string) =>
+			classifyAction(click({ tree: tree("button", name), dom: dom({ name }) }));
+		expect(press("Empty database")).toMatchObject({ verdict: "unknown", siteCanAllow: true });
+		for (const name of ["Empty", "Empty trash", "Empty the database", "Delete empty database"])
+			expect(press(name), name).toMatchObject({ verdict: "consequential", siteCanAllow: false });
+	});
+
+	it("opens a menu without asking", () => {
+		expect(
+			classifyAction(
+				click({
+					tree: tree("button", "Actions", { expands: true }),
+					dom: dom({ name: "Actions" }),
+				}),
+			).verdict,
+		).toBe("safe");
+	});
+
+	it("matches a site exactly, or every site under a *. name", () => {
+		const at = "https://www.notion.so/page";
+		expect(siteAllowed("linear.app, www.notion.so", at)).toBe(true);
+		expect(siteAllowed("*.notion.so", at)).toBe(true);
+		for (const sites of [undefined, "", "notion.so", "*.so.example", "ww.notion.so"])
+			expect(siteAllowed(sites, at), String(sites)).toBe(false);
+		expect(siteAllowed("www.notion.so", "https://www.notion.so.evil.example/")).toBe(false);
+		expect(siteAllowed("*.notion.so", "https://evilnotion.so/")).toBe(false);
+		expect(siteAllowed("*.notion.so", "about:blank")).toBe(false);
 	});
 
 	it("lets a click through on a control that only filters, sorts, or resets what the page shows", () => {
@@ -238,7 +304,6 @@ describe("classifyAction", () => {
 			["link", "Inbox"],
 			["tab", "Settings"],
 			["menuitem", "Billing"],
-			["button", "Show more"],
 			["row", "Invoice 1042"],
 			["checkbox", "Select all"],
 		] as const) {

@@ -135,7 +135,8 @@ The `page_` tools appear once you have opened a page. Treat the page the way a p
   to extract data.
 - Consequential browser actions wait for a person. A click, an Enter that
   submits, a dropdown or checkbox, or an attachment that could send, pay,
-  publish, delete, share, sign or otherwise commit something is not done by
+  publish, delete, share, sign or otherwise commit something, or a button on a
+  site the operator has not let Bots work on, is not done by
   `page_click`, `page_fill`, `page_set`, `page_upload`, `page_tool` or `page_pilot`: they
   return `needsApproval` with a `proposal`. If the brief calls for that action,
   call `page_confirm` with every field of that `proposal` exactly as given;

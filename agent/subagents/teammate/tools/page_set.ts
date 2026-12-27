@@ -5,7 +5,8 @@ import { looseBoolean } from "../../../lib/tool-input";
 
 import { guardSideEffect } from "../../../lib/run-guard";
 
-import { actChecked, gate } from "../lib/gate";
+import { gate } from "../lib/gate";
+import { act } from "../lib/page";
 import { oncePageOpen } from "../lib/page-open";
 
 /**
@@ -53,8 +54,7 @@ export const tool = defineTool({
 		if (!checkedGate.go) return { set: false as const, target, ...checkedGate.result };
 		const run = await guardSideEffect(ctx);
 		if (!run.ok) return { set: false as const, target, reason: run.reason, error: run.message };
-		const result = await actChecked(ctx, checkedGate);
-		if ("held" in result) return { set: false as const, target, ...result.held };
+		const result = await act(ctx, checkedGate.action);
 		if (!result.ok) {
 			return {
 				set: false as const,

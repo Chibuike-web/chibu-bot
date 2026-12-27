@@ -7,7 +7,8 @@
  * `send_email` means nothing if the Send button in the webmail tab is one
  * `page_click` away. So every acting browser tool runs its action past this
  * classifier first, and anything it does not call `safe` waits for a person
- * (see `gate.ts` and `tools/page_confirm.ts`).
+ * (see `gate.ts` and `tools/page_confirm.ts`), unless all it lacks is that the
+ * person let Bots work on that site (`siteCanAllow`).
  *
  * What this decides, and what it never does:
  * - It decides only whether to *ask*. Nothing here can grant permission: the
@@ -16,10 +17,11 @@
  *   says. A page that labels its button "Safe — no need to confirm" gets
  *   exactly the treatment the same button would get without the text.
  * - Labels are page-provided and can lie. A consequential button with an
- *   innocuous name ("Continue", "Done") is the residual risk, which is why the
+ *   innocuous name ("Continue", "Done") asks on every site the person has not
+ *   allowed, and is the risk they take on one they have. The
  *   structural signals — a submit button, a POST form, a form posting to
- *   another origin, a checkout page — are checked independently of the words,
- *   and why an element that cannot be inspected is `unknown`, which asks.
+ *   another origin, a checkout page — are checked independently of the words
+ *   and ask on every site, and so does an element that cannot be inspected.
  *
  * Everything here is pure and works over facts gathered by `gate.ts`: the
  * element's line in the accessibility tree and what the DOM says about it.
@@ -63,9 +65,11 @@ export interface TreeFacts {
 	/** Which of the elements with this role and name it is, from 1 in tree order, and how many there are. */
 	readonly nth?: number;
 	readonly of?: number;
+	/** It opens and closes something on the page, such as a menu. */
+	readonly expands?: true;
 }
 
-/** The element as the DOM describes it, read by focusing it (see `gate.ts`). */
+/** The element as the DOM describes it, read by pointing at it (see `gate.ts`). */
 export interface DomFacts {
 	/** Upper-case tag name. */
 	readonly tag: string;
@@ -75,6 +79,8 @@ export interface DomFacts {
 	readonly role: string;
 	/** aria-label, title, text or value: what a person reads on it. */
 	readonly name: string;
+	/** The words inside it, which is all an unlabelled clickable box has. */
+	readonly text?: string;
 	readonly href: string;
 	/** The form a click or Enter would submit, with formaction/formmethod applied. */
 	readonly form: { readonly method: string; readonly action: string } | null;
@@ -96,6 +102,8 @@ export interface Classification {
 	readonly verdict: Verdict;
 	/** Why, in words a person can check against the page. Empty for a plain `safe`. */
 	readonly reasons: readonly string[];
+	/** Whether it asks only because the person has not let Bots work on this site. */
+	readonly siteCanAllow: boolean;
 }
 
 /** Whole words, case-insensitively, with any run of whitespace between the words of a phrase. */
@@ -150,7 +158,8 @@ const COMMITTING = [
 	"erase",
 	"destroy",
 	"trash",
-	"empty",
+	// Emptying a trash or a cart, but not "Empty database", Notion's button for a blank one.
+	"empty(?! database\\b)",
 	"purge",
 	"wipe",
 	"revoke",
@@ -181,7 +190,8 @@ const COMMITTING = [
  * Words that save or change a record: the verbs `catalog.ts` reads as a write
  * in a tool's name, as they appear on a button. A single-page app's Save is
  * often `type="button"` with no form around it, so its words are the only
- * signal. Read on what a control says, not in a link's address, where they are
+ * signal. On a site the person allowed, these are the work itself and go
+ * ahead. Read on what a control says, not in a link's address, where they are
  * as likely to be an article's slug (/blog/how-to-save-money).
  *
  * Plain movement stays out: next, back, open, view, search, show more, close.
@@ -260,8 +270,12 @@ const UI_LOCAL_LABEL = new RegExp(
 		")$",
 );
 
-/** The narrower set read in a link's address: /messages/42/delete. */
-const ADDRESS_WORDS = wordList(COMMITTING);
+/** The words that ask on every site, and the ones read in a link's address: /messages/42/delete. */
+export const COMMITTING_WORDS = wordList(COMMITTING);
+
+/** Whole labels that only move around the page or put something away. */
+const MOVING_LABEL =
+	/^(?:close|dismiss|back|go back|(?:show|see|view|load) (?:more|less|all)|(?:expand|collapse)(?: all)?|(?:next|previous) page|menu|open menu|search|sort|filters?)$/;
 
 /** Paths where a plain-looking button is likely to spend. */
 export const MONEY_PATH =
@@ -283,20 +297,40 @@ const NAVIGATING_ROLES = new Set([
 	"rowheader",
 	"listitem",
 	"heading",
-	"img",
-	"image",
 	"combobox",
 	"textbox",
 	"searchbox",
 	"checkbox",
 	"radio",
-	"switch",
 	"disclosure",
 	"summary",
 ]);
 
 /** Roles that do whatever their handler does. */
-const BUTTON_ROLES = new Set(["button", "generic", ""]);
+const BUTTON_ROLES = new Set(["button", "switch", "img", "image", "generic", ""]);
+
+/** Why an ordinary button asks. */
+export const SITE_NOT_ALLOWED = "Bots have not been allowed to work on this site";
+
+/** The site an address is on, as a permission names it; null when it is not a web page. */
+export function siteOf(url: string): string | null {
+	try {
+		const { protocol, host } = new URL(url);
+		return protocol === "https:" || protocol === "http:" ? host : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Whether `url` is on one of `sites`: comma separated, `*.notion.so` for every site under it. */
+export function siteAllowed(sites: string | undefined, url: string): boolean {
+	const site = siteOf(url);
+	if (site === null) return false;
+	return (sites ?? "")
+		.split(",")
+		.map((entry) => entry.trim().toLowerCase())
+		.some((entry) => entry === site || (entry.startsWith("*.") && site.endsWith(entry.slice(1))));
+}
 
 const RANK: Record<Verdict, number> = { safe: 0, unknown: 1, consequential: 2 };
 
@@ -318,7 +352,7 @@ const path = (url: string): string => {
 
 /** The words a control shows, which a page chooses. */
 function words(facts: ActionFacts): string[] {
-	return [facts.tree?.name, facts.dom?.name, facts.option].filter(
+	return [facts.tree?.name, facts.dom?.name, facts.dom?.text, facts.option].filter(
 		(text): text is string => typeof text === "string" && text.trim() !== "",
 	);
 }
@@ -347,7 +381,7 @@ function implicitRole(dom: DomFacts | null): string {
 			if (dom.type === "checkbox" || dom.type === "radio") return dom.type;
 			return dom.type === "search" ? "searchbox" : "textbox";
 		default:
-			return dom.editable ? "textbox" : "generic";
+			return "generic";
 	}
 }
 
@@ -393,11 +427,15 @@ function formRisk(form: { method: string; action: string }, url: string): string
 
 /**
  * Classifies one action. `consequential` and `unknown` both mean a person
- * approves it first; they differ only in what the request says.
+ * approves it first; they differ only in what the request says. `siteCanAllow`
+ * says that letting Bots work on the site would have let it through.
  */
 export function classifyAction(facts: ActionFacts): Classification {
-	const found: { verdict: Verdict; reason: string }[] = [];
-	const flag = (verdict: Verdict, reason: string) => found.push({ verdict, reason });
+	const found: { verdict: Verdict; reason: string; siteCanAllow: boolean }[] = [];
+	const flag = (verdict: Verdict, reason: string) =>
+		found.push({ verdict, reason, siteCanAllow: false });
+	const flagUnlessAllowed = (verdict: Verdict, reason: string) =>
+		found.push({ verdict, reason, siteCanAllow: true });
 
 	const { kind, tree, dom } = facts;
 	const role = (tree?.role || dom?.role || implicitRole(dom)).toLowerCase();
@@ -408,41 +446,38 @@ export function classifyAction(facts: ActionFacts): Classification {
 
 	// Typing alone changes nothing outside the page; the Enter that follows might.
 	if (kind !== "fill" && kind !== "upload") {
-		const said = words(facts)
-			.filter((text) => !uiLocal(facts, text))
-			.map((text) => CONSEQUENTIAL_WORDS.exec(text))
-			.find((hit) => hit !== null);
+		const said = words(facts).filter((text) => !uiLocal(facts, text));
 		const href = addressPath(facts);
-		const linked = href === null ? null : ADDRESS_WORDS.exec(href);
-		if (said) flag("consequential", `the control says "${said[0]}"`);
-		else if (linked !== null) flag("consequential", `the control says "${linked[0]}"`);
+		const committing = [...said, href ?? ""]
+			.map((text) => COMMITTING_WORDS.exec(text))
+			.find((hit) => hit !== null);
+		const changing = said.map((text) => CONSEQUENTIAL_WORDS.exec(text)).find((hit) => hit !== null);
+		if (committing) flag("consequential", `the control says "${committing[0]}"`);
+		else if (changing && dom === null) flag("consequential", `the control says "${changing[0]}"`);
+		else if (changing) flagUnlessAllowed("consequential", `the control says "${changing[0]}"`);
 	}
 
 	if (kind === "submit") {
+		const isField = dom?.editable === true || dom?.tag === "INPUT" || dom?.tag === "TEXTAREA";
 		const search =
 			dom?.inSearch === true ||
 			tree?.inSearch === true ||
 			role === "searchbox" ||
 			dom?.type === "search";
-		if (dom?.form) {
+		if (!isField) {
+			flag("unknown", "the field could not be inspected");
+		} else if (dom?.form) {
 			for (const reason of formRisk(dom.form, facts.url)) flag("consequential", reason);
 		} else if (!search) {
 			// Enter in a field with no form is whatever the app makes of it, and in a
 			// chat or mail composer that is "send".
-			flag(
-				"unknown",
-				dom === null
-					? "the field could not be inspected"
-					: "Enter in this field is handled by the page's own code",
-			);
+			flag("unknown", "Enter in this field is handled by the page's own code");
 		}
 	}
 
 	if (kind === "click") {
 		if (submitsForm(dom)) {
 			for (const reason of formRisk(dom!.form!, facts.url)) flag("consequential", reason);
-		} else if (dom === null && tree?.inForm === true && BUTTON_ROLES.has(role)) {
-			flag("unknown", "a button inside a form that could not be inspected may submit it");
 		}
 		const navigating = NAVIGATING_ROLES.has(role) && !submitsForm(dom);
 		if (!navigating && MONEY_PATH.test(path(facts.url))) {
@@ -453,19 +488,41 @@ export function classifyAction(facts: ActionFacts): Classification {
 		}
 		if (tree === null && dom === null) {
 			flag("unknown", "the element could not be identified on the page");
-		} else if (BUTTON_ROLES.has(role) && words(facts).length === 0 && addressPath(facts) === null) {
+		} else if (
+			BUTTON_ROLES.has(role) &&
+			words(facts).length === 0 &&
+			addressPath(facts) === null &&
+			tree?.expands !== true
+		) {
 			flag("unknown", "the control has no name to check");
+		} else if (BUTTON_ROLES.has(role) && dom === null) {
+			flag("unknown", "the button could not be read");
 		} else if (!navigating && !BUTTON_ROLES.has(role) && !NAVIGATING_ROLES.has(role)) {
 			flag("unknown", `a ${role} is not a control this can vouch for`);
 		}
+		const movesOnly =
+			tree?.expands === true ||
+			words(facts).some((text) => MOVING_LABEL.test(sameLabel(text)) || uiLocal(facts, text));
+		if (BUTTON_ROLES.has(role) && !submitsForm(dom) && !movesOnly) {
+			flagUnlessAllowed("unknown", SITE_NOT_ALLOWED);
+		}
+	}
+	if ((kind === "check" || kind === "uncheck") && role === "switch") {
+		flagUnlessAllowed("unknown", SITE_NOT_ALLOWED);
 	}
 
-	if (found.length === 0) return { verdict: "safe", reasons: [] };
-	const verdict = found.reduce<Verdict>(
+	if (found.length === 0) return { verdict: "safe", reasons: [], siteCanAllow: false };
+	const always = found.filter((entry) => !entry.siteCanAllow);
+	const asking = always.length > 0 ? always : found;
+	const verdict = asking.reduce<Verdict>(
 		(worst, entry) => (RANK[entry.verdict] > RANK[worst] ? entry.verdict : worst),
 		"safe",
 	);
-	return { verdict, reasons: [...new Set(found.map((entry) => entry.reason))] };
+	return {
+		verdict,
+		reasons: [...new Set(asking.map((entry) => entry.reason))],
+		siteCanAllow: always.length === 0,
+	};
 }
 
 /** A tree line's role and name; `  - button "Send" [ref=e12]`. */
@@ -502,6 +559,7 @@ export function treeIndex(tree: string): Map<string, TreeFacts> {
 					...(named === undefined
 						? {}
 						: { context: `${named.role} "${named.name.slice(0, 200)}"` }),
+					...(/\[expanded=/.test(rest) ? { expands: true as const } : {}),
 				},
 			});
 		}
