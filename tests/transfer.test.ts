@@ -110,6 +110,7 @@ describe("export and import", () => {
 		});
 		expect(JSON.parse((await target.get("rooms/default/desk.json"))!.value)).toMatchObject({
 			sessionId: null,
+			sessions: ["sess_1"],
 			active: false,
 			pending: [],
 		});

@@ -1,4 +1,4 @@
-import { readDoc, updateDoc } from "./store";
+import { listDocs, readDoc, updateDoc } from "./store";
 
 /**
  * What the roster needs to know about a room without replaying its stream: the
@@ -62,8 +62,6 @@ export interface RoomState {
 	restarts?: number;
 	/** Times a person took the thread back to an earlier message and carried on from there, oldest first. */
 	branches?: Branch[];
-	/** The thread's newest messages. Its sessions hold them too, but a restart can delete those. */
-	messages?: RoomMessage[];
 	/** After a branch: the conversation up to the message the person went back to, which newer messages carry on from. */
 	branchStart?: { readonly at: string; readonly messages: readonly SaidMessage[] };
 	updatedAt: string;
@@ -89,15 +87,7 @@ export interface SaidMessage {
 	readonly text: string;
 }
 
-export interface RoomMessage extends SaidMessage {
-	readonly sessionId: string;
-	/** Where the session recorded it. */
-	readonly position: { readonly line: number; readonly index: number };
-	readonly at: string;
-}
-
 const MAX_BRANCHES = 20;
-const MAX_MESSAGES = 40;
 const MESSAGE_CHARS = 8000;
 
 /**
@@ -140,6 +130,10 @@ const key = (workspaceId: string, room: string) => `rooms/${workspaceId}/${room}
 
 export async function getRoomState(workspaceId: string, room: string): Promise<RoomState | null> {
 	return (await readDoc<RoomState>(key(workspaceId, room)))?.value ?? null;
+}
+
+export function listRoomStates(workspaceId: string): Promise<RoomState[]> {
+	return listDocs<RoomState>(`rooms/${workspaceId}/`);
 }
 
 async function updateRoom(
@@ -219,6 +213,13 @@ export function noteActive(workspaceId: string, room: string, active: boolean): 
 	return updateRoom(workspaceId, room, (state) => ({ ...state, active }));
 }
 
+/** The room's session went with the server that ran it: nothing runs there, and nobody waits for an answer. */
+export function noteLost(workspaceId: string, room: string, sessionId: string): Promise<void> {
+	return updateRoom(workspaceId, room, (state) =>
+		state.sessionId === sessionId ? { ...state, active: false, pending: [] } : state,
+	);
+}
+
 /** A message went to the room's session; the watchdog now expects a turn. */
 export function noteSent(
 	workspaceId: string,
@@ -288,40 +289,6 @@ export function earlierSessions(
 	sessionId: string | null,
 ): string[] {
 	return withEarlier(state?.sessions, state?.sessionId ?? null).filter((id) => id !== sessionId);
-}
-
-/**
- * Only the room's current session may add a message: a reply the old one finishes
- * after the thread was started over must not come back in the new one.
- */
-export function noteMessage(
-	workspaceId: string,
-	room: string,
-	message: RoomMessage,
-): Promise<void> {
-	return updateRoom(workspaceId, room, (state) => {
-		const messages = state.messages ?? [];
-		const known = messages.some(
-			(entry) =>
-				entry.sessionId === message.sessionId &&
-				entry.position.line === message.position.line &&
-				entry.position.index === message.position.index,
-		);
-		if (known || state.sessionId !== message.sessionId) return state;
-		const kept = { ...message, text: message.text.slice(0, MESSAGE_CHARS) };
-		return { ...state, messages: [...messages, kept].slice(-MAX_MESSAGES) };
-	});
-}
-
-/** The conversation a new session carries on from: what other sessions heard, or since a branch, its start and what followed. */
-export function earlierMessages(state: RoomState | null, sessionId: string): SaidMessage[] {
-	const start = state?.branchStart;
-	const heard = (state?.messages ?? []).filter(
-		(message) => message.sessionId !== sessionId && (start === undefined || message.at > start.at),
-	);
-	return [...(start?.messages ?? []), ...heard]
-		.slice(-MAX_MESSAGES)
-		.map(({ role, text }) => ({ role, text }));
 }
 
 /** Records a branch and the conversation the next session should start from. */

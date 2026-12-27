@@ -246,13 +246,25 @@ function settle(
 	if (/^rooms\/[^/]+\/[^/]+\.json$/.test(key)) {
 		const value = JSON.parse(text) as {
 			sessionId?: string | null;
+			sessions?: string[];
 			active?: boolean;
 			pending?: unknown[];
 		};
 		if (value.sessionId == null && value.active !== true) return { text };
+		// The session stays behind, but the thread's record of it moves, and is found by its id.
+		const sessions = [...(value.sessions ?? [])];
+		if (value.sessionId != null) sessions.push(value.sessionId);
 		return {
 			text: JSON.stringify(
-				{ ...value, sessionId: null, active: false, pending: [], sentAt: null, turnAt: null },
+				{
+					...value,
+					sessions,
+					sessionId: null,
+					active: false,
+					pending: [],
+					sentAt: null,
+					turnAt: null,
+				},
 				null,
 				2,
 			),

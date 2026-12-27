@@ -7,7 +7,6 @@ import { isSystemMessage } from "../lib/rooms";
 import {
 	noteActive,
 	noteAsked,
-	noteMessage,
 	notePickedUp,
 	notePending,
 	notePreview,
@@ -48,15 +47,6 @@ export default defineHook({
 			const auth = ctx.session.auth.current;
 			const message = textOfParts(event.data.parts);
 			if (message.trim() === "") return;
-			await quietly(() =>
-				noteMessage(who.workspaceId, who.room, {
-					sessionId: ctx.session.id,
-					position: ctx.position,
-					at: ctx.now.toISOString(),
-					role: "user",
-					text: message,
-				}),
-			);
 			if (auth?.principalType !== "user" || isSystemMessage(message)) return;
 			const at = new Date().toISOString();
 			await quietly(() => notePreview(who.workspaceId, who.room, "you", message, at));
@@ -70,16 +60,6 @@ export default defineHook({
 			const who = operator(ctx);
 			await quietly(() =>
 				notePreview(who.workspaceId, who.room, "bot", message, new Date().toISOString()),
-			);
-			if (event.data.interrupted === true) return;
-			await quietly(() =>
-				noteMessage(who.workspaceId, who.room, {
-					sessionId: ctx.session.id,
-					position: ctx.position,
-					at: ctx.now.toISOString(),
-					role: "assistant",
-					text: message,
-				}),
 			);
 		},
 

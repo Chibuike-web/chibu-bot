@@ -35,6 +35,38 @@ function openStream(session: string, signal: AbortSignal | undefined, aborted: s
 	return new Response(body, { headers: { "x-bot-session": session } });
 }
 
+describe("a thread a restart cut off", () => {
+	it("stops thinking, closes the open question and says what happened", async () => {
+		const events = [
+			{ type: "turn.started" },
+			{
+				type: "interaction.opened",
+				data: {
+					interactionId: "i1",
+					subject: {},
+					request: { kind: "question", prompt: "Which page?" },
+				},
+			},
+			{ type: "thread.cut-off", data: {} },
+		];
+		const lines = events.map((event, index) =>
+			JSON.stringify({ ...event, key: `e${index}_0`, cursor: index + 1 }),
+		);
+		vi.stubGlobal("fetch", async () => new Response(`${lines.join("\n")}\n`));
+		const store = createRoomStore("desk");
+		const stop = subscribeRoom(store, () => undefined);
+		await vi.waitFor(() => expect(getRoomState(store).items).toHaveLength(2));
+		stop();
+		const state = getRoomState(store);
+		expect(state.live).toBe(false);
+		expect(state.resolutions.get("i1")?.outcome).toBe("ignored");
+		expect(state.items.at(-1)).toMatchObject({
+			kind: "notice",
+			label: "Stopped by a restart",
+		});
+	});
+});
+
 describe("shared room subscriptions", () => {
 	it("shares one stream, isolates rooms and resumes only after the last reader leaves", async () => {
 		const streams: string[] = [];

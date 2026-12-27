@@ -1,6 +1,8 @@
 import type { HookContext, HookDefinition } from "eve/hooks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { ThreadEvent } from "../agent/lib/events";
+
 /** What a thread keeps when its session is gone: what its next session is told, and what the chat shows. */
 
 type Handlers = Record<string, (event: unknown, ctx: HookContext) => Promise<void>>;
@@ -17,24 +19,42 @@ const session = (id: string) => ({
 	},
 });
 
-async function record(sessionId: string, line: number, type: string, data: object): Promise<void> {
+async function record(
+	sessionId: string,
+	line: number,
+	type: string,
+	data: object,
+	index = 0,
+): Promise<void> {
 	const { default: audit } = await import("../agent/hooks/audit");
-	const handlers = (audit as HookDefinition).events as unknown as Handlers;
-	await handlers[type]!({ type, data }, {
+	const { default: thread } = await import("../agent/hooks/thread");
+	const ctx = {
 		session: session(sessionId),
-		position: { line, index: 0 },
+		position: { line, index },
 		now: new Date(),
-	} as unknown as HookContext);
+	} as unknown as HookContext;
+	for (const hook of [audit, thread] as HookDefinition[])
+		await (hook.events as unknown as Handlers)[type]?.({ type, data }, ctx);
 }
 
 /** The person's message, as eve records it: the turn starts, then takes the message in. */
 async function you(sessionId: string, line: number, text: string): Promise<void> {
 	await record(sessionId, line, "turn.started", {});
-	await record(sessionId, line, "delivery.consumed", { parts: [{ kind: "text", text }] });
+	await record(sessionId, line, "delivery.consumed", { parts: [{ kind: "text", text }] }, 1);
 }
 
 const hq = (sessionId: string, line: number, value: string, more: object = {}) =>
 	record(sessionId, line, "content.completed", { kind: "text", phase: "reply", value, ...more });
+
+const settled = (sessionId: string, line: number) =>
+	record(sessionId, line, "turn.settled", { outcome: "completed" });
+
+/** When the message was said, which is what the console goes back to. */
+async function saidAt(sessionId: string, text: string): Promise<string | undefined> {
+	const { recordedEvents } = await import("../agent/lib/thread-record");
+	const events = await recordedEvents("default", "desk", sessionId);
+	return events.find((event) => JSON.stringify(event.data).includes(text))?.meta.at;
+}
 
 async function toldTo(sessionId: string, turnId = "turn_0"): Promise<string | null> {
 	const { default: earlier } = await import("../agent/instructions/earlier");
@@ -114,6 +134,13 @@ describe("a thread that was started over", () => {
 		await you("s2", 1, "Lunch?");
 		expect(await toldTo("s2")).toBeNull();
 	});
+
+	it("leaves no record of what was said", async () => {
+		await you("s1", 1, "I moved to Austin.");
+		const { forgetThread, recordedEvents } = await import("../agent/lib/thread-record");
+		await forgetThread("default", "desk");
+		expect(await recordedEvents("default", "desk", "s1")).toEqual([]);
+	});
 });
 
 const LOST = Object.assign(new Error('No host in this realm holds session "s1".'), {
@@ -159,16 +186,22 @@ async function call(
 	);
 }
 
-/** The messages a read of the thread puts on screen, as `[key, text]`. */
-async function shown(response: Response): Promise<[string, string][]> {
-	const events = (await response.text())
+async function sent(response: Response): Promise<ThreadEvent[]> {
+	return (await response.text())
 		.split("\n")
 		.filter((line) => line.trim() !== "")
 		.map((line) => JSON.parse(line));
-	return events.map((event) => [
-		event.key,
-		event.type === "delivery.consumed" ? event.data.parts[0].text : event.data.value,
-	]);
+}
+
+/** The messages a read of the thread puts on screen, as `[key, text]`. */
+async function shown(response: Response): Promise<[string, string][]> {
+	const messages: [string, string][] = [];
+	for (const { type, key, data } of await sent(response)) {
+		const said = data as { parts: { text: string }[]; value: string };
+		if (type === "delivery.consumed") messages.push([key, said.parts[0]!.text]);
+		if (type === "content.completed") messages.push([key, said.value]);
+	}
+	return messages;
 }
 
 const liveSession = (id: string, line: number, text: string, at = new Date().toISOString()) => ({
@@ -205,7 +238,7 @@ describe("the chat after a restart", () => {
 		await you("s1", 1, "I moved to Austin.");
 		await hq("s1", 3, "Noted.");
 		expect(await shown(await call("GET", "stream", null))).toEqual([
-			["e1_0", "I moved to Austin."],
+			["e1_1", "I moved to Austin."],
 			["e3_0", "Noted."],
 		]);
 	});
@@ -213,15 +246,16 @@ describe("the chat after a restart", () => {
 	it("carries on into the new session, and from a reader's place in it", async () => {
 		await you("s1", 1, "I moved to Austin.");
 		await hq("s1", 3, "Noted.");
+		await settled("s1", 4);
 		await you("s2", 1, "Lunch?");
 		const live = liveSession("s2", 1, "Lunch?");
 		expect((await shown(await call("GET", "stream", live))).map(([key]) => key)).toEqual([
-			"e1_0",
+			"e1_1",
 			"e3_0",
-			"e5_0",
+			"e6_0",
 		]);
-		expect(await shown(await call("GET", "stream", live, { query: "?startIndex=4" }))).toEqual([
-			["e5_0", "Lunch?"],
+		expect(await shown(await call("GET", "stream", live, { query: "?startIndex=5" }))).toEqual([
+			["e6_0", "Lunch?"],
 		]);
 	});
 
@@ -266,6 +300,86 @@ describe("the chat after a restart", () => {
 		).toEqual(["Hello.", "I moved to Austin."]);
 	});
 
+	it("brings back questions and work, not only what was said", async () => {
+		await you("s1", 1, "Set up a database.");
+		await record("s1", 2, "call.requested", { callId: "c1", capability: { name: "assign_job" } });
+		await record("s1", 3, "call.settled", { callId: "c1", outcome: "completed", output: {} });
+		await record("s1", 4, "interaction.opened", {
+			interactionId: "i1",
+			request: { kind: "question", prompt: "Which page?" },
+		});
+		await record("s1", 5, "interaction.settled", { interactionId: "i1", outcome: "accepted" });
+		await settled("s1", 6);
+		const events = await sent(await call("GET", "stream", null));
+		expect(events.map((event) => event.type)).toEqual([
+			"turn.started",
+			"delivery.consumed",
+			"call.requested",
+			"call.settled",
+			"interaction.opened",
+			"interaction.settled",
+			"turn.settled",
+		]);
+	});
+
+	it("says when the restart cut the work off, and not when it had ended", async () => {
+		await you("s1", 1, "Hello.");
+		await settled("s1", 4);
+		await you("s2", 1, "Set up a database.");
+		const events = await sent(await call("GET", "stream", null));
+		expect(events.filter((event) => event.type === "thread.cut-off")).toHaveLength(1);
+		expect(events.at(-1)).toMatchObject({ type: "thread.cut-off", key: "e7_0", cursor: 8 });
+	});
+
+	it("does not say so while the session can only not be reached", async () => {
+		await you("s1", 1, "Set up a database.");
+		await you("s2", 1, "Lunch?");
+		const past = failsOnce("s1", { 1: "Set up a database." });
+		const live = liveSession("s2", 1, "Lunch?");
+		const events = await sent(await call("GET", "stream", live, { past }));
+		expect(events.map((event) => event.type)).not.toContain("thread.cut-off");
+	});
+
+	it("keeps a result too long for the chat without its contents", async () => {
+		await you("s1", 1, "Read the page.");
+		await record("s1", 2, "call.settled", { callId: "c1", output: "x".repeat(60_000) });
+		const { recordedEvents } = await import("../agent/lib/thread-record");
+		expect((await recordedEvents("default", "desk", "s1")).at(-1)?.data).toEqual({
+			callId: "c1",
+			output: null,
+		});
+	});
+
+	it("keeps only what was said where eve keeps the sessions", async () => {
+		vi.stubEnv("VERCEL", "1");
+		await you("s1", 1, "Hello.");
+		await record("s1", 2, "call.requested", { callId: "c1", capability: { name: "bash" } });
+		await hq("s1", 3, "Hi!");
+		const { recordedEvents } = await import("../agent/lib/thread-record");
+		expect((await recordedEvents("default", "desk", "s1")).map((event) => event.type)).toEqual([
+			"delivery.consumed",
+			"content.completed",
+		]);
+	});
+
+	it("frees a busy room whose session is gone", async () => {
+		await you("s1", 1, "Set up a database.");
+		const { getRoomState } = await import("../agent/lib/roomstate");
+		const { releaseLostRooms } = await import("../agent/lib/lost-rooms");
+		await releaseLostRooms("default", () => ({
+			stream: () => ({ [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(LOST) }) }),
+		}));
+		expect((await getRoomState("default", "desk"))?.active).toBe(false);
+	});
+
+	it("leaves a busy room alone while its session still runs", async () => {
+		await you("s1", 1, "Set up a database.");
+		const { getRoomState } = await import("../agent/lib/roomstate");
+		const { releaseLostRooms } = await import("../agent/lib/lost-rooms");
+		await releaseLostRooms("default", () => liveSession("s1", 1, "Set up a database."));
+		expect((await getRoomState("default", "desk"))?.active).toBe(true);
+	});
+
 	it("is empty when nothing was kept", async () => {
 		const rooms = await import("../agent/lib/roomstate");
 		await rooms.noteSession("default", "desk", "s1");
@@ -279,9 +393,8 @@ describe("a thread taken back to an earlier message", () => {
 		// Messages of the same millisecond count as one point to go back to.
 		await new Promise((resolve) => setTimeout(resolve, 5));
 		await you("s1", 3, "Actually, Dallas.");
-		await record("s1", 4, "turn.settled", { outcome: "completed" });
-		const { getRoomState } = await import("../agent/lib/roomstate");
-		const eventAt = (await getRoomState("default", "desk"))?.messages?.[0]?.at;
+		await settled("s1", 4);
+		const eventAt = await saidAt("s1", "I moved to Austin.");
 		const fork = await call("POST", "fork", null, { body: { eventAt } });
 		expect(fork.status).toBe(200);
 		await you("s2", 1, "Lunch?");
@@ -299,7 +412,7 @@ describe("a thread taken back to an earlier message", () => {
 		await you("s1", 1, "Hello.");
 		await you("s2", 1, "Lunch?");
 		await you("s2", 7, "Dinner?");
-		await record("s2", 8, "turn.settled", { outcome: "completed" });
+		await settled("s2", 8);
 		const lunchAt = "2026-12-26T10:00:00.000Z";
 		const live = {
 			...liveSession("s2", 1, "Lunch?"),
@@ -326,7 +439,7 @@ describe("a thread taken back to an earlier message", () => {
 	it("keeps an earlier session that is no longer among the kept messages, though reading it fails once", async () => {
 		await record("s1", 1, "turn.started", {});
 		for (let n = 1; n <= 40; n += 1) await you("s2", n, `Message ${n}.`);
-		await record("s2", 41, "turn.settled", { outcome: "completed" });
+		await settled("s2", 41);
 		const eventAt = "2026-12-26T10:00:00.000Z";
 		const live = liveSession("s2", 1, "Lunch?", eventAt);
 		const past = failsOnce("s1", { 1: "I am allergic to nuts." });
@@ -335,24 +448,22 @@ describe("a thread taken back to an earlier message", () => {
 	});
 
 	it("leaves out what it already went back past when it goes back again", async () => {
-		const { getRoomState } = await import("../agent/lib/roomstate");
-		const goBackTo = async (text: string) => {
-			const messages = (await getRoomState("default", "desk"))?.messages;
-			const eventAt = messages?.find((message) => message.text === text)?.at;
+		const goBackTo = async (sessionId: string, text: string) => {
+			const eventAt = await saidAt(sessionId, text);
 			expect((await call("POST", "fork", null, { body: { eventAt } })).status).toBe(200);
 		};
 		const later = () => new Promise((resolve) => setTimeout(resolve, 5));
 		await you("s1", 1, "I moved to Austin.");
 		await later();
 		await you("s1", 3, "Actually, Dallas.");
-		await record("s1", 4, "turn.settled", { outcome: "completed" });
-		await goBackTo("I moved to Austin.");
+		await settled("s1", 4);
+		await goBackTo("s1", "I moved to Austin.");
 		await later();
 		await you("s2", 1, "Lunch?");
 		await later();
 		await you("s2", 3, "Dinner?");
-		await record("s2", 4, "turn.settled", { outcome: "completed" });
-		await goBackTo("Lunch?");
+		await settled("s2", 4);
+		await goBackTo("s2", "Lunch?");
 
 		const told = await toldTo("s3");
 		expect(told).toContain("I moved to Austin.");
@@ -362,12 +473,12 @@ describe("a thread taken back to an earlier message", () => {
 
 		await later();
 		await you("s3", 1, "Never mind.");
-		await record("s3", 2, "turn.settled", { outcome: "completed" });
-		await goBackTo("Actually, Dallas.");
+		await settled("s3", 2);
+		await goBackTo("s1", "Actually, Dallas.");
 		await later();
 		await you("s4", 1, "Tacos?");
-		await record("s4", 2, "turn.settled", { outcome: "completed" });
-		await goBackTo("Tacos?");
+		await settled("s4", 2);
+		await goBackTo("s4", "Tacos?");
 		const toldOld = await toldTo("s5");
 		expect(toldOld).toContain("Actually, Dallas.");
 		expect(toldOld).toContain("Tacos?");
@@ -376,7 +487,7 @@ describe("a thread taken back to an earlier message", () => {
 
 	it("changes nothing when the message can't be found", async () => {
 		await you("s1", 1, "Hello.");
-		await record("s1", 4, "turn.settled", { outcome: "completed" });
+		await settled("s1", 4);
 		const body = { eventAt: "2020-01-01T00:00:00.000Z" };
 		expect((await call("POST", "fork", null, { body })).status).toBe(404);
 		const { getRoomState } = await import("../agent/lib/roomstate");

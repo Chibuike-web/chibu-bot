@@ -110,11 +110,14 @@ is left is carrying the conversation itself into the new session.
   again (`sendToRoom` in `ops.ts`, `sessionIsGone` in `lib/session.ts`). The same path serves
   teammate notes, the outbox flush, the start-up sweep and rewind's re-dispatch. The thread
   says it moved.
-- `[done]` D0.3.2 The room's record keeps the thread's last 40 messages (`noteMessage` in
-  `lib/roomstate.ts`, written by `hooks/audit.ts`), and a new session's first turn is told them
+- `[done]` D0.3.2 A thread keeps its own record of what its chat shows, one document per event
+  (`lib/thread-record.ts`, written by `hooks/thread.ts`), and a new session's first turn is told
+  the last 40 messages in it
   (`agent/instructions/earlier.ts`), so a recovered room remembers its conversation and not only
   Memory. They are not read from the old session: under `eve dev` a restart deletes it.
-  The chat reads such a lost session back from the same messages (`lib/past-session.ts`).
+  The chat reads such a lost session back whole from the same record (`lib/past-session.ts`), and
+  says so when the restart cut a turn off. Rooms left busy are freed on the first look after a
+  start (`lib/lost-rooms.ts`). Where eve keeps the sessions, only the messages are recorded.
 - **Tests:** turn test: a session with a predecessor sees the earlier transcript in its
   first turn's instructions. QA: `qa/checks/recover.mjs` asks a question, strands the room
   through the QA route, asks a follow-up that needs the earlier answer, and expects it answered.

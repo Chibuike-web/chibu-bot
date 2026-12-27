@@ -1019,6 +1019,26 @@ function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: s
 					state = { ...state, ...settledFields() };
 					break;
 				}
+				case "thread.cut-off": {
+					// Nobody is left to take an answer.
+					for (const [requestId, { kind }] of state.asks)
+						if (!state.resolutions.has(requestId))
+							state.resolutions.set(requestId, { requestId, kind, outcome: "ignored" });
+					for (const [callId, offer] of state.offers)
+						if (offer.outcome === "open")
+							state.offers.set(callId, { ...offer, outcome: "replaced" });
+					state.answering.clear();
+					state.items.push({
+						kind: "notice",
+						key,
+						at,
+						icon: "alert",
+						label: "Stopped by a restart",
+						detail: "Send a message to carry on.",
+					});
+					state = { ...state, ...settledFields() };
+					break;
+				}
 				case "session.ended": {
 					if (data.outcome === "failed") {
 						const error = isRecord(data.error) ? data.error : {};

@@ -23,7 +23,7 @@ export const textOfValue = (value: unknown): string => (typeof value === "string
  *
  * - `key`: the event's identity in the thread, stable across reads, which the
  *   console keys items on. It moves when an earlier session can only be read
- *   back as its kept messages, so never save one;
+ *   back from the thread's record, so never save one;
  * - `cursor`: the thread line to read from next, set once the event's whole
  *   line has arrived, so a reconnect never resumes halfway through a line.
  */

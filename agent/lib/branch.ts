@@ -33,7 +33,7 @@ function said(event: Event): SaidMessage | null {
  * had already gone back past in `branches`. Null when no message was said then.
  *
  * A message is found by its time because its thread key moves when an earlier
- * session can only be read back as the messages the room kept.
+ * session can only be read back from the thread's record.
  */
 export async function foldUntil(
 	sessionIds: readonly string[],

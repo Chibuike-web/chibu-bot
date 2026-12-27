@@ -138,7 +138,9 @@ import { acceptTrigger, recentTriggers, TRIGGER_PATH, verifiedTrigger } from "..
 import { sessionIsGone } from "../lib/gone";
 import { worldIsLocal } from "../lib/world";
 import { foldUntil } from "../lib/branch";
+import { releaseLostRooms } from "../lib/lost-rooms";
 import { pastSession, type SessionReadable } from "../lib/past-session";
+import { forgetThread, recordedEvents } from "../lib/thread-record";
 import { inThread } from "../lib/events";
 import { writeIntro } from "../lib/intro";
 import { templateById } from "../lib/templates";
@@ -553,6 +555,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			// Pushes waiting for a retry go out with the console's poll too, so they need no background worker.
 			waitUntil(flushPushQueue().catch(() => 0));
 			ensureTelegramPolling();
+			await releaseLostRooms(gate.access.workspaceId, attachSession);
 			const board = await buildBoard(gate.access.workspaceId, {
 				...(after !== null && !Number.isNaN(Date.parse(after)) ? { after } : {}),
 			});
@@ -879,8 +882,8 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const read = async function* (id: string) {
 				if (id === live?.id) return yield* streamOf(live);
 				const session = attachSession(id);
-				const past = await pastSession(id, session, state?.messages ?? []);
-				// The room keeps only its newest messages, so they stand in only for a session eve no longer has.
+				const past = await pastSession(id, session, () => recordedEvents(workspaceId, room, id));
+				// The record may start partway through a session, so it stands in only for one eve no longer has.
 				yield* streamOf(past.gone ? past : session);
 			};
 			const messages = await foldUntil(thread, read, eventAt, state?.branches ?? []);
@@ -1023,6 +1026,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 					// every task still working; a routine waiting for its next cycle is an idle
 					// task and keeps its schedule (see run_job).
 					for (const id of old) await quietly(within(attachSession(id).cancel()));
+					await quietly(forgetThread(workspaceId, room));
 					// eve's own end of the old address is left to finish, or not, on its own.
 					void quietly(from(address).end({ reason: `Started over from the console by ${user}` }));
 					const reset = { status: `generation ${generation}` };
@@ -1076,10 +1080,12 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				// The room's live session, or the last one it had once that session
 				// ended, so the thread still reads back. The fallback id comes from this
 				// workspace's own room record, never from the request.
-				const live = await resolveSession(await addressOf(gate.access.workspaceId, room));
-				const state = await getRoomState(gate.access.workspaceId, room);
+				const { workspaceId } = gate.access;
+				const live = await resolveSession(await addressOf(workspaceId, room));
+				const state = await getRoomState(workspaceId, room);
 				const sessionId = live?.id ?? state?.sessionId ?? null;
-				const past = (id: string) => pastSession(id, attachSession(id), state?.messages ?? []);
+				const past = (id: string) =>
+					pastSession(id, attachSession(id), () => recordedEvents(workspaceId, room, id));
 				// The thread's earlier sessions are read back first, as recorded, so a new
 				// session never empties it; the reader's cursor runs across all of them.
 				const earlier = await Promise.all(earlierSessions(state, sessionId).map(past));
@@ -1096,7 +1102,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				const readable = earlier.filter((entry) => entry.length > 0);
 				if (session === null && readable.length === 0) return none();
 				// The reader starts again when this changes, so it must change whenever a session's
-				// length does: a lost one is shorter than it was.
+				// length does: a lost one's record can be shorter, or longer by its closing event.
 				const threadId = [
 					...readable.map((entry) => (entry.lost ? `${entry.id}:lost` : entry.id)),
 					...(session === null ? [] : [sessionId]),
