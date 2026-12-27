@@ -353,7 +353,7 @@ function RoutineForm({
 								value={repeats}
 								onValueChange={(value) => setRepeats(value as Repeats)}
 							>
-								<SelectTrigger aria-label="Repeats" className={PICKER}>
+								<SelectTrigger aria-label="Repeats" className={cn(PICKER, "w-40 sm:w-fit")}>
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent align="end" sideOffset={4}>
@@ -404,7 +404,7 @@ function RoutineForm({
 									value={unit}
 									onValueChange={(value) => setUnit(Number(value))}
 								>
-									<SelectTrigger aria-label="Unit" className={PICKER}>
+									<SelectTrigger aria-label="Unit" className={cn(PICKER, "w-28 sm:w-fit")}>
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent align="end" sideOffset={4}>
