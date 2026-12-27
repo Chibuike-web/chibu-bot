@@ -1,4 +1,4 @@
-import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
+import { CAUGHT_UP, textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
 import { NO_IMAGES } from "../../agent/lib/gateway-errors";
 import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
 import { type Offer, saysYes } from "../../agent/lib/offer";
@@ -786,8 +786,13 @@ function reset(store: RoomStore): void {
 
 // A session change must not flash an empty transcript before the replacement stream arrives.
 function streamState(state: RoomState, cursor: number | null): RoomState {
-	if (cursor !== null) return state.loaded ? state : { ...state, loaded: true };
-	return { ...initialState(), loaded: true, optimistic: state.optimistic, unsent: state.unsent };
+	if (cursor !== null) return state;
+	return {
+		...initialState(),
+		loaded: state.loaded,
+		optimistic: state.optimistic,
+		unsent: state.unsent,
+	};
 }
 
 function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: string) {
@@ -1111,7 +1116,7 @@ async function follow(store: RoomStore): Promise<void> {
 				break;
 			}
 			if (response.status === 204) {
-				const loaded = streamState(store.state, store.cursor);
+				const loaded = { ...streamState(store.state, store.cursor), loaded: true };
 				store.cursor ??= 0;
 				updateRoom(store, loaded);
 				if (loaded.optimistic.length > 0 && waitingForSession++ < 30) {
@@ -1143,8 +1148,8 @@ async function follow(store: RoomStore): Promise<void> {
 
 			const received = await read(store, response.body, controller.signal);
 			if (controller.signal.aborted) break;
-			if (received === 0) {
-				const loaded = streamState(store.state, store.cursor);
+			if (received === 0 || !store.state.loaded) {
+				const loaded = { ...streamState(store.state, store.cursor), loaded: true };
 				store.cursor ??= 0;
 				updateRoom(store, loaded);
 			}
@@ -1171,6 +1176,7 @@ async function read(
 	const decoder = new TextDecoder();
 	let buffer = "";
 	let received = 0;
+	let caughtUp = false;
 	try {
 		for (;;) {
 			const { value, done } = await reader.read();
@@ -1185,9 +1191,13 @@ async function read(
 				buffer = buffer.slice(newline + 1);
 				newline = buffer.indexOf("\n");
 				if (line.trim() === "") continue;
-				received += 1;
 				try {
 					const event = JSON.parse(line) as ThreadEvent;
+					if (event.type === CAUGHT_UP) {
+						caughtUp = true;
+						continue;
+					}
+					received += 1;
 					// The cursor moves once a stored line has arrived whole (see `inThread`).
 					if (typeof event.cursor === "number") nextCursor = Math.max(nextCursor, event.cursor);
 					if (!store.seen.has(event.key)) {
@@ -1198,8 +1208,9 @@ async function read(
 					// One malformed line should not end the thread.
 				}
 			}
-			if (received === before) continue;
-			const previous = streamState(store.state, store.cursor);
+			const loaded = store.state.loaded || caughtUp;
+			if (received === before && loaded === store.state.loaded) continue;
+			const previous = { ...streamState(store.state, store.cursor), loaded };
 			store.cursor = nextCursor;
 			if (events.length === 0) {
 				updateRoom(store, previous);

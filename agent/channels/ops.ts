@@ -141,7 +141,7 @@ import { foldUntil } from "../lib/branch";
 import { releaseLostRooms } from "../lib/lost-rooms";
 import { pastSession, type SessionReadable } from "../lib/past-session";
 import { forgetThread, recordedEvents } from "../lib/thread-record";
-import { inThread } from "../lib/events";
+import { CAUGHT_UP, inThread } from "../lib/events";
 import { writeIntro } from "../lib/intro";
 import { templateById } from "../lib/templates";
 import { proposeRoster } from "../lib/roster";
@@ -1177,22 +1177,21 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 									offset += entry.length;
 								}
 								if (session === null) return;
-								try {
-									const read = await pipe(
-										session.stream({ startIndex: skip, signal: reading.signal }),
-										offset,
-									);
-									skip = Math.max(skip, read);
-								} catch (error) {
-									// A session an older eve made is stranded: its history still reads, without following.
-									if (!SessionStrandedError.is(error)) throw error;
-									await pipe(
-										session.stream({ startIndex: skip, follow: false, signal: reading.signal }),
-										offset,
-									);
-								}
+								const read = await pipe(
+									session.stream({ startIndex: skip, follow: false, signal: reading.signal }),
+									offset,
+								);
+								if (!open) return;
+								controller.enqueue(encoder.encode(`${JSON.stringify({ type: CAUGHT_UP })}\n`));
+								await pipe(
+									session.stream({
+										startIndex: Math.max(skip, read),
+										signal: reading.signal,
+									}),
+									offset,
+								);
 							} catch {
-								// The session is gone or the reader left; either way the stream ends.
+								// The session is gone, stranded by an older eve, or the reader left: the stream ends.
 							} finally {
 								clearInterval(heartbeat);
 								if (open) {

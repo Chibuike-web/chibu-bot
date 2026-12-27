@@ -40,6 +40,9 @@ export interface ThreadEvent {
 	readonly cursor?: number;
 }
 
+/** The line a thread's stream sends once its history is out, before it waits for new events. */
+export const CAUGHT_UP = "thread.caught-up";
+
 /** eve's event with its place in the thread (see `ThreadEvent`). */
 export function inThread(
 	event: {

@@ -72,6 +72,7 @@ import {
 	type StepsItem,
 	type TimelineItem,
 } from "./room-store";
+import { MessagesSkeleton } from "./skeletons";
 import { suggestionsFor } from "./suggestions";
 import type { ActivityEvent, Member } from "./types";
 
@@ -218,9 +219,11 @@ export function Transcript({
 		});
 	};
 
-	let body: ReactNode = null;
+	let body: ReactNode;
 	const outgoing = room.optimistic.length + room.unsent.length;
-	if (room.loaded && timeline.length === 0 && outgoing === 0) {
+	if (!room.loaded) {
+		body = <MessagesSkeleton />;
+	} else if (timeline.length === 0 && outgoing === 0) {
 		body = (
 			<EmptyChat
 				member={member}
@@ -229,7 +232,7 @@ export function Transcript({
 				onSuggest={(text) => void sendMessage(store, text)}
 			/>
 		);
-	} else if (timeline.length > 0 || outgoing > 0) {
+	} else {
 		const rows: ReactNode[] = [];
 		let lastAt: string | null = null;
 		// Numbered, so a time shown while sending is not replaced, and animated again, once the message is confirmed.

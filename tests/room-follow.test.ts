@@ -67,6 +67,39 @@ describe("a thread a restart cut off", () => {
 	});
 });
 
+describe("a thread's history", () => {
+	const line = (event: object) => new TextEncoder().encode(`${JSON.stringify(event)}\n`);
+
+	it("counts as loaded only once all of it has arrived", async () => {
+		let stream!: ReadableStreamDefaultController<Uint8Array>;
+		const body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				stream = controller;
+			},
+		});
+		vi.stubGlobal("fetch", async () => new Response(body, { headers: { "x-bot-session": "s1" } }));
+		const store = createRoomStore("desk");
+		const stop = subscribeRoom(store, () => undefined);
+		stream.enqueue(line({ type: "thread.cut-off", data: {}, key: "e0_0", cursor: 1 }));
+		await vi.waitFor(() => expect(getRoomState(store).items).toHaveLength(1));
+		expect(getRoomState(store).loaded).toBe(false);
+		stream.enqueue(line({ type: "thread.caught-up" }));
+		await vi.waitFor(() => expect(getRoomState(store).loaded).toBe(true));
+		expect(getRoomState(store).items).toHaveLength(1);
+		stop();
+	});
+
+	it("counts as loaded when the stream of a finished thread ends", async () => {
+		const events = line({ type: "thread.cut-off", data: {}, key: "e0_0", cursor: 1 });
+		vi.stubGlobal("fetch", async () => new Response(events));
+		const store = createRoomStore("desk");
+		const stop = subscribeRoom(store, () => undefined);
+		await vi.waitFor(() => expect(getRoomState(store).loaded).toBe(true));
+		expect(getRoomState(store).items).toHaveLength(1);
+		stop();
+	});
+});
+
 describe("shared room subscriptions", () => {
 	it("shares one stream, isolates rooms and resumes only after the last reader leaves", async () => {
 		const streams: string[] = [];
