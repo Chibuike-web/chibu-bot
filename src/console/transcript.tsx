@@ -57,6 +57,13 @@ import { MentionText, useTeam } from "./mentions";
 import { DeclinedOffer, JoinedCard, OfferCard } from "./offer-card";
 import { Prose } from "./prose";
 import {
+	sendMessage,
+	resendMessage,
+	answerRequest,
+	branchRoom,
+	tickOffer,
+	startOver,
+	retryReply,
 	type JobItem,
 	type Notice,
 	type NoticeIcon,
@@ -202,7 +209,7 @@ export function Transcript({
 		});
 
 	const answer = async (requestId: string, optionId: string | undefined) => {
-		const sent = await store.answer(requestId, optionId, notes.get(requestId) ?? "");
+		const sent = await answerRequest(store, requestId, optionId, notes.get(requestId) ?? "");
 		if (!sent) return;
 		setNotes((current) => {
 			const next = new Map(current);
@@ -219,7 +226,7 @@ export function Transcript({
 				member={member}
 				showMore={showMore}
 				onMore={() => setShowMore(true)}
-				onSuggest={(text) => void store.send(text)}
+				onSuggest={(text) => void sendMessage(store, text)}
 			/>
 		);
 	} else if (timeline.length > 0 || outgoing > 0) {
@@ -345,7 +352,7 @@ export function Transcript({
 											variant="secondary"
 											size="sm"
 											className="mt-2.5"
-											onClick={() => void store.startOver()}
+											onClick={() => void startOver(store)}
 										>
 											Start over
 										</Button>
@@ -374,7 +381,7 @@ export function Transcript({
 											variant="secondary"
 											size="sm"
 											className="mt-2.5"
-											onClick={() => void store.retryReply(resend)}
+											onClick={() => void retryReply(store, resend)}
 										>
 											Try again
 										</Button>
@@ -466,9 +473,10 @@ export function Transcript({
 									requestId !== null &&
 									(room.answering.has(requestId) || room.resolutions.has(requestId))
 								}
-								onTick={(botId, checked) => store.tick(item.callId, botId, checked)}
+								onTick={(botId, checked) => tickOffer(store, item.callId, botId, checked)}
 								onAnswer={(optionId, botIds) => {
-									if (requestId !== null) void store.answer(requestId, optionId, botIds.join(" "));
+									if (requestId !== null)
+										void answerRequest(store, requestId, optionId, botIds.join(" "));
 								}}
 							/>,
 						);
@@ -519,7 +527,7 @@ export function Transcript({
 							variant="link"
 							size="sm"
 							className="text-inherit underline"
-							onClick={() => void store.resend(unsent)}
+							onClick={() => void resendMessage(store, unsent)}
 						>
 							Try again
 						</Button>
@@ -661,7 +669,7 @@ function ConnectionCard({
 						<ChevronDownIcon className="size-3.5 text-muted-foreground transition-transform group-aria-expanded/details:rotate-180" />
 					</CollapsibleTrigger>
 					{resend === undefined ? null : (
-						<Button onClick={() => void store.retryReply(resend)}>Try again</Button>
+						<Button onClick={() => void retryReply(store, resend)}>Try again</Button>
 					)}
 				</div>
 				<CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
@@ -1212,7 +1220,7 @@ function BranchButton({
 			disabled={disabled || busy}
 			onClick={async () => {
 				setBusy(true);
-				await store.branch(eventAt);
+				await branchRoom(store, eventAt);
 				setBusy(false);
 			}}
 		>

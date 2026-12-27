@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RoomStore } from "../src/console/room-store";
+import { restartRoom, prewarmRoom, createRoomStore } from "../src/console/room-store";
 
 /**
  * A thread's session is made ready while its first message is being typed
@@ -92,16 +92,16 @@ describe("the console's thread", () => {
 				return new Response(JSON.stringify({ created: true }), { status: 200 });
 			}),
 		);
-		const store = new RoomStore("desk");
-		store.prewarm();
-		store.prewarm();
-		store.prewarm();
+		const store = createRoomStore("desk");
+		prewarmRoom(store);
+		prewarmRoom(store);
+		prewarmRoom(store);
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(asked.filter((line) => line.endsWith("/prewarm"))).toEqual([
 			"POST /bot/v1/rooms/desk/prewarm",
 		]);
-		store.restart();
-		store.prewarm();
+		restartRoom(store);
+		prewarmRoom(store);
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(asked.filter((line) => line.endsWith("/prewarm"))).toHaveLength(2);
 	});

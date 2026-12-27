@@ -41,7 +41,7 @@ import { api, errorMessage, redirectToLogin, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
 import { BrandMark } from "./brands";
 import { mentionChoices, typedMention, useTeam } from "./mentions";
-import type { RoomStore } from "./room-store";
+import { sendMessage, prewarmRoom, cancelTurn, type RoomStore } from "./room-store";
 import { suggestionsFor } from "./suggestions";
 import type { Member } from "./types";
 
@@ -161,7 +161,7 @@ export function Composer({
 		setText("");
 		setCaret(0);
 		setMenuOpen(false);
-		await store.send(message);
+		await sendMessage(store, message);
 	};
 
 	// The focused row turns inert, so focus must move or it is lost.
@@ -631,7 +631,7 @@ export function Composer({
 							placeholder={offering ? "Ask for a change" : `Message ${member.name}`}
 							onChange={(event) => {
 								setText(event.target.value);
-								if (event.target.value.trim() !== "") store.prewarm();
+								if (event.target.value.trim() !== "") prewarmRoom(store);
 								setCaret(event.target.selectionStart ?? event.target.value.length);
 								setPick(0);
 								setTagClosed(null);
@@ -700,7 +700,7 @@ export function Composer({
 							className="bg-(--thread-color) text-white transition-transform hover:bg-(--thread-color) hover:brightness-90 active:scale-92"
 							aria-label="Stop"
 							title="Stop"
-							onClick={() => void store.cancel()}
+							onClick={() => void cancelTurn(store)}
 						>
 							<SquareIcon className="size-3.5 fill-current" />
 						</Button>

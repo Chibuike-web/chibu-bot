@@ -78,7 +78,7 @@ import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
 import { useScreen } from "./panel";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
-import { roomStore } from "./room-store";
+import { restartRoom, roomStore } from "./room-store";
 import { useThemePreference } from "./theme";
 import type { Board, Hover, Member } from "./types";
 
@@ -307,7 +307,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 					});
 					if (!response.ok) return "Could not clear the chat. Try again in a moment.";
 					// The open transcript, if it is this one, empties at once rather than on the next poll.
-					roomStore(member.room).restart();
+					restartRoom(roomStore(member.room));
 					onUnread(member.id, false);
 					await onChanged();
 					return null;
