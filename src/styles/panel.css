@@ -4,7 +4,7 @@
  * here: styling lives in the components' Tailwind classes.
  */
 @theme {
-	/* A tab's contents, or a card opening below the Soul and Playbook cards, rise into place. */
+	/* A tab's contents, or a card opening below the Soul and Playbook cards, fade in. */
 	--animate-panel-in: panel-in 0.2s cubic-bezier(0.2, 0, 0, 1);
 	/* The status dot of a member at work. */
 	--animate-panel-pulse: panel-pulse 1.6s ease-out infinite;
@@ -15,7 +15,6 @@
 	@keyframes panel-in {
 		from {
 			opacity: 0;
-			transform: translateY(4px);
 		}
 	}
 	@keyframes panel-pulse {
