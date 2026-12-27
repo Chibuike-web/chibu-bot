@@ -25,7 +25,7 @@ describe("a person's step, as the thread's card draws it", () => {
 			requestId: "int_1",
 			kind: "tool-approval",
 			prompt: "Send it?",
-			action: { toolName: "teammate__send_email", input: { to: "ana@example.com" } },
+			action: { callId: "c1", toolName: "teammate__send_email", input: { to: "ana@example.com" } },
 		});
 	});
 
@@ -37,7 +37,7 @@ describe("a person's step, as the thread's card draws it", () => {
 				request: { kind: "approval", prompt: "Take over?" },
 				origin: {
 					interactionId: "child_9",
-					call: { name: "request_takeover", input: { reason: "Sign in" } },
+					call: { callId: "c_child", name: "request_takeover", input: { reason: "Sign in" } },
 				},
 			},
 			calls,
@@ -45,7 +45,7 @@ describe("a person's step, as the thread's card draws it", () => {
 		expect(ask).toMatchObject({
 			requestId: "int_2",
 			originId: "child_9",
-			action: { toolName: "request_takeover", input: { reason: "Sign in" } },
+			action: { callId: "c_child", toolName: "request_takeover", input: { reason: "Sign in" } },
 		});
 	});
 

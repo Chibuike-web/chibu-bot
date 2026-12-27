@@ -1,6 +1,7 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,6 +42,17 @@ describe("fileKv", () => {
 		expect((await kv.get("jobs/a"))?.value).toBe("two");
 	});
 
+	it("still writes when someone is reading the file at that moment", async () => {
+		const kv = fileKv(root);
+		await kv.put("rooms/desk", "old");
+		const reader = await open(join(root, "rooms", "desk"), "r");
+		const write = kv.put("rooms/desk", "new");
+		await setTimeout(100);
+		await reader.close();
+		await write;
+		expect((await kv.get("rooms/desk"))?.value).toBe("new");
+	});
+
 	it("lets exactly one of several simultaneous conditional writers win", async () => {
 		// Three saves in one model step all read the same version; only the first may land.
 		const kv = fileKv(root);
@@ -78,6 +90,15 @@ describe("fileKv", () => {
 		await kv.put("memory/documents/mem%2Fscope key.md", "doc");
 		expect((await kv.get("memory/documents/mem%2Fscope key.md"))?.value).toBe("doc");
 		expect(await kv.list("memory/documents/")).toEqual(["memory/documents/mem%2Fscope key.md"]);
+	});
+
+	it("never leaves its folder for a key with dots in it", async () => {
+		const kv = fileKv(root);
+		await kv.put("secrets/internal.json", "private");
+		expect(await kv.get("jobs/default/../../secrets/internal.json")).toBeNull();
+		await kv.put("jobs/../secrets/internal.json", "other");
+		expect((await kv.get("secrets/internal.json"))?.value).toBe("private");
+		expect(await kv.list("jobs/")).toEqual(["jobs/../secrets/internal.json"]);
 	});
 
 	it("stores binary objects without versions", async () => {

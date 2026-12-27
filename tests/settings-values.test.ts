@@ -30,11 +30,7 @@ describe("a text setting's value", () => {
 	});
 
 	it("is an http or https address where it names one", () => {
-		expect(check("BOT_SEARCH_URL", "http://localhost:8888")).toMatchObject({ ok: true });
-		expect(check("BOT_MODEL_BASE_URL", "172.16.10.121:11434/v1")).toMatchObject({
-			ok: false,
-			error: expect.stringContaining("http"),
-		});
+		expect(check("BOT_EMAIL_WEBHOOK", "https://example.com")).toMatchObject({ ok: true });
 		expect(check("BOT_EMAIL_WEBHOOK", "ftp://example.com/hook")).toMatchObject({ ok: false });
 	});
 });

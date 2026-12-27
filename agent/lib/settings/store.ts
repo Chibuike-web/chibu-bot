@@ -1,3 +1,4 @@
+import { isModelId } from "../model-id";
 import { SETTINGS, SETTINGS_BY_ENV, normalizeValue, type SettingDef } from "./registry";
 
 /**
@@ -10,8 +11,10 @@ import { SETTINGS, SETTINGS_BY_ENV, normalizeValue, type SettingDef } from "./re
  * over `process.env`: a saved value wins, the variable is the default.
  *
  * Read with a 30 s cache per process; a save clears this instance's cache, and
- * another instance may serve the old values that long. The store is loaded
- * lazily: some readers sit in modules that workflow bundles reach.
+ * another instance may serve the old values that long. When a read fails, the
+ * last copy stays in force; with none yet the read throws, so a budget or Zero
+ * Data Retention never turns off because the store had a bad minute. The store
+ * is loaded lazily: some readers sit in modules that workflow bundles reach.
  */
 interface SettingsDoc {
 	readonly values: Readonly<Record<string, string>>;
@@ -23,6 +26,7 @@ interface SettingsDoc {
 
 const EMPTY: SettingsDoc = { values: {}, sealed: {}, at: null, by: null };
 const CACHE_MS = 30_000;
+export const SETTINGS_UNREAD = "The saved settings could not be read. Try again in a minute.";
 const SEAL_LABEL = "bot-settings";
 export const DEPLOYMENT_KEY = "settings/_deployment.json";
 export const workspaceKey = (workspaceId: string) => `settings/${workspaceId}/settings.json`;
@@ -37,12 +41,26 @@ async function readSettingsDoc(key: string): Promise<SettingsDoc> {
 	const hit = cache.get(key);
 	if (hit !== undefined && hit.until > Date.now()) return hit.doc;
 	const { readDoc } = await import("../store");
-	const stored = (await readDoc<SettingsDoc>(key).catch(() => null))?.value ?? null;
+	let stored: SettingsDoc | null;
+	try {
+		stored = (await readDoc<SettingsDoc>(key))?.value ?? null;
+	} catch (error) {
+		if (hit !== undefined) return hit.doc;
+		throw new Error(SETTINGS_UNREAD, { cause: error });
+	}
+	// Older deployments could save local model names. Leave the stored document intact.
+	const values = { ...stored?.values };
+	if (key === DEPLOYMENT_KEY) {
+		for (const name of ["BOT_JEV_MODEL", "BOT_MEMORY_EMBEDDING_MODEL"]) {
+			const id = values[name];
+			if (id !== undefined && !isModelId(id)) delete values[name];
+		}
+	}
 	const doc: SettingsDoc =
 		stored === null
 			? EMPTY
 			: {
-					values: stored.values ?? {},
+					values,
 					sealed: stored.sealed ?? {},
 					at: stored.at ?? null,
 					by: stored.by ?? null,
@@ -65,6 +83,11 @@ const amount = (value: string | undefined) => {
 
 /** The spend caps a workspace may only lower: the deployment's (saved or env) is the ceiling. */
 const CEILINGS = new Set(["BOT_BUDGET_MONTHLY_USD", "BOT_BUDGET_DAILY_USD"]);
+const aboveCeiling = (asked: string, limit: string | undefined): boolean => {
+	const ceiling = amount(limit);
+	const wanted = amount(asked);
+	return ceiling !== null && (wanted === null || wanted > ceiling);
+};
 
 /**
  * The environment with saved settings laid over it, for the deployment and, given
@@ -92,9 +115,7 @@ export async function effectiveEnv(
 				continue;
 			}
 			if (CEILINGS.has(name) && scope === "workspace") {
-				const ceiling = amount(env[name]);
-				const asked = amount(value);
-				env[name] = ceiling !== null && (asked === null || asked > ceiling) ? env[name] : value;
+				if (!aboveCeiling(value, env[name])) env[name] = value;
 				continue;
 			}
 			env[name] = value;
@@ -208,13 +229,11 @@ export async function saveSettings(
 		const ceilingEnv = await effectiveEnv(undefined, base);
 		for (const { def, value } of plan) {
 			if (!CEILINGS.has(def.env) || value === null) continue;
-			const ceiling = amount(ceilingEnv[def.env]);
-			const asked = amount(value);
-			if (ceiling !== null && (asked === null || asked > ceiling))
+			if (aboveCeiling(value, ceilingEnv[def.env]))
 				return {
 					ok: false,
 					status: 403,
-					error: `${def.label} can't be above this deployment's, $${ceiling}.`,
+					error: `${def.label} can't be above this deployment's, $${amount(ceilingEnv[def.env])}.`,
 				};
 		}
 	}
@@ -262,6 +281,8 @@ export interface SettingView {
 	readonly isSet: boolean;
 	/** A saved value is hiding a variable that is set too. */
 	readonly overridesEnv: boolean;
+	/** The saved budget, when the environment's lower one applies instead and is the `value`. */
+	readonly overLimit: string | null;
 	readonly editable: boolean;
 	/** Saved, but the agent running now was built before it: it applies with the next deploy or rebuild. */
 	readonly pending: boolean;
@@ -297,7 +318,12 @@ export async function settingsReport(
 		const isSecret = def.kind.type === "secret";
 		// A change the running agent was not built with yet.
 		const inBuild = built?.values[def.env] ?? fromEnv;
-		const pending = def.tier === "rebuild" && (saved ?? fromEnv) !== inBuild;
+		const pending = def.tier === "rebuild" && !isSecret && (saved ?? fromEnv) !== inBuild;
+		const overLimit =
+			CEILINGS.has(def.env) && saved !== null && aboveCeiling(saved, fromEnv ?? undefined)
+				? saved
+				: null;
+		const applies = overLimit === null ? saved : null;
 		return {
 			env: def.env,
 			area: def.area,
@@ -307,10 +333,11 @@ export async function settingsReport(
 			tier: def.tier,
 			kind: def.kind,
 			fallback: def.fallback,
-			value: isSecret ? null : (saved ?? fromEnv),
-			source: saved !== null ? "setting" : fromEnv !== null ? "env" : "default",
+			value: isSecret ? null : (applies ?? fromEnv),
+			source: applies !== null ? "setting" : fromEnv !== null ? "env" : "default",
 			isSet: saved !== null || fromEnv !== null,
-			overridesEnv: saved !== null && fromEnv !== null,
+			overridesEnv: applies !== null && fromEnv !== null,
+			overLimit,
 			editable: editable && (def.scope === "workspace" || caller.owner),
 			pending,
 		};
@@ -329,7 +356,7 @@ export async function workerPaused(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 
 /**
- * Settings `eve build` fixes (cost and token caps, where the computer runs)
+ * Settings fixed at build time, such as session spending limits and the computer runtime,
  * apply through the environment the build and the server start with:
  * `scripts/build.mjs` and `scripts/start.mjs` lay the saved values over it
  * (`rebuildOverlay`) and, once the build succeeds, record what it used
@@ -422,7 +449,7 @@ export async function recordBuilt(
 	const values: Record<string, string> = {};
 	for (const def of SETTINGS) {
 		const value = env[def.env]?.trim();
-		if (def.tier === "rebuild" && value) values[def.env] = value;
+		if (def.tier === "rebuild" && def.kind.type !== "secret" && value) values[def.env] = value;
 	}
 	const { writeDoc } = await import("../store");
 	const key = builtKey(buildTarget(env));

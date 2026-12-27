@@ -133,6 +133,28 @@ describe("OAuth for MCP servers", () => {
 		expect((await discover("https://mcp.example/mcp", quiet.fetcher)).kind).toBe("oauth");
 	});
 
+	it("refuses sign-in details that name another service, or an address that is not https", async () => {
+		const answers = (resource: string, authorize: string) =>
+			(async (input: string | URL | Request) => {
+				const url = String(input);
+				if (url === "https://mcp.example/mcp") return new Response("{}", { status: 401 });
+				if (url.includes("oauth-protected-resource"))
+					return Response.json({ resource, authorization_servers: ["https://mcp.example"] });
+				return Response.json({
+					authorization_endpoint: authorize,
+					token_endpoint: "https://mcp.example/token",
+				});
+			}) as typeof fetch;
+		const kindOf = async (resource: string, authorize = "https://mcp.example/authorize") =>
+			(await discover("https://mcp.example/mcp", answers(resource, authorize))).kind;
+		expect(await kindOf("https://mcp.example/mcp")).toBe("oauth");
+		expect(await kindOf("https://mcp.example/")).toBe("oauth");
+		expect(await kindOf("https://mcp.linear.app/mcp")).toBe("unreachable");
+		expect(await kindOf("https://mcp.example/mc")).toBe("unreachable");
+		expect(await kindOf("https://mcp.example/mcp", "javascript:alert(1)")).toBe("unreachable");
+		expect(await kindOf("https://mcp.example/mcp", "http://10.0.0.1/a")).toBe("unreachable");
+	});
+
 	it("registers a client for the redirect URI, builds the consent URL with PKCE, and exchanges the code", async () => {
 		const server = fakeServer();
 		const found = await discover("https://mcp.example/mcp", server.fetcher);

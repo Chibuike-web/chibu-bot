@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import type { SandboxSession } from "eve/sandbox";
 import {
 	defineSandboxProvider,
@@ -104,6 +106,7 @@ export interface TeamComputerOptions {
 	readonly provider: ComputerProviderName;
 	/** The built-in environment the machine is made with, such as `VercelSandbox.environment({...})`. */
 	readonly environment: object;
+	readonly dockerfile?: string;
 	/** Why the machine cannot start here, if it cannot: checked before every start, as a plain message. */
 	readonly check?: () => string | null;
 	/** What a new machine is opened with when the session asking gave nothing, as when a resume finds it gone. */
@@ -218,7 +221,19 @@ export const TeamComputer = defineSandboxProvider<
 		}
 
 		return {
-			prepare: (ctx) => inner.prepare(ctx),
+			prepare(ctx) {
+				const { dockerfile } = options;
+				if (dockerfile === undefined) return inner.prepare(ctx);
+				return inner.prepare({
+					...ctx,
+					// eve's dev server looks for it in `sandbox/`, and without it the computer has no Chrome.
+					files: {
+						...ctx.files,
+						list: async () => ["Dockerfile"],
+						read: () => readFile(ctx.resolveProjectPath(dockerfile)),
+					},
+				});
+			},
 			async start(ctx, open, artifact) {
 				return { connection: shared(await machine(ctx, open, artifact)), state: { team: true } };
 			},

@@ -46,6 +46,31 @@ describe("teammail", () => {
 		expect(await mail.deliverNotes(async () => undefined, { now: now + 120_000 })).toBe(1);
 	});
 
+	it("holds a paused Bot's messages until it is resumed", async () => {
+		const mail = await import("../agent/lib/teammail");
+		const { hireBot, patchBot } = await import("../agent/lib/bots");
+		const { roomForBot } = await import("../agent/lib/rooms");
+		const bot = await hireBot({
+			workspaceId: WORKSPACE,
+			hiredBy: "operator",
+			name: "Atlas",
+			role: "Generalist",
+			persona: "Careful and brief.",
+		});
+		const setStatus = (status: "active" | "paused") =>
+			patchBot(WORKSPACE, bot.id, (current) => ({ ...current, status }));
+		await mail.postNote({
+			workspaceId: WORKSPACE,
+			from: { name: "HQ", room: "desk" },
+			to: { name: "Atlas", room: roomForBot(bot.id) },
+			text: "hi",
+		});
+		await setStatus("paused");
+		expect(await mail.deliverNotes(async () => undefined)).toBe(0);
+		await setStatus("active");
+		expect(await mail.deliverNotes(async () => undefined)).toBe(1);
+	});
+
 	it("limits how often one teammate can message another", async () => {
 		const mail = await import("../agent/lib/teammail");
 		const note = {

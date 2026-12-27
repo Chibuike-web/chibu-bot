@@ -26,7 +26,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
 			</head>
 			<body>
-				<TooltipProvider>{children}</TooltipProvider>
+				<div className="isolate">
+					<TooltipProvider>{children}</TooltipProvider>
+				</div>
 			</body>
 		</html>
 	);

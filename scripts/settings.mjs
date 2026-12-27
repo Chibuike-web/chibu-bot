@@ -1,9 +1,9 @@
 /**
- * Settings saved in the console that `eve build` fixes (cost and token caps,
- * where the computer runs; see agent/lib/settings/store.ts), for the build and
- * start scripts: `savedSettings("plan")` gives the values to lay over the
- * environment and whether they differ from the last build, and
- * `savedSettings("record")` notes what a finished build used.
+ * Settings fixed at build time include session spending limits and the
+ * computer runtime. See agent/lib/settings/store.ts. The build and
+ * start scripts call `savedSettings("plan")` to get environment overrides
+ * and check whether they changed since the last build. After a successful
+ * build, `savedSettings("record")` records the values it used.
  *
  * The store is TypeScript, so the work runs in a child under tsx. Anything that
  * goes wrong (no store yet, no tsx in this install) answers null: the build

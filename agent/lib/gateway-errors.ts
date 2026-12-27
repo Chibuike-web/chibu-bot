@@ -20,7 +20,7 @@
  */
 /** A model refusing an image: Gateway's wording, and the usual provider ones (vLLM's for a text-only Nemotron, seen live). */
 export const NO_IMAGES =
-	/\bdoes not support (?:image|file|vision)\b|\bimage (?:or file )?input is not supported\b|\bmultimodal (?:data|processing) is not enabled\b|\breceived multimodal data\b/i;
+	/\bdoes not (?:support (?:image|file|vision)|accept image input)\b|\bimage (?:or file )?input is not supported\b|\bmultimodal (?:data|processing) is not enabled\b|\breceived multimodal data\b/i;
 
 export function explainGatewayError(
 	message: string,

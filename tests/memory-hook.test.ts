@@ -261,6 +261,12 @@ describe("the capture hook, on a conversation", () => {
 		const quiet = ctxFor("s4");
 		await fire(hook, "turn.started", started("t1"), quiet);
 		await fire(hook, "delivery.consumed", received("Background task task_1 is completed."), quiet);
+		await fire(
+			hook,
+			"delivery.consumed",
+			received('Job job_1 is due: "Watch the\nlistings". Run it now with run_job.'),
+			quiet,
+		);
 		await fire(hook, "content.completed", completedMessage("Atlas finished."), quiet);
 		await fire(hook, "turn.settled", completedTurn("t1"), quiet);
 		expect(h.captured).toEqual([]);
@@ -471,7 +477,6 @@ describe("learning from outcomes, end to end against the store", () => {
 	it("keeps what a send-back note says about future work, without a Gateway", async () => {
 		vi.stubEnv("AI_GATEWAY_API_KEY", "");
 		vi.stubEnv("BOT_JEV", "off");
-		// No Gateway: the extractor is the quick model on a custom endpoint, which this test does not have. Stand one in.
 		const capture = await import("../agent/lib/memory/capture");
 		const spy = vi.spyOn(capture, "defaultDeps").mockImplementation((workspaceId) => ({
 			judge: null,

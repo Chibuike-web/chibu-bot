@@ -288,7 +288,9 @@ export function BrowserApp({
 
 	const posterCandidate = posterUrl(member);
 	const poster =
-		posterCandidate !== null && posterCandidate === brokenPoster ? null : posterCandidate;
+		posterCandidate === brokenPoster || member.computer.browser === "error"
+			? null
+			: posterCandidate;
 
 	const tryAgain = () => {
 		setStatus({ kind: "connecting" });

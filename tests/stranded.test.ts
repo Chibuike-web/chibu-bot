@@ -139,7 +139,7 @@ describe("a job stranded by a rebuild", () => {
 		const stranded = (await recentActivity(WORKSPACE, { jobId: job.id })).find(
 			(event) => event.kind === "job.stranded",
 		);
-		expect(stranded?.text).toContain(`${bot.name} was on "${job.title}"`);
+		expect(stranded?.text).toContain(`${bot.name} was interrupted on "${job.title}"`);
 		expect(stranded?.data).toMatchObject({ from: "build-A", to: "build-B" });
 		expect((await jobs.getJob(WORKSPACE, job.id))?.lease).toMatchObject({
 			kind: "dispatch",

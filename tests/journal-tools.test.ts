@@ -32,6 +32,11 @@ vi.mock("../agent/lib/computer/shell", () => ({
 		inputSchema: { parse: (value: unknown) => value },
 		execute: async (input: { filePath: string }) => ({ existed: false, path: input.filePath }),
 	},
+	isolatedEditFile: {
+		description: "edit",
+		inputSchema: { parse: (value: unknown) => value },
+		execute: async (input: { path: string }) => ({ path: input.path, replacements: 1 }),
+	},
 }));
 
 const WORKSPACE = "default";
@@ -98,6 +103,29 @@ describe("the teammate's journal", () => {
 		shell.exitCode = 0;
 	});
 
+	it("records a wrong word count as unverified, with the real one", async () => {
+		const { job, read } = await running();
+		const finishJob = await tool("finish_job");
+		const result = {
+			jobId: job.id,
+			summary: "Wrote a 5-word note.",
+			deliverable: "Welcome to the team.",
+			needsHuman: false,
+			verified: true,
+		};
+		expect(await finishJob.execute(result, ctxFor("sess_A"))).toMatchObject({ recorded: true });
+		expect((await read()).result).toMatchObject({
+			summary: "Wrote a 5-word note. (The app counted 4 words.)",
+			completion: "recorded",
+		});
+
+		await finishJob.execute({ ...result, summary: "Wrote a 4-word note." }, ctxFor("sess_A"));
+		expect((await read()).result).toMatchObject({
+			summary: "Wrote a 4-word note.",
+			completion: "verified",
+		});
+	});
+
 	it("keeps progress notes with their detail", async () => {
 		const { job, read } = await running();
 		const logProgress = await tool("log_progress");
@@ -108,6 +136,21 @@ describe("the teammate's journal", () => {
 		expect((await read()).journal).toMatchObject([
 			{ kind: "progress", runToken: "run_1", text: "Read the inbox: 3 new", data: { count: 3 } },
 		]);
+	});
+
+	it("gives finished text back to the run that continues the job", async () => {
+		const { job, read } = await running();
+		const { renderJournal } = await import("../agent/lib/journal");
+		const logProgress = await tool("log_progress");
+		await logProgress.execute(
+			{ jobId: job.id, note: "1/8 green: done", written: "Bright, brisk green tea." },
+			ctxFor("sess_A"),
+		);
+		const journal = (await read()).journal ?? [];
+		expect(journal).toMatchObject([
+			{ text: "1/8 green: done", data: { written: "Bright, brisk green tea." } },
+		]);
+		expect(renderJournal(journal)).toContain("### 1/8 green: done\nBright, brisk green tea.");
 	});
 
 	it("records a page once per visit, not per action", async () => {
@@ -144,6 +187,21 @@ describe("the teammate's journal", () => {
 				kind: "file",
 				text: "Wrote /workspace/bots/atlas/report.md",
 				data: { path: "/workspace/bots/atlas/report.md", bytes: 5 },
+			},
+		]);
+	});
+
+	it("notes a file edited where the team keeps work, and skips scratch", async () => {
+		const { read } = await running();
+		const editFile = await tool("edit_file");
+		const edits = [{ oldText: "a", newText: "b" }];
+		await editFile.execute({ path: "/workspace/shared/plan.md", edits }, ctxFor("sess_A"));
+		await editFile.execute({ path: "/workspace/sessions/run-1/tmp.txt", edits }, ctxFor("sess_A"));
+		expect((await read()).journal).toMatchObject([
+			{
+				kind: "file",
+				text: "Edited /workspace/shared/plan.md",
+				data: { path: "/workspace/shared/plan.md" },
 			},
 		]);
 	});

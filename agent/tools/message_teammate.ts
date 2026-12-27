@@ -1,4 +1,5 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { record } from "../lib/activity";
@@ -7,9 +8,9 @@ import { operator } from "../lib/session";
 import { HQ_ROOM } from "../lib/rooms";
 import { hqRoomFor, MAX_NOTE_CHARS, postNote, speakerFor, teammateRoom } from "../lib/teammail";
 
-export default defineTool({
+const tool = defineTool({
 	description:
-		"Send a message to a teammate (HQ or a Bot, by name) in their own thread: a question, an answer, a heads-up, or a request. They read it and reply with this tool, and their reply arrives in this thread as a new message. Use it when the operator tags a teammate to ask or tell them something, or when you need something only that teammate knows. It is not a job: to hand work over, use assign_job with their name, which only works when the operator named them.",
+		"Send a message to a teammate (HQ or a Bot, by name) in their own thread: a question, an answer, a heads-up, or a request. They read it and reply with this tool, and their reply arrives in this thread as a new message. Use it when the operator tags a teammate to ask or tell them something, or when you need something only that teammate knows. It is not a job: to hand work over, use assign_job with their name.",
 	inputSchema: z.object({
 		to: z.string().min(1).max(60).describe('The teammate\'s name, such as "Ava" or "HQ".'),
 		message: z
@@ -58,3 +59,7 @@ export default defineTool({
 		};
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().communication ? tool : { ...tool, deferred: true },
+);

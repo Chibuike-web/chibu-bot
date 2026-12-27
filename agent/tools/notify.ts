@@ -1,9 +1,10 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 
 import { NOTIFY_DESCRIPTION, notifyInput, runNotify } from "../lib/notify-tool";
 import { operator } from "../lib/session";
 
-export default defineTool({
+const tool = defineTool({
 	description: NOTIFY_DESCRIPTION,
 	inputSchema: notifyInput,
 	label: { start: ({ title }) => `Notify: ${title}` },
@@ -12,3 +13,7 @@ export default defineTool({
 		return runNotify(input, { workspaceId: who.workspaceId, botId: who.botId });
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().communication ? tool : { ...tool, deferred: true },
+);

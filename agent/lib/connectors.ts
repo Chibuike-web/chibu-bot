@@ -2,8 +2,6 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 
 import {
 	catalogEntry,
-	guessedReads,
-	isReviewedRead,
 	mergePolicy,
 	type CatalogEntry,
 	type ConnectorGate,
@@ -74,7 +72,7 @@ export interface ConnectorCheck {
 export interface Connector {
 	readonly id: string;
 	readonly workspaceId: string;
-	/** The connection name a Bot calls tools under: `<name>__<tool>`. */
+	/** The connection name its tools are called under: `<name>__<tool>`. */
 	readonly name: string;
 	readonly label: string;
 	/** The catalog entry this came from, or null for a custom server. */
@@ -83,7 +81,7 @@ export interface Connector {
 	readonly description: string;
 	readonly auth: SealedAuth;
 	readonly enabled: boolean;
-	/** When a person is asked before a Bot uses it: never, before changes, or before every first use. */
+	/** When a person is asked before HQ or a Bot uses it: never, before changes, or before every first use. */
 	readonly gate: ConnectorGate;
 	/**
 	 * What each of the server's tools does, read or write, as this workspace has
@@ -93,8 +91,7 @@ export interface Connector {
 	readonly policy?: ToolPolicy;
 	/**
 	 * Tools whose `policy` entry a person set on the Connectors page, as
-	 * opposed to the name-based guess. Only a reviewed read (or one the catalog
-	 * vouches for) is offered to HQ. Absent on connectors stored before this
+	 * opposed to the name-based guess. Absent on connectors stored before this
 	 * existed, which makes every entry they have a guess.
 	 */
 	readonly reviewed?: readonly string[];
@@ -261,7 +258,7 @@ export async function addConnector(
 		if (found.kind === "oauth") {
 			oauth = found.metadata;
 			kind = "oauth";
-		} else if (kind === "oauth") {
+		} else if (kind === "oauth" || found.kind === "unreachable") {
 			return {
 				ok: false,
 				error:
@@ -385,6 +382,9 @@ export async function updateConnector(
 			policy = mergePolicy(policy, patch.check.tools, reviewed);
 			reviewed = (reviewed ?? []).filter((tool) => patch.check?.tools.includes(tool));
 		}
+		// A failed check lists no tools: emptying the record would take them from a connector that only had a bad minute.
+		const check =
+			patch.check?.ok === false ? { ...patch.check, tools: current.check.tools } : patch.check;
 		const permissions =
 			patch.enabled !== undefined ||
 			gate !== undefined ||
@@ -398,7 +398,7 @@ export async function updateConnector(
 			...(patch.description === undefined
 				? {}
 				: { description: patch.description.trim().slice(0, DESCRIPTION_MAX) }),
-			...(patch.check === undefined ? {} : { check: patch.check }),
+			...(check === undefined ? {} : { check }),
 			...(policy === undefined ? {} : { policy }),
 			...(reviewed === undefined ? {} : { reviewed }),
 			...(patch.tools === undefined ? {} : { disabledTools: [...disabled].sort() }),
@@ -407,61 +407,10 @@ export async function updateConnector(
 	});
 }
 
-/**
- * Confirms, in one operator action, that tools guessed to read do only read,
- * so HQ may use them: the upgrade path for connectors stored before HQ needed
- * reviewed reads, which otherwise means one "reads?" click per tool.
- *
- * Only a tool that is a guessed read on the record as it stands when the write
- * lands (`guessedReads`) is marked reviewed; anything else asked for — a
- * write, a switched-off tool, one already reviewed, one the server no longer
- * lists — is left alone and reported back as skipped. `tools` omitted means
- * every guessed read. The policy entry stays "read" (it already is), the
- * permission version moves once in the same write, and nothing moves when
- * there was nothing to confirm.
- */
-export async function confirmGuessedReads(
-	workspaceId: string,
-	id: string,
-	tools?: readonly string[],
-): Promise<{ connector: Connector; confirmed: string[]; skipped: string[] } | null> {
-	let confirmed: string[] = [];
-	let skipped: string[] = [];
-	const updated = await updateDoc<Connector>(key(workspaceId, id), (current) => {
-		if (current === null) return null;
-		const guessed = guessedReads(current);
-		const wanted = tools === undefined ? guessed : [...new Set(tools)];
-		confirmed = wanted.filter((tool) => guessed.includes(tool));
-		skipped = wanted.filter((tool) => !guessed.includes(tool));
-		if (confirmed.length === 0) return current;
-		const policy: Record<string, ToolEffect> = { ...current.policy };
-		for (const tool of confirmed) policy[tool] = "read";
-		return {
-			...current,
-			policy,
-			reviewed: [...new Set([...(current.reviewed ?? []), ...confirmed])].sort(),
-			...bump(current),
-		};
-	});
-	return updated === null ? null : { connector: updated, confirmed, skipped };
-}
-
-/**
- * The tools a connector offers right now: what the server listed at the last
- * check, less what the operator switched off, and for HQ only the reads a
- * person (or the catalog) stands behind. A read guessed from a name alone is
- * not enough for HQ, which has no approval gate at all.
- */
-export function allowedTools(
-	connector: Pick<Connector, "check" | "disabledTools" | "policy" | "reviewed"> & {
-		readonly catalog?: string | null;
-	},
-	options: { readonly readsOnly?: boolean } = {},
-): string[] {
+/** The tools a connector offers right now: what the server listed at the last check, less what the operator switched off. */
+export function allowedTools(connector: Pick<Connector, "check" | "disabledTools">): string[] {
 	const off = new Set(connector.disabledTools ?? []);
-	return connector.check.tools.filter(
-		(tool) => !off.has(tool) && (!options.readsOnly || isReviewedRead(connector, tool)),
-	);
+	return connector.check.tools.filter((tool) => !off.has(tool));
 }
 
 /**
@@ -725,6 +674,41 @@ export async function disconnectOAuth(workspaceId: string, id: string): Promise<
 	return updated !== null;
 }
 
+async function openTokens(connector: Connector | null): Promise<TokenSet | null> {
+	if (connector?.auth.kind !== "oauth" || connector.auth.sealed === null) return null;
+	try {
+		return JSON.parse(await unseal(connector.auth.sealed)) as TokenSet;
+	} catch {
+		return null;
+	}
+}
+
+/** Renewals under way, one per connector: a refresh token often works only once, so a second renewal would sign it out. */
+const renewals = new Map<string, Promise<TokenSet | null>>();
+
+/** Renews from the stored sign-in, because the caller's copy may be from before the last renewal. */
+async function renewTokens(workspaceId: string, id: string): Promise<TokenSet | null> {
+	const connector = await getConnector(workspaceId, id);
+	const tokens = await openTokens(connector);
+	if (connector?.auth.kind !== "oauth" || connector.auth.client === null) return tokens;
+	if (tokens === null || !needsRefresh(tokens)) return tokens;
+	const before = connector.auth.sealed;
+	try {
+		const fresh = await refreshTokens(connector.auth.metadata, connector.auth.client, tokens);
+		const sealed = await sealText(JSON.stringify(fresh));
+		const saved = await updateDoc<Connector>(key(workspaceId, id), (current) =>
+			current?.auth.kind !== "oauth" || current.auth.sealed !== before
+				? null
+				: { ...current, auth: { ...current.auth, sealed } },
+		);
+		if (saved !== null) return fresh;
+	} catch {
+		// The stored token may still work for a few minutes; the next call finds out.
+	}
+	// Someone disconnected, signed in again, or renewed from another server meanwhile: what is stored now is what counts.
+	return openTokens(await getConnector(workspaceId, id));
+}
+
 /**
  * A live access token for an OAuth connector, refreshed when within five
  * minutes of expiry and the refresh saved. Null when nobody has signed in or
@@ -737,32 +721,17 @@ export async function connectorToken(
 		return connector.auth.connectedAt === null
 			? null
 			: connectToken(connector.auth.connector, connector.workspaceId);
-	if (
-		connector.auth.kind !== "oauth" ||
-		connector.auth.sealed === null ||
-		connector.auth.client === null
-	)
-		return null;
-	let tokens: TokenSet;
-	try {
-		tokens = JSON.parse(await unseal(connector.auth.sealed)) as TokenSet;
-	} catch {
-		return null;
-	}
-	if (needsRefresh(tokens)) {
-		try {
-			tokens = await refreshTokens(connector.auth.metadata, connector.auth.client, tokens);
-			const sealed = await sealText(JSON.stringify(tokens));
-			await updateDoc<Connector>(key(connector.workspaceId, connector.id), (current) =>
-				current === null || current.auth.kind !== "oauth"
-					? null
-					: { ...current, auth: { ...current.auth, sealed } },
-			);
-		} catch {
-			// The old token may still work for a few minutes; the next call finds out.
-			if (tokens.expiresAt !== null && tokens.expiresAt <= Date.now()) return null;
+	let tokens = await openTokens(connector);
+	if (tokens !== null && needsRefresh(tokens)) {
+		const id = key(connector.workspaceId, connector.id);
+		let renewal = renewals.get(id);
+		if (renewal === undefined) {
+			renewal = renewTokens(connector.workspaceId, connector.id).finally(() => renewals.delete(id));
+			renewals.set(id, renewal);
 		}
+		tokens = await renewal;
 	}
+	if (tokens === null || (tokens.expiresAt !== null && tokens.expiresAt <= Date.now())) return null;
 	return {
 		token: tokens.accessToken,
 		...(tokens.expiresAt === null ? {} : { expiresAt: tokens.expiresAt }),

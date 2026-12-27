@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	forgetGatewayCatalog,
-	FREE_FALLBACK,
 	freeDefault,
 	gatewayCatalog,
 	sortCatalog,
@@ -108,12 +107,13 @@ describe("ordering and the free default", () => {
 		]);
 	});
 
-	it("prefers a free model that can see screenshots, and falls back when none is free", () => {
-		expect(freeDefault({ models })).toBe("acme/eyes-free");
-		expect(freeDefault({ models: models.filter((model) => model.id !== "acme/eyes-free") })).toBe(
-			"acme/text-free",
-		);
-		expect(freeDefault({ models: [] })).toBe(FREE_FALLBACK);
+	it("prefers a free model that can see screenshots, and picks nothing when none is free", () => {
+		expect(freeDefault({ models })?.id).toBe("acme/eyes-free");
+		expect(
+			freeDefault({ models: models.filter((model) => model.id !== "acme/eyes-free") })?.id,
+		).toBe("acme/text-free");
+		expect(freeDefault({ models: models.filter((model) => !model.free) })).toBeUndefined();
+		expect(freeDefault({ models: [] })).toBeUndefined();
 	});
 });
 

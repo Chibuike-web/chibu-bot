@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { describeSchedule, isSchedule, nextRun, wallClock } from "../agent/lib/schedule";
+import {
+	cadenceText,
+	describeSchedule,
+	isSchedule,
+	nextRun,
+	wallClock,
+} from "../agent/lib/schedule";
 
 const NY = "America/New_York";
 const local = (at: Date, timezone = NY) => {
@@ -38,6 +44,21 @@ describe("nextRun", () => {
 		const after = nextRun(schedule, new Date("2026-03-08T15:00:00Z"));
 		expect(local(after)).toBe("2026-03-09 09:00");
 		expect(after.toISOString()).toBe("2026-03-09T13:00:00.000Z");
+	});
+
+	it("runs just after the jump when the clocks skip the time, on the day it was asked for", () => {
+		// New York skips 02:00 to 03:00 on 8 March 2026; Santiago skips midnight on Sunday 6 September.
+		const skipped = nextRun(
+			{ hour: 2, minute: 30, timezone: NY },
+			new Date("2026-03-07T12:00:00Z"),
+		);
+		expect(local(skipped)).toBe("2026-03-08 03:30");
+		const santiago = "America/Santiago";
+		const sunday = nextRun(
+			{ hour: 0, minute: 0, timezone: santiago, days: ["sun"] },
+			new Date("2026-09-03T12:00:00Z"),
+		);
+		expect(local(sunday, santiago)).toBe("2026-09-06 01:00");
 	});
 
 	it("keeps the local hour across an autumn fall-back", () => {
@@ -88,5 +109,27 @@ describe("describeSchedule", () => {
 				timezone: NY,
 			}),
 		).toBe("every weekday at 17:30 America/New_York");
+	});
+});
+
+describe("cadenceText", () => {
+	it("uses a 12-hour time and the city", () => {
+		expect(cadenceText({ hour: 8, minute: 30, timezone: NY }, null)).toBe(
+			"every day at 8:30 AM in New York",
+		);
+		expect(cadenceText({ hour: 0, minute: 5, days: ["mon", "fri"], timezone: NY }, null)).toBe(
+			"Mon, Fri at 12:05 AM in New York",
+		);
+		expect(cadenceText({ hour: 12, minute: 0, timezone: NY }, null)).toContain("12:00 PM");
+	});
+
+	it("uses the largest whole unit for an interval", () => {
+		const text = (every: number | null) => cadenceText(null, every);
+		expect(text(45)).toBe("every 45 minutes");
+		expect(text(60)).toBe("every hour");
+		expect(text(720)).toBe("every 12 hours");
+		expect(text(1440)).toBe("every day");
+		expect(text(4320)).toBe("every 3 days");
+		expect(text(null)).toBe("once");
 	});
 });

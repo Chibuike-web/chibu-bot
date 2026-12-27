@@ -8,14 +8,8 @@ import { getRoomState } from "../lib/roomstate";
 import { routeWork } from "../lib/routing";
 import { operator } from "../lib/session";
 import { briefFromRecipe, findRecipe, noteRecipeUsed } from "../lib/recipes";
-import {
-	DAYS,
-	defaultTimezone,
-	describeSchedule,
-	isSchedule,
-	nextRun,
-	type Schedule,
-} from "../lib/schedule";
+import { DAYS, describeSchedule, isSchedule, nextRun, type Schedule } from "../lib/schedule";
+import { defaultTimezone } from "../lib/timezone";
 import { looseBoolean } from "../lib/tool-input";
 import { effectiveEnv } from "../lib/settings/store";
 
@@ -40,12 +34,16 @@ export default defineTool({
 			.string()
 			.min(10)
 			.max(8_000)
-			.describe("Everything the bot needs: accounts, URLs, names, tone, and where the work lands."),
+			.describe(
+				'Everything the bot needs: accounts, URLs, names, tone, and where the work lands. Write a length as approximate ("about 60 words") unless the person asked for an exact count.',
+			),
 		successCriteria: z
 			.array(z.string().max(200))
 			.max(10)
 			.optional()
-			.describe("Checkable statements that define done."),
+			.describe(
+				"Checkable statements that define done. Write a length the same way as in the brief.",
+			),
 		startInMinutes: z.coerce
 			.number()
 			.int()
@@ -180,12 +178,15 @@ export default defineTool({
 			schedule = candidate;
 		}
 
+		// Stop cancels the jobs it finds, so one created after it would be left waiting.
+		ctx.abortSignal.throwIfAborted();
 		const job = await assignJob({
 			workspaceId: who.workspaceId,
 			botId: bot.id,
 			requestedBy: who.label,
 			title: input.title,
 			brief,
+			asked,
 			...(input.successCriteria
 				? { successCriteria: input.successCriteria }
 				: recipe !== null && recipe.successCriteria.length > 0

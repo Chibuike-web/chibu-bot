@@ -2,13 +2,12 @@
 import "../../lib/settings/built";
 import type { ModelMessage } from "ai";
 import { defineAgent, defineDynamic } from "eve";
+import { createCompactionHarness } from "eve/experimental/harness";
 
 import type { DynamicModelContext } from "eve";
 
 import {
-	customEndpoint,
 	effortInBrief,
-	endpointModel,
 	gatewaySelection,
 	modelForEffort,
 	modelInBrief,
@@ -48,7 +47,7 @@ type Chosen = {
  * A job keeps the model it started with: prompt caches are per model, and a
  * brief compacted out of the history must not switch it mid-run. The brief
  * names it (`run_job` writes the workspace's choice there, see
- * `model-settings.ts`), on AI Gateway or your own provider, so every step
+ * `model-settings.ts`), so every step
  * agrees on any instance; a brief that names none picks by its effort.
  */
 function modelFor(brief: string): Chosen {
@@ -57,9 +56,6 @@ function modelFor(brief: string): Chosen {
 		? { id: modelForEffort(effortInBrief(brief)), context: null, reasoning: null }
 		: { ...named, picked: true };
 }
-
-/** Your own provider's model is a live object, handed over with the context window eve cannot look up. */
-const endpoint = customEndpoint();
 
 /**
  * A run that was cancelled or halted by the budget makes no further model
@@ -84,9 +80,6 @@ async function refuseStoppedRun(ctx: DynamicModelContext): Promise<void> {
  * `BOT_TEAMMATE_REASONING` sets reasoning depth for every model, and the cost
  * limit is the backstop for a runaway loop.
  */
-/** The job's model, with AI Gateway's data controls and what eve cannot look up itself (see `gatewaySelection`). */
-const selection = (model: Chosen) => gatewaySelection(model);
-
 export default defineAgent({
 	description:
 		"Does the actual work of a job end to end: research, browser sessions, files, and drafts. Give it the full brief; it cannot see this conversation.",
@@ -96,24 +89,23 @@ export default defineAgent({
 		const model = await ctx.memo(["model", ctx.session.id], async () =>
 			modelFor(briefText((await ctx.messages()) as readonly ModelMessage[])),
 		);
-		if (endpoint !== null)
-			return {
-				model: endpointModel(endpoint, model.id),
-				modelContextWindowTokens: endpoint.contextWindowTokens,
-			};
-		if (model.picked !== true) return selection(model);
+		const selection = await gatewaySelection(model);
+		if (model.picked !== true) return selection;
 		// A model picked in the console is handed over live with its output limit (see `withOutputLimit`).
 		const { listedModel } = await import("../../lib/gateway-models");
-		return withOutputLimit(selection(model), await listedModel(model.id));
+		return withOutputLimit(selection, await listedModel(model.id));
 	}),
 	...reasoningFor(process.env.BOT_TEAMMATE_REASONING, "medium"),
 	compaction: {
 		threshold: 0.75,
 	},
-	// A job's run keeps its transcript too, as HQ's does (see agent/agent.ts).
-	experimental: { workflow: { retention: "default" } },
+	experimental: {
+		// A share of the window alone would let a model with a million tokens send 750,000 on every step.
+		harness: createCompactionHarness({ thresholdTokens: 122_880 }),
+		// A job's run keeps its transcript too, as HQ's does (see agent/agent.ts).
+		workflow: { retention: "default" },
+	},
 	limits: {
-		// Spend per window of the session; on a custom endpoint, token caps back the USD cap up for unpriced models.
-		sessionUsage: sessionUsage("job", Number(process.env.BOT_JOB_COST_LIMIT_USD ?? 5)),
+		sessionUsage: sessionUsage(Number(process.env.BOT_JOB_COST_LIMIT_USD ?? 5)),
 	},
 });

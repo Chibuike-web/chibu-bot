@@ -56,7 +56,6 @@ describe("a stopped teammate turn", () => {
 		vi.resetModules();
 		vi.unstubAllEnvs();
 		vi.stubEnv("BOT_STORE", "memory");
-		vi.stubEnv("BOT_MODEL_BASE_URL", "");
 		vi.stubEnv("BOT_BUDGET_MONTHLY_USD", "1");
 	});
 

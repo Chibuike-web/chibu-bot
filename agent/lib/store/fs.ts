@@ -1,12 +1,35 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { KvConflictError, type Kv, type KvPutOptions } from "./kv";
 
-const encode = (key: string) => key.split("/").map(encodeURIComponent).join(sep);
+/** `encodeURIComponent` leaves ".." alone, and an id a model made up would then read files outside its folder. */
+const encodeSegment = (segment: string) =>
+	segment === "." || segment === ".."
+		? segment.replaceAll(".", "%2E")
+		: encodeURIComponent(segment);
+const encode = (key: string) => key.split("/").map(encodeSegment).join(sep);
 const decode = (path: string) => path.split(sep).map(decodeURIComponent).join("/");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 32);
+
+const REPLACE_ATTEMPTS = 100;
+
+/** Windows refuses to replace a file while anything has it open, even to read it. A read is over in milliseconds, so try again after a random wait: an even one can keep landing on the next read. */
+async function replaceFile(staging: string, path: string): Promise<void> {
+	for (let attempt = 1; ; attempt += 1) {
+		try {
+			await rename(staging, path);
+			return;
+		} catch (error) {
+			const code = (error as NodeJS.ErrnoException).code;
+			const inUse = code === "EPERM" || code === "EACCES" || code === "EBUSY";
+			if (!inUse || attempt === REPLACE_ATTEMPTS) throw error;
+			await setTimeout(Math.random() * 50);
+		}
+	}
+}
 
 async function writeAtomic(path: string, value: string | Uint8Array) {
 	await mkdir(dirname(path), { recursive: true });
@@ -14,7 +37,7 @@ async function writeAtomic(path: string, value: string | Uint8Array) {
 	const staging = `${path}.${randomUUID()}.tmp`;
 	try {
 		await writeFile(staging, value);
-		await rename(staging, path);
+		await replaceFile(staging, path);
 	} catch (error) {
 		// Preserve the original write error if cleanup also fails.
 		await rm(staging, { force: true }).catch(() => undefined);

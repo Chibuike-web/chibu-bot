@@ -217,12 +217,14 @@ export function ComputerView({
 	}, []);
 
 	const state = member.status === "paused" ? "Paused" : PRESENCE_LABEL[member.presence];
-	const down = screen === "error" || screen === "starting";
+	const off =
+		screen === "error" || (screen === "connecting" && member.computer.browser === "error");
+	const down = off || screen === "starting";
 	const status = controlling
 		? "You're in control"
 		: heldByOther
 			? `${control.by} has control`
-			: screen === "error"
+			: off
 				? "Off"
 				: screen === "starting"
 					? "Starting"
@@ -248,11 +250,12 @@ export function ComputerView({
 		<div
 			className={cn(
 				"computer flex flex-col overflow-hidden text-foreground",
+				fills && "pt-[env(safe-area-inset-top)]",
 				full
 					? "fixed inset-0 z-50 animate-computer-overlay-in bg-background"
 					: dock === "side"
-						? "absolute inset-y-0 right-0 w-(--panel-width) rounded-3xl border bg-panel"
-						: "m-auto w-full max-w-xl rounded-3xl bg-panel ring-1 ring-border",
+						? "absolute inset-y-0 right-0 w-(--panel-width) border-l bg-panel"
+						: "mt-auto w-full rounded-t-3xl bg-panel pb-[env(safe-area-inset-bottom)] shadow-float sm:m-auto sm:max-w-xl sm:rounded-3xl sm:pb-0 sm:shadow-none sm:ring-1 sm:ring-border",
 			)}
 			role={full ? "dialog" : "region"}
 			aria-modal={full ? "true" : undefined}
@@ -266,7 +269,7 @@ export function ComputerView({
 						<i
 							className={cn(
 								"size-1.5 flex-none rounded-full bg-muted-foreground/50",
-								screen === "error" && "bg-destructive",
+								off && "bg-destructive",
 								screen === "starting" && "bg-warning",
 								(screen === "live" || screen === "relay") && "bg-success",
 							)}

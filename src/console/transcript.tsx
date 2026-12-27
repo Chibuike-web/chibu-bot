@@ -5,10 +5,12 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 import {
 	CheckIcon,
+	ChevronDownIcon,
 	CircleAlertIcon,
 	CircleCheckIcon,
 	CircleXIcon,
 	ClockIcon,
+	CopyIcon,
 	DotIcon,
 	FilePenIcon,
 	FolderIcon,
@@ -28,7 +30,11 @@ import {
 	XIcon,
 } from "lucide-react";
 
+import { jobFailure } from "../../agent/lib/job-failure";
+
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import {
 	Trace,
@@ -44,14 +50,23 @@ import {
 import { AskCard } from "./ask-card";
 import { Avatar } from "./avatar";
 import { clock, dividerWhen, needsDivider } from "./format";
-import { api } from "./api";
+import { api, errorMessage } from "./api";
 import type { Busy } from "./chat";
 import { LiveAvatar } from "./live-avatar";
 import { MentionText, useTeam } from "./mentions";
+import { DeclinedOffer, JoinedCard, OfferCard } from "./offer-card";
 import { Prose } from "./prose";
-import type { NoticeIcon, RoomSnapshot, RoomStore, StepsItem, TimelineItem } from "./room-store";
+import {
+	type JobItem,
+	type Notice,
+	type NoticeIcon,
+	type RoomSnapshot,
+	type RoomStore,
+	type StepsItem,
+	type TimelineItem,
+} from "./room-store";
 import { suggestionsFor } from "./suggestions";
-import type { Member } from "./types";
+import type { ActivityEvent, Member } from "./types";
 
 const STEP_WORDS: Readonly<Record<string, string>> = {
 	"job.assigned": "Assigned",
@@ -98,6 +113,8 @@ const THEIRS =
 	"max-w-[86vw] bg-bubble sm:max-w-[min(80vw,612px)] has-[table]:sm:max-w-full has-[pre]:sm:max-w-full";
 const PEERS = "max-w-[86vw] border border-border sm:max-w-[min(80vw,612px)]";
 
+const EVENT_CARD = "my-2 w-full max-w-[440px] flex-row gap-3 self-start px-3.5";
+
 /** How close to the bottom still counts as following the conversation. */
 const PINNED_PX = 90;
 
@@ -122,19 +139,25 @@ export function Transcript({
 	member,
 	room,
 	timeline,
+	activity,
 	busy,
 	user,
 	store,
 	onOpenComputer,
+	onSelect,
+	className,
 }: {
 	member: Member;
 	room: RoomSnapshot;
 	timeline: readonly TimelineItem[];
+	activity: readonly ActivityEvent[];
 	/** Teammates on work for this thread; see `busyIn` in chat.tsx. */
 	busy: readonly Busy[];
 	user: string;
 	store: RoomStore;
 	onOpenComputer: (requestId: string) => void;
+	onSelect: (id: string) => void;
+	className?: string;
 }) {
 	const scroller = useRef<HTMLDivElement>(null);
 	const team = useTeam();
@@ -189,7 +212,8 @@ export function Transcript({
 	};
 
 	let body: ReactNode = null;
-	if (room.loaded && timeline.length === 0 && room.optimistic.length === 0) {
+	const outgoing = room.optimistic.length + room.unsent.length;
+	if (room.loaded && timeline.length === 0 && outgoing === 0) {
 		body = (
 			<EmptyChat
 				member={member}
@@ -198,7 +222,7 @@ export function Transcript({
 				onSuggest={(text) => void store.send(text)}
 			/>
 		);
-	} else if (timeline.length > 0 || room.optimistic.length > 0) {
+	} else if (timeline.length > 0 || outgoing > 0) {
 		const rows: ReactNode[] = [];
 		let lastAt: string | null = null;
 
@@ -243,7 +267,9 @@ export function Transcript({
 							<div className={cn(BUBBLE, THEIRS)}>
 								<Prose text={item.text} />
 							</div>
-							<BranchButton eventId={item.key} store={store} disabled={room.live} />
+							{!item.fromJob && (
+								<BranchButton eventAt={item.at} store={store} disabled={room.live} />
+							)}
 						</div>,
 					);
 					break;
@@ -287,62 +313,117 @@ export function Transcript({
 						);
 						break;
 					}
+					if (item.action === "try-again") {
+						rows.push(
+							<ConnectionCard
+								key={item.key}
+								notice={item}
+								name={member.name}
+								old={item.old}
+								store={store}
+							/>,
+						);
+						break;
+					}
+					if (error || item.action !== undefined) {
+						const { resend } = item;
+						rows.push(
+							<Card key={item.key} size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
+								<Glyph
+									className={cn(
+										"mt-0.5 size-4 flex-none",
+										error ? "text-destructive" : "text-muted-foreground",
+									)}
+								/>
+								<div className="min-w-0 flex-1">
+									<p className="m-0 font-medium">{item.label}</p>
+									{item.detail ? (
+										<p className="m-0 mt-0.5 text-muted-foreground wrap-anywhere">{item.detail}</p>
+									) : null}
+									{item.action === "start-over" ? (
+										<Button
+											variant="secondary"
+											size="sm"
+											className="mt-2.5"
+											onClick={() => void store.startOver()}
+										>
+											Start over
+										</Button>
+									) : null}
+									{item.action === "open-connectors" ? (
+										<Button
+											size="sm"
+											className="mt-2.5"
+											onClick={() => window.location.assign("#connectors")}
+										>
+											Open connectors
+										</Button>
+									) : null}
+									{item.action === "open-models" ? (
+										<Button
+											variant="secondary"
+											size="sm"
+											className="mt-2.5"
+											onClick={() => window.location.assign("#models")}
+										>
+											Choose a model
+										</Button>
+									) : null}
+									{resend === undefined ? null : (
+										<Button
+											variant="secondary"
+											size="sm"
+											className="mt-2.5"
+											onClick={() => void store.retryReply(resend)}
+										>
+											Try again
+										</Button>
+									)}
+								</div>
+							</Card>,
+						);
+						break;
+					}
 					rows.push(
 						<div
 							key={item.key}
 							className={cn(
-								"my-2.5 flex flex-wrap items-center justify-center gap-1.5 self-center text-center text-sm text-faint",
-								error && "text-destructive",
+								"my-2 flex max-w-full items-center gap-1.5 self-center text-sm text-faint",
 								item.old && OLD,
 							)}
 						>
-							<span className="flex basis-full justify-center">
-								{face === undefined ? (
-									<Glyph
-										className={cn(
-											"size-3.5 flex-none",
-											error ? "text-destructive" : "text-muted-foreground",
-										)}
-									/>
-								) : (
-									<Avatar member={face} size={16} />
-								)}
+							{face === undefined ? (
+								<Glyph className="size-3.5 flex-none" />
+							) : (
+								<Avatar member={face} size={16} />
+							)}
+							<span className="min-w-0 wrap-anywhere">
+								{item.label}
+								{item.detail ? (
+									<b className="ml-1.5 font-medium text-muted-foreground">{item.detail}</b>
+								) : null}
 							</span>
-							<span>{item.label}</span>
-							{item.detail && error ? (
-								<span className="basis-full">
-									<span
-										className="mx-auto line-clamp-2 max-w-[560px] text-muted-foreground [overflow-wrap:anywhere]"
-										title={item.detail}
-									>
-										{item.detail}
-									</span>
-								</span>
-							) : null}
-							{item.detail && !error ? (
-								<b className="font-medium text-muted-foreground">{item.detail}</b>
-							) : null}
-							{item.action === "start-over" ? (
-								<span className="mt-1 flex basis-full justify-center">
-									<Button variant="secondary" size="xs" onClick={() => void store.startOver()}>
-										Start over
-									</Button>
-								</span>
-							) : null}
-							{item.action === "open-connectors" ? (
-								<span className="mt-1 flex basis-full justify-center">
-									<Button size="xs" onClick={() => window.location.assign("#connectors")}>
-										Open connectors
-									</Button>
-								</span>
-							) : null}
 						</div>,
 					);
 					break;
 				}
+				case "job":
+					rows.push(
+						<JobCard
+							key={item.key}
+							item={item}
+							bot={faceFor(item.botId ?? undefined)}
+							{...(member.kind === "hq" ? { onSelect } : {})}
+						/>,
+					);
+					break;
 				case "ask": {
 					const request = room.asks.get(item.requestId);
 					if (request === undefined) break;
+					const callId = request.action?.callId;
+					const email = activity.find(
+						(event) => event.data?.email !== undefined && event.data.callId === callId,
+					);
 					rows.push(
 						<AskCard
 							key={item.key}
@@ -350,6 +431,7 @@ export function Transcript({
 							resolution={
 								room.resolutions.get(item.requestId) ?? answeredResolution(member, request)
 							}
+							emailState={email === undefined ? undefined : String(email.data?.email)}
 							answering={room.answering.has(item.requestId)}
 							note={notes.get(item.requestId) ?? ""}
 							user={user}
@@ -358,6 +440,44 @@ export function Transcript({
 							onOpenComputer={() => onOpenComputer(item.requestId)}
 						/>,
 					);
+					break;
+				}
+				case "offer": {
+					const offer = room.offers.get(item.callId);
+					if (offer === undefined) break;
+					const { requestId } = offer;
+					rows.push(
+						<div
+							key={`${item.key}:message`}
+							className={cn(BUBBLE, THEIRS, "self-start", item.old && OLD)}
+						>
+							<Prose text={offer.message} />
+						</div>,
+					);
+					if (offer.outcome === "declined")
+						rows.push(<DeclinedOffer key={item.key} offer={offer} />);
+					if (offer.outcome === "open" && !item.old)
+						rows.push(
+							<OfferCard
+								key={item.key}
+								offer={offer}
+								request={requestId === null ? undefined : room.asks.get(requestId)}
+								answering={
+									requestId !== null &&
+									(room.answering.has(requestId) || room.resolutions.has(requestId))
+								}
+								onTick={(botId, checked) => store.tick(item.callId, botId, checked)}
+								onAnswer={(optionId, botIds) => {
+									if (requestId !== null) void store.answer(requestId, optionId, botIds.join(" "));
+								}}
+							/>,
+						);
+					break;
+				}
+				case "joined": {
+					const offer = room.offers.get(item.callId);
+					if (offer !== undefined)
+						rows.push(<JoinedCard key={item.key} offer={offer} onSelect={onSelect} />);
 					break;
 				}
 				case "steps":
@@ -388,7 +508,32 @@ export function Transcript({
 				</div>,
 			);
 		});
-		if (room.live && room.drafts.length === 0) {
+		room.unsent.forEach((unsent, index) => {
+			rows.push(
+				<div key={`unsent:${index}`} className="flex flex-col items-end self-end">
+					<div className={cn(BUBBLE, YOURS)}>{unsent.message}</div>
+					<div className="mb-1 flex items-center gap-1.5 text-sm text-destructive" role="alert">
+						<CircleAlertIcon className="size-3.5 flex-none" />
+						<span>{unsent.reason === null ? "Not sent" : `Not sent: ${unsent.reason}`}</span>
+						<Button
+							variant="link"
+							size="sm"
+							className="text-inherit underline"
+							onClick={() => void store.resend(unsent)}
+						>
+							Try again
+						</Button>
+					</div>
+				</div>,
+			);
+		});
+		const last = timeline.at(-1);
+		const jobShowsWork =
+			last?.kind === "steps" &&
+			!["job.done", "job.failed", "job.cancelled"].includes(last.events.at(-1)?.kind ?? "") &&
+			outgoing === 0 &&
+			member.jobs.some((job) => job.id === last.jobId && job.status !== "blocked");
+		if (room.live && room.drafts.length === 0 && !jobShowsWork) {
 			rows.push(
 				<div
 					key="working"
@@ -407,7 +552,7 @@ export function Transcript({
 					key={`busy:${bot.id}:${job.id}`}
 					className="work-trace my-2 max-w-[min(100%,560px)] gap-0.5 self-start text-sm"
 				>
-					<TraceLine status="running" className="text-foreground">
+					<TraceLine status="running">
 						<TraceIcon className="size-6">
 							<LiveAvatar member={bot} size={24} alive={index === 0} />
 						</TraceIcon>
@@ -439,12 +584,160 @@ export function Transcript({
 			}}
 		>
 			<div
-				className="transcript mx-auto flex max-w-[760px] flex-col px-4 pt-15 pb-28 sm:px-5 motion-safe:*:data-arrived:animate-arrive"
+				className={cn(
+					"transcript mx-auto flex max-w-[760px] flex-col px-4 pt-[calc(3.75rem+env(safe-area-inset-top))] sm:px-5 motion-safe:*:data-arrived:animate-arrive",
+					className,
+				)}
 				aria-live="polite"
 			>
 				{body}
 			</div>
 		</div>
+	);
+}
+
+function useJobRetry(jobId: string | null, retried: boolean) {
+	const [retrying, setRetrying] = useState(false);
+	const [problem, setProblem] = useState<string | null>(null);
+
+	const retry = async () => {
+		setRetrying(true);
+		setProblem(null);
+		try {
+			const response = await api(`/bot/v1/jobs/${encodeURIComponent(jobId ?? "")}/retry`, {
+				method: "POST",
+			});
+			if (response.ok) return;
+			setProblem(await errorMessage(response, "Could not start it again."));
+		} catch {
+			setProblem("Could not start it again.");
+		}
+		setRetrying(false);
+	};
+
+	return { again: retrying || retried, problem, retry };
+}
+
+function ConnectionCard({
+	notice,
+	name,
+	old,
+	store,
+}: {
+	notice: Notice;
+	name: string;
+	old: boolean | undefined;
+	store: RoomStore;
+}) {
+	const { resend } = notice;
+	const [copied, setCopied] = useState(false);
+	const advice =
+		resend === undefined
+			? "Check your internet connection, then send a message to carry on."
+			: notice.detail;
+	const explanation = `The connection dropped before ${name} could finish. A VPN or firewall can cause this. Turn it off or switch networks, then try again.`;
+
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(explanation);
+			setCopied(true);
+			setTimeout(() => setCopied(false), 1400);
+		} catch {
+			// Clipboard access can be refused; the text is still selectable.
+		}
+	};
+
+	return (
+		<Card size="sm" className={cn(EVENT_CARD, "flex-col gap-0 px-4", old && OLD)}>
+			<p className="m-0 flex items-center gap-2 font-medium">
+				<TriangleAlertIcon className="size-4 flex-none text-destructive" />
+				{notice.label}
+			</p>
+			<p className="m-0 mt-1 text-muted-foreground">{advice}</p>
+			<Collapsible className="mt-3.5">
+				<div className="flex min-h-8 items-center justify-between gap-3">
+					<CollapsibleTrigger className="group/details flex cursor-pointer items-center gap-1.5 rounded-md font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+						View details
+						<ChevronDownIcon className="size-3.5 text-muted-foreground transition-transform group-aria-expanded/details:rotate-180" />
+					</CollapsibleTrigger>
+					{resend === undefined ? null : (
+						<Button onClick={() => void store.retryReply(resend)}>Try again</Button>
+					)}
+				</div>
+				<CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
+					<div className="mt-3 flex items-start gap-2 rounded-lg bg-secondary p-3 text-muted-foreground">
+						<p className="m-0 min-w-0 flex-1">{explanation}</p>
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							onClick={() => void copy()}
+							aria-label={copied ? "Copied" : "Copy details"}
+						>
+							{copied ? <CheckIcon /> : <CopyIcon />}
+						</Button>
+					</div>
+				</CollapsibleContent>
+			</Collapsible>
+		</Card>
+	);
+}
+
+function JobCard({
+	item,
+	bot,
+	onSelect,
+}: {
+	item: JobItem & { readonly old?: boolean };
+	bot: Member | undefined;
+	onSelect?: (id: string) => void;
+}) {
+	const { again, problem, retry } = useJobRetry(item.jobId, item.retried);
+	const name = bot?.name ?? "A Bot";
+
+	return (
+		<Card size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
+			{bot === undefined ? null : <Avatar member={bot} size={28} />}
+			<div className="min-w-0 flex-1">
+				<div className="flex items-start gap-3">
+					<p className="m-0 min-w-0 flex-1 font-medium wrap-anywhere">{item.title}</p>
+					<p className="m-0 flex max-w-3/5 flex-none items-center gap-1.5 text-muted-foreground">
+						{item.failed ? (
+							<TriangleAlertIcon className="size-3.5 flex-none text-destructive" />
+						) : (
+							<CheckIcon className="size-3.5 flex-none text-success" />
+						)}
+						{item.failed ? `${name} couldn't finish` : `Done by ${name}`}
+					</p>
+				</div>
+				{item.failed ? (
+					<p className="m-0 mt-1 wrap-anywhere">{jobFailure(item.text)}</p>
+				) : (
+					<div className="mt-1">
+						<Prose text={item.text} />
+					</div>
+				)}
+				{item.failed ? (
+					<div className="mt-2.5 flex flex-wrap items-center gap-2">
+						{again ? <span className="text-muted-foreground">Started again</span> : null}
+						{!again && item.jobId !== null ? (
+							<Button size="sm" onClick={() => void retry()}>
+								Try again
+							</Button>
+						) : null}
+						{bot !== undefined && onSelect !== undefined ? (
+							<Button variant="secondary" size="sm" onClick={() => onSelect(bot.id)}>
+								{`Open ${bot.name}`}
+							</Button>
+						) : null}
+					</div>
+				) : null}
+				{problem === null ? null : (
+					<p className="m-0 mt-1.5 text-destructive" role="alert">
+						{problem}
+					</p>
+				)}
+			</div>
+		</Card>
 	);
 }
 
@@ -535,15 +828,6 @@ function useJournal(
 
 /** A page line links to the page; the rest are text. The label already says the verb, so a line that repeats it drops it. */
 
-/** How long a stretch of work took, in a few characters: "48s", "3m 05s", "1h 12m". */
-function took(fromIso: string, toIso: string): string {
-	const seconds = Math.max(0, Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 1000));
-	if (seconds < 60) return `${seconds}s`;
-	const minutes = Math.floor(seconds / 60);
-	if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
-	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-}
-
 const JOURNAL_ICONS: Readonly<Record<JournalLine["kind"], LucideIcon>> = {
 	progress: CheckIcon,
 	decision: GitBranchIcon,
@@ -596,8 +880,8 @@ function StepLine({
 
 /**
  * The steps a Bot logged for one job, as an AI Elements trace: one line with
- * the Bot's face, the job, how many steps and how long, shimmering while it
- * runs; open it for each step, and a long step opens to its whole text.
+ * the Bot's face, the job, where it stands and how many steps; open it for each
+ * step, and a long step opens to its whole text.
  */
 function StepsBlock({
 	block,
@@ -611,7 +895,6 @@ function StepsBlock({
 	onToggle: () => void;
 }) {
 	const latest = block.events[block.events.length - 1];
-	const first = block.events[0];
 	const title =
 		block.events
 			.map((event) => /"([^"]+)"/.exec(event.text)?.[1])
@@ -620,21 +903,25 @@ function StepsBlock({
 		latest !== undefined && ["job.done", "job.failed", "job.cancelled"].includes(latest.kind);
 	const failed = latest?.kind === "job.failed";
 	const journal = useJournal(block.jobId, open, !closed);
-	if (latest === undefined || first === undefined) return null;
-	const count = journal?.lines.length ?? block.events.length;
-	const span = took(first.at, closed ? latest.at : new Date().toISOString());
+	if (latest === undefined) return null;
+	const steps = block.events.filter(
+		(event) => !["job.done", "job.failed", "job.cancelled"].includes(event.kind),
+	);
+	const count = journal?.lines.length ?? steps.length;
+	const job = member.jobs.find((entry) => entry.id === block.jobId);
+	const working = !closed && (job?.status === "running" || job?.status === "dispatched");
+	let state = member.status === "paused" ? "Paused" : "Up next";
+	if (working) state = "Working";
+	else if (job?.status === "blocked") state = "Waiting";
+	if (latest.kind === "job.done") state = "Done";
+	if (latest.kind === "job.cancelled") state = "Cancelled";
+	if (failed) state = "Couldn't finish";
 
 	return (
 		<Trace className="job-trace my-2 self-stretch text-sm">
 			<TraceCollapsible open={open} onOpenChange={onToggle}>
 				<TraceCollapsibleTrigger>
-					<TraceLine
-						{...(closed
-							? failed
-								? { status: "error" as const }
-								: {}
-							: { status: "running" as const })}
-					>
+					<TraceLine status={failed ? "error" : undefined}>
 						<TraceIcon>
 							<Avatar
 								member={member}
@@ -642,10 +929,9 @@ function StepsBlock({
 								presence={latest.kind === "job.done" ? "done" : member.presence}
 							/>
 						</TraceIcon>
-						<TraceTitle className="text-foreground">{title}</TraceTitle>
+						<TraceTitle className={working ? "shimmer" : "text-foreground"}>{title}</TraceTitle>
 						<TraceDescription>
-							{count} {count === 1 ? "step" : "steps"} ·{" "}
-							{closed ? (failed ? `failed after ${span}` : `took ${span}`) : `${span} so far`}
+							{state} · {count} {count === 1 ? "step" : "steps"}
 						</TraceDescription>
 					</TraceLine>
 				</TraceCollapsibleTrigger>
@@ -667,26 +953,22 @@ function StepsBlock({
 										onRewind={block.jobId ? () => rewindTo(block.jobId as string, index + 1) : null}
 									/>
 								))
-							: block.events
-									.filter(
-										(event) => !["job.done", "job.failed", "job.cancelled"].includes(event.kind),
-									)
-									.map((event) => (
-										<StepLine
-											key={event.id}
-											icon={CheckIcon}
-											text={
-												event.kind === "job.progress"
-													? event.text
-													: `${STEP_WORDS[event.kind] ?? "Did"}: ${event.text}`
-											}
-											at={event.at}
-										/>
-									))}
+							: steps.map((event) => (
+									<StepLine
+										key={event.id}
+										icon={CheckIcon}
+										text={
+											event.kind === "job.progress"
+												? event.text
+												: `${STEP_WORDS[event.kind] ?? "Did"}: ${event.text}`
+										}
+										at={event.at}
+									/>
+								))}
 						{closed ? (
 							<StepLine
 								icon={failed ? CircleXIcon : CircleCheckIcon}
-								text={latest.text}
+								text={failed ? `Couldn't finish it. ${jobFailure(latest.text)}` : latest.text}
 								at={latest.at}
 								{...(failed ? { status: "error" as const } : {})}
 							/>
@@ -694,24 +976,60 @@ function StepsBlock({
 					</Trace>
 				</TraceCollapsibleContent>
 			</TraceCollapsible>
+			{failed ? (
+				<FailedWork
+					// Without the key, a second failure would still say "Started again".
+					key={latest.id}
+					jobId={block.jobId}
+					reason={jobFailure(latest.text)}
+				/>
+			) : null}
 		</Trace>
+	);
+}
+
+function FailedWork({ jobId, reason }: { jobId: string | null; reason: string }) {
+	const { again, problem, retry } = useJobRetry(jobId, false);
+	return (
+		<div className="flex flex-col items-start gap-2 pl-6 text-muted-foreground">
+			<p className="m-0">
+				{reason}
+				{again ? null : " Try again to carry on from where it stopped."}
+			</p>
+			{again ? (
+				<span>Started again</span>
+			) : (
+				<Button variant="secondary" size="sm" onClick={() => void retry()}>
+					Try again
+				</Button>
+			)}
+			{problem === null ? null : (
+				<p className="m-0 text-destructive" role="alert">
+					{problem}
+				</p>
+			)}
+		</div>
 	);
 }
 
 /** Takes a job back to just after step `index` (1-based count of steps kept). */
 async function rewindTo(jobId: string, index: number): Promise<string> {
-	const response = await api(`/bot/v1/jobs/${encodeURIComponent(jobId)}/rewind`, {
-		method: "POST",
-		body: JSON.stringify({ index }),
-	});
-	const body = (await response.json().catch(() => null)) as {
-		error?: string;
-		files?: { restoredFrom?: number; skipped?: string };
-	} | null;
-	if (!response.ok) return body?.error ?? "Could not rewind.";
-	return body?.files?.restoredFrom !== undefined
-		? "Rewound; files restored, starting again."
-		: `Rewound; files not restored (${body?.files?.skipped ?? "unknown"}).`;
+	try {
+		const response = await api(`/bot/v1/jobs/${encodeURIComponent(jobId)}/rewind`, {
+			method: "POST",
+			body: JSON.stringify({ index }),
+		});
+		const body = (await response.json().catch(() => null)) as {
+			error?: string;
+			files?: { restoredFrom?: number };
+		} | null;
+		if (!response.ok) return body?.error ?? "Could not rewind.";
+		return body?.files?.restoredFrom !== undefined
+			? "Rewound; files restored, starting again."
+			: "Rewound and starting again. This job's files could not be put back.";
+	} catch {
+		return "Could not rewind. Check your connection and try again.";
+	}
 }
 
 function JournalRow({
@@ -766,7 +1084,7 @@ function JournalRow({
 					<Button
 						variant="ghost"
 						size="xs"
-						className="invisible flex-none group-hover/step:visible focus-visible:visible"
+						className="flex-none opacity-0 transition-opacity group-hover/step:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
 						onClick={() => setAsking(true)}
 						title="Take the job back to just after this step"
 					>
@@ -832,7 +1150,7 @@ function EmptyChat({
 			<div className="mb-4 flex items-center gap-3">
 				<Avatar member={member} size={40} />
 				<div>
-					<h2 className="m-0 text-base font-medium">{member.name}</h2>
+					<h2 className="m-0 text-sm font-medium">{member.name}</h2>
 					<p className="mt-0.5 mb-0 text-sm text-muted-foreground">{member.title}</p>
 				</div>
 			</div>
@@ -846,7 +1164,7 @@ function EmptyChat({
 					<button
 						key={text}
 						type="button"
-						className="truncate py-1.5 text-left text-sm text-foreground hover:text-muted-foreground"
+						className="py-1.5 text-left text-sm text-foreground hover:text-muted-foreground"
 						onClick={() => onSuggest(text)}
 					>
 						{text}
@@ -873,21 +1191,20 @@ function EmptyChat({
  * to one of your own messages would leave a question hanging.
  */
 function BranchButton({
-	eventId,
+	eventAt,
 	store,
 	disabled,
 }: {
-	eventId: string;
+	eventAt: string;
 	store: RoomStore;
 	disabled: boolean;
 }) {
 	const [busy, setBusy] = useState(false);
-	if (!eventId.startsWith("evt_")) return null;
 	return (
 		<Button
 			variant="ghost"
 			size="icon"
-			className="flex-none text-muted-foreground opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100"
+			className="flex-none text-muted-foreground opacity-0 transition-opacity group-focus-within/msg:opacity-100 group-hover/msg:opacity-100 pointer-coarse:opacity-100"
 			aria-label="Branch from here"
 			title={
 				disabled ? "Wait for the reply to finish" : "Branch from here: carry on from this message"
@@ -895,7 +1212,7 @@ function BranchButton({
 			disabled={disabled || busy}
 			onClick={async () => {
 				setBusy(true);
-				await store.branch(eventId);
+				await store.branch(eventAt);
 				setBusy(false);
 			}}
 		>

@@ -40,6 +40,7 @@ const ctxFor = (sessionId: string, files: Record<string, Uint8Array> = {}) =>
 	({
 		session: {
 			id: sessionId,
+			parent: { callId: "call_run", sessionId: "sess_room", turn: { id: "t", sequence: 0 } },
 			auth: {
 				current: {
 					principalId: "runtime",
@@ -148,7 +149,7 @@ describe("fenced runs", () => {
 		});
 		expect(
 			await tools.saveArtifact.execute(
-				{ jobId: job.id, path: "work/a.txt" },
+				{ path: "work/a.txt" },
 				ctxFor("sess_A", { "work/a.txt": new TextEncoder().encode("from A") }),
 			),
 		).toMatchObject({ saved: false, reason: "superseded" });
@@ -184,7 +185,7 @@ describe("fenced runs", () => {
 		// B's own side writes still go through.
 		expect(
 			await tools.saveArtifact.execute(
-				{ jobId: job.id, path: "work/b.txt" },
+				{ path: "work/b.txt" },
 				ctxFor("sess_B", { "work/b.txt": new TextEncoder().encode("from B") }),
 			),
 		).toMatchObject({ saved: true });
@@ -334,6 +335,74 @@ describe("fenced writes retried after they landed", () => {
 
 		const unchanged = await jobs.patchJobAsRun(WORKSPACE, job.id, "sess_A", () => null);
 		expect(unchanged.ok && unchanged.job.artifacts).toHaveLength(1);
+	});
+});
+
+describe("a run whose job was put back in the queue", () => {
+	beforeEach(() => {
+		vi.resetModules();
+		vi.stubEnv("BOT_STORE", "memory");
+	});
+
+	const result: JobResult = {
+		summary: "Three new listings.",
+		deliverable: "A, B, C.",
+		openQuestions: [],
+		needsHuman: false,
+	};
+
+	it.each(["paused", "rewound"])("cannot close it once it was %s", async (how) => {
+		const { jobs, job, claim, read } = await setup();
+		await claim("lease_A");
+		await (how === "paused"
+			? jobs.pauseJob(WORKSPACE, job.id)
+			: jobs.rewindJob(WORKSPACE, job.id, 0, "operator"));
+		const waiting = await read();
+		expect(waiting).toMatchObject({ status: "queued", lease: null });
+
+		const token = "lease_A";
+		expect(await jobs.completeJob(WORKSPACE, job.id, result, { token })).toBeNull();
+		expect(await jobs.failJob(WORKSPACE, job.id, "boom", { token })).toBeNull();
+		expect(await jobs.blockJob(WORKSPACE, job.id, "Which one?", { token })).toBeNull();
+		expect(await jobs.sendBack(WORKSPACE, job.id, "Again", { token, result })).toBeNull();
+		expect(await read()).toEqual(waiting);
+	});
+
+	it("counts a close that landed but was reported as a conflict", async () => {
+		const { jobs, job, claim } = await setup();
+		await claim("lease_A");
+		const { KvConflictError, store } = await import("../agent/lib/store");
+		const kv = store();
+		const put = kv.put.bind(kv);
+		let reported = false;
+		vi.spyOn(kv, "put").mockImplementation(async (key, value, options) => {
+			const version = await put(key, value, options);
+			if (!reported && key.endsWith(`${job.id}.json`)) {
+				reported = true;
+				throw new KvConflictError(key);
+			}
+			return version;
+		});
+		expect(await jobs.completeJob(WORKSPACE, job.id, result, { token: "lease_A" })).toMatchObject({
+			status: "done",
+			result,
+		});
+		expect(reported).toBe(true);
+	});
+
+	it("cannot use the browser, not even to read", async () => {
+		const { jobs, tools, job, claim } = await setup();
+		await claim("lease_A");
+		await tools.jobBrief.execute({ jobId: job.id, runToken: "lease_A" }, ctxFor("sess_A"));
+		const { browser } = await vi.importActual<
+			typeof import("../agent/subagents/teammate/lib/browser")
+		>("../agent/subagents/teammate/lib/browser");
+		await jobs.pauseJob(WORKSPACE, job.id);
+		for (const args of [["open", "https://example.com"], ["read"], ["snapshot", "-i"]])
+			expect(await browser(ctxFor("sess_A"), args)).toMatchObject({
+				ok: false,
+				error: expect.stringContaining("no longer owns"),
+			});
 	});
 });
 

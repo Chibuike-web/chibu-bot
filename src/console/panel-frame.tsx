@@ -10,7 +10,6 @@ import {
 	type KeyboardEvent,
 } from "react";
 
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 import { save, useSaved } from "./saved";
@@ -18,11 +17,8 @@ import { save, useSaved } from "./saved";
 const PANEL_DEFAULT_WIDTH = 300;
 const PANEL_MIN_WIDTH = 280;
 const PANEL_MAX_WIDTH = 900;
-/** The sidebar's column, the room the chat keeps beside a wide panel, and the gaps around the panels. */
 const SIDEBAR_WIDTH = 300;
 const CHAT_MIN_WIDTH = 380;
-const FRAME_INSET = 16;
-const PANEL_GAP = 12;
 const KEY_STEP = 24;
 
 function subscribeToResize(onResize: () => void): () => void {
@@ -46,10 +42,7 @@ function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_WIDTH) {
 	);
 	const max = Math.max(
 		PANEL_MIN_WIDTH,
-		Math.min(
-			PANEL_MAX_WIDTH,
-			viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH - PANEL_GAP - 2 * FRAME_INSET,
-		),
+		Math.min(PANEL_MAX_WIDTH, viewport - SIDEBAR_WIDTH - CHAT_MIN_WIDTH),
 	);
 	const clamp = (width: number) => Math.round(Math.min(max, Math.max(PANEL_MIN_WIDTH, width)));
 
@@ -84,9 +77,7 @@ function PanelResizer({
 
 	return (
 		<div
-			// The 12px gap beside the panel is the grab strip, with a 2px line in its middle that lights
-			// up while hovered, focused or dragged (the app carries data-resizing during a drag).
-			className="absolute inset-y-0 left-0 z-5 w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-[5px] after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-ring focus-visible:after:bg-ring in-data-resizing:after:bg-ring"
+			className="absolute inset-y-0 left-0 z-5 w-3 cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:bg-transparent after:transition-colors after:content-[''] hover:after:bg-ring focus-visible:after:bg-ring in-data-resizing:after:bg-ring"
 			role="separator"
 			aria-orientation="vertical"
 			aria-label="Resize the panel"
@@ -102,7 +93,7 @@ function PanelResizer({
 			}}
 			onPointerMove={(event) => {
 				if (event.currentTarget.hasPointerCapture(event.pointerId))
-					setWidth(window.innerWidth - FRAME_INSET - PANEL_GAP / 2 - event.clientX);
+					setWidth(window.innerWidth - event.clientX);
 			}}
 			onLostPointerCapture={() => onResizing(false)}
 			onKeyDown={nudge}
@@ -110,9 +101,6 @@ function PanelResizer({
 		/>
 	);
 }
-
-// Keep this array stable across renders, or the Drawer re-snaps the sheet.
-const SHEET_SNAP_POINTS = [0.6, 1];
 
 export function PanelFrame({
 	mode,
@@ -122,7 +110,7 @@ export function PanelFrame({
 	computer,
 	children,
 }: {
-	mode: "sheet" | "dialog" | "side";
+	mode: "screen" | "side";
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onResizing: (resizing: boolean) => void;
@@ -132,41 +120,20 @@ export function PanelFrame({
 	const panel = usePanelWidth();
 	const dock = usePanelWidth("bot.dock-width", 600);
 
-	if (mode === "sheet")
+	if (mode === "screen")
 		return (
-			<Drawer.Root
-				open={open}
-				onOpenChange={onOpenChange}
-				swipeDirection="down"
-				snapPoints={SHEET_SNAP_POINTS}
-			>
+			<Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="right">
 				<Drawer.Portal>
-					<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_0.6_*_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-					<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
+					<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
 						<Drawer.Popup
 							aria-label="Details"
-							className="relative flex h-[95dvh] w-full translate-y-[calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[max(0px,calc(var(--drawer-snap-point-offset)_+_var(--drawer-swipe-movement-y)))] shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-ending-style:pb-0 data-starting-style:translate-y-full data-starting-style:pb-0 data-swiping:select-none data-swiping:duration-0"
+							className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden bg-panel pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-x-full data-starting-style:translate-x-full data-swiping:select-none data-swiping:duration-0"
 						>
-							<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
-								<span className="h-1 w-9 rounded-full bg-selected" />
-							</div>
-							<div className="relative min-h-0 flex-1 touch-auto">{children}</div>
+							<div className="flex min-w-0 flex-1 touch-auto flex-col">{children}</div>
 						</Drawer.Popup>
 					</Drawer.Viewport>
 				</Drawer.Portal>
 			</Drawer.Root>
-		);
-	if (mode === "dialog")
-		return (
-			<Dialog open={open} onOpenChange={onOpenChange}>
-				<DialogContent
-					showCloseButton={false}
-					className="h-[min(760px,calc(100dvh-2rem))] w-[min(550px,calc(100%-2rem))] shadow-float sm:max-w-none"
-				>
-					<DialogTitle className="sr-only">Details</DialogTitle>
-					{children}
-				</DialogContent>
-			</Dialog>
 		);
 
 	// Animate the slot's width: grid columns sized `auto` do not animate.
@@ -177,7 +144,7 @@ export function PanelFrame({
 			style={{ "--panel-width": `${pane.width}px` } as CSSProperties}
 			className={cn(
 				"panel-slot relative min-h-0 min-w-0 overflow-hidden transition-[width] duration-240 ease-[cubic-bezier(0.2,0,0,1)] in-data-[resizing]:transition-none motion-reduce:transition-none",
-				open || docked ? "w-[calc(var(--panel-width)+12px)]" : "w-0",
+				open || docked ? "w-(--panel-width)" : "w-0",
 			)}
 			inert={!open && !docked}
 		>
@@ -185,7 +152,7 @@ export function PanelFrame({
 			{docked ? (
 				computer
 			) : (
-				<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden rounded-3xl border *:min-h-0 *:flex-1">
+				<div className="absolute inset-y-0 right-0 flex w-(--panel-width) flex-col overflow-hidden">
 					{children}
 				</div>
 			)}

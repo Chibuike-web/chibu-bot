@@ -7,8 +7,8 @@
  * the computer, wait for it to end, and report what the computer looked like:
  * the Docker container's id and start time, and the file.
  *
- *   SPIKE_ENV=<env file> SPIKE_TOKEN=<console token> node scripts/spikes/computer-hop.mjs dev one
- *   SPIKE_ENV=… SPIKE_TOKEN=… node scripts/spikes/computer-hop.mjs start two
+ *   SPIKE_ENV=<env file> node scripts/spikes/computer-hop.mjs dev one
+ *   SPIKE_ENV=… node scripts/spikes/computer-hop.mjs start two
  *
  * The env file exports BOT_WORKFLOW_WORLD=@workflow/world-postgres,
  * WORKFLOW_POSTGRES_URL, BOT_STORE=fs, BOT_DATA_DIR, BOT_COMPUTER=local and
@@ -22,13 +22,12 @@ if (!["dev", "start"].includes(mode ?? "") || !label) {
 	console.error("Usage: node scripts/spikes/computer-hop.mjs <dev|start> <label>");
 	process.exit(2);
 }
-const token = process.env.SPIKE_TOKEN;
 const envFile = process.env.SPIKE_ENV;
-if (!token || !envFile) {
-	console.error("Set SPIKE_ENV and SPIKE_TOKEN.");
+if (!envFile) {
+	console.error("Set SPIKE_ENV.");
 	process.exit(2);
 }
-const env = { ...process.env, BOT_CONSOLE_TOKEN: token, BOT_PREWARM_ON_START: "0" };
+const env = { ...process.env, BOT_CONSOLE_OPEN: "1", BOT_PREWARM_ON_START: "0" };
 for (const line of readFileSync(envFile, "utf8").split("\n")) {
 	const match = /^(?:export\s+)?([A-Z0-9_]+)=(.*)$/.exec(line.trim());
 	if (match) env[match[1]] = match[2].replace(/^"|"$/g, "");
@@ -40,7 +39,6 @@ const call = async (path, init = {}) => {
 	const response = await fetch(`${base}${path}`, {
 		...init,
 		headers: {
-			authorization: `Bearer ${token}`,
 			"content-type": "application/json",
 			...init.headers,
 		},

@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 
 import { cn } from "@/lib/utils";
 
-import type { Hover, Member, Presence } from "./types";
+import type { Member, Presence } from "./types";
 
 /**
  * Simple shapes and expressive eyes: one visual system, and a teammate you can
@@ -95,18 +95,18 @@ const EYE_MOTION: Partial<Record<Presence, string>> = {
 /** The face squishes once when the row, tile, hero or header chip it sits in is pointed at. */
 const BOOP = "motion-safe:[:is(.row,.tile,.hero-face,.head-chip):hover_&]:animate-av-boop";
 
-export function Avatar({
+export function Avatar<M extends Pick<Member, "id" | "kind" | "status" | "presence">>({
 	member,
 	size = 22,
 	presence,
 	onHover,
 	className,
 }: {
-	member: Member;
+	member: M;
 	size?: number;
 	/** Overrides the member's presence, for a face shown in a specific context. */
 	presence?: Presence;
-	onHover?: (hover: Hover | null) => void;
+	onHover?: (hover: { member: M; rect: DOMRect } | null) => void;
 	className?: string;
 }) {
 	const seed = hash(member.id);

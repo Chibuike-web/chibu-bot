@@ -19,14 +19,18 @@ import {
 } from "../hands";
 import {
 	allocateScreen,
-	finishHandover,
+	endHandovers,
+	type Handover,
+	handoverBelongsTo,
 	HQ_SCREEN_USER,
+	isRequestOf,
 	liveControl,
 	readBotTabs,
 	setBrowserState,
 	setControl,
 	teamScreen,
 	touchScreen,
+	waitingHandovers,
 	type ScreenAllocation,
 	type ScreenControl,
 } from "./screens";
@@ -159,11 +163,24 @@ async function tabForMember(workspaceId: string, botId: string): Promise<string 
 	return recent?.targetId ?? null;
 }
 
-/** Bring the member's tab to the front of the shared window, best-effort. */
-async function activateFor(workspaceId: string, botId: string, n: number): Promise<void> {
-	const targetId = await tabForMember(workspaceId, botId);
+/** The request a member's view is about: its own, or on HQ's desk whoever asked first. */
+const handoverFor = (screen: ScreenAllocation | null, botId: string): Handover | null =>
+	waitingHandovers(screen).find(
+		(handover) => botId === HQ_SCREEN_USER || handoverBelongsTo(handover, botId),
+	) ?? null;
+
+/**
+ * Bring a member's tab to the front of the shared window, best-effort: the one
+ * it asked for help with, or else its own. HQ's desk shows whoever is asking.
+ */
+async function activateFor(
+	workspaceId: string,
+	botId: string,
+	screen: ScreenAllocation,
+): Promise<void> {
+	const targetId = handoverFor(screen, botId)?.targetId ?? (await tabForMember(workspaceId, botId));
 	if (targetId === null) return;
-	await withComputer((hands) => hands.browser.activate(n, targetId)).catch(() => undefined);
+	await withComputer((hands) => hands.browser.activate(screen.n, targetId)).catch(() => undefined);
 }
 
 const noBot = () => json({ error: "no such bot" }, 404);
@@ -232,7 +249,7 @@ export async function openBrowser(
 	}
 	if (started.value.started || screen.browser.state !== "on") await setBrowserState(screen.n, "on");
 	// Watching this member: bring its tab to the front so the live picture is its work.
-	await activateFor(access.workspaceId, bot.id, screen.n);
+	await activateFor(access.workspaceId, bot.id, screen);
 	return connection(bot.id, screen, wantsControl ? "control" : "view", { host });
 }
 
@@ -284,8 +301,8 @@ export async function takeControl(
 	const started = await withComputer((hands) => hands.screen.ensure(screen.n, { wait: false }));
 	if (!started.ok) return started.response;
 	// Control should land on this member's own tab, not whatever was last on screen.
-	await activateFor(access.workspaceId, bot.id, screen.n);
-	const url = screen.handover?.url ?? null;
+	await activateFor(access.workspaceId, bot.id, screen);
+	const url = handoverFor(screen, bot.id)?.url ?? null;
 	if (started.value.started && url !== null) {
 		// The browser restarted since the Bot asked. It reopens its last tabs; only
 		// if it came back empty does the page the Bot was on get opened.
@@ -350,7 +367,9 @@ export async function releaseControl(
 	if (bot === null) return noBot();
 	const screen = await teamScreen(access.workspaceId);
 	const current = screen === null ? null : liveControl(screen);
-	const handover = screen?.handover ?? null;
+	const handover =
+		waitingHandovers(screen).find((entry) => isRequestOf(current?.requestId ?? null, entry)) ??
+		handoverFor(screen, bot.id);
 	if (screen === null || current === null) {
 		return json({
 			released: true,
@@ -375,7 +394,11 @@ export async function releaseControl(
 		// step, so the handover is over.
 		const job = await getJob(access.workspaceId, handover.jobId).catch(() => null);
 		const over = job === null || ["done", "failed", "cancelled"].includes(job.status);
-		if (over) await finishHandover(screen.n).catch(() => null);
+		if (over)
+			await endHandovers(
+				access.workspaceId,
+				(entry) => entry.requestId === handover.requestId,
+			).catch(() => null);
 	}
 	if (options.handBack) {
 		await record({

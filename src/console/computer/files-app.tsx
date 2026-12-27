@@ -205,7 +205,7 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 				credentials: "same-origin",
 				headers: { "content-type": "application/octet-stream" },
 			});
-			if (response.status === 401) {
+			if (response.status === 503) {
 				redirectToLogin();
 				return;
 			}

@@ -49,6 +49,27 @@ export function Thread({ name }: { name: string }) {
 	if (thread === null || member === undefined) return null;
 	const { board, isTablet, isMobile, showPanel, computerView } = thread;
 
+	const details = (
+		<DetailsPanel
+			key={`${member.id}:${thread.panelOpenings}`}
+			member={member}
+			members={board.members}
+			activity={board.activity}
+			user={board.user}
+			onClose={() => showPanel(false)}
+			onSelect={(id) => {
+				thread.select(id);
+				if (isTablet) showPanel(false);
+			}}
+			onTakeover={() => {
+				thread.openComputer(computerFor(member, board.members).id, null);
+				if (isTablet) showPanel(false);
+			}}
+			onChanged={thread.refresh}
+			onHover={thread.setHover}
+			profileEditor={thread.profileEditor}
+		/>
+	);
 	return (
 		<>
 			<ChatPane
@@ -61,40 +82,28 @@ export function Thread({ name }: { name: string }) {
 				sidebarOpen={thread.sidebarOpen}
 				onToggleSidebar={thread.toggleSidebar}
 				panelOpen={thread.panelOpen}
-				onTogglePanel={() => showPanel(!thread.panelOpen)}
-				onOpenPanel={() => showPanel(true)}
+				onPanelOpenChange={showPanel}
+				details={isTablet && !isMobile ? details : null}
+				onSelect={thread.select}
+				computerError={board.computer.error}
+				onChanged={thread.refresh}
 				onOpenComputer={(requestId) =>
 					thread.openComputer(computerFor(member, board.members).id, requestId)
 				}
 				computer={isTablet ? computerView : null}
 				onHover={thread.setHover}
 			/>
-			<PanelFrame
-				mode={isMobile ? "sheet" : isTablet ? "dialog" : "side"}
-				open={thread.panelOpen}
-				onOpenChange={showPanel}
-				onResizing={thread.setResizing}
-				computer={computerView}
-			>
-				<DetailsPanel
-					key={member.id}
-					member={member}
-					members={board.members}
-					activity={board.activity}
-					onClose={() => showPanel(false)}
-					onSelect={(id) => {
-						thread.select(id);
-						if (isTablet) showPanel(false);
-					}}
-					onTakeover={() => {
-						thread.openComputer(computerFor(member, board.members).id, null);
-						if (isTablet) showPanel(false);
-					}}
-					onChanged={thread.refresh}
-					onHover={thread.setHover}
-					profileEditor={thread.profileEditor}
-				/>
-			</PanelFrame>
+			{isTablet && !isMobile ? null : (
+				<PanelFrame
+					mode={isMobile ? "screen" : "side"}
+					open={thread.panelOpen}
+					onOpenChange={showPanel}
+					onResizing={thread.setResizing}
+					computer={computerView}
+				>
+					{details}
+				</PanelFrame>
+			)}
 		</>
 	);
 }

@@ -27,7 +27,7 @@ export interface JournalEntry {
 	readonly kind: JournalKind;
 	/** One line, in the operator's words. */
 	readonly text: string;
-	/** For the next run: a page's `url`, a file's `path`, an artifact's `id`, a question's `requestId`. */
+	/** For the next run: a page's `url`, a file's `path`, an artifact's `id`, a question's `requestId`, finished text as `written`. */
 	readonly data?: Readonly<Record<string, string | number | boolean | null>>;
 }
 
@@ -150,7 +150,7 @@ export const REPLAY_LINES = 30;
  */
 export function renderJournal(
 	journal: readonly JournalEntry[],
-	options: { readonly limit?: number } = {},
+	options: { readonly limit?: number; readonly lastResultAt?: string | undefined } = {},
 ): string {
 	if (journal.length === 0) return "";
 	const limit = options.limit ?? REPLAY_LINES;
@@ -159,13 +159,20 @@ export function renderJournal(
 	const skipped = journal.length - recent.length;
 	const page = lastPage(journal);
 	const files = filesWritten(journal);
+	// A routine keeps its journal between cycles: text from before the last result is old work.
+	const lastResultAt = options.lastResultAt ?? "";
+	const written = journal
+		.filter((entry) => typeof entry.data?.written === "string" && entry.at > lastResultAt)
+		.slice(-REPLAY_LINES);
 	const asked = journal
 		.filter((entry) => entry.kind === "asked" || entry.kind === "handover")
 		.slice(-4);
 
 	const lines = [
 		"## Where the last run got to",
-		`An earlier run of this job stopped before it finished. This is what it recorded (${journal.length} steps). Continue from here: do not redo a step listed below unless the page or file shows it did not land.`,
+		`An earlier run of this job stopped before it finished. This is what it recorded (${journal.length} steps). Continue from here. Check each step below before you skip it:`,
+		"- An action in the outside world, such as a message sent or a form submitted, is done. Do not repeat it unless the page shows it did not land.",
+		'- Writing or findings are done only if you can read them here, in a file or in an artifact. A line such as "Wrote the intro" without the intro means the text is lost: do that step again first.',
 	];
 	if (decisions.length > 0)
 		lines.push("", "Decisions so far:", ...decisions.map((entry) => `- ${entry.text}`));
@@ -176,6 +183,8 @@ export function renderJournal(
 	recent.forEach((entry, index) =>
 		lines.push(`${skipped + index + 1}. [${entry.kind}] ${entry.text}`),
 	);
+	if (written.length > 0) lines.push("", "Text already finished (do not write it again):");
+	for (const entry of written) lines.push("", `### ${entry.text}`, String(entry.data?.written));
 	if (page !== null) lines.push("", `Open page: ${page.url}`);
 	if (files.length > 0) lines.push("", `Files written: ${files.slice(-12).join(", ")}`);
 	if (asked.length > 0)

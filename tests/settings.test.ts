@@ -27,6 +27,31 @@ const tenant = { workspaceId: "acme", owner: false, by: "ann" };
 const load = () => import("../agent/lib/settings/store");
 
 describe("effectiveEnv", () => {
+	it("ignores legacy local model names in both runtime settings and the console", async () => {
+		const { DEPLOYMENT_KEY, effectiveEnv, saveSettings, settingsReport } = await load();
+		const { writeDoc } = await import("../agent/lib/store");
+		await writeDoc(DEPLOYMENT_KEY, {
+			values: { BOT_JEV_MODEL: "qwen3:8b", BOT_MEMORY_EMBEDDING_MODEL: "nomic-embed-text" },
+		});
+		const base = { BOT_JEV_MODEL: "typesafe-ai/jev" };
+		const env = await effectiveEnv(undefined, base);
+		expect(env.BOT_JEV_MODEL).toBe(base.BOT_JEV_MODEL);
+		expect(env.BOT_MEMORY_EMBEDDING_MODEL).toBeUndefined();
+		const { settings } = await settingsReport(owner, base);
+		expect(settings.find((s) => s.env === "BOT_JEV_MODEL")).toMatchObject({
+			source: "env",
+			value: base.BOT_JEV_MODEL,
+		});
+		expect(settings.find((s) => s.env === "BOT_MEMORY_EMBEDDING_MODEL")).toMatchObject({
+			source: "default",
+		});
+		for (const name of ["BOT_JEV_MODEL", "BOT_MEMORY_EMBEDDING_MODEL"]) {
+			expect(await saveSettings(owner, { [name]: "local:8b" })).toMatchObject({ ok: false });
+			expect(await saveSettings(owner, { [name]: "provider/model" })).toEqual({ ok: true });
+			expect((await effectiveEnv())[name]).toBe("provider/model");
+		}
+	});
+
 	it("lays saved values over the environment, which stays the default", async () => {
 		vi.stubEnv("BOT_BROWSER_PAGE_CHARS", "8000");
 		const { effectiveEnv, saveSettings } = await load();
@@ -139,6 +164,24 @@ describe("settingsReport", () => {
 		expect(all.map((setting) => setting.env)).not.toContain("BOT_HQ_MODEL");
 	});
 
+	it("shows the environment's budget when the saved one is above it", async () => {
+		vi.stubEnv("BOT_BUDGET_MONTHLY_USD", "100");
+		const { saveSettings, settingsReport } = await load();
+		const { workspaceLimits } = await import("../agent/lib/budget");
+		const shown = async () =>
+			(await settingsReport(owner)).settings.find(
+				(setting) => setting.env === "BOT_BUDGET_MONTHLY_USD",
+			);
+		for (const above of ["500", "0"]) {
+			await saveSettings(owner, { BOT_BUDGET_MONTHLY_USD: above });
+			expect(await shown()).toMatchObject({ value: "100", source: "env", overLimit: above });
+			expect(await workspaceLimits("default")).toMatchObject({ monthlyUsd: 100 });
+		}
+		await saveSettings(owner, { BOT_BUDGET_MONTHLY_USD: 40 });
+		expect(await shown()).toMatchObject({ value: "40", source: "setting", overLimit: null });
+		expect(await workspaceLimits("default")).toMatchObject({ monthlyUsd: 40 });
+	});
+
 	it("says where each value comes from, and when a saved one hides the environment's", async () => {
 		vi.stubEnv("BOT_BROWSER_PAGE_CHARS", "8000");
 		const { saveSettings, settingsReport } = await load();
@@ -233,12 +276,12 @@ describe("data controls and reasoning use what Settings say", () => {
 		const { saveSettings } = await load();
 		const { gatewaySelection, gatewayModelOptions, modelInBrief, modelLine } =
 			await import("../agent/lib/models");
-		expect(gatewayModelOptions().modelOptions).toBeUndefined();
+		expect((await gatewayModelOptions()).modelOptions).toBeUndefined();
 		await saveSettings(owner, { BOT_ZDR: true });
-		expect(JSON.stringify(gatewayModelOptions())).toContain("zeroDataRetention");
-		expect(gatewaySelection({ id: "a/b", level: "high" }).reasoning).toBe("high");
+		expect(JSON.stringify(await gatewayModelOptions())).toContain("zeroDataRetention");
+		expect((await gatewaySelection({ id: "a/b", level: "high" })).reasoning).toBe("high");
 		// A model that does not reason gets none, whatever Settings ask.
-		expect(gatewaySelection({ id: "a/b", reasoning: false, level: "high" }).reasoning).toBe(
+		expect((await gatewaySelection({ id: "a/b", reasoning: false, level: "high" })).reasoning).toBe(
 			"provider-default",
 		);
 		// The level rides in the brief with the model, so the run keeps it.
@@ -268,7 +311,7 @@ describe("the team and the background worker use what Settings say", () => {
 	it("reads a workspace's timezone and first Bot's name, and the worker's pace, from Settings", async () => {
 		vi.stubEnv("BOT_TIMEZONE", "UTC");
 		const { effectiveEnv, saveSettings } = await load();
-		const { defaultTimezone } = await import("../agent/lib/schedule");
+		const { defaultTimezone } = await import("../agent/lib/timezone");
 		const { defaultBotName } = await import("../agent/lib/default-bot");
 		const { workerEverySeconds } = await import("../agent/lib/worker");
 		await saveSettings(tenant, { BOT_TIMEZONE: "Asia/Tokyo", BOT_DEFAULT_BOT_NAME: "Iris" });
@@ -358,6 +401,19 @@ describe("settings the build fixes", () => {
 		expect((await effectiveEnv()).BOT_JOB_COST_LIMIT_USD).toBe("2");
 		expect(await rebuildPlan()).toMatchObject({ changed: false });
 		expect(await job()).toMatchObject({ pending: false });
+	});
+
+	it("never records a secret, or says one waits for a build", async () => {
+		const { builtKey, recordBuilt, saveSettings, settingsReport } = await load();
+		const address = "postgres://user:hidden@db.example/bot";
+		await saveSettings(owner, { WORKFLOW_POSTGRES_URL: address });
+		await recordBuilt({ ...process.env, WORKFLOW_POSTGRES_URL: address });
+		const { readDoc } = await import("../agent/lib/store");
+		expect(JSON.stringify(await readDoc(builtKey("local")))).not.toContain("hidden");
+		const setting = (await settingsReport(owner)).settings.find(
+			(entry) => entry.env === "WORKFLOW_POSTGRES_URL",
+		);
+		expect(setting).toMatchObject({ isSet: true, pending: false });
 	});
 
 	it("show where a value came from before the start script laid Settings over it", async () => {

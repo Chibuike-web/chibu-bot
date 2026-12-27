@@ -4,8 +4,8 @@
  *
  * The browser, its DevTools ports, its profiles and the team's sign-in jar all
  * belong to the computer's own user, which eve and the console run as. A Bot's
- * `bash`, `read_file` and `write_file` instead go through `sudo` into this
- * program, which drops to the unprivileged `bot` user with a clean environment
+ * `bash`, `read_file`, `write_file` and `edit_file` instead go through `sudo` into
+ * this program, which drops to the unprivileged `bot` user with a clean environment
  * and no way to regain privileges, and only once the fence is in place:
  *
  * - Files: the computer's state (`/workspace/.computer`: browser profiles, the

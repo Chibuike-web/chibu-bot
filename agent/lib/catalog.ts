@@ -27,9 +27,9 @@ export interface CatalogEntry {
 	readonly gate: ConnectorGate;
 	/**
 	 * Tools of this server the maintainers checked only read, by bare name.
-	 * They count as reviewed reads (HQ may use them) without anyone clicking,
-	 * because the address is fixed by the catalog. A name the server does not
-	 * list is harmless here; an operator's own decision always wins.
+	 * They count as reads whatever they are called, because the address is fixed
+	 * by the catalog. A name the server does not list is harmless here; an
+	 * operator's own decision always wins.
 	 */
 	readonly reads?: readonly string[];
 }
@@ -158,10 +158,11 @@ const READ_VERB =
  * Words that make a tool a general-purpose door rather than one narrow read:
  * a SQL or GraphQL runner, a raw HTTP or RPC request, a shell, a script. Such
  * a tool can do anything its input says, so whatever verb its name starts
- * with ("get_query_result", "fetch_url"), it counts as a change.
+ * with ("get_query_result", "fetch_url"), it counts as a change. So does a
+ * name with "and" or "or", which does a second thing ("find_and_replace").
  */
 const GENERIC_WORD =
-	/^(sql|query|queries|graphql|gql|http|https|url|curl|request|requests|rpc|invoke|call|raw|api|webhook|shell|bash|sh|terminal|exec|execute|run|command|cmd|script|eval|code_exec)$/;
+	/^(and|or|sql|query|queries|graphql|gql|http|https|url|curl|request|requests|rpc|invoke|call|raw|api|webhook|shell|bash|sh|terminal|exec|execute|run|command|cmd|script|eval|code_exec)$/;
 
 /** The words of a tool name, lowercased: `get_SQL-result` and `getSqlResult` both read as get, sql, result. */
 const words = (name: string): string[] =>
@@ -233,66 +234,28 @@ export interface PolicySource {
 	readonly policy?: ToolPolicy;
 	/** Tools whose entry in `policy` a person set; everything else there is a guess. */
 	readonly reviewed?: readonly string[];
-	/** The catalog entry, whose `reads` count as reviewed. */
+	/** The catalog entry, whose `reads` count as reads. */
 	readonly catalog?: string | null;
 }
 
 /**
- * What a tool does, and whether a person stands behind that answer.
+ * What a tool does, as the writes gate reads it.
  *
  * - An operator's decision (the tool is in `reviewed`) is final either way.
- * - A read the catalog's maintainers checked is a reviewed read.
+ * - A read the catalog's maintainers checked is a read.
  * - Anything else is a guess, and a guess only reads when both the recorded
  *   entry and today's classifier say so. That keeps a stored "read" written
  *   by an older, looser classifier (one that called every unfamiliar name a
  *   read) from waving a write through, and never turns a recorded write into
  *   a read.
- *
- * HQ only ever uses reviewed reads; a Bot's writes gate asks before anything
- * whose effect is "write".
  */
-export function toolEffect(
-	source: PolicySource,
-	toolName: string,
-): { readonly effect: ToolEffect; readonly reviewed: boolean } {
+export function toolEffect(source: PolicySource, toolName: string): ToolEffect {
 	const bare = bareName(toolName);
 	const recorded = source.policy?.[bare] ?? source.policy?.[toolName];
-	if (recorded !== undefined && (source.reviewed ?? []).includes(bare))
-		return { effect: recorded, reviewed: true };
+	if (recorded !== undefined && (source.reviewed ?? []).includes(bare)) return recorded;
 	const entry = source.catalog ? catalogEntry(source.catalog) : undefined;
-	if (entry?.reads?.includes(bare)) return { effect: "read", reviewed: true };
-	return {
-		effect: recorded === "read" && classifyTool(bare) === "read" ? "read" : "write",
-		reviewed: false,
-	};
-}
-
-/** A tool HQ may call: a read a person (or the catalog) stands behind. */
-export const isReviewedRead = (source: PolicySource, toolName: string): boolean => {
-	const { effect, reviewed } = toolEffect(source, toolName);
-	return reviewed && effect === "read";
-};
-
-/**
- * The tools Bots treat as reads on a guess and HQ is not offered until a
- * person confirms them: listed by the server at the last check, switched on,
- * guessed to read, and neither reviewed nor vouched for by the catalog. The
- * "N tools need your confirmation" count on the Connectors page, and the only
- * tools a bulk confirmation may mark reviewed, so it can never turn a write
- * (recorded or guessed) into a read.
- */
-export function guessedReads(
-	source: PolicySource & {
-		readonly check: { readonly tools: readonly string[] };
-		readonly disabledTools?: readonly string[];
-	},
-): string[] {
-	const off = new Set(source.disabledTools ?? []);
-	return source.check.tools.filter((tool) => {
-		if (off.has(tool)) return false;
-		const { effect, reviewed } = toolEffect(source, tool);
-		return effect === "read" && !reviewed;
-	});
+	if (entry?.reads?.includes(bare)) return "read";
+	return recorded === "read" && classifyTool(bare) === "read" ? "read" : "write";
 }
 
 /**

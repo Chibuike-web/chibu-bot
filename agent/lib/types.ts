@@ -82,8 +82,10 @@ export interface Job {
 	readonly workspaceId: string;
 	readonly botId: string;
 	title: string;
-	/** What the operator actually asked for, verbatim. */
+	/** The work, in the words of whoever assigned it. */
 	brief: string;
+	/** The person's own message the job came from. Absent on older jobs and on work no person's message started. */
+	asked?: string;
 	/** What "finished" means, so the bot can check its own work. */
 	successCriteria: string[];
 	status: JobStatus;
@@ -127,6 +129,8 @@ export interface Job {
 	 * on leases written before runs were fenced.
 	 */
 	lease: JobLease | null;
+	/** The token of the run that last closed the job. Absent on jobs no run has closed. */
+	closedBy?: string;
 	sessionId: string | null;
 	agentId: string | null;
 	result: JobResult | null;

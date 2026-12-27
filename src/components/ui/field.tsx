@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
@@ -69,17 +70,29 @@ const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:tex
 function Field({
 	className,
 	orientation = "vertical",
+	children,
 	...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+}: FieldPrimitive.Root.Props & VariantProps<typeof fieldVariants>) {
 	return (
-		<div
+		<FieldPrimitive.Root
 			role="group"
 			data-slot="field"
 			data-orientation={orientation}
 			className={cn(fieldVariants({ orientation }), className)}
 			{...props}
-		/>
+		>
+			{children}
+			<FieldPrimitive.Error
+				role="alert"
+				data-slot="field-error"
+				className="text-sm font-normal text-destructive"
+			/>
+		</FieldPrimitive.Root>
 	);
+}
+
+function requireText(message: string, minLength = 1) {
+	return (value: unknown) => (String(value).trim().length < minLength ? message : null);
 }
 
 function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
@@ -221,4 +234,5 @@ export {
 	FieldSet,
 	FieldContent,
 	FieldTitle,
+	requireText,
 };

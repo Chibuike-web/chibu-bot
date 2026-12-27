@@ -63,7 +63,7 @@ export async function dispatchDue(
 					kind: "job.stranded",
 					botId: job.botId,
 					jobId: job.id,
-					text: `The server restarted with new code while ${bot?.name ?? "the bot"} was on "${job.title}"; it is picking the job up again.`,
+					text: `${bot?.name ?? "The Bot"} was interrupted on "${job.title}" and is picking it up again.`,
 					data: { from: job.lease?.build ?? null, to: claimed.job.lease?.build ?? null },
 				}).catch(() => undefined);
 			}

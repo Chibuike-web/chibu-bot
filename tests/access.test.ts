@@ -8,65 +8,9 @@ describe("authenticate", () => {
 	beforeEach(() => {
 		vi.resetModules();
 		vi.stubEnv("VERCEL", "");
-		vi.stubEnv("BOT_CONSOLE_TOKEN", "");
-		vi.stubEnv("BOT_CONSOLE_TOKENS", "");
 		vi.stubEnv("BOT_CONSOLE_OPEN", "");
 		vi.stubEnv("NODE_ENV", "test");
 		vi.stubEnv("BOT_STORE", "memory");
-	});
-
-	it("binds each token to one workspace, from a header or the console's cookie", async () => {
-		vi.stubEnv("BOT_CONSOLE_TOKEN", "top-secret");
-		vi.stubEnv("BOT_CONSOLE_TOKENS", "acme-token=acme,bad entry,=nothing,globex-token=globex");
-		const { authenticate, workspaceForToken, tokensConfigured } =
-			await import("../agent/lib/access");
-		expect(tokensConfigured()).toBe(true);
-		expect(workspaceForToken("top-secret")).toBe("default");
-		expect(workspaceForToken("acme-token")).toBe("acme");
-		expect(workspaceForToken("globex-token")).toBe("globex");
-		expect(workspaceForToken("nope")).toBeNull();
-
-		const bearer = await authenticate(
-			request({ authorization: "Bearer acme-token", "x-bot-user": "ann@acme.test" }),
-		);
-		expect(bearer).toEqual({
-			ok: true,
-			access: {
-				workspaceId: "acme",
-				user: "ann@acme.test",
-				profile: { name: "ann@acme.test", avatarUrl: null, source: "header" },
-				owner: false,
-			},
-		});
-		const cookie = await authenticate(request({ cookie: "theme=dark; bot_console=globex-token" }));
-		expect(cookie).toEqual({
-			ok: true,
-			access: {
-				workspaceId: "globex",
-				user: "operator",
-				profile: { name: "operator", avatarUrl: null, source: "none" },
-				owner: false,
-			},
-		});
-		// Holding a token never grants another workspace.
-		const wrong = await authenticate(
-			request({ authorization: "Bearer acme-token", "x-bot-workspace": "globex" }),
-		);
-		expect(wrong).toMatchObject({ ok: true, access: { workspaceId: "acme" } });
-	});
-
-	it("makes only the BOT_CONSOLE_TOKEN holder the owner, even when a tenant's token names the default workspace", async () => {
-		vi.stubEnv("BOT_CONSOLE_TOKEN", "top-secret");
-		vi.stubEnv("BOT_CONSOLE_TOKENS", "tenant-token=default,top-secret=acme");
-		const { authenticate } = await import("../agent/lib/access");
-		expect(await authenticate(request({ authorization: "Bearer top-secret" }))).toMatchObject({
-			ok: true,
-			access: { workspaceId: "default", owner: true },
-		});
-		expect(await authenticate(request({ authorization: "Bearer tenant-token" }))).toMatchObject({
-			ok: true,
-			access: { workspaceId: "default", owner: false },
-		});
 	});
 
 	it("makes Vercel Authentication the owner on production only, since previews share its store", async () => {
@@ -90,24 +34,24 @@ describe("authenticate", () => {
 		vi.doUnmock("../agent/lib/protection");
 	});
 
-	it("makes nobody the owner of a deployment opened to everyone", async () => {
+	it("makes whoever reaches an opened server its owner", async () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("BOT_CONSOLE_OPEN", "1");
 		const { authenticate } = await import("../agent/lib/access");
-		expect(await authenticate(request())).toMatchObject({ ok: true, access: { owner: false } });
+		expect(await authenticate(request())).toMatchObject({ ok: true, access: { owner: true } });
 	});
 
-	it("refuses without a valid token once tokens are configured", async () => {
-		vi.stubEnv("BOT_CONSOLE_TOKEN", "top-secret");
+	it("refuses a command another website sends to an open server", async () => {
 		const { authenticate } = await import("../agent/lib/access");
-		expect(await authenticate(request())).toEqual({
-			ok: false,
-			status: 401,
-			error: "unauthorized",
-		});
-		expect(await authenticate(request({ authorization: "Bearer wrong" }))).toMatchObject({
-			ok: false,
-			status: 401,
+		const post = (site: string) =>
+			new Request("http://localhost:3000/bot/v1/bots", {
+				method: "POST",
+				headers: { "sec-fetch-site": site },
+			});
+		expect(await authenticate(post("cross-site"))).toMatchObject({ ok: false, status: 403 });
+		expect(await authenticate(post("same-origin"))).toMatchObject({ ok: true });
+		expect(await authenticate(request({ "sec-fetch-site": "cross-site" }))).toMatchObject({
+			ok: true,
 		});
 	});
 
@@ -131,37 +75,32 @@ describe("authenticate", () => {
 		).toMatchObject({ ok: false, status: 400 });
 	});
 
-	it("locks a production server that has no token, with standalone instructions off Vercel", async () => {
+	it("locks a production server that is not opened, with standalone instructions off Vercel", async () => {
 		vi.stubEnv("NODE_ENV", "production");
 		const standalone = await import("../agent/lib/access");
 		const refused = await standalone.authenticate(request());
 		expect(refused).toMatchObject({ ok: false, status: 503 });
-		expect((refused as { error: string }).error).toMatch(/Set BOT_CONSOLE_TOKEN/);
+		expect((refused as { error: string }).error).toMatch(/Set BOT_CONSOLE_OPEN=1/);
 		expect((refused as { error: string }).error).not.toMatch(/Vercel Authentication/);
 
 		vi.resetModules();
-		vi.stubEnv("BOT_CONSOLE_AUTH", "token");
 		vi.stubEnv("VERCEL", "1");
+		vi.doMock("../agent/lib/protection", async (original) => ({
+			...(await original<object>()),
+			hostIsProtected: async () => false,
+			requestHost: () => "bot.example",
+		}));
 		const vercel = await import("../agent/lib/access");
 		expect(((await vercel.authenticate(request())) as { error: string }).error).toMatch(
 			/Vercel Authentication/,
 		);
+		vi.doUnmock("../agent/lib/protection");
 
 		vi.resetModules();
 		vi.stubEnv("VERCEL", "");
 		vi.stubEnv("BOT_CONSOLE_OPEN", "1");
 		const opened = await import("../agent/lib/access");
 		expect(await opened.authenticate(request())).toMatchObject({ ok: true });
-	});
-
-	it("writes and clears the console cookie for the /bot path only", async () => {
-		const { sessionCookie } = await import("../agent/lib/access");
-		expect(sessionCookie("a b", request({}, "https://bot.example/bot/v1/session"))).toBe(
-			"bot_console=a%20b; Path=/bot; HttpOnly; SameSite=Strict; Max-Age=2592000; Secure",
-		);
-		expect(sessionCookie(null, request({}, "http://localhost:3000/bot/v1/session/end"))).toBe(
-			"bot_console=; Path=/bot; HttpOnly; SameSite=Strict; Max-Age=0",
-		);
 	});
 });
 
@@ -202,8 +141,6 @@ describe("stored name", () => {
 		vi.resetModules();
 		vi.stubEnv("BOT_STORE", "memory");
 		vi.stubEnv("VERCEL", "");
-		vi.stubEnv("BOT_CONSOLE_TOKEN", "");
-		vi.stubEnv("BOT_CONSOLE_TOKENS", "");
 		vi.stubEnv("NODE_ENV", "test");
 		const { authenticate, setStoredName, storedName } = await import("../agent/lib/access");
 		expect(await storedName("default")).toBeNull();

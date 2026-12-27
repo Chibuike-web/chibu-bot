@@ -9,7 +9,7 @@ import { holdPoint, journal } from "../lib/journal";
 
 export default defineTool({
 	description:
-		'Record one meaningful step you just took, in the operator\'s words. This is the log a person reads to see what you did while they were away, so write it for them, not for yourself. Use kind "decision" when you change plan or skip a step on purpose, and say why: a run that picks this job up after a restart reads decisions first.',
+		'Record one meaningful step you just finished, in the operator\'s words. Not for reading the brief, starting to write, or each draft: a short piece of writing needs no log before finish_job. This is the log a person reads to see what you did while they were away, so write it for them, not for yourself. Use kind "decision" when you change plan or skip a step on purpose, and say why: a run that picks this job up after a restart reads decisions first.',
 	inputSchema: z.object({
 		jobId: z.string(),
 		note: z
@@ -25,17 +25,24 @@ export default defineTool({
 			.describe(
 				'"decision" for a change of plan or a step skipped on purpose; "progress" (the default) for everything else.',
 			),
+		written: z
+			.string()
+			.max(4_000)
+			.optional()
+			.describe(
+				"The finished text or findings themselves, in full, when this step produced some and they are not in a file or an artifact. A run that picks this job up gets them back from here; without them it has to do the step again.",
+			),
 		detail: z
 			.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
 			.optional()
 			.describe("Optional structured context: a URL, a record id, a count."),
 	}),
 	label: { start: ({ note }) => note.slice(0, 80) },
-	async execute({ jobId, note, kind, detail }, ctx) {
+	async execute({ jobId, note, kind, written, detail }, ctx) {
 		// A decision saves a rewind point; writes asked for in the same step wait for it.
 		const release = kind === "decision" ? holdPoint(ctx) : () => {};
 		try {
-			return await logProgress({ jobId, note, kind, detail }, ctx);
+			return await logProgress({ jobId, note, kind, written, detail }, ctx);
 		} finally {
 			release();
 		}
@@ -47,11 +54,13 @@ async function logProgress(
 		jobId,
 		note,
 		kind,
+		written,
 		detail,
 	}: {
 		jobId: string;
 		note: string;
 		kind?: "progress" | "decision" | undefined;
+		written?: string | undefined;
 		detail?: Record<string, string | number | boolean | null> | undefined;
 	},
 	ctx: Parameters<typeof journal>[0],
@@ -70,11 +79,8 @@ async function logProgress(
 		text: kind === "decision" ? `Decided: ${note}` : note,
 		...(detail ? { data: detail } : {}),
 	});
-	await journal(
-		ctx,
-		{ kind: kind ?? "progress", text: note, ...(detail ? { data: detail } : {}) },
-		jobId,
-	);
+	const data = written === undefined ? detail : { ...detail, written };
+	await journal(ctx, { kind: kind ?? "progress", text: note, ...(data ? { data } : {}) }, jobId);
 	// Throttled inside: most progress notes do not trigger a backup.
 	await checkpointComputer(ctx);
 	return { logged: true as const };

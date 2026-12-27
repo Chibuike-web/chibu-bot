@@ -14,7 +14,6 @@ import {
 	FolderIcon,
 	FolderMinusIcon,
 	FolderPlusIcon,
-	LogOutIcon,
 	MailIcon,
 	MailOpenIcon,
 	MonitorIcon,
@@ -37,7 +36,6 @@ import {
 	type ReactNode,
 	useContext,
 	useEffect,
-	useRef,
 	useState,
 } from "react";
 
@@ -69,6 +67,7 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +76,7 @@ import { ConsoleContext } from "./console-context";
 import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
 import { shortWhen, withoutEmoji } from "./format";
+import { useScreen } from "./panel";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { roomStore } from "./room-store";
 import { useThemePreference } from "./theme";
@@ -193,7 +193,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 	const [notice, setNotice] = useState<string | null>(null);
 	// The row or tile under the pointer, whose face is alive.
 	const [hovered, setHovered] = useState<string | null>(null);
-	const signOut = useRef<HTMLFormElement>(null);
+	const [peeking, setPeeking] = useState<string | null>(null);
 	const connected = useAppsConnected();
 
 	const needle = query.trim().toLowerCase();
@@ -305,14 +305,16 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 					const response = await api(`/bot/v1/rooms/${encodeURIComponent(member.room)}/reset`, {
 						method: "POST",
 					});
-					if (!response.ok) return await errorMessage(response, "Could not clear the chat.");
+					if (!response.ok) return "Could not clear the chat. Try again in a moment.";
 					// The open transcript, if it is this one, empties at once rather than on the next poll.
 					roomStore(member.room).restart();
 					onUnread(member.id, false);
 					await onChanged();
 					return null;
 				} catch (caught) {
-					return caught instanceof SignedOutError ? null : "Could not clear the chat.";
+					return caught instanceof SignedOutError
+						? null
+						: "Could not clear the chat. Try again in a moment.";
 				}
 			},
 		});
@@ -367,67 +369,112 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 	};
 
 	const row = (member: Member) => {
-		const preview = withoutEmoji(member.preview?.text ?? member.title);
+		const blocked = member.presence === "blocked" && member.status !== "paused";
 		const needsYou = member.pending > 0 || member.presence === "waiting";
 		const isUnread = unread.has(member.id) && member.id !== selectedId;
 		const paused = member.status === "paused";
+		const site = needsYou || paused ? null : member.computer.site;
+
+		let line = member.preview?.text ?? member.title;
+		if (blocked) line = member.action ?? member.title;
+		if (needsYou) line = member.action ?? line;
+		if (site !== null) line = `On ${site}`;
+		line = withoutEmoji(line);
+
+		const onPeekChange = (open: boolean) => {
+			if (open) setPeeking(member.id);
+			else setPeeking((current) => (current === member.id ? null : current));
+		};
+		const openComputer = () => {
+			setPeeking(null);
+			app.openComputer(member.id, null);
+		};
 		return (
 			<ContextMenu key={member.id}>
 				{/* A right-click anywhere on the row opens its menu; so does the ⋯ that appears on hover. */}
 				<ContextMenuTrigger className="group/row relative select-auto">
-					<button
-						type="button"
-						className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left aria-[current=false]:hover:bg-sidebar-accent aria-[current=true]:bg-selected"
-						aria-current={member.id === selectedId}
-						onClick={() => onSelect(member.id)}
-						onPointerEnter={() => setHovered(member.id)}
-						onPointerLeave={() => setHovered((current) => (current === member.id ? null : current))}
-					>
-						<span className="relative flex flex-none">
-							<LiveAvatar
-								member={member}
-								size={48}
-								alive={hovered === member.id}
-								calling={needsYou}
-								onHover={onHover}
-							/>
-							{isUnread ? (
-								<span
-									className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-destructive ring-2 ring-sidebar"
-									aria-label="Unread"
+					<HoverCard open={peeking === member.id} onOpenChange={onPeekChange}>
+						<HoverCardTrigger
+							delay={200}
+							closeDelay={100}
+							render={<button type="button" />}
+							className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left aria-[current=false]:hover:bg-sidebar-accent aria-[current=true]:bg-selected"
+							aria-current={member.id === selectedId}
+							onClick={() => onSelect(member.id)}
+							onPointerEnter={() => setHovered(member.id)}
+							onPointerLeave={() =>
+								setHovered((current) => (current === member.id ? null : current))
+							}
+						>
+							<span className="relative flex flex-none">
+								<LiveAvatar
+									member={member}
+									size={48}
+									alive={hovered === member.id}
+									onHover={(hover) => onHover(site === null ? hover : null)}
 								/>
-							) : null}
-						</span>
-						<span className="min-w-0 flex-1 group-focus-within/row:pr-9 group-hover/row:pr-9 group-has-data-popup-open/row:pr-9">
-							<span className="flex items-baseline gap-2">
+								{isUnread ? (
+									<span
+										className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-destructive ring-2 ring-sidebar"
+										aria-label="Unread"
+									/>
+								) : null}
+							</span>
+							<span className="min-w-0 flex-1 group-focus-within/row:pr-9 group-hover/row:pr-9 group-has-data-popup-open/row:pr-9">
+								<span className="flex items-baseline gap-2">
+									<span
+										className={cn(
+											"min-w-0 flex-1 truncate text-sm font-medium",
+											paused && "text-muted-foreground",
+										)}
+									>
+										{member.name}
+										{member.pinned ? (
+											<PinIcon
+												className="ml-1 inline size-3 align-[-2px] text-faint"
+												aria-label="Pinned"
+											/>
+										) : null}
+									</span>
+									<span className="flex-none text-sm text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible group-data-popup-open/row:invisible">
+										{needsYou ? (
+											<span className="block rounded-md bg-warning px-2 text-xs/5 font-medium text-background">
+												Needs you
+											</span>
+										) : (
+											<time>{shortWhen(member.preview?.at)}</time>
+										)}
+									</span>
+								</span>
 								<span
 									className={cn(
-										"min-w-0 flex-1 truncate text-sm font-medium",
-										paused && "text-muted-foreground",
+										"block truncate text-sm text-muted-foreground",
+										needsYou && "text-foreground",
+										blocked && "text-destructive",
 									)}
 								>
-									{member.name}
-									{member.pinned ? (
-										<PinIcon
-											className="ml-1 inline size-3 align-[-2px] text-faint"
-											aria-label="Pinned"
-										/>
+									{blocked ? (
+										<TriangleAlertIcon className="mr-1 inline size-3.5 align-[-2px]" />
 									) : null}
+									{site === null ? null : (
+										<MonitorIcon className="mr-1.5 inline size-3.5 align-[-2px]" />
+									)}
+									{paused ? `Paused · ${line}` : line}
 								</span>
-								<time className="flex-none text-sm text-muted-foreground tabular-nums group-hover/row:invisible group-has-data-popup-open/row:invisible group-data-popup-open/row:invisible">
-									{shortWhen(member.preview?.at)}
-								</time>
 							</span>
-							<span
-								className={cn(
-									"block truncate text-sm text-muted-foreground",
-									needsYou && "text-warning",
-								)}
+						</HoverCardTrigger>
+						{site === null ? null : (
+							<HoverCardContent
+								side="right"
+								sideOffset={8}
+								align="start"
+								alignOffset={0}
+								className="w-76 rounded-xl p-0 data-closed:hidden"
 							>
-								{paused ? `Paused · ${preview}` : preview}
-							</span>
-						</span>
-					</button>
+								<ScreenPeek member={member} site={site} onOpen={openComputer} />
+							</HoverCardContent>
+						)}
+					</HoverCard>
 					<DropdownMenu>
 						<DropdownMenuTrigger
 							render={
@@ -494,20 +541,23 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 						member={member}
 						size={40}
 						alive={hovered === member.id}
-						calling={needsYou}
 						onHover={hoverBrief}
 					/>
-					{needsYou || isUnread ? (
+					{isUnread ? (
 						<span
-							className={cn(
-								"absolute top-0 right-0 size-3.5 rounded-full ring-2 ring-sidebar",
-								needsYou ? "bg-warning" : "bg-destructive",
-							)}
-							aria-label={needsYou ? "Needs you" : "Unread"}
+							className="absolute top-0 right-0 size-3.5 rounded-full bg-destructive ring-2 ring-sidebar"
+							aria-label="Unread"
 						/>
 					) : null}
 				</span>
-				<span className="max-w-full truncate text-sm text-muted-foreground">{member.name}</span>
+				{needsYou ? (
+					<span className="max-w-full truncate rounded-md bg-warning px-2 text-xs/5 font-medium text-background">
+						{member.name}
+						<span className="sr-only"> needs you</span>
+					</span>
+				) : (
+					<span className="max-w-full truncate text-sm text-muted-foreground">{member.name}</span>
+				)}
 			</button>
 		);
 		if (member.kind !== "bot") return face;
@@ -566,10 +616,10 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 
 	return (
 		<aside
-			className="flex min-h-0 w-full flex-none sm:w-72 flex-col bg-sidebar text-sidebar-foreground"
+			className="flex min-h-0 w-full flex-none flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-sidebar-foreground sm:w-[300px] sm:border-r sm:px-1.5 sm:pb-3.5"
 			aria-label="Your Bots"
 		>
-			<div className="flex flex-none items-center px-2.5 pt-3 pb-4 sm:pt-0">
+			<div className="flex flex-none items-center px-2.5 pt-3 pb-4 sm:h-14 sm:py-0">
 				{!isMobile ? null : (
 					<Button
 						variant="ghost"
@@ -665,7 +715,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 				<HealthNote health={health} members={members} />
 				<InstallNote />
 			</div>
-			<div className="flex flex-none items-center px-2.5 pt-1 pb-4 sm:pb-0">
+			<div className="flex flex-none items-center px-2.5 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-0">
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						render={
@@ -710,9 +760,6 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 								<ChartColumnIcon />
 								Usage
 							</DropdownMenuItem>
-						</DropdownMenuGroup>
-						<DropdownMenuSeparator />
-						<DropdownMenuGroup>
 							<DropdownMenuItem
 								disabled={profile?.source === "vercel" || profile?.source === "header"}
 								title={
@@ -753,21 +800,42 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
 						</DropdownMenuGroup>
-						<DropdownMenuSeparator />
-						<DropdownMenuItem
-							variant="destructive"
-							onClick={() => signOut.current?.requestSubmit()}
-						>
-							<LogOutIcon />
-							Sign out
-						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>
-				<form ref={signOut} method="post" action="/bot/v1/session/end" hidden />
 			</div>
 
 			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
 		</aside>
+	);
+}
+
+function ScreenPeek({
+	member,
+	site,
+	onOpen,
+}: {
+	member: Member;
+	site: string;
+	onOpen: () => void;
+}) {
+	const screen = useScreen(member);
+	return (
+		<button
+			type="button"
+			className="flex w-full cursor-pointer flex-col gap-2 rounded-xl p-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+			aria-label={`Open ${member.name}'s computer`}
+			onClick={onOpen}
+		>
+			<span className="block aspect-video w-full overflow-hidden rounded-md bg-muted">
+				{screen === null ? null : (
+					<img src={screen} alt="" className="size-full object-cover object-top" />
+				)}
+			</span>
+			<span className="flex w-full gap-1.5 px-1 pb-0.5">
+				<span className="truncate font-medium">{site}</span>
+				<span className="flex-none text-muted-foreground">Live</span>
+			</span>
+		</button>
 	);
 }
 

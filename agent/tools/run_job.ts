@@ -31,6 +31,7 @@ import {
 	handOffWait,
 	holdForSignoff,
 	holdUntilDue,
+	leaseIsLive,
 	patchJob,
 	releaseJob,
 	renewLease,
@@ -45,7 +46,7 @@ import { sameFindings } from "../lib/findings";
 import { jevEnabled, judge } from "../lib/jev";
 import { completionQuestions, noteShadow, readVerdict, unmetCriteria } from "../lib/jev-watch";
 import { explainGatewayError } from "../lib/gateway-errors";
-import { DEFAULT_EFFORT, nextEffort } from "../lib/models";
+import { DEFAULT_EFFORT } from "../lib/models";
 import { ROUTINE_REPORT_PREFIX } from "../lib/rooms";
 import { nextWake } from "../lib/run-stop";
 import { operator } from "../lib/session";
@@ -147,8 +148,21 @@ export default defineWorkflowTool({
 				"What the person wants changed, when they sent the job back without saying and you asked: the same bot revises with it.",
 			),
 	}),
-	label: {
-		start: ({ jobId }) => `Run ${jobId}`,
+	label: { start: () => "Starting the job" },
+	// Refused here, not in `serve`: a refusal from there arrives as a late result
+	// and makes the model reply a second time.
+	approval: async ({ session, toolInput }) => {
+		if (toolInput === undefined) return "not-applicable";
+		const job = await getJob(operator({ session }).workspaceId, toolInput.jobId);
+		if (job === null) return "not-applicable";
+		if (job.status === "done")
+			return { type: "denied", reason: "That job is already finished. Do not start it again." };
+		if (job.lease?.kind === "run" && leaseIsLive(job.lease))
+			return {
+				type: "denied",
+				reason: "A bot is already working on that job. Do not start it again.",
+			};
+		return "not-applicable";
 	},
 	async serve(receive, ctx) {
 		"use workflow";
@@ -347,14 +361,17 @@ async function runCycle(
 		const nextCycle = await markFailed(workspaceId, jobId, error, claim.token);
 		// A routine lost only this cycle: say when it runs again, so nobody starts it over.
 		if (nextCycle !== null)
-			return answer({
-				jobId,
-				ran: true,
-				status: "scheduled",
-				error,
-				nextRunAt: nextCycle,
-				note: "This cycle failed; the routine keeps its schedule. Do not create it again.",
-			});
+			return {
+				kind: "routine",
+				reply: {
+					jobId,
+					ran: true,
+					status: "scheduled",
+					error,
+					nextRunAt: nextCycle,
+					note: "This cycle failed; the routine keeps its schedule. Do not create it again.",
+				},
+			};
 		return answer({ jobId, ran: true, status: "failed", error });
 	}
 	const result: JobResult = salvaged;
@@ -498,7 +515,8 @@ function stoppedEarly(jobId: string, standing: Standing) {
 				jobId,
 				ran: true as const,
 				status: "superseded" as const,
-				reason: "The job was taken over or closed while the bot worked; this run recorded nothing.",
+				reason:
+					"The job was paused, taken over or closed while the bot worked; this run recorded nothing. Do not do the work yourself.",
 			};
 }
 
@@ -559,11 +577,11 @@ async function claimForRun(
 	if (
 		job.status === "failed" &&
 		(job.effort ?? DEFAULT_EFFORT) !== "deep" &&
-		!(await sameModelNext(workspaceId, job.effort ?? DEFAULT_EFFORT))
+		!(await sameModelNext(workspaceId, job.effort ?? DEFAULT_EFFORT).catch(() => true))
 	) {
 		await patchJob(workspaceId, jobId, (current) => ({
 			...current,
-			effort: nextEffort(current.effort ?? DEFAULT_EFFORT),
+			effort: (current.effort ?? DEFAULT_EFFORT) === "quick" ? "standard" : "deep",
 		}));
 	}
 
@@ -586,11 +604,13 @@ async function claimForRun(
 	// The computer's sessions that finished since the last sweep count before this run is admitted.
 	await chargeComputerRuntimeSoon();
 	// The model this run runs on, chosen now and written into its brief (see `renderBrief`).
-	const model = await runModel(workspaceId, claimed.job.effort ?? DEFAULT_EFFORT);
+	// Without one the claim must go back: a throw here would leave the job locked, and a brief with no model runs on a paid default.
+	const model = await runModel(workspaceId, claimed.job.effort ?? DEFAULT_EFFORT).catch(() => null);
 	const admission = await admitClaimedRun(workspaceId, claimed.job, token, {
 		waitToken: options.waitToken,
 		deferrals: options.deferrals,
 		freeModel: model?.free === true,
+		settingsUnread: model === null,
 	});
 	if (!admission.admitted)
 		return {
@@ -605,6 +625,9 @@ async function claimForRun(
 	if ((claimed.job.resumedFrom ?? 0) !== resumedFrom) {
 		await patchJob(workspaceId, jobId, (current) => ({ ...current, resumedFrom }));
 	}
+
+	const activity =
+		claimed.job.attempts > 1 ? await recentActivity(workspaceId, { jobId, limit: 30 }) : [];
 
 	const effort = claimed.job.effort ?? DEFAULT_EFFORT;
 	// A job a person sent back carries their note until it closes.
@@ -625,7 +648,7 @@ async function claimForRun(
 	return {
 		ok: true,
 		token,
-		brief: renderBrief(bot, claimed.job, { token, model }),
+		brief: renderBrief(bot, claimed.job, { token, model, activity: activity.toReversed() }),
 		botName: bot.name,
 		title: claimed.job.title,
 		requiresSignoff: claimed.job.requiresSignoff,
@@ -843,6 +866,10 @@ async function wakeRoom(workspaceId: string, jobId: string, waitToken: string): 
 		forMs: DISPATCH_LEASE_MS,
 	});
 	if (job === null) return;
+	if ((await getBot(workspaceId, job.botId))?.status === "paused") {
+		await releaseJob(workspaceId, jobId);
+		return;
+	}
 	await enqueue({ workspaceId, room: job.room, message: dueMessage(job) });
 	await flushOutboxSoon();
 }

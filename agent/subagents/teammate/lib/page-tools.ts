@@ -118,7 +118,7 @@ export const toolPrint = (tool: PageTool): string =>
 		.digest("hex");
 
 /** A tool's name as words: `add_to_cart` and `addToCart` read "add to cart". */
-const nameWords = (name: string): string =>
+export const nameWords = (name: string): string =>
 	name
 		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
 		.replace(/[_\-.:/]+/g, " ")
@@ -149,10 +149,6 @@ export function classifyTool(tool: PageTool, url: string): Classification {
 		? { verdict: "safe", reasons: [] }
 		: { verdict: "consequential", reasons };
 }
-
-/** The parameters as the person approving reads them: compact JSON, shortened. */
-export const shownParams = (params: Readonly<Record<string, unknown>>): string =>
-	clip(JSON.stringify(params), 300);
 
 /** The agent-browser command that calls a tool in its frame. */
 export const invokeArgs = (

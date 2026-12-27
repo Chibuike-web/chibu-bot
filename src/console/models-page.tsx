@@ -1,15 +1,7 @@
 "use client";
 
-import { EyeIcon, TriangleAlertIcon } from "lucide-react";
-import {
-	startTransition,
-	useCallback,
-	useEffect,
-	useMemo,
-	useOptimistic,
-	useState,
-	type ReactNode,
-} from "react";
+import { ChevronRightIcon, EyeIcon, TriangleAlertIcon } from "lucide-react";
+import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
 
 import {
 	Command,
@@ -20,12 +12,12 @@ import {
 	CommandList,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FieldError } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 
 import { api, errorMessage, SignedOutError } from "./api";
 import { BrandMark } from "./brands";
-import { Faint, PageBody, PageError, PageFrame, PageHeading, PageSection } from "./usage-page";
+import { Faint, PageBody, PageError, PageFrame, PageHeading } from "./usage-page";
 
 /**
  * The Models page: which Vercel AI Gateway model each role runs on, picked
@@ -56,10 +48,10 @@ interface Chosen {
 
 interface Report {
 	readonly editable: boolean;
-	readonly endpoint: string | null;
 	readonly zdr: boolean;
 	readonly freeOnly: boolean;
 	readonly freeDefault: Chosen | null;
+	readonly freeNotice: string | null;
 	readonly at: string | null;
 	readonly by: string | null;
 	readonly catalog: {
@@ -109,12 +101,13 @@ const usd = (value: number) =>
 				? `$${value.toFixed(2)}`
 				: `$${Math.round(value)}`;
 
-/** "Free", or what it costs per million tokens in and out. */
-function price(model: CatalogModel | undefined): string {
-	if (model === undefined) return "price unknown";
+/** What a million tokens cost to read or write. */
+function price(model: CatalogModel | undefined, side: "inputPerM" | "outputPerM"): string {
+	if (model === undefined) return "Unknown";
 	if (model.free) return "Free";
-	if (model.inputPerM === null || model.outputPerM === null) return "price varies";
-	return `${usd(model.inputPerM)} / ${usd(model.outputPerM)} per M${model.priceVaries ? ", varies" : ""}`;
+	const value = model[side];
+	if (value === null) return "Varies";
+	return `${model.priceVaries ? "~" : ""}${usd(value)}`;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -185,6 +178,11 @@ export function ModelsSection() {
 		() => new Map((report?.catalog.models ?? []).map((model) => [model.id, model])),
 		[report],
 	);
+	const openPicker = (role: Role) => {
+		setError(null);
+		setPicking(role);
+	};
+	const freeDefault = report?.freeDefault ? byId.get(report.freeDefault.id) : undefined;
 
 	return (
 		<>
@@ -195,102 +193,89 @@ export function ModelsSection() {
 			) : (
 				<PageBody className="max-w-[760px]">
 					<PageHeading title="Models">
-						{report.endpoint === null ? (
-							"From Vercel AI Gateway."
-						) : (
-							<>
-								From <code>{report.endpoint}</code>.
-							</>
-						)}{" "}
-						Changes apply to the next message or job.
+						Models run through Vercel AI Gateway. Changes apply to the next message or job.
 						{report.editable ? null : " Set by this deployment, so read-only here."}
 					</PageHeading>
 					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
 					{report.catalog.error ? (
 						<Faint className="px-1.5">
-							{report.endpoint === null ? "AI Gateway's" : "Your provider's"} list could not be read
-							({report.catalog.error}){report.catalog.at === null ? "" : "; showing the last one"}.
-							You can still name a model.
+							Could not load the AI Gateway model list ({report.catalog.error})
+							{report.catalog.at === null ? "" : "; showing the last one"}. You can still name a
+							model.
 						</Faint>
 					) : null}
 
-					{report.endpoint === null ? (
-						<PageSection title="Cost">
-							<List>
-								<Row>
-									<RowMain title="Free models only">
-										{report.zdr
-											? "Off because no free model offers Zero Data Retention."
-											: "Every role uses a free model. Search and memory still cost."}
-									</RowMain>
-									<Switch
-										checked={freeOnly}
-										disabled={!report.editable || report.zdr}
-										aria-label="Free models only"
-										onCheckedChange={handleFreeOnlyChange}
-									/>
-								</Row>
-							</List>
-							{report.freeOnly && report.freeDefault !== null ? (
-								<Faint className="px-1.5">
-									Other roles use {byId.get(report.freeDefault.id)?.name ?? report.freeDefault.id},
-									a free model that can see screenshots.
-								</Faint>
-							) : null}
-						</PageSection>
-					) : null}
+					<div className="flex flex-col gap-2">
+						<div className="flex items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm">
+							<span className="flex min-w-0 flex-1 flex-col">
+								<b className="font-medium">Free models only</b>
+								<span className="text-muted-foreground">
+									{report.zdr
+										? "Off because no free model offers Zero Data Retention."
+										: "Every role uses a free model. Search and memory still cost."}
+								</span>
+							</span>
+							<Switch
+								checked={freeOnly}
+								disabled={!report.editable || report.zdr}
+								aria-label="Free models only"
+								onCheckedChange={handleFreeOnlyChange}
+							/>
+						</div>
+						{report.freeNotice ? (
+							<p className="m-0 flex items-start gap-1.5 px-4 text-sm text-warning">
+								<TriangleAlertIcon className="mt-0.5 size-3.5 flex-none" />
+								{report.freeNotice}
+							</p>
+						) : null}
+						{report.freeOnly && freeDefault?.vision ? (
+							<Faint className="px-4">
+								Other roles use {freeDefault.name}, a free model that can see screenshots.
+							</Faint>
+						) : null}
+						{report.freeOnly &&
+						report.roles.some((row) => row.setting !== null && !row.setting.free) ? (
+							<Faint className="px-4">
+								The paid models you picked come back when you turn this off.
+							</Faint>
+						) : null}
+					</div>
 
-					<PageSection title="Roles">
-						<List>
-							{report.roles.map((row) => {
-								const model = byId.get(row.resolved.id);
-								return (
-									<Row key={row.role} className="items-start">
-										<RowMain title={ROLES[row.role].label}>
-											{ROLES[row.role].purpose}
-											{row.warnings.map((warning) => (
-												<span key={warning} className="mt-1 flex items-start gap-1.5 text-warning">
-													<TriangleAlertIcon className="mt-0.5 size-3.5 flex-none" />
-													{warning}
-												</span>
-											))}
-										</RowMain>
-										<button
-											type="button"
-											className="flex max-w-[52%] flex-none cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-background px-2.5 py-1.5 text-left hover:bg-accent disabled:cursor-default disabled:opacity-70"
-											disabled={!report.editable}
-											onClick={() => setPicking(row.role)}
-											aria-label={`Model for ${ROLES[row.role].label}: ${model?.name ?? row.resolved.id}. Change`}
-										>
-											<BrandMark
-												label={row.resolved.id.split("/")[0] ?? row.resolved.id}
-												size={26}
-											/>
-											<span className="flex min-w-0 flex-col">
-												<span className="truncate text-sm font-medium">
-													{model?.name ?? row.resolved.id}
-												</span>
-												<span className="truncate text-sm text-muted-foreground">
-													{row.resolved.source === "default"
-														? "Default · "
-														: row.resolved.source === "free"
-															? "Free default · "
-															: ""}
-													{price(model)}
-												</span>
-											</span>
-										</button>
-									</Row>
-								);
-							})}
-						</List>
+					<div className="@container flex flex-col gap-3">
+						<div className="grid grid-cols-[auto_minmax(0,1fr)_16px] gap-x-4 divide-y divide-border overflow-hidden rounded-xl border border-border text-sm @xl:grid-cols-[minmax(0,1fr)_180px_64px_64px_32px]">
+							<div
+								aria-hidden="true"
+								className="col-span-full hidden grid-cols-subgrid px-4 py-3 text-xs text-faint @xl:grid"
+							>
+								<span>Used for</span>
+								<span>Model</span>
+								<span className="text-right">Reading</span>
+								<span className="text-right">Writing</span>
+							</div>
+							{report.roles.map((row) => (
+								<RoleRow
+									key={row.role}
+									row={row}
+									model={byId.get(row.resolved.id)}
+									editable={report.editable}
+									picking={picking === row.role}
+									onPick={() => openPicker(row.role)}
+								/>
+							))}
+						</div>
+						<Faint className="px-4">
+							Prices are per million tokens.
+							{report.roles.some((row) => byId.get(row.resolved.id)?.priceVaries)
+								? " ~ means the price changes with who runs the model."
+								: null}
+						</Faint>
 						{report.at ? (
-							<Faint className="px-1.5">
+							<Faint className="px-4">
 								Last changed {new Date(report.at).toLocaleString()}
 								{report.by ? ` by ${report.by}` : ""}.
 							</Faint>
 						) : null}
-					</PageSection>
+					</div>
 				</PageBody>
 			)}
 
@@ -298,6 +283,7 @@ export function ModelsSection() {
 				<Picker
 					report={report}
 					role={picking}
+					error={error}
 					onClose={() => setPicking(null)}
 					onPick={async (id) => {
 						if (await save({ roles: { [picking]: id } })) setPicking(null);
@@ -308,15 +294,70 @@ export function ModelsSection() {
 	);
 }
 
+/** One role in the table: what it is for, its model and what that costs. Pressing it opens the model list. */
+function RoleRow({
+	row,
+	model,
+	editable,
+	picking,
+	onPick,
+}: {
+	row: Report["roles"][number];
+	model: CatalogModel | undefined;
+	editable: boolean;
+	picking: boolean;
+	onPick: () => void;
+}) {
+	const maker = row.resolved.id.split("/")[0]!;
+	return (
+		<button
+			type="button"
+			disabled={!editable}
+			aria-haspopup="dialog"
+			aria-expanded={picking}
+			onClick={onPick}
+			className="col-span-full grid grid-cols-subgrid items-center gap-y-2 px-4 py-3 text-left outline-none last:rounded-b-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset enabled:cursor-pointer enabled:hover:bg-accent aria-expanded:bg-secondary @xl:gap-y-1"
+		>
+			<span className="col-span-2 flex min-w-0 flex-col @xl:col-span-1">
+				<b className="font-medium">{ROLES[row.role].label}</b>
+				<span className="text-muted-foreground">{ROLES[row.role].purpose}</span>
+			</span>
+			<span className="col-span-2 flex min-w-0 items-center gap-2.5 @xl:col-span-1">
+				<BrandMark brand={maker} label={maker} size={22} />
+				<span className="truncate font-medium">{model?.name ?? row.resolved.id}</span>
+			</span>
+			<span className="tabular-nums @xl:text-right">
+				<span className="text-muted-foreground @xl:sr-only">Reading </span>
+				{price(model, "inputPerM")}
+			</span>
+			<span className="tabular-nums @xl:text-right">
+				<span className="text-muted-foreground @xl:sr-only">Writing </span>
+				{price(model, "outputPerM")}
+			</span>
+			{editable ? (
+				<ChevronRightIcon className="col-start-3 row-start-1 row-end-4 size-4 justify-self-end text-faint @xl:col-start-5 @xl:row-end-2" />
+			) : null}
+			{row.warnings.map((warning) => (
+				<span key={warning} className="col-span-full flex items-start gap-1.5 text-warning">
+					<TriangleAlertIcon className="mt-0.5 size-3.5 flex-none" />
+					{warning}
+				</span>
+			))}
+		</button>
+	);
+}
+
 /** The model list for one role: search, free first, paid when allowed, any id by name, or the default. */
 function Picker({
 	report,
 	role,
+	error,
 	onClose,
 	onPick,
 }: {
 	report: Report;
 	role: Role;
+	error: string | null;
 	onClose: () => void;
 	onPick: (id: string | null) => void;
 }) {
@@ -324,11 +365,14 @@ function Picker({
 	const row = report.roles.find((candidate) => candidate.role === role)!;
 	const free = report.catalog.models.filter((model) => model.free);
 	const paid = report.freeOnly ? [] : report.catalog.models.filter((model) => !model.free);
+	const usesOwnModel = row.resolved.source === "setting";
 	const typed = query.trim();
 	const offerTyped =
 		MODEL_ID.test(typed) && !report.catalog.models.some((model) => model.id === typed);
 	const forBots = role === "standard" || role === "quick" || role === "deep";
 	const defaultId = report.freeOnly ? (report.freeDefault?.id ?? row.default) : row.default;
+	const defaultMaker = defaultId.split("/")[0]!;
+	const defaultModel = report.catalog.models.find((model) => model.id === defaultId);
 	return (
 		<Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
 			<DialogContent>
@@ -348,7 +392,7 @@ function Picker({
 						{offerTyped && !report.freeOnly ? (
 							<CommandGroup heading="By name">
 								<CommandItem value={`typed ${typed}`} onSelect={() => onPick(typed)}>
-									<BrandMark label={typed.split("/")[0] ?? typed} size={22} />
+									<BrandMark brand={typed.split("/")[0]} label={typed} size={22} />
 									<span className="flex min-w-0 flex-1 flex-col">
 										<span className="truncate">Use this model</span>
 										<code className="truncate font-mono text-sm text-faint">{typed}</code>
@@ -358,17 +402,16 @@ function Picker({
 						) : null}
 						<CommandGroup heading="Default">
 							<CommandItem
-								value={`default ${defaultId}`}
-								data-checked={row.setting === null}
-								onSelect={() => onPick(null)}
+								value={`default ${defaultModel?.name ?? ""} ${defaultId}`}
+								data-checked={!usesOwnModel}
+								onSelect={() => (usesOwnModel ? onPick(null) : onClose())}
 							>
-								<BrandMark label={defaultId.split("/")[0] ?? defaultId} size={22} />
+								<BrandMark brand={defaultMaker} label={defaultMaker} size={22} />
 								<span className="flex min-w-0 flex-1 flex-col">
-									<span className="truncate">
-										{report.freeOnly ? "The free default" : "The default"}
-									</span>
+									<span className="truncate">{defaultModel?.name ?? defaultId}</span>
 									<code className="truncate font-mono text-sm text-faint">{defaultId}</code>
 								</span>
+								<OptionPrice model={defaultModel} />
 							</CommandItem>
 						</CommandGroup>
 						{free.length === 0 ? null : (
@@ -377,7 +420,7 @@ function Picker({
 									<Option
 										key={model.id}
 										model={model}
-										current={row.setting !== null && row.resolved.id === model.id}
+										current={usesOwnModel && row.resolved.id === model.id}
 										needsVision={forBots}
 										onPick={onPick}
 									/>
@@ -390,7 +433,7 @@ function Picker({
 									<Option
 										key={model.id}
 										model={model}
-										current={row.setting !== null && row.resolved.id === model.id}
+										current={usesOwnModel && row.resolved.id === model.id}
 										needsVision={forBots}
 										onPick={onPick}
 									/>
@@ -399,6 +442,7 @@ function Picker({
 						)}
 					</CommandList>
 				</Command>
+				{error ? <FieldError className="flex-none px-4 pt-2 pb-4">{error}</FieldError> : null}
 			</DialogContent>
 		</Dialog>
 	);
@@ -421,7 +465,7 @@ function Option({
 			data-checked={current}
 			onSelect={() => onPick(model.id)}
 		>
-			<BrandMark label={model.provider} size={22} />
+			<BrandMark brand={model.provider} label={model.provider} size={22} />
 			<span className="flex min-w-0 flex-1 flex-col">
 				<span className="truncate">{model.name}</span>
 				<code className="truncate font-mono text-sm text-faint">{model.id}</code>
@@ -432,37 +476,19 @@ function Option({
 				) : needsVision ? (
 					<span className="text-faint">text only</span>
 				) : null}
-				<span className={cn(model.free && "font-medium text-success")}>{price(model)}</span>
+				<OptionPrice model={model} />
 			</span>
 		</CommandItem>
 	);
 }
 
-/** A list of settings rows, as in Settings. */
-function List({ children }: { children: ReactNode }) {
-	return <div className="flex flex-col">{children}</div>;
-}
-
-function Row({ className, children }: { className?: string; children: ReactNode }) {
+/** Both prices, or one word where there is no figure to show. */
+function OptionPrice({ model }: { model: CatalogModel | undefined }) {
+	const hasFigures = model !== undefined && !model.free && model.inputPerM !== null;
 	return (
-		<div
-			className={cn(
-				"flex min-h-12 w-full items-center gap-3 border-b border-border px-1.5 py-4 text-left text-sm",
-				className,
-			)}
-		>
-			{children}
-		</div>
-	);
-}
-
-function RowMain({ title, children }: { title: ReactNode; children?: ReactNode }) {
-	return (
-		<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-			<b className="font-medium">{title}</b>
-			{children ? (
-				<span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{children}</span>
-			) : null}
+		<span className="flex-none text-sm text-muted-foreground tabular-nums">
+			{price(model, "inputPerM")}
+			{hasFigures ? ` / ${price(model, "outputPerM")}` : null}
 		</span>
 	);
 }

@@ -65,11 +65,8 @@ beforeEach(() => {
 	vi.stubEnv("BOT_STORE", "memory");
 	vi.stubEnv("BOT_COMPUTER_KEY", "k".repeat(40));
 	vi.stubEnv("VERCEL", "");
-	vi.stubEnv("BOT_CONSOLE_TOKEN", "");
-	vi.stubEnv("BOT_CONSOLE_TOKENS", "");
 	vi.stubEnv("BOT_CONSOLE_OPEN", "");
 	vi.stubEnv("NODE_ENV", "test");
-	vi.stubEnv("BOT_MODEL_BASE_URL", "");
 	vi.stubEnv("BOT_HQ_MODEL", "");
 	vi.stubEnv("BOT_TEAMMATE_MODEL", "");
 	vi.stubEnv("BOT_ZDR", "");
@@ -106,8 +103,8 @@ describe("GET /bot/v1/models", () => {
 		expect(body.editable).toBe(true);
 		expect(body.roles.map((role: { role: string }) => role.role)).toEqual([
 			"hq",
-			"standard",
 			"quick",
+			"standard",
 			"deep",
 			"helper",
 		]);
@@ -147,6 +144,18 @@ describe("PUT /bot/v1/models", () => {
 			status: 422,
 			body: { error: expect.stringContaining("not free") },
 		});
+	});
+
+	it("leaves the switch off when Gateway's list can't be read, and says why", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Response("{}", { status: 503 })),
+		);
+		expect(await call("PUT", { freeOnly: true })).toMatchObject({
+			status: 422,
+			body: { error: expect.stringContaining("didn't load") },
+		});
+		expect((await call("GET")).body.freeOnly).toBe(false);
 	});
 
 	it("refuses a body it cannot read", async () => {

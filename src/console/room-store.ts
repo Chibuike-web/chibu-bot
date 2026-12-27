@@ -1,4 +1,7 @@
 import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
+import { NO_IMAGES } from "../../agent/lib/gateway-errors";
+import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
+import { type Offer, saysYes } from "../../agent/lib/offer";
 
 import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
 import {
@@ -39,7 +42,8 @@ export interface Notice {
 	readonly detail?: string;
 	readonly tone?: "error";
 	/** Something the person can do about it, offered as a button. */
-	readonly action?: "start-over" | "open-connectors";
+	readonly action?: "start-over" | "open-connectors" | "open-models" | "try-again" | "try-later";
+	readonly resend?: string | undefined;
 	/** A teammate's face to show in place of the icon, by id or name. */
 	readonly face?: string;
 	/** The job it is about, when it is about one. */
@@ -48,26 +52,27 @@ export interface Notice {
 	readonly quiet?: true;
 }
 
-/**
- * A failed turn, in words for the person reading the thread. eve's own
- * message is kept for anything not recognised here.
- */
 export function failureNotice(message: string): Omit<Notice, "icon"> {
 	if (/generation-bound delivery/.test(message)) {
 		return {
-			label: "This thread cannot continue here",
-			detail:
-				"It was started under the development server (npm run dev), and this server cannot pick it up. Start it over to keep talking; the roster, finished work, and memory stay.",
+			label: "This chat can't continue",
+			detail: "Start it over to keep talking. Your team, finished work and memory stay.",
 			tone: "error",
 			action: "start-over",
+		};
+	}
+	if (/rejected the provided API key/i.test(message)) {
+		return {
+			label: "Can't reach the AI model",
+			detail: "The AI key on this server isn't working. Replace it, then send your message again.",
+			tone: "error",
 		};
 	}
 	// AI Gateway's own refusals (see explainGatewayError in agent/lib/models.ts), said plainly.
 	if (/quota_for_entity_exceeded|\b402\b[^]*\bbudget\b/i.test(message)) {
 		return {
-			label: "AI Gateway budget reached",
-			detail:
-				"The budget set for this team, project or key in the Vercel dashboard (AI Gateway → Budgets) is used up. Raise it there, or wait for it to reset.",
+			label: "AI budget used up",
+			detail: "Raise it in your Vercel dashboard, or wait for it to reset.",
 			tone: "error",
 		};
 	}
@@ -78,24 +83,84 @@ export function failureNotice(message: string): Omit<Notice, "icon"> {
 	) {
 		const model = /\bfor (?:model:\s*)?([\w-]+\/[\w./:-]*[\w-])/i.exec(message)?.[1];
 		return {
-			label: "No provider for this model",
-			detail: `No AI Gateway provider can serve ${model ?? "the model"} with the data controls set on this deployment (BOT_ZDR, BOT_INFERENCE_REGION). Choose another model, or turn the setting off.`,
+			label: "This model isn't available",
+			detail: `${model ?? "It"} can't be used with your data controls. Choose another model.`,
 			tone: "error",
+			action: "open-models",
 		};
 	}
-	if (
-		/\bdoes not support (?:image|file|vision)\b|\bimage (?:or file )?input is not supported\b/i.test(
-			message,
-		)
-	) {
+	if (NO_IMAGES.test(message)) {
 		return {
 			label: "This model can't see the screen",
-			detail:
-				"It reads text only, and the browser works from screenshots. Choose a model that takes images for Bots on the Models page, then try again.",
+			detail: "Bots need to see the browser to use it. Choose a model that can read images.",
 			tone: "error",
+			action: "open-models",
 		};
 	}
-	return { label: "Something went wrong", detail: message, tone: "error" };
+	if (/saved settings could not be read/i.test(message)) {
+		return {
+			label: "Your settings didn't load",
+			detail: "Nothing was sent to the AI model. Wait a minute, then try again.",
+			tone: "error",
+			action: "try-later",
+		};
+	}
+	if (/free tier/i.test(message)) {
+		return {
+			label: "This model needs a paid plan",
+			detail: "Choose a free model to keep going.",
+			tone: "error",
+			action: "open-models",
+		};
+	}
+	if (/rate limit exceeded|rate-limited the request/i.test(message)) {
+		return {
+			label: "Too many requests right now",
+			detail: "Wait a minute, then try again.",
+			tone: "error",
+			action: "try-later",
+		};
+	}
+	if (lostConnection(message)) {
+		return {
+			label: "Connection problem",
+			detail: "Check your internet connection and try again.",
+			tone: "error",
+			action: "try-again",
+		};
+	}
+	return { label: "Something went wrong", detail: "Send your message again.", tone: "error" };
+}
+
+export function computerProblem(error: string): string {
+	if (/backup limit/.test(error))
+		return "Its files are too big to back up. Raise the limit in settings.";
+	if (/^Could not back up/.test(error)) return "Its latest files couldn't be backed up.";
+	if (/^Could not restore/.test(error))
+		return "Its files couldn't be brought back from the backup.";
+	return "It can't start. Check its settings.";
+}
+
+export function headline(event: ActivityEvent): { title: string; detail: string } {
+	if (event.kind === "computer.failed")
+		return { title: "The team computer has a problem", detail: computerProblem(event.text) };
+	if (event.kind === "job.failed" && event.jobId == null) {
+		const notice = failureNotice(event.text);
+		return { title: notice.label, detail: notice.detail ?? "" };
+	}
+	if (event.kind === "job.failed")
+		return {
+			title: /"([^"]+)"/.exec(event.text)?.[1] ?? "A job",
+			detail: `Couldn't finish it. ${jobFailure(event.text)}`,
+		};
+	const text = withoutEmoji(event.text);
+	const quoted = /"([^"]{2,80})"/.exec(text)?.[1];
+	if (quoted === undefined)
+		return { title: text.length > 70 ? `${text.slice(0, 68)}…` : text, detail: "" };
+	const detail = text.startsWith(`"${quoted}" `)
+		? text.slice(quoted.length + 3)
+		: text.replace(`"${quoted}"`, "it").trim();
+	return { title: quoted, detail: detail.charAt(0).toUpperCase() + detail.slice(1) };
 }
 
 export type RoomItem =
@@ -104,6 +169,8 @@ export type RoomItem =
 			readonly key: string;
 			readonly at: string;
 			readonly text: string;
+			/** A job's result, shown here but not said in this thread, so the thread can't go back to it. */
+			readonly fromJob?: boolean;
 	  }
 	/** A teammate's message to this thread's member (see `agent/lib/teammail.ts`). */
 	| {
@@ -114,7 +181,19 @@ export type RoomItem =
 			readonly text: string;
 	  }
 	| ({ readonly kind: "notice"; readonly key: string; readonly at: string } & Notice)
-	| { readonly kind: "ask"; readonly key: string; readonly at: string; readonly requestId: string };
+	| { readonly kind: "ask"; readonly key: string; readonly at: string; readonly requestId: string }
+	| {
+			readonly kind: "offer" | "joined";
+			readonly key: string;
+			readonly at: string;
+			readonly callId: string;
+	  };
+
+export interface OfferCard extends Offer {
+	readonly requestId: string | null;
+	readonly unticked: ReadonlySet<string>;
+	readonly outcome: "open" | "joined" | "declined" | "replaced";
+}
 
 export interface StepsItem {
 	readonly kind: "steps";
@@ -124,8 +203,25 @@ export interface StepsItem {
 	readonly events: readonly ActivityEvent[];
 }
 
+export interface JobItem {
+	readonly kind: "job";
+	readonly key: string;
+	readonly at: string;
+	readonly jobId: string | null;
+	readonly botId: string | null;
+	readonly title: string;
+	readonly failed: boolean;
+	readonly text: string;
+	readonly retried: boolean;
+}
+
+export interface Unsent {
+	readonly message: string;
+	readonly reason: string | null;
+}
+
 /** `old` marks what was said after a message the thread later went back to: still readable, on the old branch. */
-export type TimelineItem = (RoomItem | StepsItem) & { readonly old?: boolean };
+export type TimelineItem = (RoomItem | StepsItem | JobItem) & { readonly old?: boolean };
 
 export interface RoomSnapshot {
 	readonly loaded: boolean;
@@ -135,8 +231,10 @@ export interface RoomSnapshot {
 	readonly asks: ReadonlyMap<string, InputRequest>;
 	readonly resolutions: ReadonlyMap<string, InputResolution>;
 	readonly answering: ReadonlySet<string>;
+	readonly offers: ReadonlyMap<string, OfferCard>;
 	/** Sent, not yet confirmed by the stream. */
 	readonly optimistic: readonly string[];
+	readonly unsent: readonly Unsent[];
 	readonly live: boolean;
 	readonly liveLabel: string | null;
 }
@@ -144,14 +242,14 @@ export interface RoomSnapshot {
 const TOOL_WORDS: Readonly<Record<string, string>> = {
 	hire_bot: "Hiring",
 	assign_job: "Writing the brief",
-	run_job: "Handing off the job",
+	run_job: "Starting the job",
 	job_status: "Checking the job",
 	list_jobs: "Looking at the work",
 	list_bots: "Reading the roster",
 	activity_feed: "Reading what happened",
 	update_bot: "Updating the Bot",
 	retire_bot: "Retiring a Bot",
-	cancel_job: "Cancelling a job",
+	cancel_job: "Cancelling the job",
 	ask_question: "Asking you",
 	request_takeover: "Asking you to take over",
 	browse: "Opening a page",
@@ -179,8 +277,8 @@ export function teammateNote(text: string): { from: string; text: string } | nul
 
 /** Messages the runtime wrote into the room: the dispatcher, the standup, task notices. */
 export function systemNotice(text: string): Notice | null {
-	const due = /^Job (job_[a-z0-9]+) is due: "(.*)"\./.exec(text);
-	if (due) return { icon: "clock", label: "Due now", detail: due[2] ?? "" };
+	const due = /^Job (job_[a-z0-9]+) is due: "([\s\S]*)"\./.exec(text);
+	if (due) return { icon: "clock", label: "Due now", detail: due[2] ?? "", jobId: due[1] ?? "" };
 	if (/^Background task \S+ .*is completed\./.test(text)) {
 		const job = /"jobId":"(job_[a-z0-9]+)"/.exec(text)?.[1];
 		return { icon: "check", label: "Work came back", ...(job === undefined ? {} : { jobId: job }) };
@@ -205,10 +303,6 @@ export function actionNotice(toolName: string, output: unknown): Notice | null {
 	const bot = isRecord(output.bot) ? output.bot : {};
 	const job = isRecord(output.job) ? output.job : {};
 	switch (toolName.split("__").pop()) {
-		case "hire_bot":
-			return output.hired === true
-				? { icon: "person", label: "Hired", detail: text(bot.name) ?? "" }
-				: null;
 		case "assign_job":
 			if (output.assigned !== true) return null;
 			return typeof job.everyMinutes === "number"
@@ -246,6 +340,14 @@ export function actionNotice(toolName: string, output: unknown): Notice | null {
 	}
 }
 
+const isHire = (call: SeenCall | undefined): boolean => call?.name.split("__").pop() === "hire_bot";
+
+function requestFailure(error: unknown): string {
+	return error instanceof TypeError
+		? "Check your connection and try again."
+		: "Something went wrong. Try again in a moment.";
+}
+
 /**
  * One room's conversation, read from its durable NDJSON stream.
  *
@@ -262,6 +364,8 @@ export class RoomStore {
 	private resolutions = new Map<string, InputResolution>();
 	/** Tool calls seen requested, so a result or an approval can name its tool. */
 	private calls = new Map<string, SeenCall>();
+	private offers = new Map<string, OfferCard>();
+	private joinedCalls: string[] = [];
 	/** What each streaming part is (text or reasoning), named on its first delta only. */
 	private parts = new Map<string, string>();
 	/** Sign-ins asked for, by interaction, so their settling reads as one. */
@@ -270,6 +374,7 @@ export class RoomStore {
 	private seen = new Set<string>();
 	private answering = new Set<string>();
 	private optimistic: string[] = [];
+	private unsent: Unsent[] = [];
 	/** Sent messages the thread has not picked up yet, each with a deadline. */
 	private readonly unanswered = new Map<string, ReturnType<typeof setTimeout>>();
 	/** Messages the watchdog already sent again once; a second silence is shown, not retried. */
@@ -278,8 +383,10 @@ export class RoomStore {
 	private liveLabel: string | null = null;
 	private loaded = false;
 	private terminal = false;
+	private awaitingJob = false;
 
-	private sessionId: string | null = null;
+	/** The sessions the thread runs across, as the stream route names them in `x-bot-session`. */
+	private sessionIds: string | null = null;
 	private index = 0;
 	private idle = 0;
 	private following = false;
@@ -316,14 +423,62 @@ export class RoomStore {
 	 * first message makes the session anyway.
 	 */
 	prewarm(): void {
-		if (this.prewarmed || this.sessionId !== null) return;
+		if (this.prewarmed || this.sessionIds !== null) return;
 		this.prewarmed = true;
 		void api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/prewarm`, { method: "POST" }).catch(
 			() => undefined,
 		);
 	}
 
-	async send(message: string): Promise<boolean> {
+	async resend(unsent: Unsent): Promise<void> {
+		this.unsent = this.unsent.filter((entry) => entry !== unsent);
+		await this.send(unsent.message);
+	}
+
+	async retryReply(message: string): Promise<void> {
+		this.dropFailedReply(message);
+		await this.send(message);
+	}
+
+	private dropFailedReply(message: string): void {
+		const failed = this.items.at(-1);
+		if (failed?.kind !== "notice" || failed.resend !== message) return;
+		this.items.pop();
+		this.items.pop();
+	}
+
+	tick(callId: string, botId: string, checked: boolean): void {
+		const offer = this.offers.get(callId);
+		if (offer === undefined) return;
+		const unticked = new Set(offer.unticked);
+		if (checked) unticked.delete(botId);
+		else unticked.add(botId);
+		this.offers.set(callId, { ...offer, unticked });
+		this.emit();
+	}
+
+	/** The server never sees the ticks, so a yes typed after unticking a Bot has to go out as a press of Hire. */
+	private async hireTicked(message: string): Promise<boolean> {
+		const offer = [...this.offers.values()].find(
+			({ outcome, bots, unticked }) =>
+				outcome === "open" && bots.some((bot) => unticked.has(bot.id)),
+		);
+		if (offer === undefined || offer.requestId === null || this.answering.has(offer.requestId))
+			return false;
+		const ticked = offer.bots.filter((bot) => !offer.unticked.has(bot.id));
+		const names = ticked.map((bot) => bot.name);
+		if (!saysYes(message, names)) return false;
+		if (ticked.length === 0) {
+			this.unsent.push({ message, reason: "Tick the Bots you want to hire first." });
+			this.emit();
+			return true;
+		}
+		await this.answer(offer.requestId, "hire", ticked.map((bot) => bot.id).join(" "));
+		return true;
+	}
+
+	async send(message: string): Promise<void> {
+		if (await this.hireTicked(message)) return;
 		this.optimistic.push(message);
 		this.loaded = true;
 		this.terminal = false;
@@ -344,18 +499,22 @@ export class RoomStore {
 			// The message went into a different session than the one being read (after a
 			// branch, or once the server moved a stranded thread on): the open stream will
 			// never carry the reply, so read the room again from its start.
-			if (sessionId !== null && this.sessionId !== null && sessionId !== this.sessionId)
+			if (
+				sessionId !== null &&
+				this.sessionIds !== null &&
+				!this.sessionIds.split(" ").includes(sessionId)
+			)
 				this.switchSession();
 			void this.follow();
 			this.poke();
 			this.expectReply(message);
-			return true;
 		} catch (error) {
 			const pending = this.optimistic.indexOf(message);
 			if (pending >= 0) this.optimistic.splice(pending, 1);
-			if (error instanceof SignedOutError) this.emit();
-			else this.pushError("Not sent", error instanceof Error ? error.message : undefined);
-			return false;
+			// A request that never reached the server rejects with a TypeError, whose text is the browser's own.
+			const refused = error instanceof Error && !(error instanceof TypeError);
+			this.unsent.push({ message, reason: refused ? error.message : null });
+			this.emit();
 		}
 	}
 
@@ -389,14 +548,13 @@ export class RoomStore {
 	 * alone by the server, in which case the wait simply continues.
 	 */
 	private async recover(message: string): Promise<void> {
-		this.recovered.add(message);
 		try {
 			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/recover`, {
 				method: "POST",
 				body: JSON.stringify({ message }),
 			});
 			if (response.status === 409) {
-				// Not wedged after all: a slow turn. Wait once more, then say so.
+				// Not wedged: the message waits for the open turn, which can last as long as a job.
 				this.expectReply(message);
 				return;
 			}
@@ -405,11 +563,12 @@ export class RoomStore {
 			if (!(error instanceof SignedOutError)) this.giveUp(message);
 			return;
 		}
+		this.recovered.add(message);
 		// Same thread, new session: drop the old follower and read the new one from its first event.
 		this.controller?.abort();
 		this.controller = null;
 		this.following = false;
-		this.sessionId = null;
+		this.sessionIds = null;
 		this.index = 0;
 		this.terminal = false;
 		this.items.push({
@@ -469,14 +628,14 @@ export class RoomStore {
 					],
 				}),
 			});
-			if (!response.ok) throw new Error(await errorMessage(response, "Could not answer"));
+			if (!response.ok) throw new Error(`answer refused: ${response.status}`);
 			void this.follow();
 			this.poke();
 			return true;
 		} catch (error) {
 			this.answering.delete(requestId);
 			if (error instanceof SignedOutError) this.emit();
-			else this.pushError("Answer not sent", error instanceof Error ? error.message : undefined);
+			else this.pushError("Answer not sent", requestFailure(error));
 			return false;
 		}
 	}
@@ -499,16 +658,10 @@ export class RoomStore {
 			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/reset`, {
 				method: "POST",
 			});
-			if (!response.ok) {
-				this.pushError("Could not start over", await errorMessage(response, "The server refused."));
-				return false;
-			}
+			if (!response.ok) throw new Error(`reset refused: ${response.status}`);
 		} catch (error) {
 			if (error instanceof SignedOutError) return false;
-			this.pushError(
-				"Could not start over",
-				error instanceof Error ? error.message : String(error),
-			);
+			this.pushError("Could not start over", requestFailure(error));
 			return false;
 		}
 		this.restart();
@@ -520,25 +673,23 @@ export class RoomStore {
 	 * was said after it stays where it is, faded under a divider the board
 	 * brings; the next message carries on from the chosen one.
 	 */
-	async branch(eventId: string): Promise<boolean> {
+	async branch(eventAt: string): Promise<boolean> {
 		try {
 			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/fork`, {
 				method: "POST",
-				body: JSON.stringify({ eventId }),
+				body: JSON.stringify({ eventAt }),
 			});
-			if (!response.ok) {
+			if (response.status === 404 || response.status === 409) {
 				this.pushError(
 					"Could not go back to that message",
-					await errorMessage(response, "The server refused."),
+					await errorMessage(response, "Something went wrong. Try again in a moment."),
 				);
 				return false;
 			}
+			if (!response.ok) throw new Error(`fork refused: ${response.status}`);
 		} catch (error) {
 			if (error instanceof SignedOutError) return false;
-			this.pushError(
-				"Could not go back to that message",
-				error instanceof Error ? error.message : String(error),
-			);
+			this.pushError("Could not go back to that message", requestFailure(error));
 			return false;
 		}
 		this.poke();
@@ -555,7 +706,7 @@ export class RoomStore {
 		this.controller = null;
 		this.following = false;
 		this.reset();
-		this.sessionId = null;
+		this.sessionIds = null;
 	}
 
 	/** The thread was started over on the server: show it empty and follow whatever comes next. */
@@ -566,7 +717,8 @@ export class RoomStore {
 		this.controller = null;
 		this.following = false;
 		this.reset();
-		this.sessionId = null;
+		this.unsent = [];
+		this.sessionIds = null;
 		this.loaded = true;
 		this.emit();
 		void this.follow();
@@ -580,7 +732,9 @@ export class RoomStore {
 			asks: new Map(this.asks),
 			resolutions: new Map(this.resolutions),
 			answering: new Set(this.answering),
+			offers: new Map(this.offers),
 			optimistic: [...this.optimistic],
+			unsent: [...this.unsent],
 			live: this.live,
 			liveLabel: this.liveLabel,
 		};
@@ -597,7 +751,7 @@ export class RoomStore {
 		});
 	}
 
-	private pushError(label: string, detail: string | undefined): void {
+	private pushError(label: string, detail: string): void {
 		this.items.push({
 			kind: "notice",
 			key: `error:${Date.now()}:${this.items.length}`,
@@ -605,7 +759,7 @@ export class RoomStore {
 			icon: "alert",
 			label,
 			tone: "error",
-			...(detail === undefined ? {} : { detail }),
+			detail,
 		});
 		this.emit();
 	}
@@ -613,6 +767,7 @@ export class RoomStore {
 	private settle(): void {
 		this.live = false;
 		this.liveLabel = null;
+		this.awaitingJob = false;
 		this.drafts.clear();
 	}
 
@@ -624,6 +779,8 @@ export class RoomStore {
 		this.asks.clear();
 		this.resolutions.clear();
 		this.calls.clear();
+		this.offers.clear();
+		this.joinedCalls = [];
 		this.parts.clear();
 		this.signIns.clear();
 		this.seen.clear();
@@ -652,19 +809,22 @@ export class RoomStore {
 				}
 				const notice = systemNotice(message);
 				if (notice !== null) {
+					if (notice.label === "Due now") this.awaitingJob = true;
 					this.items.push({ kind: "notice", key, at, ...notice });
 					break;
 				}
+				this.awaitingJob = false;
 				const pending = this.optimistic.indexOf(message);
 				if (pending >= 0) this.optimistic.splice(pending, 1);
 				this.replied(message);
+				this.dropFailedReply(message);
 				this.items.push({ kind: "you", key, at, text: message });
 				break;
 			}
 			case "content.delta": {
 				const part = text(data.partId) ?? "";
 				if (typeof data.kind === "string") this.parts.set(part, data.kind);
-				if ((this.parts.get(part) ?? "text") !== "text") break;
+				if (this.awaitingJob || (this.parts.get(part) ?? "text") !== "text") break;
 				spoke(this.room);
 				this.drafts.set(part, (this.drafts.get(part) ?? "") + (text(data.delta) ?? ""));
 				break;
@@ -674,7 +834,8 @@ export class RoomStore {
 				this.drafts.delete(part);
 				this.parts.delete(part);
 				const said = data.kind === "text" ? textOfValue(data.value) : "";
-				if (said.trim() !== "") this.items.push({ kind: "bot", key, at, text: said });
+				const remark = this.awaitingJob && data.phase === "narration";
+				if (said.trim() !== "" && !remark) this.items.push({ kind: "bot", key, at, text: said });
 				break;
 			}
 			case "call.requested": {
@@ -682,6 +843,7 @@ export class RoomStore {
 				const name = text(capability.name) ?? "a tool";
 				const callId = text(data.callId);
 				if (callId !== undefined) this.calls.set(callId, { name, input: data.input });
+				if (name.split("__").pop() === "run_job") this.awaitingJob = true;
 				// The model managing its own background work is not something to show.
 				if (capability.kind === "control") break;
 				this.liveLabel =
@@ -689,12 +851,39 @@ export class RoomStore {
 					(capability.kind === "agent" ? `Asking ${name}` : humanTool(name));
 				break;
 			}
+			case "call.progress": {
+				const callId = text(data.callId) ?? "";
+				if (!isHire(this.calls.get(callId))) break;
+				const shown = this.offers.get(callId);
+				if (shown === undefined) this.items.push({ kind: "offer", key: callId, at, callId });
+				this.offers.set(callId, {
+					...(data.output as Offer),
+					requestId: shown?.requestId ?? null,
+					unticked: shown?.unticked ?? new Set(),
+					outcome: "open",
+				});
+				break;
+			}
 			case "call.settled": {
-				const call = this.calls.get(text(data.callId) ?? "");
+				const callId = text(data.callId) ?? "";
+				const call = this.calls.get(callId);
 				if (call === undefined) break;
 				const output = data.output;
+				const offer = this.offers.get(callId);
+				if (offer !== undefined) {
+					const joined = offer.bots.some((bot) => bot.hire.state === "done");
+					const declined = isRecord(output) && output.declined !== undefined;
+					let outcome: OfferCard["outcome"] = "replaced";
+					if (joined) outcome = "joined";
+					else if (declined) outcome = "declined";
+					this.offers.set(callId, { ...offer, outcome });
+					if (joined) this.joinedCalls.push(callId);
+					break;
+				}
 				if (call.name.split("__").pop() === "run_job") {
 					// A job's run comes back as its call's result, after its task finishes the work.
+					this.awaitingJob = false;
+					this.liveLabel = null;
 					const result = isRecord(output) ? output : {};
 					const job = text(result.jobId);
 					if (data.outcome === "failed") {
@@ -707,7 +896,12 @@ export class RoomStore {
 							label: "Work failed",
 							...(job === undefined ? {} : { jobId: job }),
 						});
-					} else if (data.outcome === "completed" && result.ran === true) {
+					} else if (
+						data.outcome === "completed" &&
+						result.ran === true &&
+						result.status !== "failed" &&
+						result.status !== "superseded"
+					) {
 						const stopped = result.status === "cancelled";
 						this.items.push({
 							kind: "notice",
@@ -745,6 +939,12 @@ export class RoomStore {
 				}
 				if (this.asks.has(interactionId)) break;
 				this.asks.set(interactionId, askOf(data as never, this.calls));
+				const callId = isRecord(data.subject) ? text(data.subject.callId) : undefined;
+				const offer = this.offers.get(callId ?? "");
+				if (callId !== undefined && offer !== undefined) {
+					this.offers.set(callId, { ...offer, requestId: interactionId });
+					break;
+				}
 				this.items.push({ kind: "ask", key: interactionId, at, requestId: interactionId });
 				break;
 			}
@@ -764,14 +964,18 @@ export class RoomStore {
 					});
 					break;
 				}
-				this.resolutions.set(
-					interactionId,
-					resolutionOf(this.asks.get(interactionId), data as never),
-				);
+				const resolution = resolutionOf(this.asks.get(interactionId), data as never);
+				const lastSaid = this.items.findLast((item) => item.kind === "you");
+				this.resolutions.set(interactionId, {
+					...resolution,
+					inThread: lastSaid?.kind === "you" && lastSaid.text === resolution.response?.text,
+				});
 				this.answering.delete(interactionId);
 				break;
 			}
 			case "turn.started":
+				// An earlier session read back before this one may have ended; this one is going.
+				this.terminal = false;
 				this.live = true;
 				this.liveLabel = null;
 				break;
@@ -779,14 +983,23 @@ export class RoomStore {
 				this.settle();
 				break;
 			case "turn.settled": {
+				for (const callId of this.joinedCalls)
+					this.items.push({ kind: "joined", key: `joined:${callId}`, at, callId });
+				this.joinedCalls = [];
 				if (data.outcome === "failed") {
 					const error = isRecord(data.error) ? data.error : {};
+					const notice = failureNotice(text(error.message) ?? "The turn failed.");
+					const last = this.items.at(-1);
+					// Only when the message got nothing but the error: sending it again after more could start the same job twice.
+					const canResend = notice.action === "try-again" || notice.action === "try-later";
+					const resend = canResend && last?.kind === "you" ? last.text : undefined;
 					this.items.push({
 						kind: "notice",
 						key,
 						at,
 						icon: "alert",
-						...failureNotice(text(error.message) ?? "The turn failed."),
+						...notice,
+						resend,
 					});
 				}
 				this.settle();
@@ -803,6 +1016,8 @@ export class RoomStore {
 						...failureNotice(text(error.message) ?? "The conversation failed."),
 					});
 				}
+				for (const [callId, offer] of this.offers)
+					if (offer.outcome === "open") this.offers.set(callId, { ...offer, outcome: "replaced" });
 				this.terminal = true;
 				this.settle();
 				break;
@@ -853,8 +1068,8 @@ export class RoomStore {
 					continue;
 				}
 
-				if (response.status === 401 || response.status === 503) {
-					redirectToLogin(response.status === 503 ? "unconfigured" : undefined);
+				if (response.status === 503) {
+					redirectToLogin();
 					break;
 				}
 				if (response.status === 204) {
@@ -867,24 +1082,26 @@ export class RoomStore {
 					}
 					if (this.optimistic.length > 0) {
 						this.optimistic = [];
-						this.pushError("No reply", "The conversation did not start. Check the server logs.");
+						this.pushError("No reply", "Send your message again.");
 					}
-					break;
+					waitingForSession = 0;
+					await this.nap(3_000);
+					continue;
 				}
 				if (!response.ok || response.body === null) {
 					await this.nap(3_000);
 					continue;
 				}
 
-				const sessionId = response.headers.get("x-bot-session");
-				if (sessionId !== null && this.sessionId !== null && sessionId !== this.sessionId) {
-					// The room moved to a new session; the old cursor means nothing there.
+				const sessionIds = response.headers.get("x-bot-session");
+				if (sessionIds !== null && this.sessionIds !== null && sessionIds !== this.sessionIds) {
+					// The thread's sessions changed; the old cursor means nothing there.
 					void response.body.cancel();
 					this.reset();
-					this.sessionId = sessionId;
+					this.sessionIds = sessionIds;
 					continue;
 				}
-				this.sessionId = sessionId;
+				this.sessionIds = sessionIds;
 
 				const received = await this.read(response.body);
 				this.loaded = true;
@@ -967,7 +1184,7 @@ export function qaFixtureBots(activity: readonly ActivityEvent[]): ReadonlySet<s
 
 /**
  * The transcript: the room's own events, interleaved with the feed. In a Bot's
- * thread, consecutive steps it logged for one job fold into a single block.
+ * thread, a job is one block, from when it was given until it is finished.
  */
 export function buildTimeline(
 	member: Member,
@@ -1007,31 +1224,49 @@ export function buildTimeline(
 	const relayedNear = (at: string) =>
 		relayed.some((when) => Math.abs(when - Date.parse(at)) < 3 * 60_000);
 	const wasRelayed = (event: ActivityEvent) =>
-		(event.jobId != null && relayedJobs.has(event.jobId)) || relayedNear(event.at);
+		event.kind === "job.done" &&
+		((event.jobId != null && relayedJobs.has(event.jobId)) || relayedNear(event.at));
+	const jobItem = (event: ActivityEvent): JobItem => {
+		const data = event.data ?? {};
+		const failed = event.kind === "job.failed";
+		const said = failed ? data.error : data.summary;
+		return {
+			kind: "job",
+			key: event.id,
+			at: event.at,
+			jobId: event.jobId ?? null,
+			botId: event.botId ?? null,
+			title: text(data.title) ?? /"([^"]+)"/.exec(event.text)?.[1] ?? "A job",
+			failed,
+			text: text(said) ?? event.text.slice(event.text.indexOf(": ") + 2),
+			retried: activity.some(
+				(later) =>
+					later.jobId != null &&
+					later.jobId === event.jobId &&
+					later.at > event.at &&
+					["job.assigned", "job.started", "job.rewound"].includes(later.kind),
+			),
+		};
+	};
 	// Bots the QA suite hired to test the roster (role "QA fixture") come and go
 	// within a minute; their arrival and removal are not news for a person.
 	const fixtures = qaFixtureBots(activity);
 	for (const event of activity) {
 		if (event.botId != null && fixtures.has(event.botId)) continue;
-		// A failed turn of this thread is already on it, from its own stream (see agent/hooks/audit.ts).
+		// A failed turn shows in its own thread, from that thread's stream (see agent/hooks/audit.ts).
 		// Recorded before it was marked, it is known by its wording.
-		if (
-			(event.data?.turn === true || /^A turn failed \(/.test(event.text)) &&
-			event.data?.room === member.room
-		)
-			continue;
+		if (event.data?.turn === true || /^A turn failed \(/.test(event.text)) continue;
 		// A thread that was started over shows nothing from before that moment.
 		if (member.clearedAt !== null && event.at < member.clearedAt) continue;
 		const jobRoom = event.jobId == null ? undefined : roomOf.get(event.jobId);
 		const close = event.kind === "job.done" || event.kind === "job.failed";
 		const relevant =
 			member.kind === "bot"
-				? event.botId === member.id &&
-					(event.kind.startsWith("job.") || event.kind === "memory.saved")
+				? event.botId === member.id && event.kind.startsWith("job.")
 				: event.kind === "bot.hired" ||
 					event.kind === "bot.retired" ||
+					event.kind === "computer.takeover" ||
 					(event.kind === "memory.saved" && event.botId === null) ||
-					event.kind.startsWith("computer.") ||
 					// Only work asked here, and only when HQ's own relay never came.
 					(close && (jobRoom === undefined ? true : jobRoom === member.room) && !wasRelayed(event));
 		if (relevant) entries.push({ at: event.at, event });
@@ -1047,13 +1282,11 @@ export function buildTimeline(
 		}
 		const { event } = entry;
 		if (member.kind === "hq") {
-			// HQ's thread also carries what happened to the team's computer, and a
-			// job's close when HQ did not relay it.
-			const computer = event.kind.startsWith("computer.");
-			const close = event.kind === "job.done" || event.kind === "job.failed";
-			const remembered = event.kind === "memory.saved";
-			const cut = event.text.indexOf(": ");
-			if (remembered) {
+			if (event.kind === "job.done" || event.kind === "job.failed") {
+				out.push(jobItem(event));
+				continue;
+			}
+			if (event.kind === "memory.saved") {
 				out.push({
 					kind: "notice",
 					key: event.id,
@@ -1069,19 +1302,10 @@ export function buildTimeline(
 				kind: "notice",
 				key: event.id,
 				at: event.at,
-				icon: computer
-					? "monitor"
-					: close
-						? event.kind === "job.done"
-							? "check"
-							: "alert"
-						: "person",
-				label: close && cut > 0 ? withoutEmoji(event.text.slice(0, cut)) : withoutEmoji(event.text),
-				...(close && cut > 0 ? { detail: event.text.slice(cut + 2) } : {}),
-				...(event.kind === "computer.failed" || event.kind === "job.failed"
-					? { tone: "error" as const }
-					: {}),
-				...(close && event.botId != null ? { face: event.botId } : {}),
+				icon: event.kind === "computer.takeover" ? "monitor" : "person",
+				label: withoutEmoji(event.text)
+					.replace(/joined the team as .*/s, "joined the team")
+					.replace(/\.( \d+ open job.*)?$/s, ""),
 			});
 			continue;
 		}
@@ -1115,22 +1339,28 @@ export function buildTimeline(
 					typeof event.data?.summary === "string"
 						? event.data.summary
 						: event.text.slice(event.text.indexOf(": ") + 2);
-				out.push({ kind: "bot", key: event.id, at: event.at, text: deliverable ?? summary });
-			} else if (event.kind === "job.failed") {
 				out.push({
-					kind: "notice",
+					kind: "bot",
 					key: event.id,
 					at: event.at,
-					icon: "alert",
-					tone: "error",
-					label: withoutEmoji(event.text),
+					text: deliverable ?? summary,
+					fromJob: true,
 				});
+			} else if (event.kind === "job.failed") {
+				out.push(jobItem(event));
 			}
 			continue;
 		}
-		const last = out[out.length - 1];
-		if (last?.kind === "steps" && last.jobId === event.jobId) {
-			out[out.length - 1] = { ...last, events: [...last.events, event] };
+		const index =
+			event.jobId == null
+				? out.length - 1
+				: out.findLastIndex((item) => item.kind === "steps" && item.jobId === event.jobId);
+		const block = out[index];
+		const finished =
+			block?.kind === "steps" &&
+			["job.done", "job.cancelled"].includes(block.events.at(-1)?.kind ?? "");
+		if (block?.kind === "steps" && block.jobId === event.jobId && !finished) {
+			out[index] = { ...block, events: [...block.events, event] };
 		} else {
 			out.push({
 				kind: "steps",
@@ -1142,9 +1372,12 @@ export function buildTimeline(
 		}
 	}
 	const lastSaid = out.findLastIndex((item) => item.kind === "you");
-	const current = out.filter(
-		(item, index) => index > lastSaid || item.kind !== "notice" || item.tone !== "error",
-	);
+	const rowJobs = new Set(out.flatMap((item) => (item.kind === "steps" ? [item.jobId] : [])));
+	const current = out.filter((item, index) => {
+		if (item.kind !== "notice") return true;
+		if (item.jobId !== undefined && rowJobs.has(item.jobId)) return false;
+		return index > lastSaid || item.tone !== "error";
+	});
 	return withBranches(current, member.branches ?? []);
 }
 
@@ -1159,7 +1392,9 @@ export function withBranches(
 ): TimelineItem[] {
 	let out = [...items];
 	for (const branch of branches) {
-		const point = out.findIndex((item) => item.key === branch.eventId);
+		const point = out.findLastIndex(
+			(item) => (item.kind === "you" || item.kind === "bot") && item.at === branch.eventAt,
+		);
 		if (point < 0) continue;
 		let last = point;
 		let left = 0;

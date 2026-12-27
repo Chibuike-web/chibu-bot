@@ -49,13 +49,8 @@ async function jobOf(
 	const cached = jobs.get(sessionId);
 	if (cached !== undefined) return cached;
 	const binding = await sessionBinding(workspaceId, sessionId);
-	const found =
-		binding !== null
-			? { jobId: binding.jobId, botId: binding.botId }
-			: (() => {
-					return null;
-				})();
-	if (found !== null) {
+	if (binding !== null && binding.jobId !== null) {
+		const found = { jobId: binding.jobId, botId: binding.botId };
 		jobs.set(sessionId, found);
 		return found;
 	}

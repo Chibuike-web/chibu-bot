@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Form } from "@base-ui/react/form";
+import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +14,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 /** A small question for the person: a name to type, or a yes to a consequence. */
@@ -47,13 +49,13 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 		<Dialog open={prompt !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
 			<DialogContent showCloseButton={false} className="sm:max-w-[400px]">
 				{shown ? (
-					<form
+					<Form
 						key={shown.title + (shown.defaultValue ?? "")}
 						className="flex min-h-0 flex-col"
+						onChange={() => setError(null)}
 						onSubmit={async (event) => {
 							event.preventDefault();
 							const value = String(new FormData(event.currentTarget).get("value") ?? "").trim();
-							if (shown.label !== undefined && value === "") return;
 							setBusy(true);
 							setError(null);
 							try {
@@ -73,7 +75,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 								<DialogDescription>{shown.description}</DialogDescription>
 							) : null}
 							{shown.label ? (
-								<Field>
+								<Field validate={requireText(`Enter a ${shown.label.toLowerCase()}.`)}>
 									<FieldLabel htmlFor="prompt-value">{shown.label}</FieldLabel>
 									<Input
 										id="prompt-value"
@@ -81,7 +83,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 										defaultValue={shown.defaultValue ?? ""}
 										placeholder={shown.placeholder}
 										maxLength={shown.maxLength ?? 120}
-										required
+										aria-required
 										autoComplete="off"
 										autoFocus
 										onFocus={(event) => event.currentTarget.select()}
@@ -103,11 +105,24 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 										: undefined
 								}
 								disabled={busy}
+								aria-busy={busy}
 							>
-								{busy ? "…" : shown.confirm}
+								<span className="relative">
+									<span className={cn(busy && "opacity-0")}>{shown.confirm}</span>
+									{busy ? (
+										<span
+											aria-hidden="true"
+											className="absolute inset-0 flex items-center justify-center gap-1 *:size-1 *:rounded-full *:bg-current *:motion-safe:animate-busy-dot"
+										>
+											<i />
+											<i className="[animation-delay:0.2s]!" />
+											<i className="[animation-delay:0.4s]!" />
+										</span>
+									) : null}
+								</span>
 							</Button>
 						</DialogFooter>
-					</form>
+					</Form>
 				) : null}
 			</DialogContent>
 		</Dialog>

@@ -22,7 +22,8 @@ export const textOfValue = (value: unknown): string => (typeof value === "string
  * each session numbers its stored lines from zero, so the route adds:
  *
  * - `key`: the event's identity in the thread, stable across reads, which the
- *   console keys items on and a branch names its point by;
+ *   console keys items on. It moves when an earlier session can only be read
+ *   back as its kept messages, so never save one;
  * - `cursor`: the thread line to read from next, set once the event's whole
  *   line has arrived, so a reconnect never resumes halfway through a line.
  */
@@ -39,12 +40,6 @@ export interface ThreadEvent {
 	readonly cursor?: number;
 }
 
-/** An event's identity in a thread whose earlier sessions recorded `offset` lines. */
-export const threadKey = (
-	offset: number,
-	position: { readonly line: number; readonly index: number },
-): string => `e${offset + position.line}_${position.index}`;
-
 /** eve's event with its place in the thread (see `ThreadEvent`). */
 export function inThread(
 	event: {
@@ -59,7 +54,7 @@ export function inThread(
 	const whole = event.meta?.endOfLine !== false;
 	return {
 		...(event as ThreadEvent),
-		key: threadKey(offset, position),
+		key: `e${offset + position.line}_${position.index}`,
 		...(whole ? { cursor: offset + position.line + 1 } : {}),
 	};
 }

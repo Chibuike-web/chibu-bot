@@ -33,17 +33,24 @@ vi.mock("../agent/subagents/teammate/lib/browser", () => ({
 
 const WORKSPACE = "default";
 
+const auth = (room: string) => ({
+	principalId: "runtime",
+	principalType: "runtime",
+	authenticator: "test",
+	attributes: { workspaceId: WORKSPACE, room },
+});
+
 const sessionFor = (sessionId: string) => ({
 	id: sessionId,
-	auth: {
-		current: {
-			principalId: "runtime",
-			principalType: "runtime",
-			authenticator: "test",
-			attributes: { workspaceId: WORKSPACE, room: "desk" },
-		},
-		initiator: null,
-	},
+	parent: { callId: "call_run", sessionId: "sess_room", turn: { id: "t", sequence: 0 } },
+	auth: { current: auth("desk"), initiator: null },
+	turn: { id: "t", sequence: 1 },
+});
+
+/** A chat's own session, which nothing started. */
+const chatIn = (room: string) => ({
+	id: "sess_chat",
+	auth: { current: auth(room), initiator: auth(room) },
 	turn: { id: "t", sequence: 1 },
 });
 
@@ -56,12 +63,12 @@ const denied = (status: ApprovalStatus): string | null =>
 		: null;
 
 /** Asks the connection's approval policy about one call from `sessionId`, as eve does before running it. */
-const ask = (def: Def, tool: string, sessionId: string) =>
+const ask = (def: Def, tool: string, sessionId: string, session: object = sessionFor(sessionId)) =>
 	def.approval.request({
 		toolName: `tracker__${tool}`,
 		approvedTools: new Set(),
 		callId: "call_1",
-		session: sessionFor(sessionId),
+		session,
 	} as unknown as ApprovalContext);
 
 describe("a Bot's connector calls follow its run", () => {
@@ -89,7 +96,7 @@ describe("a Bot's connector calls follow its run", () => {
 	async function working() {
 		const connectors = await import("../agent/lib/connectors");
 		const { connectorConnection } = await import("../agent/lib/connector-connection");
-		const { guardSideEffect } = await import("../agent/lib/run-guard");
+		const { guardChat, guardSideEffect } = await import("../agent/lib/run-guard");
 		const jobs = await import("../agent/lib/jobs");
 		const added = await connectors.addConnector(WORKSPACE, "owner", {
 			label: "Tracker",
@@ -98,8 +105,11 @@ describe("a Bot's connector calls follow its run", () => {
 			gate: "writes",
 		});
 		if (!added.ok) throw new Error(added.error);
-		const def = connectorConnection(added.connector, "bot", {
+		const def = connectorConnection(added.connector, {
 			checkCaller: guardSideEffect,
+		}) as unknown as Def;
+		const chat = connectorConnection(added.connector, {
+			checkCaller: guardChat,
 		}) as unknown as Def;
 
 		const job = await jobs.assignJob({
@@ -123,7 +133,7 @@ describe("a Bot's connector calls follow its run", () => {
 			session: sessionFor("sess_A"),
 		} as never);
 		expect(brief.found).toBe(true);
-		return { def, jobs, job, connector: added.connector };
+		return { def, chat, jobs, job };
 	}
 
 	it("lets the current run through to the connector's own rules", async () => {
@@ -189,10 +199,39 @@ describe("a Bot's connector calls follow its run", () => {
 		expect(denied(await ask(def, "get_issue", "sess_stranger"))).toMatch(/job_brief/);
 	});
 
-	it("leaves a connection without a caller check (HQ) to the connector's rules alone", async () => {
-		const { connector } = await working();
-		const { connectorConnection } = await import("../agent/lib/connector-connection");
-		const def = connectorConnection(connector, "bot") as unknown as Def;
-		expect(await ask(def, "get_issue", "sess_stranger")).toBe("not-applicable");
+	it("lets HQ, and a copy of HQ it starts, through to the connector's own rules", async () => {
+		const { chat } = await working();
+		for (const session of [chatIn("desk"), sessionFor("sess_copy")]) {
+			expect(await ask(chat, "get_issue", session.id, session)).toBe("not-applicable");
+			expect(await ask(chat, "create_issue", session.id, session)).toBe("user-approval");
+		}
+	});
+
+	it("refuses a Bot's chat once the Bot is paused, also for an approval that was waiting", async () => {
+		const { chat } = await working();
+		const { hireBot, patchBot } = await import("../agent/lib/bots");
+		const { roomForBot } = await import("../agent/lib/rooms");
+		const bot = await hireBot({
+			workspaceId: WORKSPACE,
+			hiredBy: "operator",
+			name: "Ava",
+			role: "Follow-up",
+			persona: "Warm and brief.",
+		});
+		const session = chatIn(roomForBot(bot.id));
+		expect(await ask(chat, "create_issue", "sess_chat", session)).toBe("user-approval");
+		await patchBot(WORKSPACE, bot.id, (current) => ({ ...current, status: "paused" }));
+		expect(denied(await ask(chat, "create_issue", "sess_chat", session))).toMatch(/paused/);
+
+		const response = (
+			chat as unknown as { approval: { response: (ctx: unknown) => Promise<unknown> } }
+		).approval.response;
+		const { id, turn } = session;
+		expect(
+			await response({
+				request: { toolName: "tracker__create_issue", callId: "call_1" },
+				session: { id, turn, initiator: session.auth.initiator },
+			}),
+		).toMatchObject({ reason: expect.stringMatching(/paused/) });
 	});
 });

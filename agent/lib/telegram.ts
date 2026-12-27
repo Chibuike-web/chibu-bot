@@ -283,9 +283,9 @@ export async function pairTelegramChat(
 	return paired;
 }
 
-export async function saveTelegramOffset(offset: number): Promise<void> {
+export async function saveTelegramOffset(botId: string, offset: number): Promise<void> {
 	await updateDoc<TelegramLink>(TELEGRAM_KEY, (link) =>
-		link === null || link.offset >= offset ? null : { ...link, offset },
+		link?.botId !== botId || link.offset >= offset ? null : { ...link, offset },
 	);
 	forget();
 }

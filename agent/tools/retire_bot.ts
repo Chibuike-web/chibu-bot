@@ -1,4 +1,5 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { always } from "eve/tools/approval";
 import { z } from "zod";
 
@@ -10,7 +11,7 @@ import { stopRunCommands } from "../lib/computer/shell";
 import { listJobs } from "../lib/jobs";
 import { operator } from "../lib/session";
 
-export default defineTool({
+const tool = defineTool({
 	description:
 		"Permanently remove a bot from the roster and cancel its open jobs. Prefer pausing with update_bot; retiring discards the bot's playbook.",
 	inputSchema: z.object({
@@ -48,3 +49,7 @@ export default defineTool({
 		return { retired: true as const, cancelledJobs: open.map((job) => job.id) };
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().roster ? tool : { ...tool, deferred: true },
+);

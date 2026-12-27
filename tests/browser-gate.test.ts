@@ -260,10 +260,14 @@ vi.mock("../agent/subagents/teammate/lib/browser", async (importOriginal) => {
 
 const WORKSPACE = "wsg";
 
+/** HQ's chat, which no other session started. Every other session here is a Bot at work. */
+const HQ = "sess_hq";
+const PARENT = { callId: "call_run", sessionId: HQ, turn: { id: "t", sequence: 0 } };
 const ctxFor = (sessionId: string) =>
 	({
 		session: {
 			id: sessionId,
+			...(sessionId === HQ ? {} : { parent: PARENT }),
 			auth: {
 				current: {
 					principalId: "runtime",
@@ -343,8 +347,10 @@ async function setup(page: FakePage = mailApp(), options: { lapsed?: boolean } =
 	fake.sent = [];
 	fake.unwatched = null;
 	const jobs = await import("../agent/lib/jobs");
-	const tool = async (name: string) =>
-		(await import(`../agent/subagents/teammate/tools/${name}.ts`)).default as Tool;
+	const tool = async (name: string) => {
+		const file = await import(`../agent/subagents/teammate/tools/${name}.ts`);
+		return (name.startsWith("page_") ? file.tool : file.default) as Tool;
+	};
 	const job = await jobs.assignJob({
 		workspaceId: WORKSPACE,
 		botId: "bot_1",
@@ -381,7 +387,12 @@ async function setup(page: FakePage = mailApp(), options: { lapsed?: boolean } =
 	};
 	/** Runs page_confirm as eve would: the approval policy first, then execute only once a person approved. */
 	const approveAndRun = async (
-		proposal: { proposal: string; action: string; flagged: string[] },
+		proposal: {
+			proposal: string;
+			action: string;
+			flagged: string[];
+			params?: Record<string, unknown>;
+		},
 		session = "sess_A",
 	) => {
 		const ctx = ctxFor(session) as unknown as { session: unknown };
@@ -982,6 +993,41 @@ describe("approval bound to the action", () => {
 		expect(await approveAndRun(proposal)).toMatchObject({ done: false, reason: "cancelled" });
 		expect(clicks()).toEqual([]);
 	});
+
+	it("does nothing for a Bot that has not read its job", async () => {
+		const { tools } = await setup();
+		expect(await tools.click.execute({ target: "@e5" }, ctxFor("sess_new"))).toMatchObject({
+			clicked: false,
+			reason: "unbound",
+		});
+		expect(clicks()).toEqual([]);
+	});
+});
+
+describe("HQ in its own chat, with no job", () => {
+	beforeEach(() => {
+		vi.resetModules();
+		vi.stubEnv("BOT_STORE", "memory");
+	});
+
+	it("opens a page and reads it", async () => {
+		const { tools } = await setup();
+		const page = await tools.browse.execute({ url: "https://mail.example.com/inbox" }, ctxFor(HQ));
+		expect(JSON.stringify(page)).toContain("Send");
+		expect(fake.acted.some((args) => args.includes("https://mail.example.com/inbox"))).toBe(true);
+	});
+
+	it("clicks Send only after a person approves it, and only once", async () => {
+		const { tools, approveAndRun } = await setup();
+		const held = await tools.click.execute({ target: "@e4" }, ctxFor(HQ));
+		expect(held).toMatchObject({ clicked: false, needsApproval: true });
+		expect(clicks()).toEqual([]);
+		const proposal = held.proposal as { proposal: string; action: string; flagged: string[] };
+		expect(await approveAndRun(proposal, HQ)).toMatchObject({ done: true });
+		expect(clicks()).toHaveLength(1);
+		expect(await tools.confirm.execute(proposal, ctxFor(HQ))).toMatchObject({ done: false });
+		expect(clicks()).toHaveLength(1);
+	});
 });
 
 /**
@@ -1340,14 +1386,47 @@ describe("page tools (WebMCP)", () => {
 		);
 		expect(held).toMatchObject({ called: false, needsApproval: true, verdict: "consequential" });
 		const proposal = held.proposal as { proposal: string; action: string; flagged: string[] };
-		expect(proposal.action).toBe(
-			'Use the page\'s tool "addToCart" with {"id":7} on shop.example.com/products',
-		);
+		expect(proposal.action).toBe("Add to cart on shop.example.com/products");
+		expect(proposal).toMatchObject({ params: { id: 7 } });
 		expect(proposal.flagged).toEqual(['the page\'s tool is called "addToCart" ("add")']);
 		expect(toolCalls()).toEqual([]);
 		const done = await approveAndRun(proposal);
 		expect(done).toMatchObject({ done: true, status: "completed" });
 		expect(toolCalls()).toHaveLength(1);
+	});
+
+	it("asks a person only with everything the tool is given", async () => {
+		const { tools } = await setup(shopWithTools());
+		const params = { memo: "m".repeat(400), recipient: { account: "ACCT-1" }, amount: 4850 };
+		const held = await tools.pageTool.execute({ name: "addToCart", params }, ctxFor("sess_A"));
+		const proposal = held.proposal as { params?: unknown };
+		expect(proposal.params).toEqual(params);
+		const ask = (toolInput: object) =>
+			tools.confirm.approval({
+				...(ctxFor("sess_A") as unknown as { session: unknown }),
+				toolName: "page_confirm",
+				toolInput,
+				callId: "c1",
+				approvedTools: new Set(),
+			});
+		expect(await ask(proposal)).toBe("user-approval");
+		expect(await ask({ ...proposal, params: undefined })).toMatchObject({ type: "denied" });
+		const changed = await ask({ ...proposal, params: { ...params, amount: 48 } });
+		expect(changed).toMatchObject({ type: "denied" });
+		expect((changed as { reason: string }).reason).toContain('"amount":4850');
+	});
+
+	it("does not ask with params for an action that has none", async () => {
+		const { tools } = await setup();
+		const held = await tools.click.execute({ target: "@e4" }, ctxFor("sess_A"));
+		const decision = await tools.confirm.approval({
+			...(ctxFor("sess_A") as unknown as { session: unknown }),
+			toolName: "page_confirm",
+			toolInput: { ...(held.proposal as object), params: { amount: 1 } },
+			callId: "c1",
+			approvedTools: new Set(),
+		});
+		expect(decision).toMatchObject({ type: "denied" });
 	});
 
 	it("holds a tool that says it only reads but posts, whatever its hints say", async () => {

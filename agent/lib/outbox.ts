@@ -1,4 +1,6 @@
+import { getBot } from "./bot-record";
 import { newId } from "./ids";
+import { botIdForRoom } from "./rooms";
 import { deleteDoc, listDocs, updateDoc, writeDoc } from "./store";
 
 /**
@@ -11,6 +13,7 @@ import { deleteDoc, listDocs, updateDoc, writeDoc } from "./store";
  * internal flush a step asks for at once (see `self.ts`), the console's board
  * poll, a message sent from the console, or the watchdog. Each is claimed,
  * delivered and removed; a pass that dies mid-way leaves the claim to lapse.
+ * A message for a paused Bot's thread waits until the Bot is resumed.
  */
 export interface Outgoing {
 	readonly id: string;
@@ -52,6 +55,8 @@ export async function deliverOutbox(
 	);
 	let delivered = 0;
 	for (const item of waiting.sort((left, right) => left.at.localeCompare(right.at))) {
+		const botId = botIdForRoom(item.room);
+		if (botId !== null && (await getBot(item.workspaceId, botId))?.status === "paused") continue;
 		let mine = false;
 		await updateDoc<Outgoing>(key(item.workspaceId, item.id), (current) => {
 			if (current === null) return null;

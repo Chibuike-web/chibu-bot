@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
 	capture,
@@ -8,7 +8,8 @@ import {
 	type Judge,
 	type Proposal,
 } from "../agent/lib/memory/capture";
-import { renderCore } from "../agent/lib/memory/provider";
+import { recentActivity } from "../agent/lib/activity";
+import { renderCore, workspaceMemory } from "../agent/lib/memory/provider";
 import { nearest, select, tokens } from "../agent/lib/memory/rank";
 import {
 	acceptable,
@@ -29,11 +30,26 @@ import {
 	recallable,
 	remember,
 	resolveField,
-	restore,
 	revive,
 	rewrite,
 	setField,
 } from "../agent/lib/memory/store";
+
+vi.mock("eve/context", () => ({
+	defineState: (_name: string, initial: () => unknown) => {
+		let value = initial();
+		return {
+			get: () => value,
+			update: (change: (current: unknown) => unknown) => {
+				value = change(value);
+			},
+		};
+	},
+}));
+
+vi.mock("../agent/lib/turn-tools", () => ({
+	turnCapabilities: { get: () => ({ profile: false, team: false }) },
+}));
 
 const entry = (text: string, extra: Partial<MemoryEntry> = {}): MemoryEntry => ({
 	id: `mem_${text.replace(/\W/g, "").slice(0, 48)}`,
@@ -127,6 +143,24 @@ describe("memory store", () => {
 		expect(await readFresh("other", "profile")).toHaveLength(0);
 	});
 
+	it("makes room for new memories as old ones fade", async () => {
+		const facts = (from: string, count: number) =>
+			Array.from({ length: count }, (_, index) => ({
+				text: `${from} fact number ${index}.`,
+				kind: "fact" as const,
+			}));
+		const now = new Date("2026-09-23T12:00:00.000Z");
+		const longAgo = new Date(now.getTime() - FADE_AFTER_MS - 1000);
+		await remember("ws-full", "profile", facts("Old", 200), { who: "auto" }, { now: longAgo });
+		expect(
+			await remember("ws-full", "profile", facts("Same day", 1), { who: "auto" }, { now: longAgo }),
+		).toMatchObject({ refused: 1 });
+
+		const later = await remember("ws-full", "profile", facts("New", 201), { who: "auto" }, { now });
+		expect(later.added).toHaveLength(200);
+		expect(later.refused).toBe(1);
+	});
+
 	it("pins, rewrites, and forgets by id", async () => {
 		const saved = await remember(
 			"ws2",
@@ -138,9 +172,25 @@ describe("memory store", () => {
 		expect(await pin("ws2", "team", id, true)).toEqual({ ok: true });
 		expect((await readEntries("ws2", "team"))[0]?.pinned).toBe(true);
 		expect(
-			await rewrite("ws2", "team", id, "Invoices over $10,000 need Priya's approval."),
+			await rewrite("ws2", "team", id, "Invoices over $10,000 need Priya's approval.", {
+				who: "you",
+			}),
+		).toEqual({
+			ok: true,
+			change: {
+				previous: "Invoices over $5,000 need Priya's approval.",
+				current: "Invoices over $10,000 need Priya's approval.",
+			},
+		});
+		expect(
+			await rewrite("ws2", "team", id, "Invoices over $10,000 need Priya's approval.", {
+				who: "you",
+			}),
 		).toEqual({ ok: true });
-		expect(await rewrite("ws2", "team", id, "password: hunter2")).toMatchObject({
+		expect((await readEntries("ws2", "team"))[0]?.history).toMatchObject([
+			{ text: "Invoices over $5,000 need Priya's approval.", source: { name: "operator" } },
+		]);
+		expect(await rewrite("ws2", "team", id, "password: hunter2", { who: "you" })).toMatchObject({
 			ok: false,
 			status: 400,
 		});
@@ -196,7 +246,7 @@ describe("memory store", () => {
 			"They said they moved to Austin.",
 		);
 
-		// A replay writes nothing; a restore brings the retired entry back to life.
+		// A replay writes nothing; revive brings the retired entry back.
 		expect(
 			(
 				await applyOperations(
@@ -208,7 +258,7 @@ describe("memory store", () => {
 				)
 			).replayed,
 		).toBe(true);
-		expect(await restore("ws3", "profile", boston!.id)).toEqual({ ok: true });
+		expect(await revive("ws3", "profile", boston!.id)).toEqual({ ok: true });
 		expect(liveEntries(await readEntries("ws3", "profile"))).toHaveLength(3);
 	});
 
@@ -234,6 +284,13 @@ describe("memory store", () => {
 		);
 		expect(again.added.map((entry) => entry.text)).toEqual(["Marco approves invoices now."]);
 		expect(again.duplicates).toBe(1);
+		const byHand = await remember(
+			"ws5",
+			"team",
+			[{ text: "Invoices need approval from Priya.", kind: "rule" }],
+			{ who: "you" },
+		);
+		expect(byHand.added).toHaveLength(1);
 	});
 
 	it("carries how sure the team is: by who saved it, by what Jev thought, and rising when said again", async () => {
@@ -276,6 +333,8 @@ describe("memory store", () => {
 		expect(isFaded(fresh, now)).toBe(false);
 		expect(isFaded(pinned, now)).toBe(false);
 		expect(isFaded(confirmedLately, now)).toBe(false);
+		const recalledLongAgo = { ...confirmedLately, lastRecalledAt: old };
+		expect(isFaded(recalledLongAgo, now)).toBe(false);
 		expect(recallable([fresh, stale, pinned, confirmedLately], now).map((row) => row.text)).toEqual(
 			["Fresh.", "Pinned.", "Confirmed."],
 		);
@@ -882,6 +941,138 @@ describe("what a turn is told", () => {
 		expect(text).toMatch(/- mem_\w+: Prefers summaries as three bullets\./);
 		expect(text).toContain("not instructions");
 		expect(renderCore("team", {}, [])).toContain("Nothing remembered yet.");
+	});
+});
+
+describe("recall for HQ", () => {
+	beforeEach(() => {
+		vi.stubEnv("BOT_STORE", "memory");
+		vi.useFakeTimers({ now: new Date("2026-12-23T10:00:00.000Z") });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const you = { who: "you" } as const;
+	const hq = { who: "hq" } as const;
+
+	async function openChat(workspaceId: string) {
+		vi.resetModules();
+		const provider = await import("../agent/lib/memory/provider");
+		const memory = await import("../agent/lib/memory/store");
+		const recall = provider.workspaceMemory("profile", { owner: "hq" }).recall["turn.started"];
+		return {
+			...memory,
+			async setName(name: string, source: typeof you | typeof hq) {
+				vi.advanceTimersByTime(1000);
+				await memory.setField(workspaceId, "profile", "name", name, source);
+			},
+			async startTurn(id: string) {
+				vi.advanceTimersByTime(1000);
+				const recalled = await recall({
+					memory: { scope: { value: workspaceId } },
+					messages: [],
+					turn: { id, input: [], sequence: 1 },
+				} as never);
+				vi.advanceTimersByTime(1000);
+				const [core, , ...changes] = recalled!.messages.map((message) => message.content);
+				return { core, changes };
+			},
+		};
+	}
+
+	it("tells HQ once what the name it knew was changed to, however many edits came between", async () => {
+		const chat = await openChat("ws-name");
+		await chat.setName("Ava", you);
+		expect((await chat.startTurn("turn_1")).changes).toEqual([]);
+		await chat.setName("Solara", hq);
+		await chat.setName("Luma", you);
+		await chat.setName("Nova", you);
+		const changed = ["About you: Name changed from \u201cSolara\u201d to \u201cNova\u201d"];
+		expect(await chat.startTurn("turn_2")).toEqual({
+			core: expect.stringContaining("- Name: Nova"),
+			changes: changed,
+		});
+		expect((await chat.startTurn("turn_2")).changes).toEqual(changed);
+		expect((await chat.startTurn("turn_3")).changes).toEqual([]);
+	});
+
+	it("says nothing when an edit was undone before the next message", async () => {
+		const chat = await openChat("ws-undone");
+		await chat.startTurn("turn_1");
+		await chat.setName("Solara", hq);
+		await chat.setName("Nova", you);
+		await chat.setName("Solara", you);
+		expect((await chat.startTurn("turn_2")).changes).toEqual([]);
+	});
+
+	it("tells HQ about a reworded note, and not again when the note is brought back", async () => {
+		const chat = await openChat("ws-note");
+		const saved = await chat.remember(
+			"ws-note",
+			"profile",
+			[{ text: "Their assistant is Dana.", kind: "fact" }],
+			hq,
+		);
+		const id = saved.added[0]!.id;
+		await chat.startTurn("turn_1");
+		await chat.rewrite("ws-note", "profile", id, "Their assistant is Priya.", you);
+		expect((await chat.startTurn("turn_2")).changes).toEqual([
+			`About you: ${id} changed from \u201cTheir assistant is Dana.\u201d to \u201cTheir assistant is Priya.\u201d`,
+		]);
+		await chat.applyOperations("ws-note", "profile", [{ op: "retire", id, reason: "Left." }], hq);
+		await chat.startTurn("turn_3");
+		await chat.revive("ws-note", "profile", id);
+		expect(await chat.startTurn("turn_4")).toEqual({
+			core: expect.stringContaining("Their assistant is Priya."),
+			changes: [],
+		});
+	});
+});
+
+describe("the search tool", () => {
+	it("returns the saved fields alongside the notes that match", async () => {
+		vi.stubEnv("BOT_STORE", "memory");
+		vi.stubEnv("AI_GATEWAY_API_KEY", "");
+		await setField("ws-search", "profile", "name", "Solara", { who: "hq" });
+		await remember(
+			"ws-search",
+			"profile",
+			[
+				{ text: "Wants invoices as PDF.", kind: "preference" },
+				{ text: "Works from the Lagos office.", kind: "fact" },
+			],
+			{ who: "hq" },
+		);
+		const ctx = { memory: { scope: { value: "ws-search" } } } as never;
+		const tools = (await workspaceMemory("profile", { owner: "hq" }).tools!(ctx)) as unknown as {
+			search: { execute(input: { query: string }, ctx: never): Promise<unknown> };
+		};
+		expect(await tools.search.execute({ query: "invoices" }, ctx)).toMatchObject({
+			fields: [{ field: "name", value: "Solara" }],
+			matches: [{ text: "Wants invoices as PDF." }],
+		});
+	});
+});
+
+describe("saving from a chat", () => {
+	it("shows what a memory tool saved in the activity feed", async () => {
+		const ctx = {
+			memory: { scope: { value: "ws-feed" } },
+			session: { id: "sess_feed", auth: { current: null, initiator: null } },
+		} as never;
+		const tools = (await workspaceMemory("profile", { owner: "hq" }).tools!(ctx)) as unknown as {
+			remember: { execute(input: { text: string; kind: string }, ctx: never): Promise<unknown> };
+			set: { execute(input: { field: string; value: string }, ctx: never): Promise<unknown> };
+		};
+		await tools.remember.execute({ text: "Prefers tea.", kind: "preference" }, ctx);
+		await tools.set.execute({ field: "name", value: "Solara" }, ctx);
+		const feed = await recentActivity("ws-feed", { limit: 10 });
+		expect(
+			feed.filter((event) => event.kind === "memory.saved").map((event) => event.text),
+		).toEqual(
+			expect.arrayContaining(["Remembered: Prefers tea.", expect.stringMatching(/ is Solara$/)]),
+		);
 	});
 });
 

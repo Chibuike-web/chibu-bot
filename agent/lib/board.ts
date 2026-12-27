@@ -5,16 +5,20 @@ import { computerMode, vercelCredentialsError, type ComputerMode } from "./compu
 import { currentKind, type HandsKind } from "./hands/kinds";
 import { exportEnabled } from "./store/transfer";
 import {
+	type Handover,
 	handoverBelongsTo,
 	liveControl,
+	readBotTabs,
 	readScreens,
+	waitingHandovers,
 	workspaceScreen,
+	type BotTab,
 	type ScreenAllocation,
 	type ServiceState,
 } from "./computer/screens";
 import { jobHealth, type Health } from "./health";
 import { isRoutine, listOpenJobs } from "./jobs";
-import { describeSchedule } from "./schedule";
+import type { Schedule } from "./schedule";
 import { ledgerTotal, NO_USAGE, readLedger, type Usage } from "./usage";
 import { HQ_ROOM, roomForBot } from "./rooms";
 import { getRoomState, type AnsweredInput, type Branch, type RoomState } from "./roomstate";
@@ -35,8 +39,8 @@ export interface Routine {
 	readonly jobId: string;
 	readonly title: string;
 	readonly everyMinutes: number | null;
-	/** How a clock routine reads, when it has one rather than an interval. */
-	readonly schedule?: string;
+	/** The clock schedule, when it has one rather than an interval. */
+	readonly schedule?: Schedule;
 	readonly nextRunAt: string;
 	readonly status: Job["status"];
 	readonly lastRunAt: string | null;
@@ -68,6 +72,7 @@ export interface MemberComputer {
 	readonly control: { readonly by: string; readonly until: string } | null;
 	/** When the still frame of the screen was last refreshed. */
 	readonly posterAt: string | null;
+	readonly site: string | null;
 	/** Where the computer runs, for people (see `hands/kinds.ts`). */
 	readonly kind: string;
 	/** This Bot is waiting for a person to do one step in the browser; on HQ, whichever Bot is. */
@@ -170,7 +175,8 @@ function sharedComputer(
 	screen: ScreenAllocation | null,
 	running: Job | undefined,
 	jobId: string | null,
-	handover: NonNullable<ScreenAllocation["handover"]> | null,
+	handover: Handover | null,
+	site: string | null,
 ): MemberComputer {
 	const control = screen === null ? null : liveControl(screen);
 	return {
@@ -180,6 +186,7 @@ function sharedComputer(
 		browser: screen?.browser.state ?? "off",
 		control: control === null ? null : { by: control.by, until: control.until },
 		posterAt: screen?.posterAt ?? null,
+		site,
 		kind: currentKind().label,
 		handover:
 			handover === null
@@ -198,11 +205,12 @@ export async function buildBoard(
 	workspaceId: string,
 	options: { after?: string } = {},
 ): Promise<Board> {
-	const [bots, open, recent, screens, ledger, budget, hqWorker] = await Promise.all([
+	const [bots, open, recent, screens, tabs, ledger, budget, hqWorker] = await Promise.all([
 		listBots(workspaceId),
 		listOpenJobs(workspaceId),
 		recentActivity(workspaceId, { limit: FEED_WINDOW }),
 		readScreens(),
+		readBotTabs(workspaceId),
 		readLedger(workspaceId),
 		budgetStatus(workspaceId),
 		// HQ does work too; its jobs are recorded like a Bot's (see `bots.ts`).
@@ -228,6 +236,7 @@ export async function buildBoard(
 				rooms[0] ?? null,
 				recent.filter((event) => event.botId === HQ_BOT_ID),
 				screen,
+				tabs[HQ_BOT_ID],
 				now,
 				ledger.hq,
 			),
@@ -240,6 +249,7 @@ export async function buildBoard(
 					rooms[index + 1] ?? null,
 					recent.filter((event) => event.botId === bot.id),
 					screen,
+					tabs[bot.id],
 					now,
 					ledger.bots[bot.id] ?? NO_USAGE,
 				),
@@ -251,10 +261,14 @@ export async function buildBoard(
 			),
 	];
 
-	const failure = recent.find(
-		(event) =>
-			event.kind === "computer.failed" && now - Date.parse(event.at) < COMPUTER_ERROR_WINDOW_MS,
+	const lastComputerEvent = recent.find(
+		(event) => event.kind === "computer.failed" || event.kind === "computer.restored",
 	);
+	const failure =
+		lastComputerEvent?.kind === "computer.failed" &&
+		now - Date.parse(lastComputerEvent.at) < COMPUTER_ERROR_WINDOW_MS
+			? lastComputerEvent
+			: null;
 	const backend = computerMode();
 	const after = options.after;
 	return {
@@ -320,7 +334,8 @@ function hqMember(
 			screen,
 			running,
 			running?.id ?? null,
-			openHandover(screen?.handover ?? null, open),
+			openHandovers(screen, open)[0] ?? null,
+			own.computer.site,
 		),
 		routines: own.routines,
 		files: own.files,
@@ -337,13 +352,22 @@ function hqMember(
  * run clears it when the job ends; this keeps a record it missed, or one from
  * before it did, from holding a Bot in "needs you" for good.
  */
-function openHandover(
-	handover: ScreenAllocation["handover"],
-	open: readonly Job[],
-): NonNullable<ScreenAllocation["handover"]> | null {
-	if (handover === undefined || handover === null) return null;
-	if (handover.jobId !== null && !open.some((job) => job.id === handover.jobId)) return null;
-	return handover;
+function openHandovers(screen: ScreenAllocation | null, open: readonly Job[]): Handover[] {
+	return waitingHandovers(screen).filter(
+		(handover) => handover.jobId === null || open.some((job) => job.id === handover.jobId),
+	);
+}
+
+function failureLine(event: ActivityEvent): string {
+	if (event.data?.turn === true) return "Couldn't reply";
+	const title = event.data?.title;
+	return typeof title === "string" ? `Couldn't finish "${title}"` : "Couldn't finish a job";
+}
+
+function activityPreview(latest: ActivityEvent | undefined): Member["preview"] {
+	if (latest === undefined) return null;
+	const text = latest.kind === "job.failed" ? failureLine(latest) : latest.text;
+	return { text, from: "activity", at: latest.at };
 }
 
 function botMember(
@@ -352,30 +376,29 @@ function botMember(
 	room: RoomState | null,
 	events: readonly ActivityEvent[],
 	screen: ScreenAllocation | null,
+	tab: BotTab | undefined,
 	now: number,
 	usage: Usage,
 ): Member {
-	const own = openHandover(screen?.handover ?? null, jobs);
-	const handover = handoverBelongsTo(
-		own,
-		bot.id,
-		jobs.map((job) => job.id),
-	)
-		? own
-		: null;
-	const derived = presenceOf(jobs, room, events, now);
+	const jobIds = jobs.map((job) => job.id);
+	const handover =
+		openHandovers(screen, jobs).find((entry) => handoverBelongsTo(entry, bot.id, jobIds)) ?? null;
+	const derived = presenceOf(
+		// A paused Bot's jobs wait for it to be resumed; none of them is starting.
+		bot.status === "paused" ? jobs.filter((job) => job.status === "blocked") : jobs,
+		room,
+		events,
+		now,
+	);
 	// A Bot waiting for someone to take over its browser is waiting on you, not stuck.
 	const { presence, action } =
-		handover === null
-			? derived
-			: { presence: "waiting" as const, action: `Needs you: ${handover.reason}` };
+		handover === null ? derived : { presence: "waiting" as const, action: handover.reason };
 	const running = jobs.find((job) => job.status === "running");
 	const lastRun = events.find(
 		(event) =>
 			(event.kind === "job.started" || event.kind === "job.done" || event.kind === "job.failed") &&
 			now - Date.parse(event.at) < SCREEN_WINDOW_MS,
 	);
-	const latest = events[0];
 
 	return {
 		id: bot.id,
@@ -386,22 +409,26 @@ function botMember(
 		status: bot.status,
 		presence,
 		action,
-		preview:
-			room?.preview ??
-			(latest === undefined ? null : { text: latest.text, from: "activity", at: latest.at }),
+		preview: room?.preview ?? activityPreview(events[0]),
 		clearedAt: room?.clearedAt ?? null,
 		branches: room?.branches ?? [],
 		usage,
 		pending: room?.pending.length ?? 0,
 		answered: answeredIn(room),
-		computer: sharedComputer(screen, running, running?.id ?? lastRun?.jobId ?? null, handover),
+		computer: sharedComputer(
+			screen,
+			running,
+			running?.id ?? lastRun?.jobId ?? null,
+			handover,
+			running === undefined ? null : tab?.site || null,
+		),
 		routines: jobs
 			.filter((job) => isRoutine(job) || job.status === "scheduled")
 			.map((job) => ({
 				jobId: job.id,
 				title: job.title,
 				everyMinutes: job.everyMinutes,
-				...(job.schedule == null ? {} : { schedule: describeSchedule(job.schedule) }),
+				...(job.schedule == null ? {} : { schedule: job.schedule }),
 				nextRunAt: job.runAt,
 				status: job.status,
 				lastRunAt: job.lastRunAt,
@@ -490,10 +517,13 @@ function presenceOf(
 		};
 	}
 
-	const outcome = events.find((event) => event.kind === "job.done" || event.kind === "job.failed");
+	const outcome = events.find(
+		(event) =>
+			event.kind === "job.done" || (event.kind === "job.failed" && event.data?.turn !== true),
+	);
 	const age = outcome === undefined ? Infinity : now - Date.parse(outcome.at);
 	if (outcome?.kind === "job.failed" && age < FAILED_STICKS_MS) {
-		return { presence: "blocked", action: outcome.text };
+		return { presence: "blocked", action: failureLine(outcome) };
 	}
 	if (outcome?.kind === "job.done" && age < DONE_GLOW_MS) {
 		const title = outcome.data?.title;

@@ -49,15 +49,19 @@ const isSealingKey = (key: string): boolean => /^computer\/[^/]+\/access-key\.js
 
 /** Settings saved in the console, which can hold sealed secrets (see `settings/store.ts`). */
 const isSettingsKey = (key: string): boolean =>
-	/^settings\/(?:_deployment|[^/]+\/settings)\.json$/.test(key);
+	/^settings\/(?:_[^/]+|[^/]+\/settings)\.json$/.test(key);
 
 /** Push notifications: the deployment's signing keys (sealed), and each device's subscription, which lets anyone holding it notify that device. */
 const isPushKey = (key: string): boolean => /^push(?:-queue)?\//.test(key);
 
-/** Keys that hold credentials: connector keys and OAuth tokens, sealed, settings with sealed secrets, push keys and subscriptions, and the key they are sealed with. */
+const TELEGRAM_KEY = "telegram/link.json";
+
+/** Keys that hold credentials: connector keys and OAuth tokens, sealed, settings with sealed secrets, push keys and subscriptions, the Telegram link, this server's own secret, and the key they are sealed with. */
 export const isSecretKey = (key: string): boolean =>
 	/^connectors\//.test(key) ||
 	/^oauth-pending\//.test(key) ||
+	/^secrets\//.test(key) ||
+	/^telegram\//.test(key) ||
 	isSettingsKey(key) ||
 	isPushKey(key) ||
 	isSealingKey(key);
@@ -87,11 +91,21 @@ export interface ExportOptions {
 export async function keysToExport(kv: Kv, options: ExportOptions = {}): Promise<string[]> {
 	const keys = await kv.list("");
 	const secrets = options.secrets !== false;
+	// The deployment has one Telegram link, so its key names no workspace; the record does.
+	const telegram = await kv.get(TELEGRAM_KEY);
+	const telegramWorkspace =
+		telegram === null
+			? null
+			: (JSON.parse(telegram.value) as { readonly workspaceId: string }).workspaceId;
 	return keys.filter((key) => {
 		if (!secrets && isSecretKey(key)) return false;
 		// The sealing key belongs to the deployment, but the workspace's sealed connectors are useless without it.
 		if (options.workspace != null)
-			return inWorkspace(key, options.workspace) || (secrets && isSealingKey(key));
+			return (
+				inWorkspace(key, options.workspace) ||
+				(secrets && isSealingKey(key)) ||
+				(key === TELEGRAM_KEY && telegramWorkspace === options.workspace)
+			);
 		return true;
 	});
 }

@@ -225,7 +225,11 @@ describe("the Bot's view of the computer", () => {
 
 describe("the bash tool", () => {
 	const context = (session: unknown) =>
-		({ getSandbox: async () => session, session: { id: "s" } }) as never;
+		({
+			getSandbox: async () => session,
+			session: { id: "s" },
+			abortSignal: new AbortController().signal,
+		}) as never;
 
 	it("runs as the bot user", async () => {
 		const { session, commands } = fakeComputer(() => ({
@@ -255,7 +259,7 @@ describe("the bash tool", () => {
 		expect(commands).toEqual([]);
 	});
 
-	it("read_file and write_file go through the same fence", async () => {
+	it("read_file, write_file and edit_file go through the same fence", async () => {
 		isolation.fail = new Error("no sudo");
 		const { session } = fakeComputer();
 		await expect(
@@ -267,15 +271,60 @@ describe("the bash tool", () => {
 				context(session),
 			),
 		).rejects.toThrow();
+		await expect(
+			shell.isolatedEditFile.execute!(
+				{ path: "/workspace/.computer/key", edits: [{ oldText: "a", newText: "b" }] },
+				context(session),
+			),
+		).rejects.toThrow(/no sudo/);
 		expect(session.run).not.toHaveBeenCalled();
 		expect(session.readBinaryFile).not.toHaveBeenCalled();
+	});
+
+	it("edit_file reads and writes the file as the bot user", async () => {
+		const { session, commands, written } = fakeComputer((command) => ({
+			exitCode: 0,
+			stdout: command.includes(" read ") ? Buffer.from("one\ntwo\n").toString("base64") : "",
+			stderr: "",
+		}));
+		await shell.isolatedEditFile.execute!(
+			{ path: "/workspace/shared/list.txt", edits: [{ oldText: "two", newText: "three" }] },
+			context(session),
+		);
+		const fenced = commands.filter((command) => !command.startsWith("rm -f "));
+		const write = helperArgs(fenced.at(-1)!);
+		expect(fenced.map((command) => helperArgs(command)[0])).toContain("read");
+		expect(write[0]).toBe("write");
+		expect(decode(write[1]!)).toBe("/workspace/shared/list.txt");
+		expect(new TextDecoder().decode(written[0]!.content)).toBe("one\nthree\n");
+		expect(session.readBinaryFile).not.toHaveBeenCalled();
+	});
+
+	it("edit_file names the folders a Bot may write to when a file is refused", async () => {
+		const { session, written } = fakeComputer(() => ({
+			exitCode: 1,
+			stdout: "",
+			stderr: "permission denied: /workspace/.computer/key",
+		}));
+		await expect(
+			shell.isolatedEditFile.execute!(
+				{ path: "/workspace/.computer/key", edits: [{ oldText: "a", newText: "b" }] },
+				context(session),
+			),
+		).rejects.toThrow(/permission denied.*write under \/workspace\/shared/);
+		expect(written).toEqual([]);
 	});
 
 	it("with BOT_SHELL_ISOLATION=off, runs unfenced only with a person's approval", async () => {
 		vi.stubEnv("BOT_SHELL_ISOLATION", "off");
 		vi.resetModules();
 		const off = await import("../agent/lib/computer/shell");
-		for (const tool of [off.isolatedBash, off.isolatedReadFile, off.isolatedWriteFile])
+		for (const tool of [
+			off.isolatedBash,
+			off.isolatedReadFile,
+			off.isolatedWriteFile,
+			off.isolatedEditFile,
+		])
 			expect(tool.approval).toBeDefined();
 		expect(off.isolatedBash.description).toMatch(/approval/);
 		expect(shell.isolatedBash.approval).toBeUndefined();

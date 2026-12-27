@@ -26,13 +26,22 @@ beforeEach(() => {
 	vi.stubEnv("BOT_STORE", "memory");
 	vi.stubEnv("BOT_COMPUTER_KEY", "k".repeat(40));
 	vi.stubEnv("VERCEL", "");
-	vi.stubEnv("BOT_CONSOLE_TOKEN", "owner-token");
-	vi.stubEnv("BOT_CONSOLE_TOKENS", "tenant-token=acme");
 	vi.stubEnv("BOT_CONSOLE_OPEN", "");
 	vi.stubEnv("NODE_ENV", "test");
 });
 
-async function call(method: "GET" | "PUT", token: string, body?: unknown) {
+/** The owner is a local dev server's caller; a Vercel preview's visitor is not, since previews share production's store. */
+async function call(method: "GET" | "PUT", who: "owner" | "preview", body?: unknown) {
+	vi.resetModules();
+	vi.doUnmock("../agent/lib/protection");
+	vi.stubEnv("VERCEL", who === "preview" ? "1" : "");
+	vi.stubEnv("VERCEL_ENV", who === "preview" ? "preview" : "");
+	if (who === "preview")
+		vi.doMock("../agent/lib/protection", async (original) => ({
+			...(await original<object>()),
+			hostIsProtected: async () => true,
+			requestHost: () => "bot.example",
+		}));
 	const ops = (await import("../agent/channels/ops")).default as unknown as { routes: Route[] };
 	const route = ops.routes.find(
 		(candidate) => candidate.method === method && candidate.path === "/bot/v1/settings",
@@ -40,7 +49,7 @@ async function call(method: "GET" | "PUT", token: string, body?: unknown) {
 	const response = await route.handler(
 		new Request("http://localhost/bot/v1/settings", {
 			method,
-			headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+			headers: { "content-type": "application/json" },
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 		}),
 		{ params: {} },
@@ -49,19 +58,19 @@ async function call(method: "GET" | "PUT", token: string, body?: unknown) {
 }
 
 describe("/bot/v1/settings", () => {
-	it("gives the owner every setting and a tenant only its workspace's", async () => {
-		const asOwner = await call("GET", "owner-token");
+	it("gives the owner every setting and a preview's visitor only its workspace's", async () => {
+		const asOwner = await call("GET", "owner");
 		expect(asOwner).toMatchObject({ status: 200, body: { owner: true, editable: true } });
-		const asTenant = await call("GET", "tenant-token");
-		expect(asTenant.body.owner).toBe(false);
-		expect(asTenant.body.settings.length).toBeLessThan(asOwner.body.settings.length);
+		const asPreview = await call("GET", "preview");
+		expect(asPreview.body.owner).toBe(false);
+		expect(asPreview.body.settings.length).toBeLessThan(asOwner.body.settings.length);
 		expect(
-			asTenant.body.settings.every((setting: { scope: string }) => setting.scope === "workspace"),
+			asPreview.body.settings.every((setting: { scope: string }) => setting.scope === "workspace"),
 		).toBe(true);
 	});
 
-	it("saves the owner's change and refuses a tenant's change to the deployment", async () => {
-		const saved = await call("PUT", "owner-token", { changes: { BOT_BROWSER_PAGE_CHARS: 9000 } });
+	it("saves the owner's change and refuses a preview's change to the deployment", async () => {
+		const saved = await call("PUT", "owner", { changes: { BOT_BROWSER_PAGE_CHARS: 9000 } });
 		expect(saved.status).toBe(200);
 		expect(
 			saved.body.settings.find(
@@ -69,11 +78,11 @@ describe("/bot/v1/settings", () => {
 			),
 		).toMatchObject({ value: "9000", source: "setting" });
 		expect(
-			await call("PUT", "tenant-token", { changes: { BOT_BROWSER_PAGE_CHARS: 9000 } }),
+			await call("PUT", "preview", { changes: { BOT_BROWSER_PAGE_CHARS: 9000 } }),
 		).toMatchObject({ status: 403 });
-		expect(
-			await call("PUT", "tenant-token", { changes: { BOT_TIMEZONE: "Asia/Tokyo" } }),
-		).toMatchObject({ status: 200 });
-		expect((await call("PUT", "owner-token", { nope: 1 })).status).toBe(400);
+		expect(await call("PUT", "preview", { changes: { BOT_TIMEZONE: "Asia/Tokyo" } })).toMatchObject(
+			{ status: 200 },
+		);
+		expect((await call("PUT", "owner", { nope: 1 })).status).toBe(400);
 	});
 });

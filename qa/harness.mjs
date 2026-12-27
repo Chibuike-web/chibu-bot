@@ -4,8 +4,8 @@
  * This drives a running deployment over its own console API, asserts the
  * things that must be exact, and keeps the evidence when one of them is not.
  *
- * It never runs against the machine you work on by accident: it needs QA_URL
- * and QA_TOKEN, and it refuses a URL it was not pointed at deliberately.
+ * It never runs against the machine you work on by accident: it needs QA_URL,
+ * and it refuses a URL it was not pointed at deliberately.
  * Point it at a staging deployment with its own computer and its own data.
  */
 
@@ -29,16 +29,14 @@ export function expect(actual, matcher, what, evidence = {}) {
 	return actual;
 }
 
-/** One HTTP call against the deployment under test, with the token unless told otherwise. */
-export function client({ url, token, workspace, timeoutMs = 20_000 }) {
+/** One HTTP call against the deployment under test. */
+export function client({ url, workspace, timeoutMs = 20_000 }) {
 	const base = url.replace(/\/+$/, "");
 	return async function call(path, options = {}) {
 		const response = await fetch(`${base}${path}`, {
 			method: options.method ?? "GET",
 			headers: {
-				...(options.anonymous === true ? {} : { authorization: `Bearer ${token}` }),
-				// A server with no console tokens (a local dev server) takes the workspace from this header;
-				// with tokens, the token decides and this is ignored.
+				// An open server takes the workspace from this header; behind Vercel Authentication it is the default one.
 				...(workspace ? { "x-bot-workspace": workspace } : {}),
 				// A Vercel preview behind Deployment Protection: the project's automation bypass secret.
 				...(process.env.QA_BYPASS ? { "x-vercel-protection-bypass": process.env.QA_BYPASS } : {}),

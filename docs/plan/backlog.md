@@ -299,13 +299,12 @@ what a good persona is.
       Ops monitor, Custom, each with role, persona, emoji and skills filled
       in and editable, plus a live avatar preview and name suggestions. The
       form becomes two steps: pick, then adjust.
-      As built (`lib/templates.ts`, `hire-dialog.tsx`): no avatar preview,
-      because a Bot's face is seeded from its id, which exists only once it is
-      hired; a preview would show a different face. The server takes skills,
+      As built (`lib/templates.ts`, `hire-dialog.tsx`): the console picks the
+      Bot's id, so the face it shows is the one the Bot keeps. The server takes skills,
       emoji and the introduction from its own copy of the template.
 - [x] **H2 (M)** "Describe your team": one text box, HQ proposes a roster on
       a card (name, role, one-line persona each), approve all or some, and
-      `POST /bot/v1/bots/batch` creates them in one go.
+      each is hired with its own request.
       As built: in the New Bot dialog rather than HQ's thread. The quick model
       proposes up to five (`lib/roster.ts`, `POST /bot/v1/bots/propose`), each
       matched to a template when one fits, never one the team already has;

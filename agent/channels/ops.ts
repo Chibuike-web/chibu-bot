@@ -14,15 +14,7 @@ import {
 import { parseAnswers } from "eve/client";
 import type { SessionAuthContext } from "eve/context";
 
-import {
-	authenticate,
-	sessionCookie,
-	setStoredName,
-	tokensConfigured,
-	type Access,
-	type Gate,
-	workspaceForToken,
-} from "../lib/access";
+import { authenticate, setStoredName, type Access, type Gate } from "../lib/access";
 import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
@@ -39,21 +31,22 @@ import {
 } from "../lib/bots";
 import { computerMode, localComputer } from "../lib/computer-config";
 import * as computer from "../lib/computer/http";
+import { endHandovers, forgetBot, handoverBelongsTo, isRequestOf } from "../lib/computer/screens";
 import {
-	clearHandovers,
-	finishHandover,
-	forgetBot,
-	handoverBelongsTo,
-	teamScreen,
-} from "../lib/computer/screens";
-import { cancelJobRun, describeInterruption, interruptVia, within } from "../lib/cancel";
+	cancelJobRun,
+	describeInterruption,
+	interruptVia,
+	pauseBotRuns,
+	within,
+} from "../lib/cancel";
 import { forgetGeneration } from "../lib/computer-backup";
 import { computerControl } from "../lib/computer/control";
 import { stopRunCommands } from "../lib/computer/shell";
 import { chargeComputerRuntimeSoon } from "../lib/computer-spend";
-import { getJob, isRoutine, listJobs, listOpenJobs, rescheduleJob } from "../lib/jobs";
+import { getJob, isRoutine, listJobs, listOpenJobs, rescheduleJob, retryJob } from "../lib/jobs";
 import { listRecipes, removeRecipe } from "../lib/recipes";
-import { type Day, DAYS, defaultTimezone, isSchedule, type Schedule } from "../lib/schedule";
+import { type Day, DAYS, isSchedule, type Schedule } from "../lib/schedule";
+import { defaultTimezone } from "../lib/timezone";
 import {
 	FIELDS as MEMORY_FIELDS,
 	forget as forgetMemory,
@@ -64,7 +57,7 @@ import {
 	readEntries,
 	readFields,
 	remember,
-	restore as restoreMemory,
+	resolveField,
 	revive as reviveMemory,
 	rewrite as rewriteMemory,
 	setField,
@@ -74,7 +67,6 @@ import { CATALOG } from "../lib/catalog";
 import {
 	addConnector,
 	completeOAuth,
-	confirmGuessedReads,
 	disconnectOAuth,
 	getConnector,
 	listConnectors,
@@ -98,6 +90,7 @@ import {
 	TELEGRAM_ROOM,
 } from "../lib/rooms";
 import {
+	earlierSessions,
 	getRoomState,
 	isWedged,
 	noteAnswered,
@@ -127,9 +120,7 @@ import {
 import telegram from "./telegram";
 import { ensureTelegramPolling } from "../lib/telegram-poll";
 import { gatewayCatalog } from "../lib/gateway-models";
-import { customEndpoint } from "../lib/models";
 import {
-	endpointCatalog,
 	modelsEditable,
 	modelsReport,
 	saveModelSettings,
@@ -147,10 +138,11 @@ import { acceptTrigger, recentTriggers, TRIGGER_PATH, verifiedTrigger } from "..
 import { sessionIsGone } from "../lib/gone";
 import { worldIsLocal } from "../lib/world";
 import { foldUntil } from "../lib/branch";
+import { pastSession, type SessionReadable } from "../lib/past-session";
 import { inThread } from "../lib/events";
 import { writeIntro } from "../lib/intro";
 import { templateById } from "../lib/templates";
-import { MAX_PROPOSED, proposeRoster } from "../lib/roster";
+import { proposeRoster } from "../lib/roster";
 import { crashRun, qaEnabled } from "../lib/qa";
 import { rewind } from "../lib/rewind";
 import { exportEnabled, exportTo } from "../lib/store/transfer";
@@ -231,13 +223,6 @@ function policyPatch(value: unknown): Record<string, "read" | "write"> | null {
 	}
 	return Object.keys(patch).length === 0 ? null : patch;
 }
-
-/** The console is the Next.js app; sign-in outcomes send the browser back to its pages. */
-const seeOther = (location: string, cookies: readonly string[] = []) => {
-	const headers = new Headers({ location });
-	for (const cookie of cookies) headers.append("set-cookie", cookie);
-	return new Response(null, { status: 303, headers });
-};
 
 /**
  * Moves a wedged room to a fresh session and lets go of the old one, bounded,
@@ -337,8 +322,14 @@ async function hireFromForm(
 		};
 	}
 	if (isReservedName(name)) return { error: RESERVED_NAME_REFUSAL, status: 409 };
+	const id =
+		typeof body?.id === "string" && /^bot_[a-z2-9]{6}$/.test(body.id) ? body.id : undefined;
 	const clash = await findBot(access.workspaceId, name);
+	if (clash !== null && clash.id === id && clash.role === role && clash.persona === persona)
+		return { bot: { id: clash.id, name: clash.name, room: roomForBot(clash.id) } };
 	if (clash !== null) return { error: `${clash.name} is already on the team.`, status: 409 };
+	if (id !== undefined && (await getBot(access.workspaceId, id)) !== null)
+		return { error: "That Bot is already on the team.", status: 409 };
 	const template = templateById(body?.template);
 	const skills = Array.isArray(body?.skills)
 		? body.skills
@@ -349,6 +340,7 @@ async function hireFromForm(
 				.slice(0, 8)
 		: [];
 	const bot = await hireBot({
+		id,
 		workspaceId: access.workspaceId,
 		hiredBy: access.user,
 		name,
@@ -401,8 +393,6 @@ function settingApplies(def: SettingDef): boolean {
 	if (def.where === "standalone") return process.env.VERCEL !== "1";
 	if (def.where === "worker")
 		return /^(1|true|on|yes)$/i.test(process.env.BOT_WORKER?.trim() ?? "");
-	if (def.where === "gateway") return customEndpoint() === null;
-	if (def.where === "endpoint") return customEndpoint() !== null;
 	if (def.where === "fenced-computer")
 		return computerMode() === "vercel" || localComputer() === "microsandbox";
 	return true;
@@ -426,13 +416,13 @@ let lastSweepAt = 0;
 
 /**
  * Hands the runtime's message to a room (a teammate's note, a due job's
- * wake-up), as the runtime (see `teammail.ts`). The Telegram room is the
- * paired chat, reached through the Telegram channel; with none paired, HQ's
- * desk takes it.
+ * wake-up), as the runtime (see `teammail.ts`), or as the person `access`
+ * names. The Telegram room is the paired chat, reached through the Telegram
+ * channel and always as the runtime; with none paired, HQ's desk takes it.
  */
 const sendInto =
 	(from: Sender, attachSession: Attacher, to: RouteHandlerArgs["to"]) =>
-	async (workspaceId: string, room: string, message: string): Promise<void> => {
+	async (workspaceId: string, room: string, message: string, access?: Access): Promise<void> => {
 		if (room === TELEGRAM_ROOM) {
 			const chat = await telegramChatFor(workspaceId);
 			if (chat !== null) {
@@ -447,7 +437,7 @@ const sendInto =
 			workspaceId,
 			room,
 			message,
-			runtimePrincipal(workspaceId, room),
+			access === undefined ? runtimePrincipal(workspaceId, room) : principal(access, room),
 		);
 		await noteSent(workspaceId, room).catch(() => undefined);
 	};
@@ -522,39 +512,6 @@ function asAnswers(raw: unknown): unknown {
 	});
 }
 
-/** How to read a session's events: eve 0.84's fixed session handle. */
-type SessionReadable = {
-	readonly id?: string;
-	stream(options?: {
-		startIndex?: number;
-		follow?: boolean;
-		signal?: AbortSignal;
-	}): AsyncIterable<unknown>;
-};
-
-/**
- * How many lines a session that is no longer the room's recorded, read once:
- * an earlier session's history does not change. The last event's line, plus
- * one, the same way `foldUntil` counts it, so the thread's keys agree.
- */
-const recordedLengths = new Map<string, number>();
-async function recordedLength(session: SessionReadable): Promise<number> {
-	const id = session.id ?? "";
-	const known = recordedLengths.get(id);
-	if (known !== undefined) return known;
-	let length = 0;
-	try {
-		for await (const event of session.stream({ startIndex: -1, follow: false })) {
-			const line = (event as { meta?: { position?: { line?: number } } }).meta?.position?.line;
-			if (typeof line === "number") length = Math.max(length, line + 1);
-		}
-	} catch {
-		// Unreadable: count it as empty rather than block the thread.
-	}
-	if (id !== "") recordedLengths.set(id, length);
-	return length;
-}
-
 /** A session's recorded events, read once to the end. */
 const streamOf = (session: SessionReadable): AsyncIterable<unknown> =>
 	session.stream({ startIndex: 0, follow: false });
@@ -564,30 +521,10 @@ const addressOf = async (workspaceId: string, room: string): Promise<string> =>
 	roomAddress(workspaceId, room, await roomGeneration(workspaceId, room));
 
 export default defineChannel<undefined, void, { workspaceId: string; room: string }>({
-	// A bot is mid-job more often than not; queueing keeps a new instruction from
-	// cancelling the turn that is reporting the last one.
-	turnPolicy: "queue",
+	// A job keeps its turn open until it ends, so "queue" would hold every message until then.
+	turnPolicy: "steer",
 
 	routes: [
-		/** Signs the browser console in. The token goes into an HttpOnly cookie. */
-		POST("/bot/v1/session", async (request) => {
-			if (!tokensConfigured()) return seeOther("/bot");
-			let token = "";
-			try {
-				const value = (await request.formData()).get("token");
-				token = typeof value === "string" ? value.trim() : "";
-			} catch {
-				token = "";
-			}
-			if (token === "" || workspaceForToken(token) === null)
-				return seeOther("/login?error=invalid");
-			return seeOther("/bot", [sessionCookie(token, request)]);
-		}),
-
-		POST("/bot/v1/session/end", async (request) =>
-			seeOther("/login", [sessionCookie(null, request)]),
-		),
-
 		/** Reaches the app only when nothing stands in front of it; see `lib/protection.ts`. */
 		GET(
 			PROBE_PATH,
@@ -784,7 +721,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				gate.access.workspaceId,
 				input,
 				gate.access.user,
-				customEndpoint() === null ? await gatewayCatalog() : await endpointCatalog(),
+				await gatewayCatalog(),
 			);
 			if (!saved.ok) return json({ error: saved.error }, 422);
 			return json(await modelsReport(gate.access.workspaceId));
@@ -817,10 +754,18 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				}
 				if (message.length > MAX_MESSAGE_CHARS) return json({ error: "message is too long" }, 413);
 
+				const { workspaceId } = gate.access;
+				const botId = botIdForRoom(room);
+				const bot = botId === null ? null : await getBot(workspaceId, botId);
+				if (bot?.status === "paused")
+					return json(
+						{ error: `${bot.name} is paused. Resume ${bot.name}, then send this again.` },
+						409,
+					);
+
 				// The watchdog, for whoever sends next: a thread whose last message never
 				// started a turn is restarted before this one goes in, so an API caller
 				// who never sees the console is not stuck behind a dead session.
-				const { workspaceId } = gate.access;
 				const recovered = isWedged(await getRoomState(workspaceId, room))
 					? await restartWedgedRoom(workspaceId, room, attachSession)
 					: false;
@@ -916,42 +861,45 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (room instanceof Response) return room;
 			const { workspaceId } = gate.access;
 			const body = await readJson(request);
-			const eventId =
-				typeof body?.eventId === "string" && /^e\d{1,9}_\d{1,6}$/.test(body.eventId)
-					? body.eventId
-					: null;
-			if (eventId === null) return json({ error: "eventId is required" }, 400);
+			const eventAt = typeof body?.eventAt === "string" ? body.eventAt : null;
+			if (eventAt === null) return json({ error: "eventAt is required" }, 400);
 
 			const state = await getRoomState(workspaceId, room);
 			if (state?.active === true)
-				return json({ error: "The thread is answering; branch once it is done." }, 409);
+				return json(
+					{ error: "Answer the open question or wait for the reply to finish, then try again." },
+					409,
+				);
 			const live = await resolveSession(await addressOf(workspaceId, room));
 			const current = live?.id ?? state?.sessionId ?? null;
 			const thread = [
 				...(state?.sessions ?? []).filter((id) => id !== current),
 				...(current === null ? [] : [current]),
 			];
-			const point = await foldUntil(thread, (id) => streamOf(attachSession(id)), eventId);
-			if (point === null) return json({ error: "That message is not in this thread." }, 404);
+			const read = async function* (id: string) {
+				if (id === live?.id) return yield* streamOf(live);
+				const session = attachSession(id);
+				const past = await pastSession(id, session, state?.messages ?? []);
+				// The room keeps only its newest messages, so they stand in only for a session eve no longer has.
+				yield* streamOf(past.gone ? past : session);
+			};
+			const messages = await foldUntil(thread, read, eventAt, state?.branches ?? []);
+			if (messages === null)
+				return json({ error: "That message can't be found any more. Nothing was changed." }, 404);
 
 			const at = new Date().toISOString();
 			const later = (await listJobs(workspaceId, { limit: 200 })).filter(
-				(job) => job.room === room && job.createdAt > point.eventAt,
+				(job) => job.room === room && job.createdAt > eventAt,
 			);
 			const jobs = later.map((job) => ({ id: job.id, title: job.title, status: job.status }));
-			await noteBranch(
-				workspaceId,
-				room,
-				{ eventId, eventAt: point.eventAt, at, by: gate.access.user, jobs },
-				point.messages,
-			);
+			await noteBranch(workspaceId, room, { eventAt, at, by: gate.access.user, jobs }, messages);
 			const generation = await restartWedgedRoom(workspaceId, room, attachSession, "branch");
 			return json({
 				room,
 				branched: true,
 				generation,
-				eventAt: point.eventAt,
-				messages: point.messages.length,
+				eventAt,
+				messages: messages.length,
 				jobs,
 			});
 		}),
@@ -994,19 +942,36 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				...(answer.optionId === undefined ? {} : { optionId: answer.optionId }),
 			}));
 			await noteAnswered(gate.access.workspaceId, room, answered);
-			await clearHandovers(
-				gate.access.workspaceId,
-				answered.map((answer) => answer.requestId),
+			await endHandovers(gate.access.workspaceId, (handover) =>
+				answered.some((answer) => isRequestOf(answer.requestId, handover)),
 			);
 			return json({ room, sessionId: delivery.sessionId, answered: answers.length });
 		}),
 
+		/**
+		 * Stops the room's turn, and any one-off job of the room that was about to
+		 * start: nothing in the thread would run or show it again. A paused Bot's
+		 * jobs are left waiting for it.
+		 */
 		POST("/bot/v1/rooms/:room/cancel", async (request, { from, params }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
 			const room = await resolveRoom(gate.access, params.room);
 			if (room instanceof Response) return room;
-			return json(await from(await addressOf(gate.access.workspaceId, room)).cancel());
+			const { workspaceId } = gate.access;
+			try {
+				return json(await from(await addressOf(workspaceId, room)).cancel());
+			} finally {
+				// Also when the turn is already over: cancel() throws then, and the job would stay.
+				for (const job of await listOpenJobs(workspaceId)) {
+					const starting =
+						(job.status === "queued" || job.status === "dispatched") &&
+						Date.parse(job.runAt) <= Date.now();
+					if (job.room !== room || isRoutine(job) || !starting) continue;
+					if ((await getBot(workspaceId, job.botId))?.status === "paused") continue;
+					await cancelJobRun(workspaceId, job.id);
+				}
+			}
 		}),
 
 		/**
@@ -1064,15 +1029,11 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
 					const botId = botIdForRoom(room);
 					const bot = botId === null ? null : await getBot(workspaceId, botId);
-					if (bot !== null) {
-						const screen = await teamScreen(workspaceId);
-						if (
-							screen !== null &&
-							handoverBelongsTo(screen.handover ?? null, bot.id, cancelledJobs)
-						) {
-							await finishHandover(screen.n);
-						}
-					}
+					await endHandovers(workspaceId, (handover) =>
+						handover.jobId === null
+							? handover.room === room
+							: bot !== null && handoverBelongsTo(handover, bot.id, cancelledJobs),
+					);
 					await record({
 						workspaceId,
 						kind: "bot.updated",
@@ -1118,16 +1079,28 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				const live = await resolveSession(await addressOf(gate.access.workspaceId, room));
 				const state = await getRoomState(gate.access.workspaceId, room);
 				const sessionId = live?.id ?? state?.sessionId ?? null;
+				const past = (id: string) => pastSession(id, attachSession(id), state?.messages ?? []);
+				// The thread's earlier sessions are read back first, as recorded, so a new
+				// session never empties it; the reader's cursor runs across all of them.
+				const earlier = await Promise.all(earlierSessions(state, sessionId).map(past));
 				// Right after a branch the room has earlier sessions and no current one
 				// until the next message; the thread still reads back meanwhile.
-				if (sessionId === null && (state?.sessions ?? []).length === 0) return none();
-				const session = live ?? (sessionId === null ? null : attachSession(sessionId));
-				// The thread's earlier sessions are read back first, as recorded, so a new
-				// session never empties it; the reader's cursor runs across all of them,
-				// and the first session names the thread (see roomstate.ts).
-				const earlier = (state?.sessions ?? []).filter((id) => id !== sessionId);
-				// Never empty: with no current session, there is at least one earlier one.
-				const threadId = earlier[0] ?? sessionId ?? "";
+				let session = live ?? (sessionId === null ? null : attachSession(sessionId));
+				if (live === undefined && sessionId !== null) {
+					const last = await past(sessionId);
+					if (last.gone) {
+						earlier.push(last);
+						session = null;
+					}
+				}
+				const readable = earlier.filter((entry) => entry.length > 0);
+				if (session === null && readable.length === 0) return none();
+				// The reader starts again when this changes, so it must change whenever a session's
+				// length does: a lost one is shorter than it was.
+				const threadId = [
+					...readable.map((entry) => (entry.lost ? `${entry.id}:lost` : entry.id)),
+					...(session === null ? [] : [sessionId]),
+				].join(" ");
 
 				const requested = Number(new URL(request.url).searchParams.get("startIndex") ?? 0);
 				const startIndex = Number.isInteger(requested) && requested >= 0 ? requested : 0;
@@ -1179,16 +1152,15 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 								};
 								let skip = startIndex;
 								let offset = 0;
-								for (const id of earlier) {
+								for (const entry of readable) {
 									if (!open) return;
-									const length = await recordedLength(attachSession(id));
-									if (skip >= length) {
-										skip -= length;
-										offset += length;
+									if (skip >= entry.length) {
+										skip -= entry.length;
+										offset += entry.length;
 										continue;
 									}
 									await pipe(
-										attachSession(id).stream({
+										entry.stream({
 											startIndex: skip,
 											follow: false,
 											signal: reading.signal,
@@ -1196,7 +1168,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 										offset,
 									);
 									skip = 0;
-									offset += length;
+									offset += entry.length;
 								}
 								if (session === null) return;
 								try {
@@ -1258,7 +1230,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 		/**
 		 * "Describe your team": proposes Bots for what the person says they need,
 		 * with the quick model. Creates nothing; the console shows the proposal and
-		 * hires the ones the person keeps through the batch route.
+		 * hires the ones the person keeps, one request each.
 		 */
 		POST("/bot/v1/bots/propose", async (request) => {
 			const gate = await authenticate(request);
@@ -1277,42 +1249,25 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			try {
 				return json({ bots: await proposeRoster(gate.access.workspaceId, need, team) });
 			} catch (error) {
+				console.warn("[bot] could not propose a team:", error);
 				return json(
 					{
-						error: `Could not propose a team: ${error instanceof Error ? error.message : String(error)}`,
+						error:
+							error instanceof Error && error.name === "TimeoutError"
+								? "That took too long."
+								: "That didn't work.",
 					},
 					502,
 				);
 			}
 		}),
 
-		/** Hires several Bots at once, each as the single route would; one that cannot be hired does not stop the rest. */
-		POST("/bot/v1/bots/batch", async (request, { waitUntil }) => {
-			const gate = await authenticate(request);
-			if (!gate.ok) return denied(gate);
-			const body = await readJson(request);
-			const list = Array.isArray(body?.bots) ? body.bots.slice(0, MAX_PROPOSED) : null;
-			if (list === null || list.length === 0)
-				return json({ error: "bots must be a non-empty list" }, 400);
-			const hired: { id: string; name: string; room: string }[] = [];
-			const skipped: { name: string; error: string }[] = [];
-			for (const entry of list) {
-				const outcome = await hireFromForm(gate.access, isRecord(entry) ? entry : {}, waitUntil);
-				if ("error" in outcome)
-					skipped.push({
-						name: isRecord(entry) && typeof entry.name === "string" ? entry.name : "?",
-						error: outcome.error,
-					});
-				else hired.push(outcome.bot);
-			}
-			return json({ hired, skipped }, hired.length > 0 ? 201 : 400);
-		}),
-
 		/**
 		 * Pause or resume a Bot, or edit its profile: name, job, and how it should
-		 * work. Retiring stays a conversation, because it needs approval.
+		 * work. Pausing stops what it is doing; resuming starts what waited.
+		 * Retiring stays a conversation, because it needs approval.
 		 */
-		PATCH("/bot/v1/bots/:botId", async (request, { params }) => {
+		PATCH("/bot/v1/bots/:botId", async (request, { attachSession, from, params, to }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
 			const workspaceId = gate.access.workspaceId;
@@ -1390,6 +1345,30 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (changes.length > 0) {
 				await record({ workspaceId, kind: "bot.updated", botId: bot.id, text: changes.join(" ") });
 			}
+			if (status === "paused") {
+				await pauseBotRuns(bot, {
+					interrupt: interruptVia(attachSession, `${bot.name} was paused`),
+					stopCommands: stopRunCommands,
+				});
+				const room = roomForBot(bot.id);
+				// Cancelling the turn would also cancel a teammate's job or withdraw a finished one's sign-off.
+				const othersNeedTurn = (await listOpenJobs(workspaceId)).some(
+					(job) =>
+						job.room === room && (job.lease?.kind === "run" || job.lease?.kind === "signoff"),
+				);
+				if (!othersNeedTurn)
+					await within(from(await addressOf(workspaceId, room)).cancel()).catch(() => undefined);
+			}
+			if (status === "active" && before.status === "paused") {
+				await dispatchDue((job, message) =>
+					sendInto(from, attachSession, to)(
+						job.workspaceId,
+						job.room,
+						message,
+						job.botId === bot.id ? gate.access : undefined,
+					),
+				);
+			}
 			return json({ bot: { id: bot.id, name: bot.name, role: bot.role, status: bot.status } });
 		}),
 
@@ -1407,9 +1386,10 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 					: await getBot(workspaceId, params.botId);
 			if (source === null) return json({ error: "no such bot" }, 404);
 			const taken = new Set((await listBots(workspaceId)).map((bot) => bot.name.toLowerCase()));
-			let name = `${source.name} copy`.slice(0, 40);
-			for (let n = 2; taken.has(name.toLowerCase()); n += 1)
-				name = `${source.name} copy ${n}`.slice(0, 40);
+			const nameEnding = (ending: string) =>
+				source.name.slice(0, 40 - ending.length).trimEnd() + ending;
+			let name = nameEnding(" copy");
+			for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = nameEnding(` copy ${n}`);
 			const hired = await hireBot({
 				workspaceId,
 				hiredBy: gate.access.user,
@@ -1718,7 +1698,14 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				who: "you",
 				name: gate.access.profile.name,
 			});
-			return outcome.ok ? json({ changed: true }) : json({ error: outcome.error }, outcome.status);
+			if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
+			if (outcome.change !== undefined)
+				await record({
+					workspaceId: gate.access.workspaceId,
+					kind: "memory.saved",
+					text: `${resolveField(slot, body.field)!.label} changed from \u201c${outcome.change.previous}\u201d to \u201c${outcome.change.current}\u201d`,
+				});
+			return json({ changed: true });
 		}),
 
 		/** Pins, unpins, or rewrites one memory. */
@@ -1730,15 +1717,20 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (!isMemorySlot(slot) || id === "") return json({ error: "no such memory" }, 404);
 			const body = await readJson(request);
 			if (typeof body?.text === "string") {
-				const outcome = await rewriteMemory(gate.access.workspaceId, slot, id, body.text);
+				const outcome = await rewriteMemory(gate.access.workspaceId, slot, id, body.text, {
+					who: "you",
+					name: gate.access.profile.name,
+				});
 				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
+				if (outcome.change !== undefined)
+					await record({
+						workspaceId: gate.access.workspaceId,
+						kind: "memory.saved",
+						text: `\u201c${outcome.change.previous}\u201d changed to \u201c${outcome.change.current}\u201d`,
+					});
 			}
 			if (typeof body?.pinned === "boolean") {
 				const outcome = await pinMemory(gate.access.workspaceId, slot, id, body.pinned);
-				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
-			}
-			if (body?.restore === true) {
-				const outcome = await restoreMemory(gate.access.workspaceId, slot, id);
 				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
 			}
 			if (body?.revive === true) {
@@ -1887,6 +1879,23 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				kept: outcome.kept,
 				dispatched: dispatched.dispatched,
 			});
+		}),
+
+		POST("/bot/v1/jobs/:jobId/retry", async (request, { attachSession, from, params, to }) => {
+			const gate = await authenticate(request);
+			if (!gate.ok) return denied(gate);
+			const job = await retryJob(gate.access.workspaceId, params.jobId ?? "");
+			if (job === null) return json({ error: "This job is no longer waiting for a retry." }, 409);
+			// Sent as the person: their next message only joins a turn they started themselves.
+			await dispatchDue((due, message) =>
+				sendInto(from, attachSession, to)(
+					due.workspaceId,
+					due.room,
+					message,
+					due.id === job.id ? gate.access : undefined,
+				),
+			);
+			return json({ retried: true });
 		}),
 
 		PATCH("/bot/v1/jobs/:jobId", async (request, { params }) => {
@@ -2193,43 +2202,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return updated === null
 				? json({ error: "no such connector" }, 404)
 				: json({ connector: publicConnector(updated) });
-		}),
-
-		/**
-		 * Confirms guessed reads in bulk, so HQ may use them: `{ tools: [...] }`
-		 * for a selection, or no `tools` for every tool the Connectors page shows
-		 * as "reads?". The same people who may PATCH the policy may do this; only
-		 * guessed reads move, everything else comes back as `skipped`.
-		 */
-		POST("/bot/v1/connectors/:connectorId/reviewed-reads", async (request, { params }) => {
-			const gate = await authenticate(request);
-			if (!gate.ok) return denied(gate);
-			const body = await readJson(request);
-			let tools: string[] | undefined;
-			if (body?.tools !== undefined) {
-				if (
-					!Array.isArray(body.tools) ||
-					body.tools.length > POLICY_TOOLS ||
-					!body.tools.every(
-						(tool) => typeof tool === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(tool),
-					)
-				) {
-					return json({ error: "tools must be a list of tool names" }, 400);
-				}
-				tools = body.tools as string[];
-			}
-			const done = await confirmGuessedReads(
-				gate.access.workspaceId,
-				params.connectorId ?? "",
-				tools,
-			);
-			return done === null
-				? json({ error: "no such connector" }, 404)
-				: json({
-						connector: publicConnector(done.connector),
-						confirmed: done.confirmed,
-						skipped: done.skipped,
-					});
 		}),
 
 		/** Swaps the connector's key, once the server has accepted the new one. */

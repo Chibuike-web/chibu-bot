@@ -51,10 +51,9 @@ const templateMissing =
 	process.env.BOT_COMPUTER === "local" &&
 	!existsSync(prepared);
 
-// In a container the agent builds here rather than in the image, because it
-// decides a few things (which web search, which model endpoint) from the
-// environment it starts with. BOT_BUILD_ON_START=1 asks for that; a missing
-// build gets one either way.
+// Container builds use the deployment settings available at startup.
+// BOT_BUILD_ON_START=1 forces a rebuild. A missing build or a change
+// to a build-time setting also triggers one.
 const needed =
 	process.env.BOT_BUILD_ON_START === "1" || !existsSync(agentEntry) || plan?.changed === true;
 if (needed || templateMissing) {
@@ -100,20 +99,16 @@ const consolePort = process.env.PORT?.trim() || "3000";
 const host = process.env.HOST?.trim() || "0.0.0.0";
 
 // NODE_ENV is what tells the agent it is serving rather than being developed:
-// without it a server started here treats itself as a dev box and, with no
-// console token set, leaves /bot/v1 open to anyone who can reach the port.
+// without it a server started here treats itself as a dev box and leaves
+// /bot/v1 open to anyone who can reach the port.
 // A job whose run was lost to the restart (a rebuild strands it on a local
 // Workflow world) is picked up by a sweep a minute after boot rather than by
 // the daily tick. BOT_TICK_ON_START=off leaves it to the cron.
 if (process.env.BOT_TICK_ON_START !== "off") {
-	const token =
-		process.env.BOT_CONSOLE_TOKEN?.trim() ||
-		process.env.BOT_CONSOLE_TOKENS?.split(",")[0]?.split("=")[0]?.trim();
 	setTimeout(async () => {
 		try {
 			const response = await fetch(`http://127.0.0.1:${agentPort}/bot/v1/jobs/sweep`, {
 				method: "POST",
-				headers: token ? { authorization: `Bearer ${token}` } : {},
 				signal: AbortSignal.timeout(60_000),
 			});
 			const body = await response.json().catch(() => null);

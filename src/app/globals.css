@@ -105,9 +105,9 @@
 }
 
 :root[data-theme="dark"] {
-	--background: #19191a;
+	--background: #181818;
 	--foreground: #e5e5e6;
-	--card: #202021;
+	--card: #2a2a2a;
 	--card-foreground: #e5e5e6;
 	--popover: #242426;
 	--popover-foreground: #e5e5e6;
@@ -129,8 +129,9 @@
 	--sidebar-accent-foreground: #e5e5e6;
 	--sidebar-border: rgb(255 255 255 / 10%);
 
-	--ground: #111112;
-	--chat: #19191a;
+	--ground: #1c1c1c;
+	--chat: var(--background);
+	--composer: #343434;
 	--faint: #707074;
 	--selected: rgb(255 255 255 / 10%);
 	--bubble: #272729;
@@ -202,6 +203,7 @@
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-ground: var(--ground);
 	--color-chat: var(--chat);
+	--color-composer: var(--composer, transparent);
 	--color-panel: var(--panel);
 	--color-faint: var(--faint);
 	--color-selected: var(--selected);

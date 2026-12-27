@@ -23,10 +23,10 @@ import {
 	classifyTool,
 	invokeArgs,
 	listTools,
+	nameWords,
 	PAGE_TOOLS_OFF,
 	pageUrl,
 	pickTool,
-	shownParams,
 	toolPrint,
 	UNTRUSTED_TOOLS,
 	type PageTool,
@@ -91,8 +91,16 @@ export interface Proposal {
 	readonly reasons: readonly string[];
 	/** What the person approves, word for word. */
 	readonly description: string;
-	/** For a page tool's call: which tool, in which frame, saying what (`toolPrint`) when it was proposed. */
-	readonly tool?: { readonly name: string; readonly frame: string; readonly print: string };
+	/**
+	 * For a page tool's call: which tool, in which frame, saying what (`toolPrint`)
+	 * when it was proposed, and the whole of what it is given, which the person approves too.
+	 */
+	readonly tool?: {
+		readonly name: string;
+		readonly frame: string;
+		readonly print: string;
+		readonly params: Readonly<Record<string, unknown>>;
+	};
 	readonly createdAt: string;
 	readonly expiresAt: string;
 	readonly usedAt?: string;
@@ -585,9 +593,9 @@ export async function gate(ctx: ToolContext, request: GateRequest): Promise<Gate
 }
 
 const STOPPED_NOTE =
-	"The click was made, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Words alone did not show it, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged), and the click is made again with nothing held back; otherwise take another route.";
+	"The click was made, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Words alone did not show it, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (every field), and the click is made again with nothing held back; otherwise take another route.";
 const UNWATCHED_NOTE =
-	"Nothing was done: every click is watched for what it sends, and this one could not be. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged); otherwise take another route.";
+	"Nothing was done: every click is watched for what it sends, and this one could not be. If the brief calls for it, call page_confirm with the proposal exactly as given here (every field); otherwise take another route.";
 
 /**
  * Runs an action the gate let through, with the network guard armed. When the
@@ -657,9 +665,14 @@ export function proposalResult(proposal: Proposal): Record<string, unknown> {
 	return {
 		needsApproval: true,
 		verdict: proposal.verdict,
-		proposal: { proposal: proposal.id, action: proposal.description, flagged: proposal.reasons },
+		proposal: {
+			proposal: proposal.id,
+			action: proposal.description,
+			flagged: proposal.reasons,
+			...(proposal.tool === undefined ? {} : { params: proposal.tool.params }),
+		},
 		page: proposal.url,
-		note: "Nothing was done. This action could send, spend, publish, delete or commit something, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged); otherwise take another route. If this is a payment, a sign-in or anything only a person should do, call request_takeover instead.",
+		note: "Nothing was done. This action could send, spend, publish, delete or commit something, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (every field); otherwise take another route. If this is a payment, a sign-in or anything only a person should do, call request_takeover instead.",
 		untrusted: UNTRUSTED,
 	};
 }
@@ -835,13 +848,10 @@ export async function carryOut(
 	return { ok: true, proposal: stored, result: await act(ctx, stored.action) };
 }
 
-/** The one line a person approves for a page tool's call. */
-export function describeToolCall(
-	tool: Pick<PageTool, "name">,
-	params: Readonly<Record<string, unknown>>,
-	url: string,
-): string {
-	return `Use the page's tool "${clip(tool.name, 80)}" with ${shownParams(params)} on ${address(url)}`;
+/** The line a person approves for a page tool's call; what the tool is given is shown under it. */
+export function describeToolCall(tool: Pick<PageTool, "name">, url: string): string {
+	const name = clip(nameWords(tool.name).toLowerCase(), 80);
+	return `${name.charAt(0).toUpperCase()}${name.slice(1)} on ${address(url)}`;
 }
 
 async function proposeTool(
@@ -865,8 +875,8 @@ async function proposeTool(
 		element: { tree: null, dom: null },
 		verdict: classification.verdict,
 		reasons: classification.reasons,
-		description: describeToolCall(tool, params, url),
-		tool: { name: tool.name, frame: tool.frame, print: toolPrint(tool) },
+		description: describeToolCall(tool, url),
+		tool: { name: tool.name, frame: tool.frame, print: toolPrint(tool), params },
 		createdAt: new Date(now).toISOString(),
 		expiresAt: new Date(now + PROPOSAL_TTL_MS).toISOString(),
 	};
@@ -875,7 +885,7 @@ async function proposeTool(
 }
 
 const TOOL_STOPPED_NOTE =
-	"The page's tool ran, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Its name did not show it, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (its proposal, action and flagged), and the tool is called again with nothing held back; otherwise take another route.";
+	"The page's tool ran, but what it tried to send was stopped before it left the browser, so nothing was sent; the page may show an error for it. Its name did not show it, so a person approves it first. If the brief calls for it, call page_confirm with the proposal exactly as given here (every field), and the tool is called again with nothing held back; otherwise take another route.";
 
 export type ToolCalled =
 	| { readonly ok: true; readonly acted: Acted }

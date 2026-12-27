@@ -16,6 +16,7 @@ import {
 	stopBefore,
 } from "../lib/pilot";
 import { effectiveEnv } from "../../../lib/settings/store";
+import { oncePageOpen } from "../lib/page-open";
 
 /**
  * A few browser steps, driven without a model turn for each one.
@@ -38,7 +39,7 @@ const seconds = (env: Readonly<Record<string, string | undefined>>): number => {
 	return Number.isFinite(value) && value > 0 ? value : 60;
 };
 
-export default defineTool({
+export const tool = defineTool({
 	description:
 		"Take a few ordinary browser steps toward one small goal without asking you between each: it reads the page, picks a control, clicks or types, and checks something moved. Use it for the navigating parts of a job — reaching a page, opening a record, running a search — and keep the goal small enough to describe in a sentence. It only navigates: it stops and hands back the moment it is unsure, runs out of steps, or meets anything that could spend, send, publish, delete or commit something, and then returns a proposal you can ask a person to approve with page_confirm. Read what it returns and confirm the outcome yourself.",
 	inputSchema: z.object({
@@ -203,3 +204,5 @@ export default defineTool({
 		};
 	},
 });
+
+export default oncePageOpen(tool);

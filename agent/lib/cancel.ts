@@ -1,6 +1,8 @@
+import { record } from "./activity";
 import { releaseRun } from "./budget";
-import { cancelJob, type Cancel } from "./jobs";
-import type { Job } from "./types";
+import { forgetJob } from "./computer/screens";
+import { cancelJob, listOpenJobs, pauseJob, type Cancel } from "./jobs";
+import type { Bot, Job } from "./types";
 
 /**
  * Stops a bot's session: its turn, the background work it owns, and the session
@@ -113,6 +115,39 @@ export async function cancelJobRun(
 	return problems.length === 0
 		? { ...base, interruption: "interrupted" }
 		: { ...base, interruption: "failed", interruptError: problems.join("; ") };
+}
+
+/**
+ * Stops everything a paused Bot is working on. Unlike a cancel, each job waits
+ * and carries on from its journal once the Bot is resumed. Pause the Bot first,
+ * so nothing can start the job again in between.
+ */
+export async function pauseBotRuns(
+	bot: Pick<Bot, "id" | "name" | "workspaceId">,
+	options: {
+		interrupt?: Interrupt;
+		stopCommands: (sessionIds: readonly string[]) => Promise<number>;
+	},
+): Promise<void> {
+	const { workspaceId } = bot;
+	for (const open of await listOpenJobs(workspaceId)) {
+		if (open.botId !== bot.id) continue;
+		const paused = await pauseJob(workspaceId, open.id);
+		if (paused === null) continue;
+		const { job, lease } = paused;
+		await record({
+			workspaceId,
+			kind: "job.progress",
+			botId: bot.id,
+			jobId: job.id,
+			text: `Paused "${job.title}". ${bot.name} carries on with it when resumed.`,
+		});
+		if (lease !== null) await releaseRun(workspaceId, lease.token).catch(() => false);
+		await forgetJob(workspaceId, job.id).catch(() => undefined);
+		const sessions = sessionsToInterrupt(lease?.session ?? null, job);
+		if (sessions.length > 0) await options.stopCommands(sessions).catch(() => null);
+		for (const sessionId of sessions) await options.interrupt?.(sessionId).catch(() => undefined);
+	}
 }
 
 /**

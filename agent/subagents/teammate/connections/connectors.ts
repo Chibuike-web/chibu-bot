@@ -33,10 +33,7 @@ async function resolve(ctx: Parameters<typeof operator>[0] & Parameters<typeof p
 	const entries = (await perTurn(ctx, () => listConnectors(workspaceId)))
 		.map(
 			(connector) =>
-				[
-					connector.name,
-					connectorConnection(connector, "bot", { checkCaller: guardSideEffect }),
-				] as const,
+				[connector.name, connectorConnection(connector, { checkCaller: guardSideEffect })] as const,
 		)
 		.filter(
 			(entry): entry is readonly [string, NonNullable<(typeof entry)[1]>] => entry[1] !== null,

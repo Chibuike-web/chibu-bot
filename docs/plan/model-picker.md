@@ -28,7 +28,7 @@ in the console, switch the whole team to free models with one toggle, and name a
   environment variables, which stay as the defaults. Stored at `models/<workspaceId>.json`, with each chosen id saved
   next to what the catalog said about it then (free, price, context window, vision, reasoning). Read with a 30 s
   per-process cache: another server instance can keep the old models for up to 30 s, and the page says a change
-  applies within about 30 seconds. With a custom endpoint the store is ignored entirely (see D7).
+  applies within about 30 seconds.
 - **D9. A deployment can lock it.** `BOT_MODELS_EDITABLE=off` makes the page read-only, for deployments whose console
   tokens are handed to people who shouldn't pick what the owner's Gateway key pays for. Ids are validated strictly:
   `provider/model`, a safe charset, 120 characters at most.
@@ -69,8 +69,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 - **D6. AI Elements' `model-selector`** (shadcn registry, `npx shadcn add https://registry.ai-sdk.dev/model-selector.json`;
   needs `command` and `dialog`, both installed). Provider marks are drawn as the provider's initial instead of its
   `models.dev` logo, so the console makes no third-party requests.
-- **D7. A custom endpoint (`BOT_MODEL_BASE_URL`) keeps env-only.** The page says models come from that endpoint and
-  shows them read-only; no Gateway list is fetched.
+- **D7. Vercel AI Gateway supplies the catalog.** Ignore legacy choices saved for another provider.
 - **D8. A job keeps its model once started, durably.** `run_job` resolves the model when a run starts and writes it
   into the brief as `model: <id>` next to `effort:`. The teammate reads it from there, so every step of that run
   uses the same model on any instance. A change applies to the next run and to HQ's next turn. HQ resolves on
@@ -103,7 +102,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 - HQ `agent/agent.ts`: `model: defineDynamic` on `turn.started` only. It returns `{ model, ...gatewayModelOptions() }`
   so ZDR and region still apply, plus `modelContextWindowTokens` from the saved catalog entry (or 128k for an
   unlisted id), and `reasoning: "provider-default"` when the model has no `reasoning` tag. The store is loaded
-  lazily, as the teammate does. A custom endpoint keeps today's static model.
+  lazily, as the teammate does.
 - `run_job`: resolves the role for the job's effort and passes it to `renderBrief` (D8). Escalation after a failure is
   skipped when the next effort resolves to the same model (as built: no journal line; the effort stays).
 - Teammate: reads `model:` from the brief; falls back to `modelForEffort` (unchanged and synchronous, so
@@ -118,7 +117,7 @@ in the console, switch the whole team to free models with one toggle, and name a
 
 ### M4. API `[done]`
 
-- `GET /bot/v1/models`: the catalog (or the endpoint's read-only view), the workspace's settings, the deployment
+- `GET /bot/v1/models` returns the Gateway catalog, the workspace's settings, the deployment
   default per role, the resolved model per role, and the warnings (D5).
 - `PUT /bot/v1/models`: save settings and return the same shape. Operator auth, as the other pages use; 403 when
   `BOT_MODELS_EDITABLE=off`.
@@ -132,7 +131,6 @@ in the console, switch the whole team to free models with one toggle, and name a
   - One row per role: what it does, the chosen model (name, Free or price per million tokens, capability marks),
     "Default" when unset, and its warning.
   - The picker: search, groups (Free; Paid when allowed), "Use `<typed id>`", "Use the default".
-- Custom endpoint: a read-only list of the endpoint's models.
 - **Check:** in the browser, change HQ to a free model, switch free-only on and off, type an unlisted id.
 
 ### M6. Docs `[done]`
@@ -153,7 +151,7 @@ An independent pass against the code raised 14 points. All are folded in above:
 - ZDR refuses at save.
 - Free-only says what it doesn't cover.
 - A lock (D9) and strict ids.
-- The endpoint guard.
+- Legacy model choices from other providers are ignored.
 - The 30 s staleness is stated.
 - HQ resolves per turn, not per step.
 - Error texts and tests are updated.

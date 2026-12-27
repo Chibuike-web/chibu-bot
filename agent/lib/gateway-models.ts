@@ -38,9 +38,6 @@ export interface Catalog {
 	readonly error: string | null;
 }
 
-/** The free model to fall back on when the list cannot be read: tools, screenshots and memory all work on it (checked 19 Oct 2026). */
-export const FREE_FALLBACK = "minimax/minimax-m3.1-flash";
-
 const MODELS_URL = "https://ai-gateway.vercel.sh/v1/models";
 const CACHE_MS = 10 * 60_000;
 
@@ -105,13 +102,13 @@ export function sortCatalog(models: readonly CatalogModel[]): CatalogModel[] {
 }
 
 /** The free model a team on free models gets by default: one that can see screenshots, else any free one. */
-export function freeDefault(catalog: Pick<Catalog, "models">): string {
+export function freeDefault(catalog: Pick<Catalog, "models">): CatalogModel | undefined {
 	const free = catalog.models.filter((model) => model.free);
-	const best =
+	return (
 		free.find((model) => model.vision && model.structured) ??
 		free.find((model) => model.vision) ??
-		free[0];
-	return best?.id ?? FREE_FALLBACK;
+		free[0]
+	);
 }
 
 /** Gateway's list, cached for ten minutes; the last good list (or an empty one, with the reason) when it cannot be read. */

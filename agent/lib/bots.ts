@@ -22,6 +22,7 @@ interface SeedRecord {
 }
 
 export async function hireBot(input: {
+	id?: string;
 	workspaceId: string;
 	hiredBy: string;
 	name: string;
@@ -34,7 +35,7 @@ export async function hireBot(input: {
 }): Promise<Bot> {
 	const now = new Date().toISOString();
 	const bot: Bot = {
-		id: newId("bot"),
+		id: input.id ?? newId("bot"),
 		workspaceId: input.workspaceId,
 		name: input.name,
 		role: input.role,

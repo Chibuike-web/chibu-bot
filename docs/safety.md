@@ -7,10 +7,16 @@ store decisions behind it are in
 ## Run fencing
 
 A job is worked by one run at a time, the holder of its lease. A Bot's session
-is bound to that run when it reads its brief, and every job write and every
+is bound to that run when it starts, and every job write and every
 outward action (email, connector call, browser action, `create_bot`) checks it
 still is. A run whose lease lapsed and was taken over, or whose job was
-cancelled, is refused, even holding an approval it was given earlier.
+cancelled, is refused, even holding an approval it was given earlier. So is a
+Bot at work whose run has not started.
+
+HQ, and a Bot answering in its own thread, can do the same work right in the
+chat. A chat has no job, so there is no run to check; every approval below
+applies to it just the same. A Bot paused or removed meanwhile is refused in its
+chat too, even holding an approval.
 
 Every lease also names the build of the code that holds it. Outside Vercel
 the Workflow state cannot resume a run across a code change, so after a
@@ -28,14 +34,19 @@ and stops the Bot before its next model call (a context compaction included);
 a run waiting on an approval card ends within a minute. Either way nothing can
 mark the job done afterwards.
 
+Stop in a thread ends its turn and cancels a one-off job that was about to
+start there.
+
+Pausing a Bot stops its running jobs the same way but keeps them: they wait,
+its thread takes no messages, and each job carries on from its journal when the
+Bot is resumed.
+
 ## Connectors
 
 Every tool has a recorded effect, read or change. A tool nobody classified,
 one the server grew since its last check, or one whose name says it can run
 anything (SQL, HTTP, shell) counts as a change and needs approval under the
-"before changes" gate. HQ never asks, so it only gets reads a person confirmed
-(the "reads?" chips, or **Review** on the connector's page) or that the catalog
-vouches for.
+"before changes" gate. HQ and the Bots have the same tools and the same gate.
 
 Every call re-reads the connector, so switching it or a tool off, re-marking a
 tool, or rotating a key bites on the next call. An approval is recorded with
@@ -80,9 +91,11 @@ call goes through the same gate as a click. It asks when the tool's name reads
 like send, pay, delete or save (`add_to_cart` reads "add"), when the page marks
 the tool destructive, and on payment pages; any other call runs with the network
 guard on and asks if it sends anything but a read. A page that says its tool
-only reads gets no say: that is the page's claim. An approval holds for that
-page and for the tool as it described itself (name, description, schema); a
-page that changed its tool since gets asked about again.
+only reads gets no say: that is the page's claim. The approval card shows
+everything the tool is given, field by field, and a Bot that passes on anything
+else is refused before a person is asked. An approval holds for that page and
+for the tool as it described itself (name, description, schema); a page that
+changed its tool since gets asked about again.
 
 Not seen: requests a page's service worker makes on its own, WebSocket
 messages, a GET with side effects, and what a page sends more than a moment
@@ -92,9 +105,9 @@ allow-list for anything sensitive.
 ## Email
 
 Each send is recorded in an action ledger before it goes out, with an id bound
-to the run and the exact payload, and the relay receives it as
-`Idempotency-Key`. Delivery toward the relay is at least once, so the relay
-must dedupe; see [Outbound email relay](configuration.md#outbound-email-relay).
+to the run (in a chat, the turn) and the exact payload, and the relay receives
+it as `Idempotency-Key`. Delivery toward the relay is at least once, so the
+relay must dedupe; see [Outbound email relay](configuration.md#outbound-email-relay).
 
 ## Budgets
 
@@ -126,8 +139,7 @@ calls; per request it is free, on Pro and Enterprise teams. `BOT_INFERENCE_REGIO
 keeps inference in the US for the same calls, at Gateway's higher regional
 price. Either can leave a model with no provider: the call fails with a
 message naming the setting rather than running somewhere else. Neither
-applies to a custom endpoint (`BOT_MODEL_BASE_URL`), which never sees Gateway,
-nor to free stealth models, which may keep prompts.
+applies to free stealth models, which may keep prompts.
 
 ## Rewind
 
@@ -163,6 +175,10 @@ so it cannot reach the browser, the team's sign-ins, or the gateway key. See
   allow-list before pointing a Bot at anything sensitive.
 - Page content is untrusted. An allow-list is the control that holds, not the
   instruction to ignore text on a page.
+- HQ can read a page in the same chat that runs the team. A page that talks it
+  into something still cannot send, buy, publish, hire or retire without a
+  person, but assigning a job, changing or pausing a Bot, and remembering
+  something do not ask. The activity feed shows them.
 - A local computer's Chrome runs without its own sandbox unless eve is given
   the seccomp wrapper in `scripts/`; Docker Compose does this by default.
 - Delivery is at-least-once. Anything a Bot does outwardly should be idempotent

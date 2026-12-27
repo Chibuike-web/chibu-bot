@@ -37,14 +37,15 @@ What does not move:
 - **Live runs.** They live in eve's Workflow state, which stays where it
   is. An open job arrives with its run dropped, its thread says it moved,
   and the watchdog picks it up and continues from its journal.
-- **Conversations' sessions.** Each thread starts a fresh session and keeps
-  its history on screen. Memory carries what the team knows.
+- **Conversations' sessions.** Each thread starts a fresh session, which is
+  told the thread's last 40 messages. Memory carries what the team knows.
 - **The computer.** Its backup moves, and restores onto the new computer
   only when it is the same kind (Vercel Sandbox, or local Docker) and CPU.
 
-The file holds connector keys and OAuth tokens, sealed, together with the
-key they are sealed with, so treat it like a password. `--no-secrets`
-leaves them out; reconnect the connectors after the import.
+The file holds connector keys, OAuth tokens and the Telegram link, sealed,
+together with the key they are sealed with, so treat it like a password.
+`--no-secrets` leaves them out; reconnect the connectors and Telegram after
+the import.
 
 ## Stored data
 
@@ -54,12 +55,10 @@ deployment can skip versions. Some releases also need a decision from you.
 
 ## Upgrading to this version
 
-- **Confirm HQ's connector reads.** HQ now uses only reads a person
-  confirmed, so after the upgrade it has no tools from a custom connector, and
-  only the catalog-vouched ones from a built-in. Open each connector under
-  **Connectors**; where it says tools guessed as reads need your confirmation,
-  click **Review**, untick anything that changes something, and confirm.
-  Bots keep working meanwhile.
+- **HQ works itself.** HQ now has the Bots' tools: the browser, email, files
+  and every connector tool. It asks you before the same things a Bot does, so
+  check that each connector under **Connectors** asks when you want it to. The
+  "reads?" confirmations are gone.
 - **Check the email relay.** If `BOT_EMAIL_WEBHOOK` is set, make sure the
   relay dedupes on `Idempotency-Key` and answers as the
   [contract](configuration.md#outbound-email-relay) describes.

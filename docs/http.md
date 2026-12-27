@@ -19,7 +19,7 @@ curl -X POST localhost:3000/bot/v1/rooms/desk/recover -H 'content-type: applicat
 ```bash
 curl localhost:3000/bot/v1/state                                          # roster, presence, feed
 curl -X POST localhost:3000/bot/v1/bots -H 'content-type: application/json' -d '{"name":"Ava","role":"Inbound sales follow-up","persona":"Warm and brief."}'
-curl -X PATCH localhost:3000/bot/v1/bots/<id> -H 'content-type: application/json' -d '{"status":"paused","pinned":true,"section":"Sales"}'
+curl -X PATCH localhost:3000/bot/v1/bots/<id> -H 'content-type: application/json' -d '{"status":"paused","pinned":true,"section":"Sales"}'   # "paused" stops its work until "active"; its thread takes no messages meanwhile
 curl -X POST localhost:3000/bot/v1/bots/<id>/duplicate
 curl -X DELETE localhost:3000/bot/v1/bots/<id>
 curl -X DELETE localhost:3000/bot/v1/jobs/<id>                            # cancel a job durably
@@ -30,5 +30,4 @@ curl -X DELETE localhost:3000/bot/v1/jobs/<id>                            # canc
 ```bash
 curl -X POST localhost:3000/bot/v1/connectors -H 'content-type: application/json' -d '{"catalog":"linear"}'      # add a connector; OAuth ones then need a sign-in
 curl -X POST localhost:3000/bot/v1/connectors/<id>/oauth/start                                                 # the consent URL to open; the server sends the browser back to /bot/v1/oauth/callback
-curl -X POST localhost:3000/bot/v1/connectors/<id>/reviewed-reads -H 'content-type: application/json' -d '{"tools":["list_issues"]}'  # confirm guessed reads for HQ; no "tools" = all of them
 ```

@@ -86,6 +86,7 @@ interface Setting {
 	readonly source: "setting" | "env" | "default";
 	readonly isSet: boolean;
 	readonly overridesEnv: boolean;
+	readonly overLimit: string | null;
 	readonly editable: boolean;
 	readonly pending?: boolean;
 }
@@ -103,7 +104,6 @@ const AREAS = [
 	"Models",
 	"Team computer",
 	"Browser",
-	"Web search",
 	"Memory & decisions",
 	"Email",
 	"Background work",
@@ -131,7 +131,6 @@ const AREA_ICONS: Readonly<Record<(typeof AREAS)[number], LucideIcon>> = {
 	Models: CpuIcon,
 	"Team computer": MonitorIcon,
 	Browser: GlobeIcon,
-	"Web search": SearchIcon,
 	"Memory & decisions": BrainIcon,
 	Email: MailIcon,
 	"Background work": ClockIcon,
@@ -495,6 +494,13 @@ function Field({
 						{setting.help}
 					</span>
 				) : null}
+				{setting.overLimit !== null ? (
+					<span className="text-sm text-warning">
+						{Number(setting.overLimit) > 0
+							? `Your saved $${setting.overLimit} is above the $${setting.value} limit in this server's environment, so $${setting.value} applies.`
+							: `You saved no limit, but this server's environment sets $${setting.value}, so $${setting.value} applies.`}
+					</span>
+				) : null}
 				{setting.pending ? (
 					<span className="text-sm text-warning">
 						{rebuild?.done ?? "Saved. Applies after a rebuild."}
@@ -634,7 +640,7 @@ function TextControl({
 		event.preventDefault();
 		if (!dirty) return;
 		startSaving(async () => {
-			await onSave(draft.trim() === "" ? null : kind.type === "number" ? Number(draft) : draft);
+			await onSave(draft.trim() === "" ? null : draft);
 		});
 	};
 	const placeholder =

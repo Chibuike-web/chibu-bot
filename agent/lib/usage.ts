@@ -8,8 +8,7 @@ import { readDoc, updateDoc } from "./store";
  * eve reports usage on every model step; nothing kept it. This is the ledger:
  * one record per workspace with HQ's own spend and each Bot's, and a copy on
  * each job of what that job cost. Tokens are counted as the provider counted
- * them, cost as eve priced it (AI Gateway's figure, or `pricing.ts` on a
- * custom endpoint). Where a provider reports no cost, tokens still add up.
+ * them. Tokens still add up when Gateway reports no cost.
  */
 export type { UsageLike } from "./usage-format";
 
@@ -88,7 +87,7 @@ export function usageOfStep(data: unknown, modelId: string | null): Usage {
 
 /**
  * Whether a `usage.recorded` fact's usage carries a cost. eve copies it from
- * the provider (AI Gateway, or `pricing.ts` on a custom endpoint); a step with
+ * AI Gateway. A step with
  * none is unpriced, which the budget counts as unknown rather than as free.
  */
 export function stepCostReported(data: unknown): boolean {

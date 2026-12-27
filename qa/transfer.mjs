@@ -4,7 +4,7 @@
  * to a laptop with nothing lost but its live runs, and its open job picks up
  * again on its own.
  *
- *   QA_URL=https://scratch.example QA_TOKEN=… [QA_BYPASS=…] npm run qa:transfer
+ *   QA_URL=https://scratch.example [QA_BYPASS=…] npm run qa:transfer
  *
  * 1. Seeds the deployment: a Bot, a team memory, and a job that runs a while.
  * 2. Exports the workspace over HTTP (`/bot/v1/export`, turned on for the run
@@ -32,13 +32,12 @@ import { client, expect } from "./harness.mjs";
 import { feed, waitFor, waitForJobEvent } from "./lib/wait.mjs";
 
 const url = process.env.QA_URL?.trim();
-const token = process.env.QA_TOKEN?.trim();
-if (!url || !token) {
-	console.error("QA_URL and QA_TOKEN are required: the deployment the workspace moves from.");
+if (!url) {
+	console.error("QA_URL is required: the deployment the workspace moves from.");
 	process.exit(2);
 }
 const port = Number(process.env.QA_TRANSFER_PORT) || 3471;
-const source = client({ url, token, timeoutMs: 120_000 });
+const source = client({ url, timeoutMs: 120_000 });
 const root = process.cwd();
 const scratch = mkdtempSync(join(tmpdir(), "bot-transfer-"));
 const tag = Date.now().toString(36);
@@ -58,7 +57,7 @@ try {
 	const workspace = state.body.workspaceId;
 	if (workspace === "default" && process.env.QA_ALLOW_DEFAULT !== "1") {
 		console.error(
-			'This token opens the "default" workspace. Point the transfer check at a scratch deployment, or set QA_ALLOW_DEFAULT=1 on one.',
+			'This deployment opens the "default" workspace. Point the transfer check at a scratch deployment, or set QA_ALLOW_DEFAULT=1 on one.',
 		);
 		process.exit(2);
 	}
@@ -128,10 +127,9 @@ try {
 	const exported = await waitFor(
 		() =>
 			fetch(`${url.replace(/\/+$/, "")}/bot/v1/export?secrets=1`, {
-				headers: {
-					authorization: `Bearer ${token}`,
-					...(process.env.QA_BYPASS ? { "x-vercel-protection-bypass": process.env.QA_BYPASS } : {}),
-				},
+				headers: process.env.QA_BYPASS
+					? { "x-vercel-protection-bypass": process.env.QA_BYPASS }
+					: {},
 				signal: AbortSignal.timeout(120_000),
 			}),
 		{
@@ -156,8 +154,6 @@ try {
 		BOT_STORE: "fs",
 		BOT_DATA_DIR: data,
 		BOT_DEFAULT_WORKSPACE: workspace,
-		BOT_CONSOLE_TOKEN: "",
-		BOT_CONSOLE_TOKENS: "",
 		BOT_COMPUTER: "local",
 		BOT_COMPUTER_NAME: `bot-transfer-${tag}`,
 	};
@@ -199,7 +195,6 @@ try {
 	server.stderr.on("data", (chunk) => log.push(String(chunk)));
 	const local = client({
 		url: `http://localhost:${port}`,
-		token: "",
 		workspace,
 		timeoutMs: 240_000,
 	});

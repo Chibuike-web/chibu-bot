@@ -6,7 +6,7 @@ import {
 } from "eve/connections";
 import type { ApprovalContext, ApprovalResponseContext, ApprovalStatus } from "eve/tools/approval";
 
-import { type Audience, bareTool, decideCall } from "./connector-gate";
+import { bareTool, decideCall } from "./connector-gate";
 import {
 	allowedTools,
 	type Connector,
@@ -27,9 +27,9 @@ import { readDoc, updateDoc } from "./store";
  * eve offers re-reads the stored connector and fails closed:
  *
  * - `approval.request` runs before every tool call with the tool's name. It
- *   decides from the live record: gone, off, tool not allowed (for HQ: not a
- *   reviewed read) is a denial with a reason the model sees; otherwise the
- *   live gate and live policy decide whether a person is asked.
+ *   decides from the live record: gone, off, tool not allowed is a denial
+ *   with a reason the model sees; otherwise the live gate and live policy
+ *   decide whether a person is asked.
  * - `approval.response` runs when a person approves (never on a denial),
  *   which can be long after the request. It decides again from the live
  *   record and the caller: an approval for a run whose job was cancelled or
@@ -37,7 +37,7 @@ import { readDoc, updateDoc } from "./store";
  *   since, is rejected with the reason (eve keeps the request open for the
  *   person to deny), so the call never runs. Otherwise it records, per
  *   session, the permission version the tool was approved under, which is
- *   what the "all" gate's "first use in a job" is measured against (see
+ *   what the "all" gate's "first use in a job or chat" is measured against (see
  *   `decideCall`): the version the person was asked under, and only if the
  *   settings have not changed since; an approval given across a settings
  *   change lets that one call run and the next one asks again.
@@ -53,7 +53,7 @@ import { readDoc, updateDoc } from "./store";
  * approval check is what stops a call. Nothing about approvals lives in the
  * connection itself, so rebuilding it each turn neither loses nor revives one.
  */
-export { type Audience, bareTool, decideCall };
+export { bareTool, decideCall };
 
 const deny = (reason: string): ApprovalStatus => ({ type: "denied", reason });
 
@@ -194,7 +194,6 @@ async function liveConnector(connector: Connector): Promise<Connector | null> {
  */
 async function responseCheck(
 	connector: Connector,
-	audience: Audience,
 	checkCaller: CallerCheck | undefined,
 	toolName: string,
 	session: ApprovalResponseContext["session"],
@@ -208,6 +207,7 @@ async function responseCheck(
 			session: {
 				id: session.id,
 				turn: session.turn,
+				parent: session.parent,
 				auth: {
 					current: {
 						principalId: "runtime",
@@ -222,7 +222,7 @@ async function responseCheck(
 		if (!caller.ok) return { ok: false, reason: `${caller.message} Deny this request.` };
 	}
 	const live = await liveConnector(connector);
-	const decision = decideCall({ audience, live, toolName, approvedAt: null });
+	const decision = decideCall({ live, toolName, approvedAt: null });
 	if (typeof decision === "object" && decision !== null && decision.type === "denied") {
 		return {
 			ok: false,
@@ -244,17 +244,16 @@ export type CallerCheck = (
 
 /**
  * The connection eve gets for one stored connector, or null when it offers
- * nothing to this audience. `checkCaller`, when given, runs before every call:
+ * nothing. `checkCaller`, when given, runs before every call:
  * a Bot whose job was cancelled or taken over by a newer run gets no further
  * connector calls, reads included, the same as its other tools.
  */
 export function connectorConnection(
 	connector: Connector,
-	audience: Audience,
 	options: { readonly checkCaller?: CallerCheck } = {},
 ): McpClientConnectionDefinition | null {
 	if (!connector.enabled) return null;
-	const allow = allowedTools(connector, { readsOnly: audience === "hq" });
+	const allow = allowedTools(connector);
 	if (allow.length === 0) return null;
 
 	/** The record a request may go out under, or a thrown error when there is none; never a credential from the snapshot. */
@@ -275,8 +274,7 @@ export function connectorConnection(
 
 	return defineMcpClientConnection({
 		url: connector.url,
-		description:
-			audience === "hq" ? `${connector.description} (read-only for HQ)` : connector.description,
+		description: connector.description,
 		instanceKey: connector.id,
 		// An OAuth connector's token is read and refreshed per connection (through Vercel Connect, fetched from it); without a sign-in, eve is told to ask for one.
 		...(connector.auth.kind === "oauth" || connector.auth.kind === "connect"
@@ -308,10 +306,10 @@ export function connectorConnection(
 				const live = await liveConnector(connector);
 				// Only the "all" gate depends on a past approval; the read is skipped otherwise.
 				const approvedAt =
-					audience === "bot" && live?.enabled === true && live.gate === "all"
+					live?.enabled === true && live.gate === "all"
 						? await approvedVersion(ctx.session.id, live.id, bareTool(live.name, ctx.toolName))
 						: null;
-				const decision = decideCall({ audience, live, toolName: ctx.toolName, approvedAt });
+				const decision = decideCall({ live, toolName: ctx.toolName, approvedAt });
 				// Best effort: without it the approval still lets this call run, and records nothing.
 				if (decision === "user-approval" && live !== null)
 					await notePrompt(ctx.session.id, live.id, ctx.callId, permissionVersion(live)).catch(
@@ -323,7 +321,6 @@ export function connectorConnection(
 			response: async ({ request, session }: ApprovalResponseContext) => {
 				const checked = await responseCheck(
 					connector,
-					audience,
 					options.checkCaller,
 					request.toolName,
 					session,

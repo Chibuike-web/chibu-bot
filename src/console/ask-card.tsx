@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, ChevronRightIcon, MinusIcon, XIcon } from "lucide-react";
+import { Fragment } from "react";
 
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
@@ -10,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import { hasBrand } from "./brands";
+import { requestFields } from "../../agent/lib/request-fields";
 import { humanTool } from "./room-store";
 
 const APPROVAL_OPTIONS: readonly InputOption[] = [
@@ -17,9 +19,14 @@ const APPROVAL_OPTIONS: readonly InputOption[] = [
 	{ id: "deny", label: "Deny" },
 ];
 
+const RECOMMENDED = / \(Recommended\)$/;
+
 const optionsFor = (request: InputRequest): readonly InputOption[] =>
 	request.options !== undefined && request.options.length > 0
-		? request.options
+		? request.options.map((option) => ({
+				...option,
+				label: option.label.replace(RECOMMENDED, ""),
+			}))
 		: request.kind === "tool-approval"
 			? APPROVAL_OPTIONS
 			: [];
@@ -38,6 +45,11 @@ const isBrowserAction = (request: InputRequest): boolean =>
 /** `run_job` asks for sign-off with a question whose prompt names it. */
 const isSignoff = (request: InputRequest): boolean =>
 	request.kind === "question" && /needs your sign-off\./.test(request.prompt);
+
+// An option with a `style` is an action such as Approve, so its question gets buttons, not choices.
+const isSelection = (request: InputRequest): boolean =>
+	request.kind === "question" &&
+	!(request.options ?? []).some((option) => option.style !== undefined);
 
 function asText(value: unknown): string {
 	if (typeof value === "string") return value;
@@ -69,6 +81,8 @@ function subject(request: InputRequest): string {
 			return `Read ${asText(input.path)}`;
 		case "write_file":
 			return `Write ${asText(input.path)}`;
+		case "edit_file":
+			return `Edit ${asText(input.path)}`;
 		default:
 			break;
 	}
@@ -78,13 +92,27 @@ function subject(request: InputRequest): string {
 		: humanTool(tool || "this");
 }
 
+/** What became of an approved email, by what `send_email` recorded in the feed. */
+const EMAIL_WORDS: Readonly<Record<string, string>> = {
+	succeeded: "Sent",
+	draft: "Drafted, not sent",
+	failed: "Not sent",
+	delivery_unknown: "May not have sent",
+};
+
 /** What the person decided, in a word or two. */
-function outcome(request: InputRequest, resolution: InputResolution): string {
+function outcome(
+	request: InputRequest,
+	resolution: InputResolution,
+	emailState: string | undefined,
+): string {
 	const email = isEmail(request);
 	const takeover = isTakeover(request);
 	switch (resolution.outcome) {
 		case "approved":
-			return email ? "Sent" : takeover ? "Handed back" : "Approved";
+			if (takeover) return "Handed back";
+			if (emailState === undefined) return "Approved";
+			return EMAIL_WORDS[emailState] ?? "Approved";
 		case "denied":
 			return email ? "Discarded" : takeover ? "Skipped" : "Denied";
 		case "ignored":
@@ -103,6 +131,21 @@ function Field({ label, value }: { label: string; value: string }) {
 			<span className="w-15 flex-none text-faint">{label}</span>
 			<span className="min-w-0 wrap-anywhere text-muted-foreground">{value}</span>
 		</div>
+	);
+}
+
+function RequestRows({ params }: { params: object }) {
+	const fields = requestFields(params);
+	if (fields.length === 0) return null;
+	return (
+		<dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border px-3 py-2.5 wrap-anywhere sm:grid-cols-[8rem_minmax(0,1fr)]">
+			{fields.map(({ label, value }, index) => (
+				<Fragment key={index}>
+					<dt className="text-muted-foreground">{label}</dt>
+					<dd className="whitespace-pre-wrap">{value}</dd>
+				</Fragment>
+			))}
+		</dl>
 	);
 }
 
@@ -134,6 +177,7 @@ const FOOT = "flex flex-wrap justify-end gap-1.5 p-2.5";
 export function AskCard({
 	request,
 	resolution,
+	emailState,
 	answering,
 	note,
 	user,
@@ -143,6 +187,8 @@ export function AskCard({
 }: {
 	request: InputRequest;
 	resolution: InputResolution | undefined;
+	/** Undefined until the email the person approved was sent, drafted or refused. */
+	emailState: string | undefined;
 	answering: boolean;
 	note: string;
 	user: string;
@@ -150,33 +196,47 @@ export function AskCard({
 	onAnswer: (optionId: string | undefined) => void;
 	onOpenComputer: () => void;
 }) {
+	const selection = isSelection(request);
+
 	if (resolution !== undefined) {
 		const chose = resolution.response?.optionId !== undefined;
 		const typed = chose ? "" : (resolution.response?.text ?? "");
 		const note = chose ? (resolution.response?.text ?? "") : "";
+		const unsent = emailState !== undefined && emailState !== "succeeded";
 		if (typed !== "") {
 			return (
 				<Card className={cn(CARD, "gap-0.5 rounded-[20px] px-4 py-2.5 wrap-anywhere")}>
 					<span className="text-muted-foreground">{subject(request)}</span>
-					{typed}
+					{resolution.inThread ? null : typed}
 				</Card>
 			);
 		}
 		return (
-			<Card className={cn(CARD, "flex-row items-start gap-3 rounded-[20px] px-4 py-2.5")}>
-				<span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+			<Card
+				className={cn(
+					CARD,
+					"rounded-[20px] px-4 py-2.5 wrap-anywhere",
+					selection ? "gap-2" : "flex-row items-start gap-3",
+				)}
+			>
+				<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 					{subject(request)}
 					{note === "" ? null : <span className="text-muted-foreground">{note}</span>}
 				</span>
-				<span className="flex max-w-[40%] items-start gap-1.5 text-right wrap-anywhere text-muted-foreground">
-					{resolution.outcome === "ignored" ? (
+				<span
+					className={cn(
+						"flex items-start gap-1.5 text-muted-foreground",
+						selection ? "self-end" : "max-w-[40%] text-right",
+					)}
+				>
+					{resolution.outcome === "ignored" || unsent ? (
 						<MinusIcon className="mt-0.5 size-4 flex-none" />
 					) : resolution.outcome === "approved" || resolution.outcome === "answered" ? (
 						<CheckIcon className="mt-0.5 size-4 flex-none text-success" />
 					) : (
 						<XIcon className="mt-0.5 size-4 flex-none text-destructive" />
 					)}
-					{outcome(request, resolution)}
+					{outcome(request, resolution, emailState)}
 				</span>
 			</Card>
 		);
@@ -189,28 +249,20 @@ export function AskCard({
 
 	const label = (option: InputOption) =>
 		email ? (option.id === "approve" ? "Send email" : "Discard") : option.label;
+	const isPrimary = (option: InputOption) =>
+		!selection && (option.style === "primary" || option.id === "approve");
+	const primaryLast = [
+		...options.filter((option) => !isPrimary(option)),
+		...options.filter((option) => isPrimary(option)),
+	];
+	const typing = !signoff && note.trim() !== "";
+	const sending = options.length === 0 || typing;
 	const variantOf = (option: InputOption) =>
-		option.style === "primary" || option.id === "approve"
-			? "default"
-			: option.style === "danger"
-				? "destructive"
-				: "secondary";
+		isPrimary(option) ? "default" : option.style === "danger" ? "destructive" : "secondary";
 
 	const foot = (
-		<div className={FOOT}>
-			{options.map((option) => (
-				<Button
-					key={option.id}
-					size="sm"
-					className="text-sm"
-					variant={variantOf(option)}
-					disabled={answering}
-					onClick={() => onAnswer(option.id)}
-				>
-					{label(option)}
-				</Button>
-			))}
-			{options.length === 0 ? (
+		<div className={cn(FOOT, selection && !sending && "justify-start px-3")}>
+			{sending ? (
 				<Button
 					size="sm"
 					className="text-sm"
@@ -219,7 +271,20 @@ export function AskCard({
 				>
 					Send
 				</Button>
-			) : null}
+			) : (
+				primaryLast.map((option) => (
+					<Button
+						key={option.id}
+						size="sm"
+						className="h-auto min-h-7 max-w-full py-0.5 text-left text-sm whitespace-normal"
+						variant={variantOf(option)}
+						disabled={answering}
+						onClick={() => onAnswer(option.id)}
+					>
+						{label(option)}
+					</Button>
+				))
+			)}
 		</div>
 	);
 
@@ -264,9 +329,6 @@ export function AskCard({
 					type goes straight to the page, never into the chat.
 				</div>
 				<div className={FOOT}>
-					<Button size="sm" className="text-sm" disabled={answering} onClick={onOpenComputer}>
-						Open computer
-					</Button>
 					<Button
 						size="sm"
 						className="text-sm"
@@ -275,6 +337,9 @@ export function AskCard({
 						onClick={() => onAnswer(skip)}
 					>
 						Skip
+					</Button>
+					<Button size="sm" className="text-sm" disabled={answering} onClick={onOpenComputer}>
+						Open computer
 					</Button>
 				</div>
 			</Card>
@@ -294,6 +359,9 @@ export function AskCard({
 						This could send something from your account, so it waits for you.
 					</span>
 				</div>
+				{input.params !== null && typeof input.params === "object" ? (
+					<RequestRows params={input.params} />
+				) : null}
 				{flagged.length === 0 ? null : (
 					<details className="group border-t border-border px-3 pt-1.5 pb-2.5 text-muted-foreground">
 						<summary className="flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
@@ -338,19 +406,7 @@ export function AskCard({
 		<Card className={CARD}>
 			<Head title={title} state="Needs you" />
 			<div className={BODY}>{request.prompt}</div>
-			{request.kind === "tool-approval" ? (
-				<div className="pb-1">
-					{Object.entries(input)
-						.slice(0, 6)
-						.map(([key, value]) => (
-							<Field
-								key={key}
-								label={key}
-								value={typeof value === "string" ? value : JSON.stringify(value)}
-							/>
-						))}
-				</div>
-			) : null}
+			{request.kind === "tool-approval" ? <RequestRows params={input} /> : null}
 			{noteBox}
 			{foot}
 		</Card>

@@ -42,9 +42,12 @@ function computer(files: Record<string, string>, drive?: { fresh: boolean }) {
 			return ok(`${state.archive.byteLength}\n`);
 		}
 		if (command.includes("tar -xzf")) {
+			// The archive carries the marker, and tar unpacks it before it fails.
+			if (!command.includes('--exclude="workspace/.computer/generation"')) state.marker = "gen_old";
 			if (state.restoreFails)
 				return { exitCode: 2, stdout: "", stderr: "tar: Unexpected EOF in archive" };
 			Object.assign(state.files, JSON.parse(text(state.upload)!));
+			state.marker = /printf '%s' '([^']+)'/.exec(command)?.[1] ?? state.marker;
 			return ok();
 		}
 		return ok();
@@ -99,6 +102,7 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 	vi.doUnmock("../agent/lib/activity");
 	vi.doUnmock("../agent/lib/computer/runtime");
+	vi.doUnmock("../agent/lib/computer/control");
 	vi.resetModules();
 });
 
@@ -131,6 +135,7 @@ describe("backing up a replaced computer", () => {
 		replacement.state.restoreFails = false;
 		await backup.checkpointComputer(ctxFor(replacement.sandbox), { minIntervalMs: 0 });
 		expect(replacement.state.files).toEqual({ "workspace/report.md": "three weeks of work" });
+		expect(replacement.state.marker).not.toBeNull();
 		const next = (await manifest())!;
 		expect(next.generation).not.toBe(saved.generation);
 		expect(text(await store.readBytes(next.archiveKey))).toContain("three weeks of work");
@@ -153,5 +158,35 @@ describe("backing up a replaced computer", () => {
 		expect(replacement.state.driveClaimed).toBe(false);
 		expect(await manifest()).toEqual(saved);
 		expect(text(await store.readBytes(saved.archiveKey))).toContain("three weeks of work");
+	});
+});
+
+describe("backing up a local computer", () => {
+	const failing = ctxFor({
+		run: async () => {
+			throw new Error("the computer cannot be reached");
+		},
+	});
+
+	const withState = async (state: string) => {
+		vi.doMock("../agent/lib/computer/control", () => ({
+			computerControl: () => ({ availability: async () => ({ state }) }),
+		}));
+		return load({ BOT_COMPUTER: "local" });
+	};
+
+	it("says nothing when Docker is off", async () => {
+		const { backup, feed } = await withState("unavailable");
+		expect(await backup.ensureComputerRestored(failing)).toBe(false);
+		await backup.checkpointComputer(failing, { minIntervalMs: 0 });
+		expect(feed).toEqual([]);
+	});
+
+	it("reports a backup that fails while the computer is running", async () => {
+		const { backup, feed } = await withState("running");
+		await backup.checkpointComputer(failing, { minIntervalMs: 0 });
+		expect(feed).toEqual([
+			"computer.failed: Could not back up the computer: the computer cannot be reached",
+		]);
 	});
 });

@@ -1,4 +1,5 @@
 import type { ModelMessage } from "ai";
+import { defineState } from "eve/context";
 import {
 	defineMemoryProvider,
 	type MemoryScopeContext,
@@ -7,16 +8,19 @@ import {
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 
+import { record } from "../activity";
 import { updateDoc } from "../store";
 import { sessionBinding } from "../computer/screens";
 import { getBot } from "../bots";
 import { getJob } from "../jobs";
 import { attribute, operator } from "../session";
+import { turnCapabilities } from "../turn-tools";
 import { embeddingsEnabled, gatewayEmbedder, rankByMeaning, vectorsFor } from "./embeddings";
 import { nearest, select } from "./rank";
 import {
 	applyOperations,
 	confidenceOf,
+	fieldFor,
 	FIELDS,
 	forget,
 	isMemoryKind,
@@ -39,7 +43,8 @@ import {
  * eve owns when recall runs; this provider owns what comes back. Recall
  * returns two messages with stable ids, so each turn's copy replaces the last:
  * the core (pinned entries and identity facts) and the entries relevant to
- * what was just said. Tools let the model remember and forget on request.
+ * what was just said. What was reworded since the last turn adds one message
+ * each. Tools let the model remember and forget on request.
  *
  * Capture, the remembering nobody asked for, lives in `hook.ts`.
  *
@@ -85,19 +90,6 @@ export function textOf(
 	return parts.join("\n").trim();
 }
 
-function lastOfRole(
-	messages: readonly ModelMessage[],
-	role: ModelMessage["role"],
-	count: number,
-): ModelMessage[] {
-	const picked: ModelMessage[] = [];
-	for (let index = messages.length - 1; index >= 0 && picked.length < count; index -= 1) {
-		const message = messages[index];
-		if (message !== undefined && message.role === role) picked.unshift(message);
-	}
-	return picked;
-}
-
 const line = (entry: MemoryEntry) => `- ${entry.id}: ${entry.text}`;
 
 export function renderCore(
@@ -124,6 +116,46 @@ function renderRelevant(slot: MemorySlot, entries: readonly MemoryEntry[]): stri
 	return entries.length === 0
 		? `${head}\n\n(nothing further this turn)`
 		: [head, "", ...entries.map(line)].join("\n");
+}
+
+const turnTimes = defineState<{
+	readonly turnId?: string;
+	readonly startedAt?: string;
+	readonly lastTurnAt?: string;
+}>("memory.turn-times", () => ({}));
+
+/** The chat still holds the old wording, and without these messages the model often answers with it. */
+function changesSince(
+	lastTurnAt: string,
+	slot: MemorySlot,
+	fields: Readonly<Record<string, MemoryFieldValue>>,
+	entries: readonly MemoryEntry[],
+) {
+	const seenInChat = (earlier: { readonly at: string; readonly source: MemorySource }) =>
+		earlier.at <= lastTurnAt || earlier.source.who !== "you";
+	const changes: { id: string; content: string }[] = [];
+	for (const { key, label } of FIELDS[slot]) {
+		const field = fields[key];
+		if (field === undefined || field.at <= lastTurnAt) continue;
+		const known = field.history?.find(seenInChat);
+		if (known !== undefined && known.value !== field.value) {
+			changes.push({
+				id: `${slot}:${key}:${field.at}`,
+				content: `${SLOTS[slot].label}: ${label} changed from \u201c${known.value}\u201d to \u201c${field.value}\u201d`,
+			});
+		}
+	}
+	for (const entry of entries) {
+		if (entry.at <= lastTurnAt) continue;
+		const known = entry.history?.find(seenInChat);
+		if (known !== undefined && known.text !== entry.text) {
+			changes.push({
+				id: `${slot}:${entry.id}:${entry.at}`,
+				content: `${SLOTS[slot].label}: ${entry.id} changed from \u201c${known.text}\u201d to \u201c${entry.text}\u201d`,
+			});
+		}
+	}
+	return changes;
 }
 
 function workspaceOf(ctx: {
@@ -210,13 +242,22 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 			  }),
 	) {
 		const workspaceId = workspaceOf(ctx);
+		const turnId = ctx.turn?.id;
+		if (turnTimes.get().turnId !== turnId) {
+			turnTimes.update((previous) => ({
+				turnId,
+				startedAt: new Date().toISOString(),
+				lastTurnAt: previous.startedAt,
+			}));
+		}
+		const { lastTurnAt } = turnTimes.get();
 		const [entries, fields] = await Promise.all([
 			readEntries(workspaceId, slot).then((all) => recallable(all)),
 			readFields(workspaceId, slot),
 		]);
 		const query = [
 			textOf(ctx.turn?.input ?? [], ["user"]),
-			textOf(lastOfRole(ctx.messages, "user", MAX_QUERY_MESSAGES), ["user"]),
+			textOf(ctx.messages.filter((message) => message.role === "user").slice(-MAX_QUERY_MESSAGES)),
 		].join("\n");
 		// Lessons grow by the hundred and only matter when the job touches the same system: rank them, by meaning
 		// when the Gateway is there, by words otherwise. The rest is small and always applies.
@@ -236,6 +277,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 			messages: [
 				{ id: `${slot}:core`, content: renderCore(slot, fields, core) },
 				{ id: `${slot}:relevant`, content: renderRelevant(slot, relevant) },
+				...(lastTurnAt === undefined ? [] : changesSince(lastTurnAt, slot, fields, entries)),
 			],
 		};
 	}
@@ -245,18 +287,32 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 			"turn.started": recall,
 		},
 		async tools(ctx) {
+			const deferred =
+				slot !== "craft" && (options.owner === "bot" || !turnCapabilities.get()[slot]);
 			const workspaceId = workspaceOf(ctx);
+			const currentJob = () => sessionBinding(workspaceId, ctx.session.id).catch(() => null);
+			const showInFeed = async (text: string) => {
+				const job = await currentJob();
+				await record({
+					workspaceId,
+					kind: "memory.saved",
+					botId: job?.botId ?? null,
+					jobId: job?.jobId ?? null,
+					text,
+				}).catch(() => undefined);
+			};
 			const source = async (): Promise<MemorySource> => {
 				const who = operator(ctx);
 				if (options.owner === "hq") return { who: "hq", room: who.room };
 				// The job this session works on, from the screen job_brief bound (eve 0.84 gives tools no turn input).
-				const binding = await sessionBinding(workspaceId, ctx.session.id).catch(() => null);
+				const binding = await currentJob();
 				const bot =
 					binding === null ? null : await getBot(workspaceId, binding.botId).catch(() => null);
 				return { who: "bot", name: bot?.name, room: who.room, jobId: binding?.jobId ?? null };
 			};
 			return {
 				remember: defineTool({
+					deferred,
 					description: `Save one durable memory here now. ${SLOTS[slot].detail} Never save passwords, codes, keys, or one-off task details.`,
 					inputSchema: z.object({
 						text: z.string().min(3).max(500).describe("One short sentence in the third person."),
@@ -273,8 +329,10 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 							await source(),
 						);
 						const entry = outcome.added[0];
-						if (entry !== undefined)
+						if (entry !== undefined) {
+							await showInFeed(`Remembered: ${entry.text}`);
 							return { saved: true as const, id: entry.id, text: entry.text };
+						}
 						if (outcome.duplicates > 0)
 							return { saved: false as const, reason: "Already remembered, word for word." };
 						if (outcome.refused > 0)
@@ -292,6 +350,7 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					? {}
 					: {
 							set: defineTool({
+								deferred,
 								description: `Set one field of what is remembered here, when the person states it: ${FIELDS[slot].map((field) => `${field.key} (${field.hint})`).join("; ")}. Replaces the current value; the old one is kept in history. An empty value clears the field.`,
 								inputSchema: z.object({
 									field: z.enum(FIELDS[slot].map((field) => field.key) as [string, ...string[]]),
@@ -306,16 +365,25 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 										await source(),
 									);
 									const change = outcome.fields[0];
-									return change !== undefined
-										? { set: true as const, field, value: change.value, previous: change.previous }
-										: {
-												set: false as const,
-												reason: "Unchanged, unknown field, or it looks like a secret.",
-											};
+									if (change === undefined)
+										return {
+											set: false as const,
+											reason: "Unchanged, unknown field, or it looks like a secret.",
+										};
+									await showInFeed(
+										`Noted: ${fieldFor(slot, field)?.label ?? field} is ${change.value || "empty"}`,
+									);
+									return {
+										set: true as const,
+										field,
+										value: change.value,
+										previous: change.previous,
+									};
 								},
 							}),
 						}),
 				update: defineTool({
+					deferred: deferred || slot === "craft",
 					description:
 						"Reword one memory by its id when the person's preference or situation moved on ('five bullets now, not three'). The old wording is kept in its history. Prefer this over forget-and-remember.",
 					inputSchema: z.object({
@@ -335,12 +403,14 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 							await source(),
 						);
 						const entry = outcome.updated[0];
-						return entry !== undefined
-							? { updated: true as const, id: entry.id, text: entry.text }
-							: { updated: false as const, reason: "No such memory, or nothing changed." };
+						if (entry === undefined)
+							return { updated: false as const, reason: "No such memory, or nothing changed." };
+						await showInFeed(`Updated: ${entry.text}`);
+						return { updated: true as const, id: entry.id, text: entry.text };
 					},
 				}),
 				forget: defineTool({
+					deferred: deferred || slot === "craft",
 					description:
 						"Forget one memory by its id, when the person says it was never true or must not be kept. For something that used to be true and changed, use update instead.",
 					inputSchema: z.object({ id: z.string() }),
@@ -353,15 +423,20 @@ export function workspaceMemory(slot: MemorySlot, options: WorkspaceMemoryOption
 					},
 				}),
 				search: defineTool({
+					deferred: deferred || slot === "craft",
 					description:
-						"Look through everything remembered here for a topic, beyond what was recalled for this turn.",
+						"Look through everything remembered here for a topic, beyond what was recalled for this turn. Returns every saved field, and the notes that match.",
 					inputSchema: z.object({ query: z.string().min(2).max(200) }),
 					label: { start: ({ query }) => `Search memory: ${query.slice(0, 40)}` },
 					async execute({ query }) {
-						const entries = liveEntries(await readEntries(workspaceId, slot));
+						const [entries, fields] = await Promise.all([
+							readEntries(workspaceId, slot).then(liveEntries),
+							readFields(workspaceId, slot),
+						]);
 						const ranked =
 							(await byMeaning(workspaceId, slot, entries, query)) ?? nearest(entries, query, 10);
 						return {
+							fields: Object.entries(fields).map(([field, { value }]) => ({ field, value })),
 							matches: ranked.slice(0, 10).map((entry) => ({
 								id: entry.id,
 								text: entry.text,

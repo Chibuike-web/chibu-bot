@@ -5,31 +5,32 @@ environment variables below are the defaults until it is, and `.env.example` doc
 
 ## Settings
 
-The gear in the console's sidebar opens Settings, by area: Spend, Models, Team computer, Browser, Web search, Memory &
+The Settings page groups controls by area, including Spend, Models, Team computer, Browser, Memory &
 decisions, Email, Background work, Team, Server, Data controls and Updates. Each area shows only what applies
-where this copy runs: AI Gateway's controls with Gateway models, your provider's with yours, Vercel's computer's on
-Vercel. Each setting says where its value comes from (changed here, from
+where this copy runs. Each setting says where its value comes from (changed here, from
 `.env`, or the default), and Reset goes back to the environment's.
 
 - **Who changes what.** Settings for the whole deployment (the computer, the browser, email, data controls) are its
   owner's:
-  - the holder of `BOT_CONSOLE_TOKEN`;
   - on Vercel with Vercel Authentication, whoever signs in to the production deployment;
-  - locally with no token, the developer.
+  - on a server that is open (a local dev server, or `BOT_CONSOLE_OPEN=1`), whoever reaches it.
 
-  `BOT_CONSOLE_TOKENS` holders are tenants: they see and change their own workspace's settings (timezone, first
-  Bot's name, models, reasoning, memory), and may only set its budget below the deployment's.
+  A preview deployment's visitor sees and changes only the workspace's settings (timezone, first Bot's name, models,
+  reasoning, memory), because previews share production's store.
 
 - **When a change applies.**
   - Most apply within about 30 seconds, on every instance.
   - The computer's settings apply when a session next gets the computer. On Vercel the allowed sites and timeout are
     pushed to the running machine; CPUs and a drive apply from its next session. On Docker they apply from the
     container's next start.
-  - Cost and token caps, where the computer runs, your model provider, the search service, the schedules and
+  - Cost caps, where the computer runs, the schedules and
     where conversations are kept are fixed when the agent is built. `npm run build` and
     `npm start` lay the saved values over the environment and record what they used, `npm start` rebuilds when they
     changed, and on Vercel they apply with the next deploy. Until then the page marks the change as waiting.
-- **Secrets** (the email webhook's token, your provider's and search's API keys, the Postgres address) are sealed with
+- **When the saved settings can't be read.** The last ones read stay in force. A server that has read none yet calls no
+  model until it can: HQ says so in the chat, and a job waits and tries again. Budgets, Free models only and Zero Data
+  Retention stay on.
+- **Secrets** (the email webhook token and the Postgres address) are sealed with
   the computer's key and never shown again. API keys are read on each call, never built in; the Postgres address is
   handed to a standalone server when it starts. An export
   without secrets leaves all saved settings out.
@@ -37,18 +38,16 @@ Vercel. Each setting says where its value comes from (changed here, from
   applies. `BOT_MODELS_EDITABLE=off` does the same for models alone.
 - **Environment only.** These stay in the environment, because the console needs them before it can run, or because
   changing them from a web page would be unsafe:
-  - a first model credential for the server to start with (`AI_GATEWAY_API_KEY`, or your provider in
-    `BOT_MODEL_BASE_URL` and `BOT_MODEL`); Settings → Models can change the provider afterwards;
+  - the Vercel AI Gateway key (`AI_GATEWAY_API_KEY`) when OIDC is unavailable
   - the store (`BOT_STORE`, `BLOB_READ_WRITE_TOKEN`, `BOT_DATA_DIR`);
-  - sign-in (`BOT_CONSOLE_TOKEN`, `BOT_CONSOLE_TOKENS`, `BOT_CONSOLE_AUTH`, `BOT_CONSOLE_OPEN`);
+  - who gets in (`BOT_CONSOLE_OPEN`);
   - the computer's name and key (`BOT_COMPUTER_NAME`, `BOT_COMPUTER_KEY`), which name its drive and seal secrets;
   - shell isolation (`BOT_SHELL_ISOLATION`);
   - on Vercel, whether the background worker runs at all (`BOT_WORKER`). Settings can pause it and set its pace.
 
 ## Models
 
-The console's **Models** page picks the model for each role, on AI Gateway or on your own OpenAI-compatible provider
-(set in Settings → Models, or `BOT_MODEL_BASE_URL`):
+Use the console’s **Models** page to choose a Vercel AI Gateway model for each role.
 
 - **HQ:** the conversation.
 - **Bots:** standard, quick and deep jobs.
@@ -56,15 +55,10 @@ The console's **Models** page picks the model for each role, on AI Gateway or on
 
 It lists Gateway's models, free ones first and then paid ones cheapest first, with prices and whether each can see
 screenshots. You can also type any `provider/model` id Gateway serves. **Free models only** puts every role on a free
-model; a role not set to one runs on the free model that can see screenshots (`minimax/minimax-m3.1-flash` today).
-
-On your own provider the page lists what it serves (its `/models`), and you can type any name it takes, such as
-`qwen3:8b`. Free models only is an AI Gateway choice and is not offered there. Choices are kept per provider: those
-made for AI Gateway never reach your provider, and the other way round. Jev's second opinions run there too, answered
-by your provider's quick model (or `BOT_JEV_MODEL` there), without Jev's calibrated probabilities; and memory by
-meaning uses your provider's embedding model once one is named (`BOT_MEMORY_EMBEDDING_MODEL`, such as
-`nomic-embed-text` on Ollama). eve's own web search and Zero Data Retention stay AI Gateway's; Settings → Web search
-picks a search service for your provider.
+model. A role not set to one runs on the free default: a free model that can see screenshots when Gateway has one,
+otherwise the first free model in the list. It can't be turned on while Gateway's list doesn't load. When a model in
+use stops being free, its roles move to one that still is and the page says so; a running job keeps its model. Paid
+choices are kept, and come back when you turn it off.
 
 Choices are saved per workspace and win over the variables below, which stay the defaults. A change applies from
 HQ's next message and each job's next run, within about 30 seconds, and a running job keeps its model. The page warns
@@ -74,38 +68,30 @@ when a choice will hurt:
 - a helper that can't answer in a fixed format, since memories may not save;
 - a model Gateway no longer lists.
 
-While `BOT_ZDR` is on, it refuses models without Zero Data Retention. With `BOT_MODEL_BASE_URL` set, the page only
-shows the endpoint's models.
+While `BOT_ZDR` is on, it refuses models without Zero Data Retention.
 
-| Variable                                                    | Does                                                                                                                                                                         |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AI_GATEWAY_API_KEY`                                        | model access on Vercel (or link the project and use OIDC)                                                                                                                    |
-| `BOT_MODEL_BASE_URL` / `BOT_MODEL` / `BOT_MODEL_API_KEY`    | your own OpenAI-compatible endpoint and the model used everywhere on it                                                                                                      |
-| `BOT_MODEL_QUICK` / `BOT_MODEL_STANDARD` / `BOT_MODEL_DEEP` | the model at each effort level; HQ routes between the last two                                                                                                               |
-| `BOT_HQ_MODEL`                                              | HQ's default model                                                                                                                                                           |
-| `BOT_TEAMMATE_MODEL` / `BOT_MEMORY_MODEL`                   | one default model for every Bot job / the helper's default model                                                                                                             |
-| `BOT_MODELS_EDITABLE`                                       | `off` makes the Models page read-only, for a deployment whose console tokens go to people who should not choose what its Gateway key pays for                                |
-| `BOT_MODEL_PRICES`                                          | `model=in/out` USD per million tokens, so spend caps hold off Gateway; OpenRouter is read automatically                                                                      |
-| `BOT_JEV` / `BOT_JEV_MODEL` / `BOT_JEV_CONFIDENCE`          | the decision model behind memory and the browser gate; `off` disables it (see [Development](development.md#a-second-opinion-on-small-decisions))                             |
-| `BOT_ZDR`                                                   | `1` asks AI Gateway for Zero Data Retention on every call: only providers with a no-retention agreement serve it (Pro and Enterprise; see [Safety](safety.md#data-controls)) |
-| `BOT_INFERENCE_REGION`                                      | `us` keeps inference in that region; Gateway fails a call it cannot serve there rather than run it elsewhere                                                                 |
+| Variable                                                    | Does                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AI_GATEWAY_API_KEY`                                        | model access on Vercel (or link the project and use OIDC)                                                                                                                                |
+| `BOT_MODEL_QUICK` / `BOT_MODEL_STANDARD` / `BOT_MODEL_DEEP` | the model at each effort level; HQ routes between the last two                                                                                                                           |
+| `BOT_HQ_MODEL`                                              | HQ's default model                                                                                                                                                                       |
+| `BOT_TEAMMATE_MODEL` / `BOT_MEMORY_MODEL`                   | one default model for every Bot job / the helper's default model                                                                                                                         |
+| `BOT_MODELS_EDITABLE`                                       | `off` makes the Models page read-only, for a deployment whose console tokens go to people who should not choose what its Gateway key pays for                                            |
+| `BOT_JEV` / `BOT_JEV_MODEL` / `BOT_JEV_CONFIDENCE`          | the decision model behind memory and the browser gate; `off` disables it (see [Development](development.md#a-second-opinion-on-small-decisions))                                         |
+| `TYPESAFE_AI_API_KEY`                                       | lets Jev pick which tools HQ sees each turn, calling TypeSafe directly, outside `BOT_ZDR` and `BOT_INFERENCE_REGION`; without it HQ starts with the usual ones and searches for the rest |
+| `BOT_ZDR`                                                   | `1` asks AI Gateway for Zero Data Retention on every call: only providers with a no-retention agreement serve it (Pro and Enterprise; see [Safety](safety.md#data-controls))             |
+| `BOT_INFERENCE_REGION`                                      | `us` keeps inference in that region; Gateway fails a call it cannot serve there rather than run it elsewhere                                                                             |
 
-Free models are fine for trying things, with limits (checked 19 Oct 2026). On AI Gateway,
-`minimax/minimax-m3.1-flash` costs nothing and does everything here:
+Free models are fine for trying things, with limits (checked 26 Dec 2026):
 
-- it calls tools;
-- it sees screenshots, so the browser works;
-- it extracts memories.
-
-A full job ran on it end to end. Other free models fall short:
-
-- `nvidia/nemotron-3.5-lightning-free`, `stealth/cat-jam`, `stealth/glyph-cluster`, `poolside/laguna-s-2.1-free`
-  and `reflection/beam-free` take no images, so browser steps fail (the thread says so).
-- Those tested couldn't extract memories.
+- None of the free models on AI Gateway can see screenshots, so browser steps fail (the thread says so). For browser
+  work, give the Bots roles a paid model that can.
+- Memories may not save. The free Nemotron and Cat Jam models tested in October 2026 couldn't extract them.
+- What is free changes. `minimax/minimax-m3.1-flash` was free in October 2026 and is paid now.
 
 Free models offer no Zero Data Retention, and a stealth model can go away without notice; the Models page shows
-what is free today. Vercel's Token Pass (Pro, early access) is the cheaper
-paid option: $30 buys $80 of usage on the models it covers.
+what is free today. Vercel's Token Pass (Pro, early access) is the cheaper paid option: $30 buys $80 of usage on
+the models it covers.
 
 ## Spend
 
@@ -117,43 +103,41 @@ paid option: $30 buys $80 of usage on the models it covers.
 
 ## The computer, search, and the browser
 
-| Variable                                                        | Does                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BOT_COMPUTER`                                                  | `vercel` (default) or `local`                                                                                                                                                                                                                                                                                                                                                                           |
-| `BOT_COMPUTER_IMAGE`                                            | where the computer's software comes from: unset, local builds `agent/sandbox/Dockerfile` and Vercel installs it on first boot; a Vercel Container Registry image built from that Dockerfile (`vercel vcr build docker agent/sandbox --push`, linux/amd64) or any OCI image locally; `default` for eve's base image and the first-boot install                                                           |
-| `BOT_COMPUTER_DRIVE` / `BOT_COMPUTER_DRIVE_GB`                  | Vercel only: `on` keeps the team's work and browser profiles on a [Vercel Drive](https://vercel.com/docs/vercel-sandbox/drives) named after the computer, so a lost machine loses nothing and its replacement mounts the same drive (sign-ins included); backups then run hourly as a copy kept elsewhere. Size in GB, Vercel's default when unset. A machine from before mounts it from its next start |
-| `BOT_COMPUTER_LOCAL_BIND`                                       | where a local computer's live view is published; `127.0.0.1` by default                                                                                                                                                                                                                                                                                                                                 |
-| `BOT_SEARCH_PROVIDER` / `BOT_SEARCH_URL` / `BOT_SEARCH_API_KEY` | web search on your own endpoint: `searxng`, `brave`, `tavily`, `exa`                                                                                                                                                                                                                                                                                                                                    |
-| `BOT_SANDBOX_ALLOW_DOMAINS` / `BOT_BROWSER_ALLOWED_DOMAINS`     | fence the computer and the browser                                                                                                                                                                                                                                                                                                                                                                      |
-| `BOT_BROWSER_PAGE_CHARS` / `BOT_BROWSER_SETTLE_MS`              | how much of a page a Bot reads per look (`8000`) and how long it lets the page settle first (`300`)                                                                                                                                                                                                                                                                                                     |
-| `BOT_BROWSER_GUARD_MS`                                          | how long after a click the network guard watches what the page sends (`1200`)                                                                                                                                                                                                                                                                                                                           |
-| `BOT_BROWSER_RECORDING`                                         | `on` records each job's browser work (2 frames a second) and keeps the video with the job's files, up to 30 minutes and 50 MB a job. It shows the Bot's tab while it is on the screen, and holds still while another Bot's tab is in front. The first recording installs ffmpeg on the computer, about a minute; that job starts recording once it is there. Off by default; also in Settings → Browser |
-| `BOT_SHELL_TCP_PORTS` / `BOT_SHELL_ISOLATION`                   | extra ports the shell may reach (`5432,6379`); `off` runs it unfenced with every command gated (see [The Bots' shell](#the-bots-shell))                                                                                                                                                                                                                                                                 |
+| Variable                                                    | Does                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOT_COMPUTER`                                              | `vercel` (default) or `local`                                                                                                                                                                                                                                                                                                                                                                           |
+| `BOT_COMPUTER_IMAGE`                                        | where the computer's software comes from: unset, local builds `agent/sandbox/Dockerfile` and Vercel installs it on first boot; a Vercel Container Registry image built from that Dockerfile (`vercel vcr build docker agent/sandbox --push`, linux/amd64) or any OCI image locally; `default` for eve's base image and the first-boot install                                                           |
+| `BOT_COMPUTER_DRIVE` / `BOT_COMPUTER_DRIVE_GB`              | Vercel only: `on` keeps the team's work and browser profiles on a [Vercel Drive](https://vercel.com/docs/vercel-sandbox/drives) named after the computer, so a lost machine loses nothing and its replacement mounts the same drive (sign-ins included); backups then run hourly as a copy kept elsewhere. Size in GB, Vercel's default when unset. A machine from before mounts it from its next start |
+| `BOT_COMPUTER_LOCAL_BIND`                                   | where a local computer's live view is published; `127.0.0.1` by default                                                                                                                                                                                                                                                                                                                                 |
+| `BOT_SANDBOX_ALLOW_DOMAINS` / `BOT_BROWSER_ALLOWED_DOMAINS` | fence the computer and the browser                                                                                                                                                                                                                                                                                                                                                                      |
+| `BOT_BROWSER_PAGE_CHARS` / `BOT_BROWSER_SETTLE_MS`          | how much of a page a Bot reads per look (`8000`) and how long it lets the page settle first (`300`)                                                                                                                                                                                                                                                                                                     |
+| `BOT_BROWSER_GUARD_MS`                                      | how long after a click the network guard watches what the page sends (`1200`)                                                                                                                                                                                                                                                                                                                           |
+| `BOT_BROWSER_RECORDING`                                     | `on` records each job's browser work (2 frames a second) and keeps the video with the job's files, up to 30 minutes and 50 MB a job. It shows the Bot's tab while it is on the screen, and holds still while another Bot's tab is in front. The first recording installs ffmpeg on the computer, about a minute; that job starts recording once it is there. Off by default; also in Settings → Browser |
+| `BOT_SHELL_TCP_PORTS` / `BOT_SHELL_ISOLATION`               | extra ports the shell may reach (`5432,6379`); `off` runs it unfenced with every command gated (see [The Bots' shell](#the-bots-shell))                                                                                                                                                                                                                                                                 |
 
 ## Memory
 
 | Variable                                               | Does                                                                                                                       |
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `BOT_MEMORY_FLOOR`                                     | how sure Jev must be before something is remembered (`0`–`1`; defaults to `BOT_JEV_CONFIDENCE`)                            |
-| `BOT_MEMORY_MODEL`                                     | the model that reads exchanges for memories (`mistral/ministral-14b` on Gateway; the quick model on a custom endpoint)     |
+| `BOT_MEMORY_MODEL`                                     | Model for reading exchanges for memories (default `mistral/ministral-14b`)                                                 |
 | `BOT_MEMORY_EMBEDDINGS` / `BOT_MEMORY_EMBEDDING_MODEL` | `off` ranks lessons by words only; the model that embeds them otherwise (`openai/text-embedding-3-small`, on Gateway only) |
 
 ## Console, schedules, and deployment
 
-| Variable                                   | Does                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BOT_CONSOLE_TOKEN` / `BOT_CONSOLE_TOKENS` | console passwords, each bound to a workspace                                                                                                                                                                                                                                                                                                                                                                   |
-| `BOT_PUBLIC_URL`                           | the address the world reaches this deployment at, for OAuth redirect URIs; Vercel supplies its own                                                                                                                                                                                                                                                                                                             |
-| `BOT_EXPORT`                               | `on` lets the console download the signed-in workspace as an export file (`GET /bot/v1/export`; add `?secrets=1` for connectors)                                                                                                                                                                                                                                                                               |
-| `BOT_DEPLOY_HOOK`                          | a Vercel deploy hook URL (Settings, Git, Deploy Hooks in Vercel), so **Rebuild now** applies a saved setting that waits for a build (the spend caps, where the computer runs) from the console; best saved in Settings (Updates), sealed. Only an `api.vercel.com` deploy hook is ever called                                                                                                                  |
-| `BOT_TICK_CRON`                            | the watchdog's schedule; daily by default                                                                                                                                                                                                                                                                                                                                                                      |
-| `BOT_WORKER` / `BOT_WORKER_EVERY_SECONDS`  | standalone: on unless `off` (`npm start` runs it). Vercel Pro, production, once the worker is declared (see [The background worker](#the-background-worker)): `on` makes it ask the app for the watchdog's work every `30` seconds, so due work, teammates' notes and idle browsers move with no console open. The Usage page shows its last pass. Settings can pause it or change its pace without a redeploy |
-| `BOT_TICK_ON_START`                        | `off` stops a standalone server sweeping for stranded jobs a minute after it starts                                                                                                                                                                                                                                                                                                                            |
-| `BOT_WORKFLOW_WORLD`                       | a shared Workflow world package for a standalone server, such as `@workflow/world-postgres` (with `WORKFLOW_POSTGRES_URL`), so conversations survive rebuilds; experimental, see `docs/decisions/0002-workflow-world.md`                                                                                                                                                                                       |
-| `BOT_BUILD_ID`                             | overrides the build id leases are stamped with (see `docs/safety.md`, run fencing)                                                                                                                                                                                                                                                                                                                             |
-| `BOT_SKIP_SANDBOX_PREWARM`                 | `1` makes `npm run build` skip preparing the computer's sandbox snapshot, for a build that only checks the code (CI without Vercel credentials); a build you deploy needs it, since a production server will not prepare a missing snapshot                                                                                                                                                                    |
-| `BOT_QA`                                   | `1` opens the QA suite's fault routes (crash a job's run, replace the computer) on this deployment; leave unset in production                                                                                                                                                                                                                                                                                  |
-| `BOT_STANDUP_CRON` / `BOT_STANDUP_ROOM`    | when the daily standup runs (`0 13 * * 1-5`, in UTC) and where it posts: HQ's `desk` by default, or a Bot's room (`bot-<id>`)                                                                                                                                                                                                                                                                                  |
+| Variable                                  | Does                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOT_PUBLIC_URL`                          | the address the world reaches this deployment at, for OAuth redirect URIs; Vercel supplies its own                                                                                                                                                                                                                                                                                                             |
+| `BOT_EXPORT`                              | `on` lets the console download the signed-in workspace as an export file (`GET /bot/v1/export`; add `?secrets=1` for connectors)                                                                                                                                                                                                                                                                               |
+| `BOT_DEPLOY_HOOK`                         | a Vercel deploy hook URL (Settings, Git, Deploy Hooks in Vercel), so **Rebuild now** applies a saved setting that waits for a build (the spend caps, where the computer runs) from the console; best saved in Settings (Updates), sealed. Only an `api.vercel.com` deploy hook is ever called                                                                                                                  |
+| `BOT_TICK_CRON`                           | the watchdog's schedule; daily by default                                                                                                                                                                                                                                                                                                                                                                      |
+| `BOT_WORKER` / `BOT_WORKER_EVERY_SECONDS` | standalone: on unless `off` (`npm start` runs it). Vercel Pro, production, once the worker is declared (see [The background worker](#the-background-worker)): `on` makes it ask the app for the watchdog's work every `30` seconds, so due work, teammates' notes and idle browsers move with no console open. The Usage page shows its last pass. Settings can pause it or change its pace without a redeploy |
+| `BOT_TICK_ON_START`                       | `off` stops a standalone server sweeping for stranded jobs a minute after it starts                                                                                                                                                                                                                                                                                                                            |
+| `BOT_WORKFLOW_WORLD`                      | a shared Workflow world package for a standalone server, such as `@workflow/world-postgres` (with `WORKFLOW_POSTGRES_URL`), so conversations survive rebuilds; experimental, see `docs/decisions/0002-workflow-world.md`                                                                                                                                                                                       |
+| `BOT_BUILD_ID`                            | overrides the build id leases are stamped with (see `docs/safety.md`, run fencing)                                                                                                                                                                                                                                                                                                                             |
+| `BOT_SKIP_SANDBOX_PREWARM`                | `1` makes `npm run build` skip preparing the computer's sandbox snapshot, for a build that only checks the code (CI without Vercel credentials); a build you deploy needs it, since a production server will not prepare a missing snapshot                                                                                                                                                                    |
+| `BOT_QA`                                  | `1` opens the QA suite's fault routes (crash a job's run, replace the computer) on this deployment; leave unset in production                                                                                                                                                                                                                                                                                  |
+| `BOT_STANDUP_CRON` / `BOT_STANDUP_ROOM`   | when the daily standup runs (`0 13 * * 1-5`, in UTC) and where it posts: HQ's `desk` by default, or a Bot's room (`bot-<id>`)                                                                                                                                                                                                                                                                                  |
 
 ## Observability: Vercel Agent Runs
 
@@ -198,11 +182,13 @@ Content-Type: application/json
 {"actionId":"action_<32 hex>","to":["…"],"cc":[],"subject":"…","text":"…","jobId":"job_…"}
 ```
 
+`jobId` is `null` for an email sent from a chat rather than a job.
+
 Every send is first recorded in an action ledger (`agent/lib/actions.ts`,
 `actions/<workspace>/<actionId>.json`). The action id is derived from the job,
-the run, and a hash of exactly this payload, so a replayed step finds the first
-attempt's record and returns its receipt instead of sending again, and any
-change to the email is a new action that needs its own approval.
+the run (in a chat, the turn), and a hash of exactly this payload, so a replayed
+step finds the first attempt's record and returns its receipt instead of sending
+again, and any change to the email is a new action that needs its own approval.
 
 Bot still delivers **at least once** toward the relay: if the relay accepts a
 request and its reply is lost, Bot cannot tell. So the relay must:
@@ -223,9 +209,9 @@ request and its reply is lost, Bot cannot tell. So the relay must:
 
 ## The Bots' shell
 
-A Bot's `bash`, `read_file` and `write_file` (and HQ's) run on the computer as
-an unprivileged `bot` user, not the user the browser runs as: they cannot read
-the browser's profiles, the team's sign-ins or the gateway key, cannot type
+A Bot's `bash`, `read_file`, `write_file` and `edit_file` (and HQ's) run on the
+computer as an unprivileged `bot` user, not the user the browser runs as: they
+cannot read the browser's profiles, the team's sign-ins or the gateway key, cannot type
 into a screen, and cannot connect to Chrome's DevTools, VNC or agent-browser's
 stream. So a Bot cannot drive the browser around the approval gate from its
 shell.
@@ -317,7 +303,11 @@ own machine alike:
 3. Scan the code it shows with your phone's camera, or open the link, and press **Start** in Telegram.
 
 That chat is now paired. Every other chat that finds the bot gets one line saying it is private, and nothing reaches
-HQ from it. **Pair another chat** lets a new phone take over; **Disconnect** forgets the bot.
+HQ from it. **Pair another chat** lets a new phone take over, and buttons already sent to the old chat stop working;
+**Disconnect** forgets the bot.
+
+An approval too long for one Telegram message is sent whole first, over as many messages as it takes, and its buttons
+follow. If any part does not arrive, only Deny is offered.
 
 How messages arrive is chosen for you:
 

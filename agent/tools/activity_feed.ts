@@ -1,11 +1,12 @@
-import { defineTool } from "eve/tools";
+import { turnCapabilities } from "../lib/turn-tools";
+import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { recentActivity } from "../lib/activity";
 import { findBot, listBots, HQ_BOT_ID } from "../lib/bots";
 import { operator } from "../lib/session";
 
-export default defineTool({
+const tool = defineTool({
 	description:
 		"Read what the team has been doing: hires, assignments, progress, approvals, results and failures, newest first. Use this to answer 'what happened while I was away'.",
 	inputSchema: z.object({
@@ -38,3 +39,7 @@ export default defineTool({
 		};
 	},
 });
+
+export default defineDynamic(() =>
+	turnCapabilities.get().jobs ? tool : { ...tool, deferred: true },
+);

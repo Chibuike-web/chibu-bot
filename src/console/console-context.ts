@@ -17,6 +17,7 @@ export const ConsoleContext = createContext<{
 	rosterOpen: boolean;
 	setRosterOpen: (open: boolean) => void;
 	panelOpen: boolean;
+	panelOpenings: number;
 	showPanel: (open: boolean) => void;
 	openComputer: (botId: string, requestId: string | null) => void;
 	computerView: ReactNode;

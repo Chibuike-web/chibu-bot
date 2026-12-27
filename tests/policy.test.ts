@@ -110,7 +110,7 @@ describe("live connector permissions", () => {
 
 	it("stops a running session's calls once the connector is switched off", async () => {
 		const { lib, connector } = await added();
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(await ask(def, connector.name, "get_issue")).toBe("not-applicable");
 		expect(await headersOf(def)).toEqual({ authorization: "Bearer key-one" });
 
@@ -121,7 +121,7 @@ describe("live connector permissions", () => {
 
 	it("stops a tool switched off mid-session, and leaves the others alone", async () => {
 		const { lib, connector } = await added();
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		await lib.updateConnector(WORKSPACE, connector.id, { tools: { list_issues: false } });
 		expect(denied(await ask(def, connector.name, "list_issues"))).toBe(true);
 		expect(await ask(def, connector.name, "get_issue")).toBe("not-applicable");
@@ -129,14 +129,14 @@ describe("live connector permissions", () => {
 
 	it("always passes the checked allow-list, and never runs a tool the server grew since", async () => {
 		const { lib, connector } = await added();
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(def.tools).toEqual({ allow: tools });
 		expect(denied(await ask(def, connector.name, "brand_new_tool"))).toBe(true);
 	});
 
 	it("asks before a tool re-marked as a change, under the writes gate", async () => {
 		const { lib, connector } = await added("writes");
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(await ask(def, connector.name, "get_issue")).toBe("not-applicable");
 		// An unfamiliar name needs approval by default.
 		expect(await ask(def, connector.name, "obliterate_everything")).toBe("user-approval");
@@ -149,7 +149,7 @@ describe("live connector permissions", () => {
 
 	it("sends a rotated key, read from the store rather than the session", async () => {
 		const { lib, connector } = await added();
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		const rotated = await lib.replaceKey(WORKSPACE, connector.id, { secret: "key-two" });
 		expect(rotated.ok).toBe(true);
 		expect(await headersOf(def)).toEqual({ authorization: "Bearer key-two" });
@@ -157,7 +157,7 @@ describe("live connector permissions", () => {
 
 	it("gives a removed connector no credentials and no calls", async () => {
 		const { lib, connector } = await added();
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		await lib.removeConnector(WORKSPACE, connector.id);
 		expect(denied(await ask(def, connector.name, "get_issue"))).toBe(true);
 		await expect(headersOf(def)).rejects.toThrow();
@@ -188,7 +188,7 @@ describe("live connector permissions", () => {
 			createdBy: "owner",
 		} as unknown as Parameters<typeof lib.connectorConnection>[0];
 		await lib.store.writeDoc(`connectors/${WORKSPACE}/${oauth.id}.json`, oauth);
-		const def = lib.connectorConnection(oauth, "bot")!;
+		const def = lib.connectorConnection(oauth)!;
 		const getToken = (def.auth as { getToken: () => Promise<unknown> }).getToken;
 		// Present but not signed in: ask the person to connect.
 		await expect(getToken()).rejects.toMatchObject({
@@ -205,28 +205,9 @@ describe("live connector permissions", () => {
 		expect(denied(await ask(def, oauth.name, "get_issue"))).toBe(true);
 	});
 
-	it("gives HQ only reviewed reads, and follows a review made mid-session", async () => {
-		const { lib, connector } = await added();
-		// Nothing reviewed yet: HQ gets no connection at all.
-		expect(lib.connectorConnection(connector, "hq")).toBeNull();
-
-		const reviewed = await lib.updateConnector(WORKSPACE, connector.id, {
-			policy: { get_issue: "read" },
-		});
-		const def = lib.connectorConnection(reviewed!, "hq")!;
-		expect(def.tools).toEqual({ allow: ["get_issue"] });
-		expect(await ask(def, connector.name, "get_issue")).toBe("not-applicable");
-		// A guessed read, an unfamiliar name, and a write: all refused for HQ.
-		for (const tool of ["list_issues", "obliterate_everything", "create_issue"])
-			expect(denied(await ask(def, connector.name, tool)), tool).toBe(true);
-
-		await lib.updateConnector(WORKSPACE, connector.id, { policy: { get_issue: "write" } });
-		expect(denied(await ask(def, connector.name, "get_issue"))).toBe(true);
-	});
-
 	it("does not reuse a once-per-job approval given under older settings", async () => {
 		const { lib, connector } = await added("all");
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(await ask(def, connector.name, "get_issue")).toBe("user-approval");
 		expect(await approve(def, connector.name, "get_issue")).toEqual({ status: "allowed" });
 		expect(await ask(def, connector.name, "get_issue")).toBe("not-applicable");
@@ -240,7 +221,7 @@ describe("live connector permissions", () => {
 
 	it("does not count a denied re-ask as an approval", async () => {
 		const { lib, connector } = await added("all");
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(await ask(def, connector.name, "create_issue")).toBe("user-approval");
 		await approve(def, connector.name, "create_issue");
 		expect(await ask(def, connector.name, "create_issue")).toBe("not-applicable");
@@ -255,7 +236,7 @@ describe("live connector permissions", () => {
 
 	it("asks again after a settings change, on a later turn's rebuilt connection too", async () => {
 		const { lib, connector } = await added("all");
-		const turn1 = lib.connectorConnection(connector, "bot")!;
+		const turn1 = lib.connectorConnection(connector)!;
 		await ask(turn1, connector.name, "get_issue");
 		await approve(turn1, connector.name, "get_issue");
 
@@ -264,10 +245,7 @@ describe("live connector permissions", () => {
 			tools: { list_issues: false },
 		});
 		// eve resolves the connection set again on the next turn, from the changed record.
-		const turn2 = lib.connectorConnection(
-			(await lib.getConnector(WORKSPACE, connector.id))!,
-			"bot",
-		)!;
+		const turn2 = lib.connectorConnection((await lib.getConnector(WORKSPACE, connector.id))!)!;
 		expect(await ask(turn2, connector.name, "get_issue")).toBe("user-approval");
 		expect(await ask(turn1, connector.name, "get_issue")).toBe("user-approval");
 		await approve(turn2, connector.name, "get_issue");
@@ -276,13 +254,10 @@ describe("live connector permissions", () => {
 
 	it("keeps an approval under unchanged settings across turns, for that session only", async () => {
 		const { lib, connector } = await added("all");
-		const turn1 = lib.connectorConnection(connector, "bot")!;
+		const turn1 = lib.connectorConnection(connector)!;
 		await ask(turn1, connector.name, "get_issue", "sess_1");
 		await approve(turn1, connector.name, "get_issue", "sess_1");
-		const turn2 = lib.connectorConnection(
-			(await lib.getConnector(WORKSPACE, connector.id))!,
-			"bot",
-		)!;
+		const turn2 = lib.connectorConnection((await lib.getConnector(WORKSPACE, connector.id))!)!;
 		expect(await ask(turn2, connector.name, "get_issue", "sess_1")).toBe("not-applicable");
 		// Per tool, and per session: another job's Bot is asked for itself.
 		expect(await ask(turn2, connector.name, "create_issue", "sess_1")).toBe("user-approval");
@@ -291,7 +266,7 @@ describe("live connector permissions", () => {
 
 	it("rejects an approval for a connector removed while it waited, recording nothing", async () => {
 		const { lib, connector } = await added("all");
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(await ask(def, connector.name, "get_issue")).toBe("user-approval");
 		await lib.removeConnector(WORKSPACE, connector.id);
 		expect(await approve(def, connector.name, "get_issue")).toMatchObject({
@@ -303,7 +278,7 @@ describe("live connector permissions", () => {
 
 	it("rejects an approval for a tool switched off while it waited, so the call never runs", async () => {
 		const { lib, connector } = await added("writes");
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(await ask(def, connector.name, "create_issue")).toBe("user-approval");
 		await lib.updateConnector(WORKSPACE, connector.id, { tools: { create_issue: false } });
 		expect(await approve(def, connector.name, "create_issue")).toMatchObject({
@@ -314,7 +289,7 @@ describe("live connector permissions", () => {
 
 	it("records an approval under the settings it was asked under, not the ones in force when it lands", async () => {
 		const { lib, connector } = await added("all");
-		const def = lib.connectorConnection(connector, "bot")!;
+		const def = lib.connectorConnection(connector)!;
 		expect(await ask(def, connector.name, "get_issue")).toBe("user-approval");
 		// The settings change while the prompt waits; the person approves afterwards.
 		await lib.updateConnector(WORKSPACE, connector.id, { tools: { list_issues: false } });

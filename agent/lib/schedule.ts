@@ -1,5 +1,3 @@
-import { liveEnv } from "./settings/store";
-
 /**
  * "Every weekday at 9" is not "every 1440 minutes".
  *
@@ -110,7 +108,9 @@ export function instantOf(wall: Omit<Wall, "second">, timezone: string): Date {
 	const naive = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
 	const first = new Date(naive - offsetAt(new Date(naive), timezone));
 	const corrected = new Date(naive - offsetAt(first, timezone));
-	return corrected;
+	if (corrected.getTime() + offsetAt(corrected, timezone) === naive) return corrected;
+	// The clocks skip this time tonight: the later instant is the one after the jump.
+	return corrected > first ? corrected : first;
 }
 
 /**
@@ -139,38 +139,38 @@ export function nextRun(schedule: Schedule, from: Date): Date {
 			schedule.timezone,
 		);
 		if (candidate.getTime() <= from.getTime()) continue;
-		if (wanted !== null) {
-			const local = wallClock(candidate, schedule.timezone);
-			const weekday = new Date(Date.UTC(local.year, local.month - 1, local.day)).getUTCDay();
-			if (!wanted.has(DAYS[weekday] as Day)) continue;
-		}
+		if (wanted !== null && !wanted.has(DAYS[day.getUTCDay()] as Day)) continue;
 		return candidate;
 	}
 	// Unreachable for any valid schedule; a day later beats an exception here.
 	return new Date(from.getTime() + 24 * 60 * 60_000);
 }
 
-/** The timezone a clock routine uses when nobody named one. */
-export const defaultTimezone = (
-	env: Readonly<Record<string, string | undefined>> = liveEnv(),
-): string => {
-	const named = env.BOT_TIMEZONE?.trim();
-	if (named !== undefined && named !== "" && isTimezone(named)) return named;
-	try {
-		return new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-	} catch {
-		return "UTC";
-	}
-};
+function describeDays({ days = [] }: Schedule): string {
+	if (days.length === 0 || days.length === 7) return "every day";
+	if (days.length === 5 && DAYS.slice(1, 6).every((day) => days.includes(day)))
+		return "every weekday";
+	return days.map((day) => day[0]?.toUpperCase() + day.slice(1)).join(", ");
+}
 
-/** How a schedule reads in the console and in a brief. */
 export function describeSchedule(schedule: Schedule): string {
 	const time = `${String(schedule.hour).padStart(2, "0")}:${String(schedule.minute).padStart(2, "0")}`;
-	const days =
-		schedule.days === undefined || schedule.days.length === 0
-			? "every day"
-			: schedule.days.length === 5 && DAYS.slice(1, 6).every((day) => schedule.days?.includes(day))
-				? "every weekday"
-				: schedule.days.map((day) => day[0]?.toUpperCase() + day.slice(1)).join(", ");
-	return `${days} at ${time} ${schedule.timezone}`;
+	return `${describeDays(schedule)} at ${time} ${schedule.timezone}`;
+}
+
+export const cityOf = (timezone: string): string =>
+	timezone.slice(timezone.lastIndexOf("/") + 1).replaceAll("_", " ");
+
+export function cadenceText(schedule: Schedule | null | undefined, every: number | null): string {
+	if (schedule) {
+		const time = `${schedule.hour % 12 || 12}:${String(schedule.minute).padStart(2, "0")}`;
+		const half = schedule.hour < 12 ? "AM" : "PM";
+		return `${describeDays(schedule)} at ${time} ${half} in ${cityOf(schedule.timezone)}`;
+	}
+	if (!every) return "once";
+	if (every === 1440) return "every day";
+	if (every % 1440 === 0) return `every ${every / 1440} days`;
+	if (every === 60) return "every hour";
+	if (every % 60 === 0) return `every ${every / 60} hours`;
+	return `every ${every} minutes`;
 }

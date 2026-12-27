@@ -2,13 +2,16 @@ import { defineTool } from "eve/tools";
 import { always } from "eve/tools/approval";
 import { z } from "zod";
 
+import { checkpointComputer } from "../../../lib/computer-backup";
 import { toolHands } from "../../../lib/hands";
 import {
-	finishHandover,
+	endHandovers,
+	isRequestOf,
 	liveControl,
 	sessionBinding,
 	setControl,
 	teamScreen,
+	waitingHandovers,
 } from "../../../lib/computer/screens";
 import { guardSideEffect } from "../../../lib/run-guard";
 import { operator } from "../../../lib/session";
@@ -42,7 +45,13 @@ export default defineTool({
 		const who = operator(ctx);
 		const binding = await sessionBinding(who.workspaceId, ctx.session.id);
 		if (binding === null) {
-			return { handedBack: false as const, note: "Call job_brief first: it sets up your screen." };
+			return {
+				handedBack: false as const,
+				note:
+					ctx.session.parent === undefined
+						? "Open the page with browse first, then ask."
+						: "Call job_brief first: it sets up your screen.",
+			};
 		}
 		const screen = await teamScreen(who.workspaceId);
 		const n = screen?.n ?? binding.n;
@@ -51,9 +60,16 @@ export default defineTool({
 			text: `Asked a person to take over: ${reason.slice(0, 200)}`,
 			data: { reason: reason.slice(0, 400) },
 		});
+		const control = screen === null ? null : liveControl(screen);
+		const helpingAnother =
+			control !== null &&
+			waitingHandovers(screen).some(
+				(handover) =>
+					handover.sessionId !== ctx.session.id && isRequestOf(control.requestId, handover),
+			);
 		// Returning control releases it; a lock left behind must not stall the Bot.
-		if (screen !== null && liveControl(screen) !== null) await setControl(n, null);
-		await finishHandover(n);
+		if (control !== null && !helpingAnother) await setControl(n, null);
+		await endHandovers(who.workspaceId, (handover) => handover.sessionId === ctx.session.id);
 		try {
 			// Whatever they signed in to goes into the team's jar, which backups carry.
 			await (await toolHands(ctx)).identity.sync(n);
@@ -65,6 +81,8 @@ export default defineTool({
 		// signed in to is kept either way; only the bot's carrying on is refused.
 		const run = await guardSideEffect(ctx);
 		if (!run.ok) return { handedBack: true as const, reason, page: null, note: run.message };
+		// A job backs the computer up as it goes; a chat only here, so the sign-in is not lost with it.
+		if (run.job === null) await checkpointComputer(ctx);
 		await journal(ctx, {
 			kind: "handover",
 			text: "A person handed the browser back.",
@@ -72,6 +90,13 @@ export default defineTool({
 		// A person may have gone anywhere in the browser while they had control.
 		forgetLook(ctx);
 		forgetPage(ctx);
+		if (helpingAnother)
+			return {
+				handedBack: true as const,
+				reason,
+				page: null,
+				note: "Your step is answered, but a person is using the browser for another Bot's request now. Do what does not need the browser, then read the page and confirm the step succeeded.",
+			};
 		const page = await browser(ctx, ["snapshot", "-i"]);
 		return {
 			handedBack: true as const,

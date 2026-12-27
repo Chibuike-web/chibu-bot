@@ -89,6 +89,7 @@ export function Console({ children }: { children: ReactNode }) {
 	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
 	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
+	const [panelOpenings, setPanelOpenings] = useState(0);
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
 	const rosterOpen = rosterChoice ?? (isMobile && bot === undefined);
@@ -129,6 +130,7 @@ export function Console({ children }: { children: ReactNode }) {
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
+		profileEditor.setEditingId(null);
 	};
 
 	// Called by the visible thread only; a rename keeps the id, so overlays stay open.
@@ -147,6 +149,8 @@ export function Console({ children }: { children: ReactNode }) {
 	};
 
 	const showPanel = (open: boolean) => {
+		if (open && !panelOpen) setPanelOpenings((count) => count + 1);
+		if (!open) profileEditor.setEditingId(null);
 		if (isTablet) setTabletPanelOpen(open);
 		else save("bot.panel", open ? "open" : "closed");
 	};
@@ -168,9 +172,10 @@ export function Console({ children }: { children: ReactNode }) {
 	}, []);
 
 	const pending = members.reduce((count, entry) => count + entry.pending, 0);
-	const needed = members.filter(
-		(entry) => entry.kind === "bot" && entry.computer.handover !== null,
-	);
+	// HQ's desk shows any Bot's request too, so HQ is the one asking only when no Bot is.
+	const asking = members.filter((entry) => entry.computer.handover !== null);
+	const askingBots = asking.filter((entry) => entry.kind === "bot");
+	const needed = askingBots.length > 0 ? askingBots : asking;
 	// Banners a person closed, by the request they were for: a later handover shows again.
 	const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
 	const banners = needed.filter(
@@ -189,9 +194,20 @@ export function Console({ children }: { children: ReactNode }) {
 					: "Bot";
 	}, [pending, needed]);
 
+	const reconnecting = online ? null : (
+		<div className="fixed bottom-[calc(3.75rem+max(1rem,env(safe-area-inset-bottom)))] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-float">
+			Reconnecting…
+		</div>
+	);
+
 	// The page must render even while loading, or Next cannot validate instant navigation.
 	if (board === null)
-		return <ConsoleContext value={null}>{children}</ConsoleContext>;
+		return (
+			<>
+				<ConsoleContext value={null}>{children}</ConsoleContext>
+				{reconnecting}
+			</>
+		);
 
 	const computerView =
 		computer !== null && computerMember !== undefined ? (
@@ -209,10 +225,10 @@ export function Console({ children }: { children: ReactNode }) {
 			<div
 				className={cn(
 					"app grid h-dvh overflow-hidden bg-ground text-sm leading-normal text-foreground antialiased",
-					"transition-[grid-template-columns,padding] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
-					"grid-cols-[minmax(0,1fr)] p-0 sm:p-4",
+					"transition-[grid-template-columns] duration-240 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+					"grid-cols-[minmax(0,1fr)]",
 					sidebarOpen
-						? "sm:grid-cols-[300px_minmax(0,1fr)_auto] sm:pl-2"
+						? "sm:grid-cols-[300px_minmax(0,1fr)_auto]"
 						: "sm:grid-cols-[0px_minmax(0,1fr)_auto]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
@@ -229,6 +245,7 @@ export function Console({ children }: { children: ReactNode }) {
 						rosterOpen,
 						setRosterOpen,
 						panelOpen,
+						panelOpenings,
 						showPanel,
 						openComputer: (botId, requestId) => setComputer({ botId, requestId }),
 						computerView,
@@ -255,7 +272,7 @@ export function Console({ children }: { children: ReactNode }) {
 
 			{banners.length > 0 && computer === null ? (
 				<div
-					className="fixed top-2.5 left-1/2 z-45 flex w-[min(94vw,520px)] -translate-x-1/2 flex-col gap-1.5"
+					className="fixed top-[calc(0.625rem+env(safe-area-inset-top))] left-1/2 z-45 flex w-[min(94vw,520px)] -translate-x-1/2 flex-col gap-1.5"
 					role="status"
 				>
 					{banners.slice(0, 3).map((bot) => (
@@ -280,7 +297,7 @@ export function Console({ children }: { children: ReactNode }) {
 								size="icon-xs"
 								className="-ml-0.5 text-muted-foreground"
 								aria-label="Dismiss"
-								title="Dismiss. The Bot keeps waiting; open its computer from the roster."
+								title={`Dismiss. ${bot.name} keeps waiting; open the computer from its chat.`}
 								onClick={() => {
 									if (bot.computer.handover !== null) dismiss(bot.computer.handover.requestId);
 								}}
@@ -334,11 +351,7 @@ export function Console({ children }: { children: ReactNode }) {
 			/>
 
 			{hover ? <HoverCard hover={hover} /> : null}
-			{online ? null : (
-				<div className="fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 rounded-full border border-input bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-float">
-					Reconnecting…
-				</div>
-			)}
+			{reconnecting}
 		</>
 	);
 }
