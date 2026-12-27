@@ -21,8 +21,8 @@
   <img src="docs/images/overview-light.png" alt="The console: the team on the left, a conversation with HQ in the middle, and the activity panel on the right, where HQ is labeled Chief of Staff.">
 </picture>
 
-chibu-bot is a fork of [eve-bot](https://github.com/Shaivpidadi/eve-bot) by
-Shaishav Pidadi. It keeps eve-bot's agent and adds a redesigned console, one
+Chibu started as a fork of [eve-bot](https://github.com/Shaivpidadi/eve-bot) by
+Shaishav Pidadi. It builds on eve-bot's agent and adds a redesigned console, one
 sign-in screen, and a single codebase that runs on your own machine or on
 Vercel.
 
@@ -35,16 +35,20 @@ a brief and hands it the job; otherwise HQ does it itself. Both work on the
 needs a person: a sign-in, a CAPTCHA, or an email about to go out. Jobs survive
 restarts, and memory builds on its own.
 
+Work that repeats can run as a **routine**, on the days and times you choose. The
+console works on a phone too, and you can text HQ from
+[Telegram](docs/configuration.md#telegram).
+
 ## The console
 
 <table>
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-        <img src="docs/images/settings-light.png" alt="Settings, open on the Browser area.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/computer-dark.png">
+        <img src="docs/images/computer-light.png" alt="A Bot named Scout filling in a table on the team's computer, with its chat beside the live screen and a button to take control.">
       </picture>
-      <p align="center"><b>Settings</b><br>Every setting in one place, with its default.</p>
+      <p align="center"><b>Team computer</b><br>Watch a Bot work, and take control when you want.</p>
     </td>
     <td width="50%">
       <picture>
@@ -80,21 +84,22 @@ restarts, and memory builds on its own.
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/login-dark.png">
-        <img src="docs/images/login-light.png" alt="The sign-in screen with one row per way in.">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+        <img src="docs/images/settings-light.png" alt="Settings, open on the Browser area.">
       </picture>
-      <p align="center"><b>Sign in</b><br>Use it on this computer, or sign in with a token.</p>
+      <p align="center"><b>Settings</b><br>Every setting in one place, with its default.</p>
     </td>
   </tr>
 </table>
 
 ## Quick start
 
-You need [Bun](https://bun.sh), Node 24, and Docker for the team's computer.
+You need [Bun](https://bun.sh), Node 24, Docker for the team's computer, and a
+[Vercel AI Gateway](https://vercel.com/ai-gateway) key for the models.
 
 ```bash
 bun install
-bun run setup              # writes .env
+bun run setup              # asks for your key and writes .env
 bun run dev                # http://localhost:3000/bot
 ```
 
@@ -107,8 +112,9 @@ bun run start              # agent and console as one service
 
 On your own machine the console opens straight away. On Vercel you sign in with
 your Vercel account, through Vercel Authentication. A server started with
-`bun run start` stays closed until you set `BOT_CONSOLE_OPEN=1`, which lets in
-anyone who can reach it, so keep it on a private network such as Tailscale.
+`bun run start` opens only with `BOT_CONSOLE_OPEN=1`, which `bun run setup` adds
+for you when you choose Standalone. It lets in anyone who can reach the server, so
+keep it on a private network such as Tailscale.
 
 ### Vercel
 
@@ -149,7 +155,7 @@ bun run test
 
 ## Credits and licence
 
-chibu-bot is forked from [Shaivpidadi/eve-bot](https://github.com/Shaivpidadi/eve-bot)
-and built on [Vercel eve](https://vercel.com/eve). Both this fork and the
-original are released under the [MIT licence](LICENSE), copyright (c) 2026
+Chibu is based on [Shaivpidadi/eve-bot](https://github.com/Shaivpidadi/eve-bot)
+and built on [Vercel eve](https://vercel.com/eve). Both Chibu and the original
+are released under the [MIT licence](LICENSE), copyright (c) 2026
 Shaishav Pidadi.
