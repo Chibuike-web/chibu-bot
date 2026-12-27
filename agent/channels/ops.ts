@@ -2127,7 +2127,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 					: {}),
 				...(typeof body?.connect === "string" ? { connect: body.connect } : {}),
 			});
-			if (!added.ok) return json({ error: added.error }, 422);
+			if (!added.ok) return json({ error: added.error, field: added.field ?? null }, 422);
 			return json(
 				{
 					connector: publicConnector(added.connector),

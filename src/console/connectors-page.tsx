@@ -51,6 +51,7 @@ import { BrandMark } from "./brands";
 import {
 	toolEffect,
 	type CatalogEntry,
+	type ConnectorField,
 	type ConnectorGate,
 	type ConnectorKeyKind,
 } from "../../agent/lib/catalog";
@@ -421,19 +422,20 @@ export function ConnectorsPage({
 		id: string,
 		request: () => Promise<Response>,
 		fallback: string,
+		showError: (message: string) => void = setError,
 	): Promise<boolean> => {
 		setBusy(id);
 		setError(null);
 		try {
 			const response = await request();
 			if (!response.ok) {
-				setError(await errorMessage(response, fallback));
+				showError(await errorMessage(response, fallback));
 				return false;
 			}
 			await load();
 			return true;
 		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError(fallback);
+			if (!(caught instanceof SignedOutError)) showError(fallback);
 			return false;
 		} finally {
 			setBusy(null);
@@ -452,13 +454,9 @@ export function ConnectorsPage({
 		);
 
 	const closeAdding = () => setAdding(null);
-	const addConnector = async (body: Record<string, unknown>) => {
-		const added = await act(
-			"add",
-			() => api("/bot/v1/connectors", { method: "POST", body: JSON.stringify(body) }),
-			"Could not connect it.",
-		);
-		if (added) closeAdding();
+	const finishAdding = async () => {
+		await load();
+		closeAdding();
 	};
 
 	const connect = async (entry: CatalogEntry) => {
@@ -554,15 +552,16 @@ export function ConnectorsPage({
 							"Could not reach it.",
 						)
 					}
-					onKey={(body) =>
+					onKey={(secret, showError) =>
 						act(
 							selected.id,
 							() =>
 								api(`/bot/v1/connectors/${encodeURIComponent(selected.id)}/key`, {
 									method: "POST",
-									body: JSON.stringify(body),
+									body: JSON.stringify({ secret }),
 								}),
 							"The server did not accept that key.",
+							showError,
 						)
 					}
 					onSignIn={async () => {
@@ -699,10 +698,8 @@ export function ConnectorsPage({
 						<AddForm
 							adding={adding}
 							connectAvailable={connectAvailable}
-							busy={busy === "add"}
-							error={error}
 							onCancel={closeAdding}
-							onSubmit={addConnector}
+							onAdded={finishAdding}
 						/>
 					) : null}
 				</DialogContent>
@@ -727,7 +724,7 @@ function ConnectorDetail({
 	busy: boolean;
 	onPatch: (body: Record<string, unknown>) => Promise<boolean>;
 	onCheck: () => Promise<boolean>;
-	onKey: (body: Record<string, unknown>) => Promise<boolean>;
+	onKey: (secret: string, showError: (message: string) => void) => Promise<boolean>;
 	onSignIn: () => Promise<void>;
 	onDisconnect: () => Promise<boolean>;
 	onRemove: () => Promise<void>;
@@ -735,6 +732,7 @@ function ConnectorDetail({
 	const [toolsOpen, setToolsOpen] = useState(false);
 	const [replacing, setReplacing] = useState(false);
 	const [secret, setSecret] = useState("");
+	const [keyError, setKeyError] = useState<string | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState(false);
 	const status = statusOf(connector);
 	const disabled = new Set(connector.disabledTools ?? []);
@@ -743,6 +741,22 @@ function ConnectorDetail({
 	);
 	const on = tools.length - disabled.size;
 	const source = catalog?.keyUrl ?? connector.url;
+
+	const changeSecret = (next: string) => {
+		setSecret(next);
+		setKeyError(null);
+	};
+
+	const stopReplacing = () => {
+		setReplacing(false);
+		changeSecret("");
+	};
+
+	const submitKey = async (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		setKeyError(null);
+		if (await onKey(secret, setKeyError)) stopReplacing();
+	};
 
 	return (
 		<PageBody>
@@ -852,33 +866,25 @@ function ConnectorDetail({
 						</button>
 					) : null}
 					{connector.auth.kind === "none" || signsIn(connector) ? null : replacing ? (
-						<form
-							className={cn(rowCls, "gap-2")}
-							onSubmit={async (event) => {
-								event.preventDefault();
-								const ok = await onKey({ secret });
-								if (ok) {
-									setReplacing(false);
-									setSecret("");
-								}
-							}}
-						>
+						<form className={cn(rowCls, "flex-wrap gap-2")} onSubmit={submitKey}>
 							<Input
 								className="min-w-0 flex-1"
 								type="password"
 								value={secret}
-								onChange={(event) => setSecret(event.target.value)}
+								onChange={(event) => changeSecret(event.target.value)}
+								aria-invalid={keyError !== null}
 								placeholder="Paste the new key"
 								autoComplete="off"
 								autoFocus
 								required
 							/>
-							<Button type="button" variant="secondary" onClick={() => setReplacing(false)}>
+							<Button type="button" variant="secondary" onClick={stopReplacing}>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={busy || secret.trim() === ""}>
 								{busy ? "Checking…" : "Replace"}
 							</Button>
+							{keyError ? <FieldError className="w-full">{keyError}</FieldError> : null}
 						</form>
 					) : (
 						<button type="button" className={rowBtnCls} onClick={() => setReplacing(true)}>
@@ -1025,18 +1031,14 @@ function ConnectorDetail({
 function AddForm({
 	adding,
 	connectAvailable,
-	busy,
-	error,
 	onCancel,
-	onSubmit,
+	onAdded,
 }: {
 	adding: NonNullable<Adding>;
 	/** This is a Vercel deployment, where Vercel Connect can sign connectors in. */
 	connectAvailable: boolean;
-	busy: boolean;
-	error: string | null;
 	onCancel: () => void;
-	onSubmit: (body: Record<string, unknown>) => Promise<void>;
+	onAdded: () => Promise<void>;
 }) {
 	const kinds = connectAvailable
 		? KIND_ITEMS
@@ -1051,13 +1053,27 @@ function AddForm({
 	const [gate, setGate] = useState<ConnectorGate>(
 		adding.kind === "catalog" ? adding.entry.gate : "writes",
 	);
+	const [busy, setBusy] = useState(false);
+	const [failure, setFailure] = useState<{
+		readonly field: ConnectorField | null;
+		readonly error: string;
+	} | null>(null);
 
 	const id = useId();
 	const field = (name: string) => `${id}-${name}`;
+	const errorOn = (name: ConnectorField) => (failure?.field === name ? failure.error : null);
 
-	const submit = (event: FormEvent<HTMLFormElement>) => {
+	const clearFailure = () => setFailure(null);
+
+	const changeKind = (next: ConnectorKeyKind | null) => {
+		if (next === null) return;
+		setKind(next);
+		clearFailure();
+	};
+
+	const submit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		void onSubmit(
+		const body =
 			adding.kind === "catalog"
 				? { catalog: adding.entry.id, key: { secret }, gate }
 				: kind === "connect"
@@ -1072,12 +1088,34 @@ function AddForm({
 								...(kind === "header" ? { header } : {}),
 								...(kind === "none" ? {} : { secret }),
 							},
-						},
-		);
+						};
+		const fallback = { field: null, error: "Could not connect it." };
+		setBusy(true);
+		clearFailure();
+		try {
+			const response = await api("/bot/v1/connectors", {
+				method: "POST",
+				body: JSON.stringify(body),
+			});
+			if (response.ok) {
+				await onAdded();
+				return;
+			}
+			const answer: unknown = await response.json().catch(() => null);
+			setFailure(
+				isRecord(answer) && typeof answer.error === "string"
+					? { field: (answer.field ?? null) as ConnectorField | null, error: answer.error }
+					: fallback,
+			);
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setFailure(fallback);
+		} finally {
+			setBusy(false);
+		}
 	};
 
 	return (
-		<Form className="flex min-h-0 flex-col" onSubmit={submit}>
+		<Form className="flex min-h-0 flex-col" onChange={clearFailure} onSubmit={submit}>
 			<DialogHeader>
 				<DialogTitle>
 					{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}
@@ -1105,9 +1143,11 @@ function AddForm({
 							label={`${adding.entry.label} key`}
 							id={field("secret")}
 							validate={requireText("Enter a key.")}
+							error={errorOn("secret")}
 						>
 							<Input
 								id={field("secret")}
+								aria-invalid={errorOn("secret") !== null}
 								type="password"
 								value={secret}
 								onChange={(event) => setSecret(event.target.value)}
@@ -1120,9 +1160,15 @@ function AddForm({
 					</>
 				) : (
 					<>
-						<FormField label="Name" id={field("label")} validate={requireText("Enter a name.")}>
+						<FormField
+							label="Name"
+							id={field("label")}
+							validate={requireText("Enter a name.")}
+							error={errorOn("label")}
+						>
 							<Input
 								id={field("label")}
+								aria-invalid={errorOn("label") !== null}
 								value={label}
 								onChange={(event) => setLabel(event.target.value)}
 								maxLength={60}
@@ -1135,9 +1181,11 @@ function AddForm({
 							label="Server address"
 							id={field("url")}
 							validate={requireText("Enter an address.")}
+							error={errorOn("url")}
 						>
 							<Input
 								id={field("url")}
+								aria-invalid={errorOn("url") !== null}
 								value={url}
 								onChange={(event) => setUrl(event.target.value)}
 								aria-required
@@ -1145,13 +1193,13 @@ function AddForm({
 								placeholder="https://mcp.example.com/mcp"
 							/>
 						</FormField>
-						<FormField label="Key" id={field("kind")}>
-							<Select
-								items={kinds}
-								value={kind}
-								onValueChange={(next) => next !== null && setKind(next as ConnectorKeyKind)}
-							>
-								<SelectTrigger id={field("kind")} className="w-full">
+						<FormField label="Key" id={field("kind")} error={errorOn("kind")}>
+							<Select items={kinds} value={kind} onValueChange={changeKind}>
+								<SelectTrigger
+									id={field("kind")}
+									aria-invalid={errorOn("kind") !== null}
+									className="w-full"
+								>
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -1174,9 +1222,11 @@ function AddForm({
 								label="Header name"
 								id={field("header")}
 								validate={requireText("Enter a header name.")}
+								error={errorOn("header")}
 							>
 								<Input
 									id={field("header")}
+									aria-invalid={errorOn("header") !== null}
 									value={header}
 									onChange={(event) => setHeader(event.target.value)}
 									aria-required
@@ -1190,9 +1240,11 @@ function AddForm({
 									label="Vercel Connect connector"
 									id={field("via")}
 									validate={requireText("Enter a connector.")}
+									error={errorOn("connect")}
 								>
 									<Input
 										id={field("via")}
+										aria-invalid={errorOn("connect") !== null}
 										value={via}
 										onChange={(event) => setVia(event.target.value)}
 										aria-required
@@ -1212,9 +1264,11 @@ function AddForm({
 								label="Key value"
 								id={field("value")}
 								validate={requireText("Enter a key.")}
+								error={errorOn("secret")}
 							>
 								<Input
 									id={field("value")}
+									aria-invalid={errorOn("secret") !== null}
 									type="password"
 									value={secret}
 									onChange={(event) => setSecret(event.target.value)}
@@ -1238,7 +1292,7 @@ function AddForm({
 				<FormField label="Ask me first" id={field("gate")}>
 					<GateSelect className="w-full" value={gate} onChange={setGate} />
 				</FormField>
-				{error ? <FieldError>{error}</FieldError> : null}
+				{failure?.field === null ? <FieldError>{failure.error}</FieldError> : null}
 			</DialogBody>
 			<DialogFooter>
 				<Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
@@ -1263,11 +1317,13 @@ function FormField({
 	label,
 	id,
 	validate,
+	error,
 	children,
 }: {
 	label: string;
 	id: string;
 	validate?: FieldPrimitive.Root.Props["validate"];
+	error?: string | null;
 	children: ReactNode;
 }) {
 	return (
@@ -1276,6 +1332,7 @@ function FormField({
 				{label}
 			</FieldLabel>
 			{children}
+			{error ? <FieldError>{error}</FieldError> : null}
 		</Field>
 	);
 }

@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
@@ -114,6 +115,11 @@ export function TelegramSection() {
 		};
 	}, [pairLink]);
 
+	const changeToken = (next: string) => {
+		setToken(next);
+		setError(null);
+	};
+
 	const connect = async () => {
 		setNote(null);
 		const next = asStatus(
@@ -142,10 +148,13 @@ export function TelegramSection() {
 		if (next !== null) setStatus(next);
 	};
 
+	const tokenError = status?.connected === false ? error : null;
+	const pageError = status?.connected === false ? null : error;
+
 	return (
 		<PageBody className="max-w-[760px]">
 			<PageHeading title="Telegram">Text HQ from your phone and get approvals there.</PageHeading>
-			{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
+			{pageError ? <p className="m-0 px-1.5 text-sm text-destructive">{pageError}</p> : null}
 			{note ? <p className="m-0 px-1.5 text-sm text-brand">{note}</p> : null}
 
 			{status === null ? null : !status.connected ? (
@@ -166,21 +175,25 @@ export function TelegramSection() {
 						<li>It answers with a token. Paste it here.</li>
 					</ol>
 					<form
-						className="flex flex-col gap-2 sm:flex-row"
+						className="flex flex-col gap-2 sm:flex-row sm:items-start"
 						onSubmit={(event) => {
 							event.preventDefault();
 							void connect();
 						}}
 					>
-						<Input
-							value={token}
-							onChange={(event) => setToken(event.target.value)}
-							placeholder="123456789:AA…"
-							autoComplete="off"
-							spellCheck={false}
-							aria-label="Bot token"
-							className="font-mono text-sm"
-						/>
+						<Field className="sm:flex-1">
+							<Input
+								value={token}
+								onChange={(event) => changeToken(event.target.value)}
+								placeholder="123456789:AA…"
+								autoComplete="off"
+								spellCheck={false}
+								aria-label="Bot token"
+								aria-invalid={tokenError !== null}
+								className="font-mono text-sm"
+							/>
+							{tokenError ? <FieldError>{tokenError}</FieldError> : null}
+						</Field>
 						<Button type="submit" disabled={busy || token.trim().length < 20}>
 							<LinkIcon /> Connect
 						</Button>

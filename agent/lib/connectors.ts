@@ -4,6 +4,7 @@ import {
 	catalogEntry,
 	mergePolicy,
 	type CatalogEntry,
+	type ConnectorField,
 	type ConnectorGate,
 	type ConnectorKeyKind,
 	type ToolEffect,
@@ -145,6 +146,7 @@ const DESCRIPTION_MAX = 400;
 const SECRET_MAX = 4_000;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const PROBE_TIMEOUT_MS = 15_000;
+const KEY_REFUSED = "The server turned the key down.";
 
 const key = (workspaceId: string, id: string) => `connectors/${workspaceId}/${id}.json`;
 
@@ -209,29 +211,36 @@ export async function addConnector(
 	workspaceId: string,
 	createdBy: string,
 	input: ConnectorInput,
-): Promise<{ ok: true; connector: Connector } | { ok: false; error: string }> {
+): Promise<
+	{ ok: true; connector: Connector } | { ok: false; error: string; field?: ConnectorField }
+> {
 	const entry: CatalogEntry | undefined =
 		input.catalog === undefined ? undefined : catalogEntry(input.catalog);
 	if (input.catalog !== undefined && entry === undefined)
 		return { ok: false, error: "That is not a connector Chibu knows." };
 
 	const label = (input.label ?? entry?.label ?? "").trim().slice(0, LABEL_MAX);
-	if (label === "") return { ok: false, error: "Give the connector a name." };
+	if (label === "") return { ok: false, error: "Give the connector a name.", field: "label" };
 	const url = checkUrl(entry?.url ?? input.url ?? "");
-	if (typeof url !== "string") return { ok: false, error: url.error };
+	if (typeof url !== "string") return { ok: false, error: url.error, field: "url" };
 	const via = input.connect?.trim() ?? "";
 	if (via !== "" && !CONNECT_ID.test(via))
 		return {
 			ok: false,
 			error:
 				"That is not a Vercel Connect connector. Use its UID, such as linear/acme-linear (vercel connect list).",
+			field: "connect",
 		};
 	let kind: ConnectorKeyKind =
 		via !== "" ? "connect" : (entry?.key.kind ?? input.key?.kind ?? "none");
 	const header = entry?.key.header ?? input.key?.header ?? "";
 	const secret = input.key?.secret?.trim() ?? "";
 	if (kind === "connect" && via === "")
-		return { ok: false, error: "Name the Vercel Connect connector to sign in through." };
+		return {
+			ok: false,
+			error: "Name the Vercel Connect connector to sign in through.",
+			field: "connect",
+		};
 	if (
 		kind !== "none" &&
 		kind !== "oauth" &&
@@ -242,10 +251,15 @@ export async function addConnector(
 			ok: false,
 			error:
 				entry === undefined ? "Paste the key the server expects." : `Paste a ${entry.label} key.`,
+			field: "secret",
 		};
 	}
 	if (kind === "header" && !HEADER_NAME.test(header)) {
-		return { ok: false, error: "Header names use letters, digits, and dashes, such as X-Api-Key." };
+		return {
+			ok: false,
+			error: "Header names use letters, digits, and dashes, such as X-Api-Key.",
+			field: "header",
+		};
 	}
 	const gate: ConnectorGate =
 		input.gate !== undefined && GATES.includes(input.gate) ? input.gate : (entry?.gate ?? "none");
@@ -258,14 +272,15 @@ export async function addConnector(
 		if (found.kind === "oauth") {
 			oauth = found.metadata;
 			kind = "oauth";
-		} else if (kind === "oauth" || found.kind === "unreachable") {
+		} else if (found.kind === "unreachable") {
+			return { ok: false, error: found.error, field: "url" };
+		} else if (kind === "oauth") {
 			return {
 				ok: false,
-				error:
-					found.kind === "unreachable"
-						? found.error
-						: "This server does not sign people in on its own; it needs a key.",
+				error: "This server does not sign people in on its own; it needs a key.",
 			};
+		} else if (found.kind === "key") {
+			return { ok: false, error: "This server needs a key.", field: "kind" };
 		}
 	}
 
@@ -280,6 +295,7 @@ export async function addConnector(
 			return {
 				ok: false,
 				error: `Vercel Connect did not answer for ${via}: ${error instanceof Error ? error.message : String(error)}`,
+				field: "connect",
 			};
 		}
 		if (token !== null) connectedAt = new Date().toISOString();
@@ -302,8 +318,12 @@ export async function addConnector(
 						error: "Connect to finish setting it up.",
 					}
 				: await probeMcp(url, headersFor(kind, header, secret));
-		if (oauth === null && !probe.ok)
-			return { ok: false, error: probe.error ?? "The server did not answer like an MCP server." };
+		if (oauth === null && !probe.ok) {
+			const error = probe.error ?? "The server did not answer like an MCP server.";
+			if (error === KEY_REFUSED && kind !== "none") return { ok: false, error, field: "secret" };
+			if (entry !== undefined) return { ok: false, error };
+			return { ok: false, error, field: "url" };
+		}
 	}
 
 	const existing = await listConnectors(workspaceId);
@@ -876,8 +896,7 @@ async function rpc(
 		signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
 	});
 	const nextSession = response.headers.get("mcp-session-id") ?? session ?? null;
-	if (response.status === 401 || response.status === 403)
-		throw new Error("The server turned the key down.");
+	if (response.status === 401 || response.status === 403) throw new Error(KEY_REFUSED);
 	if (!response.ok && response.status !== 202)
 		throw new Error(`The server answered ${response.status}.`);
 	if (message.id === undefined || response.status === 202) {
