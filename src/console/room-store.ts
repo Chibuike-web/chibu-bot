@@ -215,8 +215,12 @@ export interface JobItem {
 	readonly retried: boolean;
 }
 
-export interface Unsent {
+export interface Outgoing {
 	readonly message: string;
+	readonly at: string;
+}
+
+export interface Unsent extends Outgoing {
 	readonly reason: string | null;
 }
 
@@ -343,7 +347,7 @@ export interface RoomState {
 	readonly parts: ReadonlyMap<string, string>;
 	readonly signIns: ReadonlyMap<string, string>;
 	readonly answering: ReadonlySet<string>;
-	readonly optimistic: readonly string[];
+	readonly optimistic: readonly Outgoing[];
 	readonly unsent: readonly Unsent[];
 	readonly live: boolean;
 	readonly liveLabel: string | null;
@@ -494,6 +498,7 @@ function selectedHire(state: RoomState, message: string) {
 }
 
 export async function sendMessage(store: RoomStore, message: string): Promise<void> {
+	const at = new Date().toISOString();
 	const hire = selectedHire(store.state, message);
 	if (hire) {
 		if (hire.botIds.length === 0) {
@@ -501,7 +506,7 @@ export async function sendMessage(store: RoomStore, message: string): Promise<vo
 				...store.state,
 				unsent: [
 					...store.state.unsent,
-					{ message, reason: "Tick the Bots you want to hire first." },
+					{ message, at, reason: "Tick the Bots you want to hire first." },
 				],
 			});
 		} else {
@@ -511,7 +516,7 @@ export async function sendMessage(store: RoomStore, message: string): Promise<vo
 	}
 	updateRoom(store, {
 		...store.state,
-		optimistic: [...store.state.optimistic, message],
+		optimistic: [...store.state.optimistic, { message, at }],
 		loaded: true,
 		terminal: false,
 	});
@@ -544,11 +549,11 @@ export async function sendMessage(store: RoomStore, message: string): Promise<vo
 		// A request that never reached the server rejects with a TypeError, whose text is the browser's own.
 		const refused = error instanceof Error && !(error instanceof TypeError);
 		const { optimistic, unsent } = store.state;
-		const index = optimistic.indexOf(message);
+		const index = optimistic.findIndex((entry) => entry.message === message);
 		updateRoom(store, {
 			...store.state,
 			optimistic: index === -1 ? optimistic : optimistic.toSpliced(index, 1),
-			unsent: [...unsent, { message, reason: refused ? error.message : null }],
+			unsent: [...unsent, { message, at, reason: refused ? error.message : null }],
 		});
 	}
 }
@@ -561,7 +566,7 @@ function expectReply(
 	replied(store, message);
 	const timer = setTimeout(() => {
 		store.unanswered.delete(message);
-		if (!store.state.optimistic.includes(message)) return;
+		if (!store.state.optimistic.some((entry) => entry.message === message)) return;
 		if (recovered) {
 			giveUp(store, message);
 			return;
@@ -615,7 +620,7 @@ async function recover(store: RoomStore, message: string): Promise<void> {
 
 function giveUp(store: RoomStore, message: string): void {
 	const { state } = store;
-	const index = state.optimistic.indexOf(message);
+	const index = state.optimistic.findIndex((entry) => entry.message === message);
 	if (index < 0) return;
 	updateRoom(store, {
 		...state,
@@ -823,7 +828,7 @@ function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: s
 						break;
 					}
 					state.awaitingJob = false;
-					const pending = state.optimistic.indexOf(message);
+					const pending = state.optimistic.findIndex((entry) => entry.message === message);
 					if (pending >= 0) state.optimistic.splice(pending, 1);
 					replies.push(message);
 					if (endsWithFailedReply(state.items, message)) state.items.splice(-2);

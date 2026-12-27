@@ -232,19 +232,25 @@ export function Transcript({
 	} else if (timeline.length > 0 || outgoing > 0) {
 		const rows: ReactNode[] = [];
 		let lastAt: string | null = null;
-
-		for (const item of timeline) {
-			if (needsDivider(lastAt, item.at)) {
+		// Numbered, so a time shown while sending is not replaced, and animated again, once the message is confirmed.
+		let dividers = 0;
+		const addDivider = (at: string) => {
+			if (needsDivider(lastAt, at)) {
 				rows.push(
 					<div
-						key={`divider:${item.key}`}
+						key={`divider:${dividers}`}
 						className="mt-3.5 mb-2.5 text-center text-sm text-faint tabular-nums"
 					>
-						{dividerWhen(item.at)}
+						{dividerWhen(at)}
 					</div>,
 				);
+				dividers += 1;
 			}
-			lastAt = item.at;
+			lastAt = at;
+		};
+
+		for (const item of timeline) {
+			addDivider(item.at);
 
 			switch (item.kind) {
 				case "you":
@@ -510,14 +516,16 @@ export function Transcript({
 				</div>,
 			);
 		});
-		room.optimistic.forEach((message, index) => {
+		room.optimistic.forEach((sending, index) => {
+			addDivider(sending.at);
 			rows.push(
 				<div key={`sending:${index}`} className={cn(BUBBLE, YOURS, "self-end opacity-60")}>
-					{message}
+					{sending.message}
 				</div>,
 			);
 		});
 		room.unsent.forEach((unsent, index) => {
+			addDivider(unsent.at);
 			rows.push(
 				<div key={`unsent:${index}`} className="flex flex-col items-end self-end">
 					<div className={cn(BUBBLE, YOURS)}>{unsent.message}</div>

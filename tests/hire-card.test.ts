@@ -145,6 +145,8 @@ describe("a yes typed under a card for several Bots", () => {
 	it("hires nobody when no Bot is ticked, and says what to do", async () => {
 		const { posts, unsent } = await type("yes", "bot_w", "bot_j");
 		expect(posts).toEqual([]);
-		expect(unsent).toEqual([{ message: "yes", reason: "Tick the Bots you want to hire first." }]);
+		expect(unsent).toMatchObject([
+			{ message: "yes", reason: "Tick the Bots you want to hire first." },
+		]);
 	});
 });

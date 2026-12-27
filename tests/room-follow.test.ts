@@ -151,15 +151,22 @@ describe("following a room", () => {
 		const initial = getRoomState(store);
 		const first = sendMessage(store, "first");
 		const afterFirst = getRoomState(store);
-		expect(afterFirst).toMatchObject({ loaded: true, terminal: false, optimistic: ["first"] });
+		expect(afterFirst).toMatchObject({
+			loaded: true,
+			terminal: false,
+			optimistic: [{ message: "first" }],
+		});
 		const second = sendMessage(store, "second");
 		expect(listener).not.toHaveBeenCalled();
-		expect(getRoomState(store).optimistic).toEqual(["first", "second"]);
+		expect(getRoomState(store).optimistic).toMatchObject([
+			{ message: "first" },
+			{ message: "second" },
+		]);
 		await Promise.resolve();
 		expect(listener).toHaveBeenCalledTimes(1);
 		await second;
 		expect(getRoomState(store)).toMatchObject({
-			optimistic: ["first"],
+			optimistic: [{ message: "first" }],
 			unsent: [{ message: "second" }],
 		});
 		failFirst(new TypeError("offline"));
@@ -169,7 +176,7 @@ describe("following a room", () => {
 			unsent: [{ message: "second" }, { message: "first" }],
 		});
 		expect(initial.optimistic).toEqual([]);
-		expect(afterFirst.optimistic).toEqual(["first"]);
+		expect(afterFirst.optimistic).toMatchObject([{ message: "first" }]);
 		stop();
 	});
 
@@ -333,6 +340,29 @@ describe("following a room", () => {
 		stop();
 	});
 
+	it("keeps the time a message was sent when it fails later, and uses a new one when sent again", async () => {
+		vi.useFakeTimers({ now: new Date("2026-01-01T13:19:00.000Z") });
+		try {
+			vi.stubGlobal("fetch", async () => {
+				await new Promise((resolve) => setTimeout(resolve, 60_000));
+				throw new TypeError("offline");
+			});
+			const store = createRoomStore("desk");
+			const send = sendMessage(store, "hello");
+			const at = "2026-01-01T13:19:00.000Z";
+			expect(getRoomState(store).optimistic).toEqual([{ message: "hello", at }]);
+			await vi.advanceTimersByTimeAsync(60_000);
+			await send;
+			expect(getRoomState(store).unsent).toEqual([{ message: "hello", at, reason: null }]);
+			void resendMessage(store, getRoomState(store).unsent[0]!);
+			expect(getRoomState(store).optimistic).toEqual([
+				{ message: "hello", at: "2026-01-01T13:20:00.000Z" },
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("keeps a message that could not be sent, and sends it again on request", async () => {
 		let online = false;
 		vi.stubGlobal(
@@ -347,16 +377,16 @@ describe("following a room", () => {
 		const stop = subscribeRoom(store, () => undefined);
 		await sendMessage(store, "hello");
 		await vi.waitFor(() =>
-			expect(getRoomState(store).unsent).toEqual([{ message: "hello", reason: null }]),
+			expect(getRoomState(store).unsent).toMatchObject([{ message: "hello", reason: null }]),
 		);
 		online = true;
 		const failed = getRoomState(store);
 		const retry = resendMessage(store, failed.unsent[0]!);
-		expect(getRoomState(store)).toMatchObject({ unsent: [], optimistic: ["hello"] });
+		expect(getRoomState(store)).toMatchObject({ unsent: [], optimistic: [{ message: "hello" }] });
 		expect(failed.unsent).toHaveLength(1);
 		await retry;
 		await vi.waitFor(() => expect(getRoomState(store).unsent).toEqual([]));
-		expect(getRoomState(store).optimistic).toEqual(["hello"]);
+		expect(getRoomState(store).optimistic).toMatchObject([{ message: "hello" }]);
 		stop();
 	});
 
@@ -478,7 +508,7 @@ describe("following a room", () => {
 			const store = createRoomStore("desk");
 			await sendMessage(store, "hello");
 			await vi.advanceTimersByTimeAsync(10 * 60_000);
-			expect(getRoomState(store)).toMatchObject({ optimistic: ["hello"], items: [] });
+			expect(getRoomState(store)).toMatchObject({ optimistic: [{ message: "hello" }], items: [] });
 		} finally {
 			vi.useRealTimers();
 		}
