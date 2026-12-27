@@ -7,7 +7,6 @@ import {
 	ChevronDownIcon,
 	ClockIcon,
 	GlobeIcon,
-	LogOutIcon,
 	type LucideIcon,
 	MailIcon,
 	PencilIcon,
@@ -833,45 +832,46 @@ function ConnectorDetail({
 
 			<PageSection title="Account" className="gap-0">
 				<List>
-					<Row>
-						<RowMain
-							title={
-								signsIn(connector)
-									? connector.auth.connected
-										? `Signed in${connector.auth.connectedAt ? ` ${when(connector.auth.connectedAt)}` : ""}`
-										: "Not signed in yet"
-									: connector.auth.kind === "none"
-										? "No key needed"
-										: `${KEY_LABEL[connector.auth.kind]}${connector.auth.header ? ` · ${connector.auth.header}` : ""}`
-							}
-						>
-							{connector.auth.kind === "connect" && !connector.auth.connected
-								? `Signing in happens through Vercel Connect (${connector.auth.connector ?? "its connector"}), for the whole workspace; no key to paste, and none is kept here.`
-								: connector.auth.kind === "oauth" && !connector.auth.connected
-									? `Signing in happens on ${connector.auth.issuer ? host(connector.auth.issuer) : "the server"}; no key to paste.`
-									: connector.check.ok
-										? `Reached ${when(connector.check.at)}`
-										: (connector.check.error ?? "Could not be reached")}
-						</RowMain>
-						{signsIn(connector) ? (
+					<Row className="flex-wrap">
+						<span className="flex min-w-40 flex-1">
+							<RowMain
+								title={
+									signsIn(connector)
+										? connector.auth.connected
+											? `Signed in${connector.auth.connectedAt ? ` ${when(connector.auth.connectedAt)}` : ""}`
+											: "Not signed in yet"
+										: connector.auth.kind === "none"
+											? "No key needed"
+											: `${KEY_LABEL[connector.auth.kind]}${connector.auth.header ? ` · ${connector.auth.header}` : ""}`
+								}
+							>
+								{connector.auth.kind === "connect" && !connector.auth.connected
+									? `Signing in happens through Vercel Connect (${connector.auth.connector ?? "its connector"}), for the whole workspace; no key to paste, and none is kept here.`
+									: connector.auth.kind === "oauth" && !connector.auth.connected
+										? `Signing in happens on ${connector.auth.issuer ? host(connector.auth.issuer) : "the server"}; no key to paste.`
+										: connector.check.ok
+											? `Reached ${when(connector.check.at)}`
+											: (connector.check.error ?? "Could not be reached")}
+							</RowMain>
+						</span>
+						{needsConnect(connector) ? (
 							<Button disabled={busy} onClick={() => void onSignIn()}>
-								{connector.auth.connected ? "Sign in again" : "Connect"}
+								Connect
 							</Button>
 						) : null}
+						{signsIn(connector) && connector.auth.connected ? (
+							<div className="flex flex-wrap gap-2">
+								<Button variant="secondary" disabled={busy} onClick={() => void onDisconnect()}>
+									Disconnect
+								</Button>
+								{connector.check.ok ? null : (
+									<Button disabled={busy} onClick={() => void onSignIn()}>
+										Sign in again
+									</Button>
+								)}
+							</div>
+						) : null}
 					</Row>
-					{signsIn(connector) && connector.auth.connected ? (
-						<button
-							type="button"
-							className={rowBtnCls}
-							disabled={busy}
-							onClick={() => void onDisconnect()}
-						>
-							<LogOutIcon className="size-3.5 flex-none text-muted-foreground" />
-							<RowMain>
-								Disconnect this account. The connector stays; sign in again any time.
-							</RowMain>
-						</button>
-					) : null}
 					{connector.auth.kind === "none" || signsIn(connector) ? null : replacing ? (
 						<form className={cn(rowCls, "flex-wrap gap-2")} onSubmit={submitKey}>
 							<Input
