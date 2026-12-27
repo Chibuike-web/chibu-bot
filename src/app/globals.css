@@ -41,7 +41,7 @@
 	--input: rgb(0 0 0 / 12%);
 	--ring: var(--faint);
 	--radius: 0.5rem;
-	--ground: #eeeef0;
+	--ground: #ffffff;
 	--sidebar: var(--ground);
 	--sidebar-foreground: #101114;
 	--sidebar-primary: #101114;
