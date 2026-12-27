@@ -10,7 +10,6 @@ import {
 	type LucideIcon,
 	MailIcon,
 	PencilIcon,
-	PlugIcon,
 	TerminalIcon,
 } from "lucide-react";
 import {
@@ -688,11 +687,7 @@ export function ConnectorsPage({
 								/>
 							))}
 							<ConnectorRow
-								mark={
-									<span className="flex size-11 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-										<PlugIcon className="size-5" />
-									</span>
-								}
+								mark={<Mark label="Custom MCP server" brand="mcp" />}
 								title="Custom MCP server"
 								line="Any server that speaks MCP over https"
 								aside={
