@@ -92,7 +92,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 							) : null}
 							{error ? <FieldError>{error}</FieldError> : null}
 						</DialogBody>
-						<DialogFooter className="border-t-0 p-4">
+						<DialogFooter className="border-t-0 pt-12 *:h-10 sm:*:h-8">
 							<Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
 								Cancel
 							</Button>
