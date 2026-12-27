@@ -57,6 +57,7 @@ import {
 } from "../../agent/lib/catalog";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
+import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { Faint, PageBody, PageError, PageFrame, PageSection } from "./usage-page";
 
 interface ConnectorRow {
@@ -331,6 +332,18 @@ const signsIn = (connector: ConnectorRow) =>
 const needsConnect = (connector: ConnectorRow) =>
 	signsIn(connector) && connector.auth.connected !== true;
 
+function savedData(connector: ConnectorRow): string {
+	switch (connector.auth.kind) {
+		case "bearer":
+		case "header":
+			return "saved key and settings";
+		case "oauth":
+			return "saved sign-in and settings";
+		default:
+			return "settings";
+	}
+}
+
 function statusOf(connector: ConnectorRow): {
 	readonly text: string;
 	readonly tone: "ok" | "bad" | "off";
@@ -378,6 +391,7 @@ export function ConnectorsPage({
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [adding, setAdding] = useState<Adding>(null);
+	const [prompt, setPrompt] = useState<Prompt | null>(null);
 
 	const load = useCallback(async () => {
 		try {
@@ -409,13 +423,13 @@ export function ConnectorsPage({
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || adding !== null) return;
+			if (event.key !== "Escape" || adding !== null || prompt !== null) return;
 			if (selectedId !== null) select(null);
 			else onClose();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [adding, onClose, select, selectedId]);
+	}, [adding, onClose, prompt, select, selectedId]);
 
 	/** Runs one change, shows its error if any, and refreshes. */
 	const act = async (
@@ -452,6 +466,27 @@ export function ConnectorsPage({
 				}),
 			"Could not change the connector.",
 		);
+
+	const uninstall = (connector: ConnectorRow) =>
+		setPrompt({
+			title: `Uninstall ${connector.label}?`,
+			description: `Your team won't be able to use ${connector.label} any more, and its ${savedData(connector)} are deleted. To use it again, you'll need to connect it again.`,
+			confirm: "Uninstall",
+			danger: true,
+			onConfirm: async () => {
+				let problem: string | null = null;
+				const removed = await act(
+					connector.id,
+					() => api(`/bot/v1/connectors/${encodeURIComponent(connector.id)}`, { method: "DELETE" }),
+					`Could not uninstall ${connector.label}.`,
+					(message) => {
+						problem = message;
+					},
+				);
+				if (removed) select(null);
+				return problem;
+			},
+		});
 
 	const closeAdding = () => setAdding(null);
 	const finishAdding = async () => {
@@ -582,15 +617,7 @@ export function ConnectorsPage({
 							"Could not disconnect it.",
 						)
 					}
-					onRemove={async () => {
-						const removed = await act(
-							selected.id,
-							() =>
-								api(`/bot/v1/connectors/${encodeURIComponent(selected.id)}`, { method: "DELETE" }),
-							"Could not remove it.",
-						);
-						if (removed) select(null);
-					}}
+					onUninstall={() => uninstall(selected)}
 				/>
 			) : (
 				<PageBody>
@@ -704,6 +731,7 @@ export function ConnectorsPage({
 					) : null}
 				</DialogContent>
 			</Dialog>
+			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
 		</PageFrame>
 	);
 }
@@ -717,7 +745,7 @@ function ConnectorDetail({
 	onKey,
 	onSignIn,
 	onDisconnect,
-	onRemove,
+	onUninstall,
 }: {
 	connector: ConnectorRow;
 	catalog: CatalogEntry | null;
@@ -727,13 +755,12 @@ function ConnectorDetail({
 	onKey: (secret: string, showError: (message: string) => void) => Promise<boolean>;
 	onSignIn: () => Promise<void>;
 	onDisconnect: () => Promise<boolean>;
-	onRemove: () => Promise<void>;
+	onUninstall: () => void;
 }) {
 	const [toolsOpen, setToolsOpen] = useState(false);
 	const [replacing, setReplacing] = useState(false);
 	const [secret, setSecret] = useState("");
 	const [keyError, setKeyError] = useState<string | null>(null);
-	const [confirmRemove, setConfirmRemove] = useState(false);
 	const status = statusOf(connector);
 	const disabled = new Set(connector.disabledTools ?? []);
 	const tools = [...connector.check.tools].sort((left, right) =>
@@ -790,34 +817,14 @@ function ConnectorDetail({
 					>
 						{busy ? "Checking…" : "Check"}
 					</Button>
-					{confirmRemove ? (
-						<>
-							<Button
-								variant="destructive"
-								className="rounded-full px-3.5"
-								disabled={busy}
-								onClick={() => void onRemove()}
-							>
-								Really uninstall
-							</Button>
-							<Button
-								variant="secondary"
-								className="rounded-full px-3.5"
-								onClick={() => setConfirmRemove(false)}
-							>
-								Keep
-							</Button>
-						</>
-					) : (
-						<Button
-							variant="secondary"
-							className="rounded-full px-3.5"
-							disabled={busy}
-							onClick={() => setConfirmRemove(true)}
-						>
-							Uninstall
-						</Button>
-					)}
+					<Button
+						variant="secondary"
+						className="rounded-full px-3.5"
+						disabled={busy}
+						onClick={onUninstall}
+					>
+						Uninstall
+					</Button>
 				</div>
 			</div>
 			<p className="m-0 -mt-3 px-1.5 text-sm text-muted-foreground">
