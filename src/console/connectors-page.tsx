@@ -599,7 +599,7 @@ export function ConnectorsPage({
 					</p>
 
 					{connectors.length > 0 && (
-						<PageSection title="Connected">
+						<PageSection title="Connected" className="gap-0">
 							<ul className="m-0 list-none border-b border-border p-0">
 								{connectors.map((connector) => {
 									const status = statusOf(connector);
@@ -642,7 +642,7 @@ export function ConnectorsPage({
 						</PageSection>
 					)}
 
-					<PageSection title="Available">
+					<PageSection title="Available" className="gap-0">
 						<ul className="m-0 list-none border-b border-border p-0">
 							{available.map((entry) => (
 								<ConnectorRow
@@ -678,7 +678,7 @@ export function ConnectorsPage({
 						</ul>
 					</PageSection>
 
-					<PageSection title="Built in">
+					<PageSection title="Built in" className="gap-0">
 						<List>
 							{BUILT_IN.map((item) => (
 								<Row key={item.title}>
@@ -824,7 +824,7 @@ function ConnectorDetail({
 				{catalog?.detail ?? connector.description}
 			</p>
 
-			<PageSection title="Account">
+			<PageSection title="Account" className="gap-0">
 				<List>
 					<Row>
 						<RowMain
@@ -906,7 +906,7 @@ function ConnectorDetail({
 				</List>
 			</PageSection>
 
-			<PageSection title="Tools">
+			<PageSection title="Tools" className="gap-0">
 				<List>
 					<button
 						type="button"
@@ -973,7 +973,7 @@ function ConnectorDetail({
 				</List>
 			</PageSection>
 
-			<PageSection title="Access">
+			<PageSection title="Access" className="gap-0">
 				<List>
 					<Row>
 						<RowMain title="On for the team">
@@ -1001,7 +1001,7 @@ function ConnectorDetail({
 				</List>
 			</PageSection>
 
-			<PageSection title="Information">
+			<PageSection title="Information" className="gap-0">
 				<List>
 					{(
 						[
