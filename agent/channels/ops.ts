@@ -2266,18 +2266,18 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return gate.ok ? computer.keepWatching(gate.access, params.botId) : denied(gate);
 		}),
 
-		POST("/bot/v1/bots/:botId/computer/release", async (request, { params }) => {
+		POST("/bot/v1/bots/:botId/computer/release", async (request, { params, waitUntil }) => {
 			const gate = await authenticate(request);
 			return gate.ok
-				? computer.releaseControl(gate.access, params.botId, { handBack: false })
+				? computer.releaseControl(gate.access, params.botId, { handBack: false }, waitUntil)
 				: denied(gate);
 		}),
 
 		/** Release control and share the sign-ins made meanwhile with the other browsers. */
-		POST("/bot/v1/bots/:botId/computer/handback", async (request, { params }) => {
+		POST("/bot/v1/bots/:botId/computer/handback", async (request, { params, waitUntil }) => {
 			const gate = await authenticate(request);
 			return gate.ok
-				? computer.releaseControl(gate.access, params.botId, { handBack: true })
+				? computer.releaseControl(gate.access, params.botId, { handBack: true }, waitUntil)
 				: denied(gate);
 		}),
 

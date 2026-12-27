@@ -170,17 +170,26 @@ const handoverFor = (screen: ScreenAllocation | null, botId: string): Handover |
 	) ?? null;
 
 /**
- * Bring a member's tab to the front of the shared window, best-effort: the one
- * it asked for help with, or else its own. HQ's desk shows whoever is asking.
+ * Starts the browser if needed and brings a member's tab to the front: the one it
+ * asked for help with, or else its own. HQ's desk shows whoever is asking. Only a
+ * browser that does not start is a failure; the wrong tab in front is not.
  */
-async function activateFor(
+async function showMember(
+	hands: Hands,
 	workspaceId: string,
 	botId: string,
 	screen: ScreenAllocation,
-): Promise<void> {
-	const targetId = handoverFor(screen, botId)?.targetId ?? (await tabForMember(workspaceId, botId));
-	if (targetId === null) return;
-	await withComputer((hands) => hands.browser.activate(screen.n, targetId)).catch(() => undefined);
+): Promise<{ started: boolean }> {
+	const { started } = await hands.screen.ensure(screen.n, { wait: false });
+	const handover = handoverFor(screen, botId);
+	const targetId = handover?.targetId ?? (await tabForMember(workspaceId, botId));
+	if (targetId !== null) await hands.browser.activate(screen.n, targetId).catch(() => undefined);
+	if (started && handover !== null && handover.url !== null) {
+		// The browser restarted since the Bot asked. It reopens its last tabs; only
+		// if it came back empty does the page the Bot was on get opened.
+		await hands.browser.open(screen.n, handover.url, { ifBlank: true }).catch(() => undefined);
+	}
+	return { started };
 }
 
 const noBot = () => json({ error: "no such bot" }, 404);
@@ -241,15 +250,16 @@ export async function openBrowser(
 	if (wantsControl && control?.by !== access.user) {
 		return control === null ? json({ error: "Take control first." }, 409) : heldBy(control);
 	}
-	const started = await withComputer((hands) => hands.screen.ensure(screen.n, { wait: false }));
-	if (!started.ok) {
-		const unreachable = started.response.status === 502;
+	// One wait covers all of it: Next.js gives up on a forwarded request after 30 seconds.
+	const shown = await withComputer((hands) =>
+		showMember(hands, access.workspaceId, bot.id, screen),
+	);
+	if (!shown.ok) {
+		const unreachable = shown.response.status === 502;
 		if (unreachable && screen.browser.state !== "error") await setBrowserState(screen.n, "error");
-		return started.response;
+		return shown.response;
 	}
-	if (started.value.started || screen.browser.state !== "on") await setBrowserState(screen.n, "on");
-	// Watching this member: bring its tab to the front so the live picture is its work.
-	await activateFor(access.workspaceId, bot.id, screen);
+	if (shown.value.started || screen.browser.state !== "on") await setBrowserState(screen.n, "on");
 	return connection(bot.id, screen, wantsControl ? "control" : "view", { host });
 }
 
@@ -266,7 +276,11 @@ async function watchBrowser(access: Access, botId: string, host: string | null):
 	return connection(botId, screen, "view", { keepAlive: false, host });
 }
 
-/** Take control of the team's browser. Every Bot's browser tools wait until it is released. */
+/**
+ * Take control of the team's browser. Every Bot's browser tools wait until it is released.
+ * This only records who has control: the console then opens the browser (`openBrowser`),
+ * which starts it and answers with what went wrong if it cannot.
+ */
 export async function takeControl(
 	request: Request,
 	access: Access,
@@ -298,18 +312,7 @@ export async function takeControl(
 			text: `${access.user} took control of the team's browser.`,
 		});
 	}
-	const started = await withComputer((hands) => hands.screen.ensure(screen.n, { wait: false }));
-	if (!started.ok) return started.response;
-	// Control should land on this member's own tab, not whatever was last on screen.
-	await activateFor(access.workspaceId, bot.id, screen);
-	const url = handoverFor(screen, bot.id)?.url ?? null;
-	if (started.value.started && url !== null) {
-		// The browser restarted since the Bot asked. It reopens its last tabs; only
-		// if it came back empty does the page the Bot was on get opened.
-		await withComputer((hands) => hands.browser.open(screen.n, url, { ifBlank: true }));
-	}
-	const held = (await teamScreen(access.workspaceId)) ?? screen;
-	return connection(bot.id, held, "control", { host: requestHost(request) });
+	return json({ controlling: true });
 }
 
 /**
@@ -362,6 +365,7 @@ export async function releaseControl(
 	access: Access,
 	botId: string | undefined,
 	options: { handBack: boolean },
+	waitUntil: (work: Promise<unknown>) => void,
 ): Promise<Response> {
 	const bot = await botFor(access, botId);
 	if (bot === null) return noBot();
@@ -373,28 +377,21 @@ export async function releaseControl(
 	if (screen === null || current === null) {
 		return json({
 			released: true,
-			synced: 0,
 			requestId: handover?.requestId ?? null,
 			room: handover?.room ?? null,
 		});
 	}
 	if (current.by !== access.user) return heldBy(current);
 
-	let synced = 0;
-	if (options.handBack) {
-		const outcome = await withComputer((hands) => hands.identity.sync(screen.n), 45_000);
-		if (outcome.ok) synced = outcome.value.synced;
-	}
-	// Wherever the person left the browser is where it reopens after a restart.
-	await withComputer((hands) => hands.browser.saveTabs(screen.n), 20_000);
 	await setControl(screen.n, null);
+	let botIsWaiting = handover !== null;
 	if (options.handBack && handover !== null && handover.jobId !== null) {
 		// The Bot's request is answered from the thread once control is back. If the
 		// job that asked has since ended, nobody will answer it: the person did the
 		// step, so the handover is over.
 		const job = await getJob(access.workspaceId, handover.jobId).catch(() => null);
-		const over = job === null || ["done", "failed", "cancelled"].includes(job.status);
-		if (over)
+		botIsWaiting = job !== null && !["done", "failed", "cancelled"].includes(job.status);
+		if (!botIsWaiting)
 			await endHandovers(
 				access.workspaceId,
 				(entry) => entry.requestId === handover.requestId,
@@ -408,12 +405,22 @@ export async function releaseControl(
 			text: `${access.user} handed the team's browser back.`,
 		});
 	}
+	// Never await this: it can take longer than the 30 seconds Next.js allows a forwarded
+	// request. A waiting Bot saves the sign-ins itself (request_takeover): when two saves run
+	// at once, one can fail.
+	const saveSignIns = options.handBack && !botIsWaiting;
+	waitUntil(saveBrowser(screen.n, saveSignIns).catch(() => undefined));
 	return json({
 		released: true,
-		synced,
 		requestId: current.requestId ?? handover?.requestId ?? null,
 		room: handover?.room ?? null,
 	});
+}
+
+/** Keeps what a person left in the browser: where it reopens after a restart, and what they signed in to. */
+async function saveBrowser(n: number, saveSignIns: boolean): Promise<void> {
+	await withComputer((hands) => hands.browser.saveTabs(n));
+	if (saveSignIns) await withComputer((hands) => hands.identity.sync(n), 45_000);
 }
 
 /** The still frame of the team's screen, refreshed as Bots work. Never wakes the computer. */
