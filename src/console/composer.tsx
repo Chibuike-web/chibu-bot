@@ -45,12 +45,18 @@ import { sendMessage, prewarmRoom, cancelTurn, type RoomStore } from "./room-sto
 import { suggestionsFor } from "./suggestions";
 import type { Member } from "./types";
 
+interface Dictated extends ArrayLike<{ readonly transcript: string }> {
+	readonly isFinal: boolean;
+}
 interface Dictation {
 	lang: string;
+	continuous: boolean;
 	interimResults: boolean;
 	onresult:
-		| ((event: { readonly results: ArrayLike<ArrayLike<{ readonly transcript: string }>> }) => void)
+		| ((event: { readonly resultIndex: number; readonly results: ArrayLike<Dictated> }) => void)
 		| null;
+	onstart: (() => void) | null;
+	onerror: ((event: { readonly error: string }) => void) | null;
 	onend: (() => void) | null;
 	start(): void;
 	stop(): void;
@@ -106,6 +112,7 @@ export function Composer({
 	const area = useRef<HTMLTextAreaElement>(null);
 	const picker = useRef<HTMLInputElement>(null);
 	const recognition = useRef<Dictation | null>(null);
+	const keepListening = useRef(false);
 	const Recognition = dictationApi();
 	const team = useTeam();
 	const [caret, setCaret] = useState(0);
@@ -144,7 +151,19 @@ export function Composer({
 		if (window.innerWidth >= 640) area.current?.focus({ preventScroll: true });
 	}, []);
 
-	useEffect(() => () => recognition.current?.stop(), []);
+	useEffect(
+		() => () => {
+			keepListening.current = false;
+			recognition.current?.stop();
+		},
+		[],
+	);
+
+	useEffect(() => {
+		if (notice === null) return;
+		const timer = window.setTimeout(() => setNotice(null), 8_000);
+		return () => window.clearTimeout(timer);
+	}, [notice]);
 
 	// Collapse only when empty: the wider row would make text near the limit flip back and forth.
 	useLayoutEffect(() => {
@@ -157,6 +176,7 @@ export function Composer({
 		const message = value.trim();
 		if (message === "") return;
 		// Not stop(): its last result would put the sent words back in the box.
+		keepListening.current = false;
 		recognition.current?.abort();
 		setText("");
 		setCaret(0);
@@ -267,24 +287,77 @@ export function Composer({
 
 	const dictate = () => {
 		if (recognition.current !== null) {
+			keepListening.current = false;
 			recognition.current.stop();
 			return;
 		}
 		if (Recognition === undefined) return;
 		const session = new Recognition();
-		const before = text;
+		let settled = "";
+		let shown = "";
 		session.lang = navigator.language;
+		session.continuous = true;
 		session.interimResults = true;
-		session.onresult = (event) => {
-			const spoken = Array.from(event.results, (result) => result[0]?.transcript ?? "").join("");
-			setText(`${before}${before === "" ? "" : " "}${spoken}`);
+		session.onstart = () => {
+			shown = area.current?.value ?? "";
+			settled = /\S$/.test(shown) ? `${shown} ` : shown;
+			setListening(true);
 		};
-		session.onend = () => {
+		session.onresult = (event) => {
+			const written = area.current?.value ?? "";
+			if (written !== shown) settled = written;
+			let hearing = "";
+			for (const result of Array.from(event.results).slice(event.resultIndex)) {
+				const words = result[0]?.transcript ?? "";
+				if (result.isFinal) settled += words;
+				else hearing += words;
+			}
+			shown = settled + hearing;
+			// The next result compares the box with this text, so it must be in the box by then.
+			flushSync(() => setText(shown));
+		};
+		session.onerror = (event) => {
+			if (event.error === "no-speech") return;
+			keepListening.current = false;
+			switch (event.error) {
+				case "aborted":
+					return;
+				case "not-allowed":
+				case "service-not-allowed":
+					setNotice(
+						"Your browser is blocking dictation. Allow the microphone for this site, or try another browser such as Chrome.",
+					);
+					return;
+				case "audio-capture":
+					setNotice("Could not find a microphone. Check that one is connected.");
+					return;
+				case "network":
+					setNotice(
+						"Could not reach your browser's dictation service. Check your connection, or try another browser such as Chrome.",
+					);
+					return;
+				default:
+					setNotice("Dictation stopped. Try again.");
+			}
+		};
+		const finish = () => {
 			recognition.current = null;
 			setListening(false);
 		};
+		session.onend = () => {
+			if (!keepListening.current) {
+				finish();
+				return;
+			}
+			// Browsers end a long silence themselves. Without the wait, one that keeps ending would loop.
+			window.setTimeout(() => {
+				if (keepListening.current) session.start();
+				else finish();
+			}, 300);
+		};
 		recognition.current = session;
-		setListening(true);
+		keepListening.current = true;
+		setNotice(null);
 		session.start();
 	};
 
