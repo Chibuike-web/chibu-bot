@@ -988,12 +988,12 @@ function ConnectorDetail({
 							onChange={(next) => void onPatch({ enabled: next })}
 						/>
 					</Row>
-					<Row>
+					<Row className="flex-col items-stretch sm:flex-row sm:items-center">
 						<RowMain title="Ask me first">
 							When a person is asked before HQ or a Bot uses it.
 						</RowMain>
 						<GateSelect
-							className="max-w-[46%]"
+							className="w-full sm:w-fit"
 							align="end"
 							value={connector.gate}
 							disabled={busy}
