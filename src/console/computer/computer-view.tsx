@@ -221,15 +221,11 @@ export function ComputerView({
 	const off =
 		screen === "error" || (screen === "connecting" && member.computer.browser === "error");
 	const down = off || screen === "starting";
-	const status = controlling
-		? "You're in control"
-		: heldByOther
-			? `${control.by} has control`
-			: off
-				? "Off"
-				: screen === "starting"
-					? "Starting"
-					: `${state}${member.action ? ` · ${member.action}` : ""}`;
+	let status: string = state;
+	if (off) status = "Off";
+	else if (screen === "starting") status = "Starting";
+	else if (controlling) status = "You're in control";
+	else if (heldByOther) status = `${control.by} has control`;
 	const reason =
 		handover?.reason ?? (request ? String(request.action?.input?.reason ?? request.prompt) : null);
 	const returnLabel = member.kind === "hq" ? "Return control" : `Return control to ${member.name}`;
