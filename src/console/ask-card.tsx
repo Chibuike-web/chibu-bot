@@ -231,7 +231,7 @@ export function AskCard({
 				<span
 					className={cn(
 						"flex items-start gap-1.5 text-muted-foreground",
-						selection ? "self-end" : "max-w-[40%] text-right",
+						selection ? "self-end" : "flex-none whitespace-nowrap",
 					)}
 				>
 					{resolution.outcome === "ignored" || unsent ? (
