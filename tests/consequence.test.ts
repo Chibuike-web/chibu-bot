@@ -417,6 +417,30 @@ describe("classifyAction", () => {
 		).toBe("consequential");
 	});
 
+	it("lets a site's permission cover Enter in an ordinary field, but not where it may send", () => {
+		const enter = (name: string, url = "https://app.notion.com/p/1") =>
+			classifyAction({
+				kind: "submit",
+				url,
+				tree: tree("textbox", name),
+				dom: dom({ tag: "INPUT", type: "text", name }),
+			});
+		for (const name of ["Type a new option…", "Type property name…", "New page"])
+			expect(enter(name), name).toMatchObject({ verdict: "unknown", siteCanAllow: true });
+		for (const name of [
+			"",
+			"Message #general",
+			"Type a message",
+			"Message Body",
+			"Reply…",
+			"Add a comment…",
+			"Ask AI",
+			"Email",
+		])
+			expect(enter(name).siteCanAllow, name).toBe(false);
+		expect(enter("Quantity", "https://shop.example/checkout").siteCanAllow).toBe(false);
+	});
+
 	it("lets Enter through in a search, and asks everywhere else", () => {
 		const search = classifyAction({
 			kind: "submit",

@@ -273,6 +273,21 @@ const UI_LOCAL_LABEL = new RegExp(
 /** The words that ask on every site, and the ones read in a link's address: /messages/42/delete. */
 export const COMMITTING_WORDS = wordList(COMMITTING);
 
+/** Names of a field where Enter sends what was typed. "Reply" and "Comment" already ask as committing words. */
+const MESSAGE_FIELD = wordList([
+	"message",
+	"messages",
+	"chat",
+	"dm",
+	"email",
+	"mail",
+	"body",
+	"compose",
+	"respond",
+	"say",
+	"ask",
+]);
+
 /** Whole labels that only move around the page or put something away. */
 const MOVING_LABEL =
 	/^(?:close|dismiss|back|go back|(?:show|see|view|load) (?:more|less|all)|(?:expand|collapse)(?: all)?|(?:next|previous) page|menu|open menu|search|sort|filters?)$/;
@@ -309,7 +324,7 @@ const NAVIGATING_ROLES = new Set([
 /** Roles that do whatever their handler does. */
 const BUTTON_ROLES = new Set(["button", "switch", "img", "image", "generic", ""]);
 
-/** Why an ordinary button asks. */
+/** Why an ordinary button, or Enter in an ordinary field, asks. */
 export const SITE_NOT_ALLOWED = "Bots have not been allowed to work on this site";
 
 /** The site an address is on, as a permission names it; null when it is not a web page. */
@@ -471,7 +486,16 @@ export function classifyAction(facts: ActionFacts): Classification {
 		} else if (!search) {
 			// Enter in a field with no form is whatever the app makes of it, and in a
 			// chat or mail composer that is "send".
-			flag("unknown", "Enter in this field is handled by the page's own code");
+			const name = tree?.name ?? "";
+			if (MONEY_PATH.test(path(facts.url))) {
+				flag("consequential", `this is a payment or order page (${path(facts.url)})`);
+			} else if (name === "") {
+				flag("unknown", "the field has no name to check, and Enter may send what was typed");
+			} else if (MESSAGE_FIELD.test(name)) {
+				flag("unknown", "Enter in this field may send what was typed");
+			} else {
+				flagUnlessAllowed("unknown", SITE_NOT_ALLOWED);
+			}
 		}
 	}
 

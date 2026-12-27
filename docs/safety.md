@@ -65,20 +65,21 @@ approval.
 Every click, Enter, selection, checkbox and upload is decided once, before it
 happens. What it does then is not watched or held back.
 
-| Action                                                                                                                                                                                           | What happens                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| Words that send, pay, publish, share, delete or confirm; submitting a non-GET form or one posting to another site; a button on a checkout or payment page; a file upload; Enter outside a search | asks, on every site                                 |
-| A button that cannot be read, such as one with no words that opens no menu, or in a frame from another site                                                                                      | asks, on every site                                 |
-| Links, tabs, menus, "Close", "Show more", filters and typing                                                                                                                                     | goes ahead                                          |
-| Any other button ("New page", "Save", "Continue"), and switches                                                                                                                                  | goes ahead on a site you allowed, asks on any other |
+| Action                                                                                                                                                                                                                                                                | What happens                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Words that send, pay, publish, share, delete or confirm; submitting a non-GET form or one posting to another site; a button, or Enter outside a search, on a checkout or payment page; a file upload; Enter in a message, reply or comment field, or one with no name | asks, on every site                                 |
+| A button that cannot be read, such as one with no words that opens no menu, or in a frame from another site                                                                                                                                                           | asks, on every site                                 |
+| Links, tabs, menus, "Close", "Show more", filters and typing                                                                                                                                                                                                          | goes ahead                                          |
+| Any other button ("New page", "Save", "Continue"), switches, and Enter in any other field outside a search                                                                                                                                                            | goes ahead on a site you allowed, asks on any other |
 
 You allow a site on the approval card ("Always allow on www.notion.so") or in
 Settings, Browser (`BOT_BROWSER_WORK_SITES`). It holds for every Bot in the
 workspace. A Bot or a page cannot add one.
 
 Words and structure cannot see a button labelled "Continue" or "Done" whose
-page script posts an order. On a site you have not allowed it asks; on one you
-have, it goes ahead. Allow only sites where ordinary edits are fine.
+page script posts an order, or a chat box whose name does not say it is one. On
+a site you have not allowed it asks; on one you have, it goes ahead. Allow only
+sites where ordinary edits are fine.
 
 An approval is bound to the exact page address (query and fragment included)
 and the element as it looked: its role, name, form target, its row and

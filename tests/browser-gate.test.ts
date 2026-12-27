@@ -762,7 +762,36 @@ describe("sites the person let Bots work on", () => {
 			});
 	});
 
-	it("still asks to submit a form or press Enter on an allowed site", async () => {
+	it("presses Enter in an ordinary field on an allowed site, and offers to allow it on any other", async () => {
+		const page = notes();
+		page.tree += '\n- textbox "Type a new option…" [ref=e10]\n- textbox "Message Ana" [ref=e11]';
+		for (const [ref, name] of [
+			["e10", "Type a new option…"],
+			["e11", "Message Ana"],
+		] as const)
+			page.elements[ref] = {
+				role: "textbox",
+				name,
+				dom: { ...button(name), tag: "INPUT", type: "text" },
+			};
+		const { tools } = await setup(page);
+		const fill = (target: string) =>
+			tools.fill.execute({ target, value: "Blocked", submit: true }, ctxFor("sess_A"));
+
+		const held = await fill("@e10");
+		expect(held).toMatchObject({ submitted: false, needsApproval: true });
+		expect(held.proposal).toMatchObject({ site: "www.notes.example" });
+
+		await allow("www.notes.example");
+		expect(await fill("@e10")).toMatchObject({ filled: true, submitted: true });
+		expect(clicks()).toEqual([["press", "Enter"]]);
+
+		const message = await fill("@e11");
+		expect(message).toMatchObject({ submitted: false, needsApproval: true });
+		expect(message.proposal).not.toHaveProperty("site");
+	});
+
+	it("still asks to submit a form on an allowed site", async () => {
 		const { tools } = await setup();
 		await allow("mail.example.com");
 		expect(

@@ -553,7 +553,7 @@ export const SETTINGS: readonly SettingDef[] = [
 		env: "BOT_BROWSER_WORK_SITES",
 		area: "Browser",
 		label: "Sites Bots may work on without asking",
-		help: "Comma separated. Sending, paying, publishing, sharing and deleting still ask.",
+		help: "Comma separated. Messages, paying, publishing, sharing and deleting still ask.",
 		scope: "workspace",
 		tier: "live",
 		kind: { type: "list", placeholder: "www.notion.so, linear.app" },
