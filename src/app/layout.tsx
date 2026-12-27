@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
+import { LAYOUT_SCRIPT } from "./layout-script";
 import { THEME_SCRIPT } from "./theme-script";
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 		<html lang="en" suppressHydrationWarning>
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+				<script dangerouslySetInnerHTML={{ __html: LAYOUT_SCRIPT }} />
 			</head>
 			<body>
 				<div className="isolate">

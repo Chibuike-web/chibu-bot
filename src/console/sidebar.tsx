@@ -81,6 +81,7 @@ import { shortWhen, withoutEmoji } from "./format";
 import { useScreen } from "./panel";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { restartRoom, roomStore } from "./room-store";
+import { RosterSkeleton } from "./skeletons";
 import { useThemePreference } from "./theme";
 import type { Board, Hover, Member } from "./types";
 
@@ -138,7 +139,13 @@ function useAppsConnected(): boolean {
 
 export function Sidebar() {
 	const app = useContext(ConsoleContext);
-	if (app === null) return null;
+	const { bot } = useParams<{ bot?: string }>();
+	if (app === null)
+		return (
+			<RosterSkeleton
+				className={bot === undefined ? "fixed inset-0 z-50 sm:static" : "hidden sm:flex"}
+			/>
+		);
 
 	if (!app.isMobile)
 		return (

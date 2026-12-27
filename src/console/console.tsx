@@ -2,7 +2,7 @@
 
 import { XIcon } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
 import { MemoryPage } from "./memory-page";
 import { useProfileEditor } from "./panel";
+import { usePanelWidth } from "./panel-frame";
 import { ConnectorsPage } from "./connectors-page";
 import { UsagePage } from "./usage-page";
 import { ModelsPage } from "./models-page";
@@ -90,6 +91,7 @@ export function Console({ children }: { children: ReactNode }) {
 	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
 	const [panelOpenings, setPanelOpenings] = useState(0);
+	const { width: panelWidth } = usePanelWidth();
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
 	const rosterOpen = rosterChoice ?? (isMobile && bot === undefined);
@@ -204,7 +206,9 @@ export function Console({ children }: { children: ReactNode }) {
 	if (board === null)
 		return (
 			<>
-				<ConsoleContext value={null}>{children}</ConsoleContext>
+				<div className="grid h-dvh overflow-hidden bg-ground sm:grid-cols-[var(--saved-sidebar-width,300px)_minmax(0,1fr)_auto]">
+					<ConsoleContext value={null}>{children}</ConsoleContext>
+				</div>
 				{reconnecting}
 			</>
 		);
@@ -232,6 +236,7 @@ export function Console({ children }: { children: ReactNode }) {
 						: "sm:grid-cols-[0px_minmax(0,1fr)_auto]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
+				style={{ "--saved-panel-width": panelOpen ? `${panelWidth}px` : "0px" } as CSSProperties}
 				data-panel={panelOpen ? "open" : "closed"}
 				data-resizing={resizing ? "" : undefined}
 			>

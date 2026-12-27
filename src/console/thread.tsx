@@ -9,6 +9,7 @@ import { ChatPane } from "./chat";
 import { ConsoleContext } from "./console-context";
 import { DetailsPanel } from "./panel";
 import { PanelFrame } from "./panel-frame";
+import { ThreadSkeleton } from "./skeletons";
 import type { Member } from "./types";
 
 /**
@@ -46,7 +47,8 @@ export function Thread({ name }: { name: string }) {
 		if (member) thread?.activate(member.id);
 	}, [member?.id]);
 
-	if (thread === null || member === undefined) return null;
+	if (thread === null) return <ThreadSkeleton />;
+	if (member === undefined) return null;
 	const { board, isTablet, isMobile, showPanel, computerView } = thread;
 
 	const details = (

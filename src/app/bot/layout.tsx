@@ -3,6 +3,7 @@ import { type ReactNode, Suspense } from "react";
 
 import { Console } from "@/console/console";
 import { Sidebar } from "@/console/sidebar";
+import { RosterSkeleton, ThreadSkeleton } from "@/console/skeletons";
 
 import { ServiceWorker } from "./service-worker";
 
@@ -24,7 +25,14 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 			{/* With credentials, so a deployment behind Vercel Authentication still serves it to the browser. */}
 			<link rel="manifest" href="/bot/manifest.webmanifest" crossOrigin="use-credentials" />
 			<ServiceWorker />
-			<Suspense fallback={null}>
+			<Suspense
+				fallback={
+					<div className="grid h-dvh overflow-hidden bg-ground sm:grid-cols-[var(--saved-sidebar-width,300px)_minmax(0,1fr)_auto]">
+						<RosterSkeleton className="hidden sm:flex" />
+						<ThreadSkeleton />
+					</div>
+				}
+			>
 				<Console>
 					<Sidebar />
 					{children}
