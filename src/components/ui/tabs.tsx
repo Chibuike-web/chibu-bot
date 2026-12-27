@@ -67,7 +67,7 @@ function TabsIndicator({ className, ...props }: TabsPrimitive.Indicator.Props) {
 		<TabsPrimitive.Indicator
 			data-slot="tabs-indicator"
 			className={cn(
-				"absolute top-(--active-tab-top) left-(--active-tab-left) h-(--active-tab-height) w-(--active-tab-width) transition-[left,width] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+				"absolute top-(--active-tab-top) left-(--active-tab-left) h-(--active-tab-height) w-(--active-tab-width) transition-[top,left,width,height] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
 				className,
 			)}
 			{...props}
