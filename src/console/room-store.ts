@@ -223,22 +223,6 @@ export interface Unsent {
 /** `old` marks what was said after a message the thread later went back to: still readable, on the old branch. */
 export type TimelineItem = (RoomItem | StepsItem | JobItem) & { readonly old?: boolean };
 
-export interface RoomSnapshot {
-	readonly loaded: boolean;
-	readonly items: readonly RoomItem[];
-	/** Assistant text still streaming in. */
-	readonly drafts: readonly string[];
-	readonly asks: ReadonlyMap<string, InputRequest>;
-	readonly resolutions: ReadonlyMap<string, InputResolution>;
-	readonly answering: ReadonlySet<string>;
-	readonly offers: ReadonlyMap<string, OfferCard>;
-	/** Sent, not yet confirmed by the stream. */
-	readonly optimistic: readonly string[];
-	readonly unsent: readonly Unsent[];
-	readonly live: boolean;
-	readonly liveLabel: string | null;
-}
-
 const TOOL_WORDS: Readonly<Record<string, string>> = {
 	hire_bot: "Hiring",
 	assign_job: "Writing the brief",
@@ -348,24 +332,24 @@ function requestFailure(error: unknown): string {
 		: "Something went wrong. Try again in a moment.";
 }
 
-interface RoomState {
-	items: RoomItem[];
-	drafts: Map<string, string>;
-	asks: Map<string, InputRequest>;
-	resolutions: Map<string, InputResolution>;
-	calls: Map<string, SeenCall>;
-	offers: Map<string, OfferCard>;
-	joinedCalls: string[];
-	parts: Map<string, string>;
-	signIns: Map<string, string>;
-	answering: Set<string>;
-	optimistic: string[];
-	unsent: Unsent[];
-	live: boolean;
-	liveLabel: string | null;
-	loaded: boolean;
-	terminal: boolean;
-	awaitingJob: boolean;
+export interface RoomState {
+	readonly items: readonly RoomItem[];
+	readonly drafts: ReadonlyMap<string, string>;
+	readonly asks: ReadonlyMap<string, InputRequest>;
+	readonly resolutions: ReadonlyMap<string, InputResolution>;
+	readonly calls: ReadonlyMap<string, SeenCall>;
+	readonly offers: ReadonlyMap<string, OfferCard>;
+	readonly joinedCalls: readonly string[];
+	readonly parts: ReadonlyMap<string, string>;
+	readonly signIns: ReadonlyMap<string, string>;
+	readonly answering: ReadonlySet<string>;
+	readonly optimistic: readonly string[];
+	readonly unsent: readonly Unsent[];
+	readonly live: boolean;
+	readonly liveLabel: string | null;
+	readonly loaded: boolean;
+	readonly terminal: boolean;
+	readonly awaitingJob: boolean;
 }
 
 export interface RoomStore {
@@ -373,15 +357,14 @@ export interface RoomStore {
 	state: RoomState;
 	seen: Set<string>;
 	unanswered: Map<string, ReturnType<typeof setTimeout>>;
-	recovered: Set<string>;
 	sessionIds: string | null;
-	index: number;
+	// null means the conversation on screen is from an old stream. Rebuild it when the new one arrives.
+	cursor: number | null;
 	idle: number;
 	controller: AbortController | null;
 	wake: (() => void) | null;
 	prewarmed: boolean;
 	listeners: Set<() => void>;
-	snapshot: RoomSnapshot;
 	emitQueued: boolean;
 }
 
@@ -408,21 +391,18 @@ function initialState(): RoomState {
 }
 
 export function createRoomStore(room: string): RoomStore {
-	const state = initialState();
 	return {
 		room,
-		state,
+		state: initialState(),
 		seen: new Set(),
 		unanswered: new Map(),
-		recovered: new Set(),
 		sessionIds: null,
-		index: 0,
+		cursor: 0,
 		idle: 0,
 		controller: null,
 		wake: null,
 		prewarmed: false,
 		listeners: new Set(),
-		snapshot: capture(state),
 		emitQueued: false,
 	};
 }
@@ -443,37 +423,23 @@ export function subscribeRoom(store: RoomStore, listener: () => void): () => voi
 	void follow(store);
 	return () => {
 		store.listeners.delete(listener);
-		if (store.listeners.size === 0) store.controller?.abort();
+		if (store.listeners.size > 0) return;
+		store.controller?.abort();
+		store.wake?.();
 	};
 }
 
-export function getRoomSnapshot(store: RoomStore): RoomSnapshot {
-	return store.snapshot;
+export function getRoomState(store: RoomStore): RoomState {
+	return store.state;
 }
 
-// Published collections must never be mutated. React may still be rendering an older snapshot.
-function capture(state: RoomState): RoomSnapshot {
-	return {
-		loaded: state.loaded,
-		items: state.items,
-		drafts: [...state.drafts.values()].filter((draft) => draft.trim() !== ""),
-		asks: state.asks,
-		resolutions: state.resolutions,
-		answering: state.answering,
-		offers: state.offers,
-		optimistic: state.optimistic,
-		unsent: state.unsent,
-		live: state.live,
-		liveLabel: state.liveLabel,
-	};
-}
-
-function emit(store: RoomStore): void {
+function updateRoom(store: RoomStore, state: RoomState): void {
+	if (state === store.state) return;
+	store.state = state;
 	if (store.emitQueued) return;
 	store.emitQueued = true;
 	queueMicrotask(() => {
 		store.emitQueued = false;
-		store.snapshot = capture(store.state);
 		for (const listener of store.listeners) listener();
 	});
 }
@@ -486,60 +452,69 @@ export function prewarmRoom(store: RoomStore): void {
 	);
 }
 
-export async function resendMessage(store: RoomStore, unsent: Unsent): Promise<void> {
-	store.state.unsent = store.state.unsent.filter((entry) => entry !== unsent);
-	await sendMessage(store, unsent.message);
+export function resendMessage(store: RoomStore, unsent: Unsent): Promise<void> {
+	updateRoom(store, {
+		...store.state,
+		unsent: store.state.unsent.filter((entry) => entry !== unsent),
+	});
+	return sendMessage(store, unsent.message);
 }
 
-export async function retryReply(store: RoomStore, message: string): Promise<void> {
-	store.state.items = withoutFailedReply(store.state.items, message);
-	await sendMessage(store, message);
+export function retryReply(store: RoomStore, message: string): Promise<void> {
+	if (endsWithFailedReply(store.state.items, message))
+		updateRoom(store, { ...store.state, items: store.state.items.slice(0, -2) });
+	return sendMessage(store, message);
 }
 
-function withoutFailedReply(items: RoomItem[], message: string): RoomItem[] {
+function endsWithFailedReply(items: readonly RoomItem[], message: string): boolean {
 	const failed = items.at(-1);
-	return failed?.kind === "notice" && failed.resend === message ? items.slice(0, -2) : items;
+	return failed?.kind === "notice" && failed.resend === message;
 }
 
 export function tickOffer(store: RoomStore, callId: string, botId: string, checked: boolean): void {
-	const offer = store.state.offers.get(callId);
+	const { state } = store;
+	const offer = state.offers.get(callId);
 	if (offer === undefined) return;
 	const unticked = new Set(offer.unticked);
 	if (checked) unticked.delete(botId);
 	else unticked.add(botId);
-	store.state.offers = new Map(store.state.offers).set(callId, { ...offer, unticked });
-	emit(store);
+	const offers = new Map(state.offers).set(callId, { ...offer, unticked });
+	updateRoom(store, { ...state, offers });
 }
 
-async function hireTicked(store: RoomStore, message: string): Promise<boolean> {
-	const offer = [...store.state.offers.values()].find(
+function selectedHire(state: RoomState, message: string) {
+	const offer = [...state.offers.values()].find(
 		({ outcome, bots, unticked }) => outcome === "open" && bots.some((bot) => unticked.has(bot.id)),
 	);
-	if (offer === undefined || offer.requestId === null || store.state.answering.has(offer.requestId))
-		return false;
+	if (!offer || offer.requestId === null || state.answering.has(offer.requestId)) return null;
 	const ticked = offer.bots.filter((bot) => !offer.unticked.has(bot.id));
 	const names = ticked.map((bot) => bot.name);
-	if (!saysYes(message, names)) return false;
-	if (ticked.length === 0) {
-		store.state.unsent = [
-			...store.state.unsent,
-			{ message, reason: "Tick the Bots you want to hire first." },
-		];
-		emit(store);
-		return true;
-	}
-	await answerRequest(store, offer.requestId, "hire", ticked.map((bot) => bot.id).join(" "));
-	return true;
-}
-
-function withPendingMessage(state: RoomState, message: string): RoomState {
-	return { ...state, optimistic: [...state.optimistic, message], loaded: true, terminal: false };
+	if (!saysYes(message, names)) return null;
+	return { requestId: offer.requestId, botIds: ticked.map((bot) => bot.id) };
 }
 
 export async function sendMessage(store: RoomStore, message: string): Promise<void> {
-	if (await hireTicked(store, message)) return;
-	store.state = withPendingMessage(store.state, message);
-	emit(store);
+	const hire = selectedHire(store.state, message);
+	if (hire) {
+		if (hire.botIds.length === 0) {
+			updateRoom(store, {
+				...store.state,
+				unsent: [
+					...store.state.unsent,
+					{ message, reason: "Tick the Bots you want to hire first." },
+				],
+			});
+		} else {
+			await answerRequest(store, hire.requestId, "hire", hire.botIds.join(" "));
+		}
+		return;
+	}
+	updateRoom(store, {
+		...store.state,
+		optimistic: [...store.state.optimistic, message],
+		loaded: true,
+		terminal: false,
+	});
 	try {
 		const response = await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/messages`, {
 			method: "POST",
@@ -564,34 +539,36 @@ export async function sendMessage(store: RoomStore, message: string): Promise<vo
 			switchSession(store);
 		void follow(store);
 		poke(store);
-		expectReply(store, message);
+		expectReply(store, message, { recovered: false });
 	} catch (error) {
-		const pending = store.state.optimistic.indexOf(message);
-		if (pending >= 0) store.state.optimistic = store.state.optimistic.toSpliced(pending, 1);
 		// A request that never reached the server rejects with a TypeError, whose text is the browser's own.
 		const refused = error instanceof Error && !(error instanceof TypeError);
-		store.state.unsent = [
-			...store.state.unsent,
-			{ message, reason: refused ? error.message : null },
-		];
-		emit(store);
+		const { optimistic, unsent } = store.state;
+		const index = optimistic.indexOf(message);
+		updateRoom(store, {
+			...store.state,
+			optimistic: index === -1 ? optimistic : optimistic.toSpliced(index, 1),
+			unsent: [...unsent, { message, reason: refused ? error.message : null }],
+		});
 	}
 }
 
-function expectReply(store: RoomStore, message: string): void {
+function expectReply(
+	store: RoomStore,
+	message: string,
+	{ recovered }: { recovered: boolean },
+): void {
 	replied(store, message);
-	store.unanswered.set(
-		message,
-		setTimeout(() => {
-			store.unanswered.delete(message);
-			if (!store.state.optimistic.includes(message)) return;
-			if (store.recovered.has(message)) {
-				giveUp(store, message);
-				return;
-			}
-			void recover(store, message);
-		}, NO_REPLY_MS),
-	);
+	const timer = setTimeout(() => {
+		store.unanswered.delete(message);
+		if (!store.state.optimistic.includes(message)) return;
+		if (recovered) {
+			giveUp(store, message);
+			return;
+		}
+		void recover(store, message);
+	}, NO_REPLY_MS);
+	store.unanswered.set(message, timer);
 }
 
 async function recover(store: RoomStore, message: string): Promise<void> {
@@ -602,7 +579,7 @@ async function recover(store: RoomStore, message: string): Promise<void> {
 		});
 		if (response.status === 409) {
 			// Not wedged: the message waits for the open turn, which can last as long as a job.
-			expectReply(store, message);
+			expectReply(store, message, { recovered: false });
 			return;
 		}
 		if (!response.ok) throw new Error(await errorMessage(response, "The server refused."));
@@ -610,50 +587,55 @@ async function recover(store: RoomStore, message: string): Promise<void> {
 		if (!(error instanceof SignedOutError)) giveUp(store, message);
 		return;
 	}
-	store.recovered.add(message);
 	// Same thread, new session: drop the old follower and read the new one from its first event.
 	store.controller?.abort();
 	store.controller = null;
 	store.sessionIds = null;
-	store.index = 0;
-	store.state.terminal = false;
-	store.state.items = [
-		...store.state.items,
-		{
-			kind: "notice",
-			key: `recovered:${Date.now()}:${store.state.items.length}`,
-			at: new Date().toISOString(),
-			icon: "check",
-			label: "Thread restarted",
-			detail:
-				"It had stopped answering, so it was started fresh and your message sent again. It will not remember this conversation, only what is in Memory.",
-		},
-	];
-	emit(store);
-	expectReply(store, message);
+	const state = streamState(store.state, store.cursor);
+	store.cursor = 0;
+	updateRoom(store, {
+		...state,
+		terminal: false,
+		items: [
+			...state.items,
+			{
+				kind: "notice",
+				key: `recovered:${Date.now()}:${state.items.length}`,
+				at: new Date().toISOString(),
+				icon: "check",
+				label: "Thread restarted",
+				detail:
+					"It had stopped answering, so it was started fresh and your message sent again. It will not remember this conversation, only what is in Memory.",
+			},
+		],
+	});
+	expectReply(store, message, { recovered: true });
 	void follow(store);
 }
 
 function giveUp(store: RoomStore, message: string): void {
-	const pending = store.state.optimistic.indexOf(message);
-	if (pending < 0) return;
-	store.state.optimistic = store.state.optimistic.toSpliced(pending, 1);
-	store.state.items = [
-		...store.state.items,
-		{
-			kind: "notice",
-			key: `unanswered:${Date.now()}:${store.state.items.length}`,
-			at: new Date().toISOString(),
-			icon: "alert",
-			label: "No reply",
-			detail:
-				"The message was accepted, but this thread never picked it up, even after a restart. Check the server logs, or start the thread over.",
-			tone: "error",
-			action: "start-over",
-		},
-	];
-	store.state = settledState(store.state);
-	emit(store);
+	const { state } = store;
+	const index = state.optimistic.indexOf(message);
+	if (index < 0) return;
+	updateRoom(store, {
+		...state,
+		...settledFields(),
+		optimistic: state.optimistic.toSpliced(index, 1),
+		items: [
+			...state.items,
+			{
+				kind: "notice",
+				key: `unanswered:${Date.now()}:${state.items.length}`,
+				at: new Date().toISOString(),
+				icon: "alert",
+				label: "No reply",
+				detail:
+					"The message was accepted, but this thread never picked it up, even after a restart. Check the server logs, or start the thread over.",
+				tone: "error",
+				action: "start-over",
+			},
+		],
+	});
 }
 
 function replied(store: RoomStore, message: string): void {
@@ -670,8 +652,10 @@ export async function answerRequest(
 ): Promise<boolean> {
 	const trimmed = note.trim();
 	if (optionId === undefined && trimmed === "") return false;
-	store.state.answering = new Set(store.state.answering).add(requestId);
-	emit(store);
+	updateRoom(store, {
+		...store.state,
+		answering: new Set(store.state.answering).add(requestId),
+	});
 	try {
 		const response = await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/respond`, {
 			method: "POST",
@@ -692,9 +676,9 @@ export async function answerRequest(
 	} catch (error) {
 		const answering = new Set(store.state.answering);
 		answering.delete(requestId);
-		store.state.answering = answering;
-		if (error instanceof SignedOutError) emit(store);
-		else pushError(store, "Answer not sent", requestFailure(error));
+		updateRoom(store, { ...store.state, answering });
+		if (!(error instanceof SignedOutError))
+			pushError(store, "Answer not sent", requestFailure(error));
 		return false;
 	}
 }
@@ -756,45 +740,55 @@ function switchSession(store: RoomStore): void {
 export function restartRoom(store: RoomStore): void {
 	switchSession(store);
 	store.prewarmed = false;
-	store.state.unsent = [];
-	store.state.loaded = true;
-	emit(store);
+	store.cursor = 0;
+	updateRoom(store, {
+		...initialState(),
+		loaded: true,
+		optimistic: store.state.optimistic,
+	});
 	void follow(store);
 }
 
 function pushError(store: RoomStore, label: string, detail: string): void {
-	store.state.items = [
-		...store.state.items,
-		{
-			kind: "notice",
-			key: `error:${Date.now()}:${store.state.items.length}`,
-			at: new Date().toISOString(),
-			icon: "alert",
-			label,
-			tone: "error",
-			detail,
-		},
-	];
-	emit(store);
+	const { state } = store;
+	updateRoom(store, {
+		...state,
+		items: [
+			...state.items,
+			{
+				kind: "notice",
+				key: `error:${Date.now()}:${state.items.length}`,
+				at: new Date().toISOString(),
+				icon: "alert",
+				label,
+				tone: "error",
+				detail,
+			},
+		],
+	});
 }
 
-function settledState(state: RoomState): RoomState {
-	return { ...state, live: false, liveLabel: null, awaitingJob: false, drafts: new Map() };
+function settledFields() {
+	return { live: false, liveLabel: null, awaitingJob: false, drafts: new Map<string, string>() };
 }
 
 function reset(store: RoomStore): void {
 	for (const timer of store.unanswered.values()) clearTimeout(timer);
 	store.unanswered.clear();
 	store.seen.clear();
-	store.index = 0;
-	const { loaded, optimistic, unsent } = store.state;
-	store.state = { ...initialState(), loaded, optimistic, unsent };
+	store.cursor = null;
+}
+
+// A session change must not flash an empty transcript before the replacement stream arrives.
+function streamState(state: RoomState, cursor: number | null): RoomState {
+	if (cursor !== null) return state.loaded ? state : { ...state, loaded: true };
+	return { ...initialState(), loaded: true, optimistic: state.optimistic, unsent: state.unsent };
 }
 
 function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: string) {
 	const replies: string[] = [];
 	let speaking = false;
-	let state: RoomState = {
+	let state = {
 		...previous,
 		items: [...previous.items],
 		drafts: new Map(previous.drafts),
@@ -832,7 +826,7 @@ function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: s
 					const pending = state.optimistic.indexOf(message);
 					if (pending >= 0) state.optimistic.splice(pending, 1);
 					replies.push(message);
-					state.items = withoutFailedReply(state.items, message);
+					if (endsWithFailedReply(state.items, message)) state.items.splice(-2);
 					state.items.push({ kind: "you", key, at, text: message });
 					break;
 				}
@@ -995,7 +989,7 @@ function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: s
 					state.liveLabel = null;
 					break;
 				case "turn.paused":
-					state = settledState(state);
+					state = { ...state, ...settledFields() };
 					break;
 				case "turn.settled": {
 					for (const callId of state.joinedCalls)
@@ -1017,7 +1011,7 @@ function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: s
 							resend,
 						});
 					}
-					state = settledState(state);
+					state = { ...state, ...settledFields() };
 					break;
 				}
 				case "session.ended": {
@@ -1035,7 +1029,7 @@ function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: s
 						if (offer.outcome === "open")
 							state.offers.set(callId, { ...offer, outcome: "replaced" });
 					state.terminal = true;
-					state = settledState(state);
+					state = { ...state, ...settledFields() };
 					break;
 				}
 				default:
@@ -1065,7 +1059,7 @@ function poke(store: RoomStore): void {
 }
 
 async function follow(store: RoomStore): Promise<void> {
-	if (store.controller !== null || store.state.terminal) return;
+	if (store.controller !== null || (store.cursor !== null && store.state.terminal)) return;
 
 	const controller = new AbortController();
 	store.controller = controller;
@@ -1077,7 +1071,7 @@ async function follow(store: RoomStore): Promise<void> {
 			let response: Response;
 			try {
 				response = await fetch(
-					`/bot/v1/rooms/${encodeURIComponent(store.room)}/stream?startIndex=${store.index}`,
+					`/bot/v1/rooms/${encodeURIComponent(store.room)}/stream?startIndex=${store.cursor ?? 0}`,
 					{ credentials: "same-origin", signal: controller.signal },
 				);
 			} catch {
@@ -1086,20 +1080,21 @@ async function follow(store: RoomStore): Promise<void> {
 				continue;
 			}
 
+			if (controller.signal.aborted) break;
 			if (response.status === 503) {
 				redirectToLogin();
 				break;
 			}
 			if (response.status === 204) {
-				store.state.loaded = true;
-				emit(store);
-				// A first message may still be claiming its room; give it a moment.
-				if (store.state.optimistic.length > 0 && waitingForSession++ < 30) {
+				const loaded = streamState(store.state, store.cursor);
+				store.cursor ??= 0;
+				updateRoom(store, loaded);
+				if (loaded.optimistic.length > 0 && waitingForSession++ < 30) {
 					await nap(store, 700);
 					continue;
 				}
-				if (store.state.optimistic.length > 0) {
-					store.state.optimistic = [];
+				if (loaded.optimistic.length > 0) {
+					updateRoom(store, { ...loaded, optimistic: [] });
 					pushError(store, "No reply", "Send your message again.");
 				}
 				waitingForSession = 0;
@@ -1121,9 +1116,13 @@ async function follow(store: RoomStore): Promise<void> {
 			}
 			store.sessionIds = sessionIds;
 
-			const received = await read(store, response.body);
-			store.state.loaded = true;
-			emit(store);
+			const received = await read(store, response.body, controller.signal);
+			if (controller.signal.aborted) break;
+			if (received === 0) {
+				const loaded = streamState(store.state, store.cursor);
+				store.cursor ??= 0;
+				updateRoom(store, loaded);
+			}
 			if (store.state.terminal) break;
 			store.idle = received > 0 ? 0 : Math.min(store.idle + 1, 6);
 			await nap(store, 600 * 2 ** store.idle);
@@ -1134,12 +1133,15 @@ async function follow(store: RoomStore): Promise<void> {
 			store.controller = null;
 		}
 		// Someone came back while this reader was unwinding from an abort.
-		if (controller.signal.aborted && store.listeners.size > 0 && !store.state.terminal)
-			void follow(store);
+		if (controller.signal.aborted && store.listeners.size > 0) void follow(store);
 	}
 }
 
-async function read(store: RoomStore, body: ReadableStream<Uint8Array>): Promise<number> {
+async function read(
+	store: RoomStore,
+	body: ReadableStream<Uint8Array>,
+	signal: AbortSignal,
+): Promise<number> {
 	const reader = body.getReader();
 	const decoder = new TextDecoder();
 	let buffer = "";
@@ -1147,9 +1149,10 @@ async function read(store: RoomStore, body: ReadableStream<Uint8Array>): Promise
 	try {
 		for (;;) {
 			const { value, done } = await reader.read();
-			if (done) break;
+			if (done || signal.aborted) break;
 			buffer += decoder.decode(value, { stream: true });
 			const before = received;
+			let nextCursor = store.cursor ?? 0;
 			const events: ThreadEvent[] = [];
 			let newline = buffer.indexOf("\n");
 			while (newline >= 0) {
@@ -1161,7 +1164,7 @@ async function read(store: RoomStore, body: ReadableStream<Uint8Array>): Promise
 				try {
 					const event = JSON.parse(line) as ThreadEvent;
 					// The cursor moves once a stored line has arrived whole (see `inThread`).
-					if (typeof event.cursor === "number") store.index = Math.max(store.index, event.cursor);
+					if (typeof event.cursor === "number") nextCursor = Math.max(nextCursor, event.cursor);
 					if (!store.seen.has(event.key)) {
 						store.seen.add(event.key);
 						events.push(event);
@@ -1170,20 +1173,17 @@ async function read(store: RoomStore, body: ReadableStream<Uint8Array>): Promise
 					// One malformed line should not end the thread.
 				}
 			}
-			if (events.length > 0) {
-				const { state, replies, speaking } = applyEvents(
-					store.state,
-					events,
-					new Date().toISOString(),
-				);
-				store.state = state;
-				for (const message of replies) replied(store, message);
-				if (speaking) spoke(store.room);
+			if (received === before) continue;
+			const previous = streamState(store.state, store.cursor);
+			store.cursor = nextCursor;
+			if (events.length === 0) {
+				updateRoom(store, previous);
+				continue;
 			}
-			if (received > before) {
-				store.state.loaded = true;
-				emit(store);
-			}
+			const { state, replies, speaking } = applyEvents(previous, events, new Date().toISOString());
+			for (const message of replies) replied(store, message);
+			if (speaking) spoke(store.room);
+			updateRoom(store, state);
 		}
 	} catch {
 		// Dropped connection; the caller reconnects from the cursor.

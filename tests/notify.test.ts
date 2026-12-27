@@ -51,6 +51,40 @@ describe("alertFor", () => {
 		expect(threadUrl("A/B")).toBe("/bot/a%2Fb");
 	});
 
+	it("round-trips bot names that collide with navigation or static files", async () => {
+		const { threadUrl, threadName } = await import("../agent/lib/thread-url");
+		const names = [
+			".",
+			"..",
+			"Manifest.WebManifest",
+			"sw.js",
+			"icon-192.png",
+			"icon-512.png",
+			"icon-maskable-512.png",
+			"~.",
+			"~~.",
+			"~manifest.webmanifest",
+			"~Mira",
+			"Sales & Ops",
+			"A/B",
+			"100%",
+			"%2e",
+		];
+		const paths = names.map((name) => new URL(threadUrl(name), "https://example.test").pathname);
+		expect(new Set(paths).size).toBe(names.length);
+		for (const [index, name] of names.entries()) {
+			const path = paths[index]!;
+			expect(path).toMatch(/^\/bot\/[^/]+$/);
+			expect(threadName(path.slice(5))).toBe(name.toLowerCase());
+		}
+		expect(paths.slice(0, 7)).toEqual(
+			names.slice(0, 7).map((name) => "/bot/~" + name.toLowerCase()),
+		);
+		expect(threadUrl("~Mira")).toBe("/bot/~mira");
+		expect(threadUrl("HQ")).toBe("/bot");
+		expect(threadUrl(null)).toBe("/bot");
+	});
+
 	it("tells of a job that ended, and nothing of what the person did or saw happen", async () => {
 		const { alertFor } = await import("../agent/lib/notify");
 		expect(

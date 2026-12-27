@@ -39,6 +39,8 @@ import {
 	useState,
 } from "react";
 
+import { threadName } from "../../agent/lib/thread-url";
+
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -142,7 +144,7 @@ export function Sidebar() {
 		return (
 			<div
 				className={cn(
-					"flex min-h-0 min-w-0 justify-end overflow-hidden pr-3 transition-[visibility] duration-240",
+					"flex min-h-0 min-w-0 justify-end overflow-hidden transition-[visibility] duration-240",
 					!app.sidebarOpen && "invisible",
 				)}
 			>
@@ -184,7 +186,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		setRosterOpen,
 	} = app;
 	const { bot } = useParams<{ bot?: string }>();
-	const openName = decodeURIComponent(bot ?? "hq").toLowerCase();
+	const openName = threadName(bot ?? "hq");
 	const selectedId = members.find((member) => member.name.toLowerCase() === openName)?.id;
 	const [query, setQuery] = useState("");
 	const [themePreference, changeThemePreference] = useThemePreference();

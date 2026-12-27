@@ -67,7 +67,7 @@ import {
 	type JobItem,
 	type Notice,
 	type NoticeIcon,
-	type RoomSnapshot,
+	type RoomState,
 	type RoomStore,
 	type StepsItem,
 	type TimelineItem,
@@ -155,7 +155,7 @@ export function Transcript({
 	className,
 }: {
 	member: Member;
-	room: RoomSnapshot;
+	room: RoomState;
 	timeline: readonly TimelineItem[];
 	activity: readonly ActivityEvent[];
 	/** Teammates on work for this thread; see `busyIn` in chat.tsx. */
@@ -502,7 +502,8 @@ export function Transcript({
 			}
 		}
 
-		room.drafts.forEach((draft, index) => {
+		const drafts = [...room.drafts.values()].filter((draft) => draft.trim() !== "");
+		drafts.forEach((draft, index) => {
 			rows.push(
 				<div key={`draft:${index}`} className={cn(BUBBLE, THEIRS, "self-start")}>
 					<Prose text={draft} />
@@ -541,7 +542,7 @@ export function Transcript({
 			!["job.done", "job.failed", "job.cancelled"].includes(last.events.at(-1)?.kind ?? "") &&
 			outgoing === 0 &&
 			member.jobs.some((job) => job.id === last.jobId && job.status !== "blocked");
-		if (room.live && room.drafts.length === 0 && !jobShowsWork) {
+		if (room.live && drafts.length === 0 && !jobShowsWork) {
 			rows.push(
 				<div
 					key="working"

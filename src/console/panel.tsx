@@ -371,7 +371,7 @@ export function DetailsPanel({
 						<Button
 							variant="ghost"
 							size="icon"
-							className="col-start-3 justify-self-end text-muted-foreground sm:hidden lg:inline-flex"
+							className="col-start-3 justify-self-end text-muted-foreground sm:hidden"
 							aria-label="Close"
 							title="Close"
 							onClick={onClose}

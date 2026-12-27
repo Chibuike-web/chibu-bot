@@ -4,7 +4,7 @@ import {
 	sendMessage,
 	tickOffer,
 	subscribeRoom,
-	getRoomSnapshot,
+	getRoomState,
 	createRoomStore,
 } from "../src/console/room-store";
 
@@ -56,9 +56,9 @@ async function read(events: Event[]) {
 	);
 	const store = createRoomStore("desk");
 	const stop = subscribeRoom(store, () => undefined);
-	await vi.waitFor(() => expect(getRoomSnapshot(store).offers.size).toBe(1));
+	await vi.waitFor(() => expect(getRoomState(store).offers.size).toBe(1));
 	stop();
-	const { items, offers } = getRoomSnapshot(store);
+	const { items, offers } = getRoomState(store);
 	return { kinds: items.map((item) => item.kind), offer: offers.get("call_1"), store };
 }
 
@@ -122,7 +122,7 @@ describe("a yes typed under a card for several Bots", () => {
 		const posts = sent.mock.calls
 			.filter(([, init]) => init?.method === "POST")
 			.map(([url, init]) => [url.split("/").at(-1), JSON.parse(String(init.body))]);
-		return { posts, unsent: getRoomSnapshot(store).unsent };
+		return { posts, unsent: getRoomState(store).unsent };
 	}
 
 	it.each(["yes", "hire her", "hire Juno"])(

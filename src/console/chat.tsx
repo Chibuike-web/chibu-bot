@@ -136,9 +136,9 @@ export function ChatPane({
 
 	const panelButton = (
 		<Button
-			variant="ghost"
+			variant={panelOpen ? null : "ghost"}
 			size="icon"
-			className="absolute right-4 text-muted-foreground"
+			className="absolute right-4 text-muted-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
 			aria-label="Team computer"
 			aria-pressed={panelOpen}
 			title={member.computer.active ? "The team's computer is in use" : "Team computer"}

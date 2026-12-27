@@ -8,7 +8,7 @@ import {
 	startOver,
 	retryReply,
 	subscribeRoom,
-	getRoomSnapshot,
+	getRoomState,
 	createRoomStore,
 	roomStore,
 } from "../src/console/room-store";
@@ -81,7 +81,7 @@ describe("shared room subscriptions", () => {
 		const store = createRoomStore("desk");
 		const listener = vi.fn();
 		const stop = subscribeRoom(store, listener);
-		const before = getRoomSnapshot(store);
+		const before = getRoomState(store);
 		const line = (cursor: number, value: string) =>
 			JSON.stringify({
 				cursor,
@@ -91,12 +91,12 @@ describe("shared room subscriptions", () => {
 			}) + "\n";
 		write(line(1, "first") + line(2, "second"));
 		await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
-		const snapshot = getRoomSnapshot(store);
+		const snapshot = getRoomState(store);
 		expect(snapshot.items).toHaveLength(2);
 		expect(before.items).toEqual([]);
 		write(line(3, "third").slice(0, -1));
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(getRoomSnapshot(store)).toBe(snapshot);
+		expect(getRoomState(store)).toBe(snapshot);
 		expect(listener).toHaveBeenCalledTimes(1);
 		stop();
 		const leave = subscribeRoom(store, listener);
@@ -104,13 +104,181 @@ describe("shared room subscriptions", () => {
 			timeout: 3000,
 		});
 		write(line(2, "second") + "bad line\n" + line(3, "third"));
-		await vi.waitFor(() => expect(getRoomSnapshot(store).items).toHaveLength(3));
+		await vi.waitFor(() => expect(getRoomState(store).items).toHaveLength(3));
 		expect(snapshot.items).toHaveLength(2);
 		leave();
 	});
 });
 
 describe("following a room", () => {
+	it("reconnects at once when someone comes back during a reconnect delay", async () => {
+		vi.useFakeTimers();
+		try {
+			const fetchStream = vi.fn(
+				async () => new Response("", { headers: { "x-bot-session": "s1" } }),
+			);
+			vi.stubGlobal("fetch", fetchStream);
+			const store = createRoomStore("desk");
+			const leave = subscribeRoom(store, () => undefined);
+			await vi.advanceTimersByTimeAsync(80_000);
+			leave();
+			await vi.advanceTimersByTimeAsync(1_000);
+			const connections = fetchStream.mock.calls.length;
+			const stop = subscribeRoom(store, () => undefined);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetchStream).toHaveBeenCalledTimes(connections + 1);
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("publishes complete sends immediately and batches notifications even when requests fail out of order", async () => {
+		const store = createRoomStore("desk");
+		let failFirst!: (error: Error) => void;
+		const firstRequest = new Promise<Response>((_, reject) => {
+			failFirst = reject;
+		});
+		vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+			if (url.includes("/stream"))
+				return Promise.resolve(openStream("s1", init.signal ?? undefined, []));
+			return JSON.parse(String(init.body)).message === "first"
+				? firstRequest
+				: Promise.reject(new TypeError("offline"));
+		});
+		const listener = vi.fn();
+		const stop = subscribeRoom(store, listener);
+		const initial = getRoomState(store);
+		const first = sendMessage(store, "first");
+		const afterFirst = getRoomState(store);
+		expect(afterFirst).toMatchObject({ loaded: true, terminal: false, optimistic: ["first"] });
+		const second = sendMessage(store, "second");
+		expect(listener).not.toHaveBeenCalled();
+		expect(getRoomState(store).optimistic).toEqual(["first", "second"]);
+		await Promise.resolve();
+		expect(listener).toHaveBeenCalledTimes(1);
+		await second;
+		expect(getRoomState(store)).toMatchObject({
+			optimistic: ["first"],
+			unsent: [{ message: "second" }],
+		});
+		failFirst(new TypeError("offline"));
+		await first;
+		expect(getRoomState(store)).toMatchObject({
+			optimistic: [],
+			unsent: [{ message: "second" }, { message: "first" }],
+		});
+		expect(initial.optimistic).toEqual([]);
+		expect(afterFirst.optimistic).toEqual(["first"]);
+		stop();
+	});
+
+	it.each([false, true])(
+		"keeps the previous transcript until the new session has a complete event (switch away: %s)",
+		async (switchAway) => {
+			const store = createRoomStore("desk");
+			let session = "s1";
+			const streams: string[] = [];
+			let write!: (line: string) => void;
+			vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+				if (!url.includes("/stream")) {
+					session = "s2";
+					return Response.json({ sessionId: session });
+				}
+				streams.push(url);
+				return new Response(
+					new ReadableStream<Uint8Array>({
+						start(controller) {
+							write = (line) => controller.enqueue(new TextEncoder().encode(line));
+							init.signal?.addEventListener("abort", () =>
+								controller.error(new DOMException("aborted", "AbortError")),
+							);
+						},
+					}),
+					{ headers: { "x-bot-session": session } },
+				);
+			});
+			let stop = subscribeRoom(store, () => undefined);
+			const line = (value: string) =>
+				JSON.stringify({
+					key: "same",
+					cursor: 1,
+					type: "content.completed",
+					data: { kind: "text", value },
+				});
+			write(line("old") + "\n");
+			await vi.waitFor(() => expect(getRoomState(store).items).toMatchObject([{ text: "old" }]));
+			expect(store.cursor).toBe(1);
+			await sendMessage(store, "hello");
+			const before = getRoomState(store);
+			expect(before.items).toMatchObject([{ text: "old" }]);
+			write(line("new"));
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(getRoomState(store)).toBe(before);
+			expect(store.cursor).toBeNull();
+			if (switchAway) {
+				stop();
+				stop = subscribeRoom(store, () => undefined);
+				await vi.waitFor(() => expect(streams).toHaveLength(3));
+				expect(streams.at(-1)).toBe("/bot/v1/rooms/desk/stream?startIndex=0");
+				expect(getRoomState(store)).toBe(before);
+				write(line("new"));
+			}
+			write(
+				"\n" +
+					JSON.stringify({
+						key: "ack",
+						cursor: 2,
+						type: "delivery.consumed",
+						data: { parts: [{ kind: "text", text: "hello" }] },
+					}) +
+					"\n",
+			);
+			await vi.waitFor(() =>
+				expect(getRoomState(store).items).toMatchObject([{ text: "new" }, { text: "hello" }]),
+			);
+			expect(getRoomState(store).optimistic).toEqual([]);
+			expect(store.cursor).toBe(2);
+			expect(before.items).toMatchObject([{ text: "old" }]);
+			stop();
+		},
+	);
+
+	it.each([200, 204])("accepts an empty replacement stream with status %s", async (status) => {
+		vi.useFakeTimers();
+		let reads = 0;
+		vi.stubGlobal("fetch", async () => {
+			reads++;
+			if (reads === 1) {
+				const event = {
+					key: "old",
+					cursor: 1,
+					type: "content.completed",
+					data: { kind: "text", value: "old" },
+				};
+				return new Response(JSON.stringify(event) + "\n", { headers: { "x-bot-session": "old" } });
+			}
+			if (reads === 2) return new Response("", { headers: { "x-bot-session": "new" } });
+			return new Response(status === 204 ? null : "", {
+				status,
+				headers: { "x-bot-session": "new" },
+			});
+		});
+		const store = createRoomStore("desk");
+		const stop = subscribeRoom(store, () => undefined);
+		try {
+			await vi.advanceTimersByTimeAsync(0);
+			expect(store.cursor).toBe(1);
+			await vi.advanceTimersByTimeAsync(600);
+			expect(reads).toBe(3);
+			expect(store.cursor).toBe(0);
+			expect(getRoomState(store)).toMatchObject({ loaded: true, items: [] });
+		} finally {
+			stop();
+			vi.useRealTimers();
+		}
+	});
+
 	it("drops the old session's stream when a message lands in a new session", async () => {
 		let current = "s1";
 		const streams: string[] = [];
@@ -169,21 +337,27 @@ describe("following a room", () => {
 		let online = false;
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async (url: string) => {
-				if (url.includes("/stream")) return new Response(null, { status: 204 });
+			vi.fn(async (url: string, init: RequestInit) => {
+				if (url.includes("/stream")) return openStream("s1", init.signal ?? undefined, []);
 				if (!online) throw new TypeError("Failed to fetch");
 				return new Response(JSON.stringify({ room: "desk", sessionId: "s1" }));
 			}),
 		);
 		const store = createRoomStore("desk");
+		const stop = subscribeRoom(store, () => undefined);
 		await sendMessage(store, "hello");
 		await vi.waitFor(() =>
-			expect(getRoomSnapshot(store).unsent).toEqual([{ message: "hello", reason: null }]),
+			expect(getRoomState(store).unsent).toEqual([{ message: "hello", reason: null }]),
 		);
 		online = true;
-		await resendMessage(store, getRoomSnapshot(store).unsent[0]!);
-		await vi.waitFor(() => expect(getRoomSnapshot(store).unsent).toEqual([]));
-		expect(getRoomSnapshot(store).optimistic).toEqual(["hello"]);
+		const failed = getRoomState(store);
+		const retry = resendMessage(store, failed.unsent[0]!);
+		expect(getRoomState(store)).toMatchObject({ unsent: [], optimistic: ["hello"] });
+		expect(failed.unsent).toHaveLength(1);
+		await retry;
+		await vi.waitFor(() => expect(getRoomState(store).unsent).toEqual([]));
+		expect(getRoomState(store).optimistic).toEqual(["hello"]);
+		stop();
 	});
 
 	it("says in plain words why an answer, a start over or a step back failed", async () => {
@@ -197,7 +371,7 @@ describe("following a room", () => {
 		);
 		const store = createRoomStore("desk");
 		const shown = () =>
-			getRoomSnapshot(store).items.flatMap((item) =>
+			getRoomState(store).items.flatMap((item) =>
 				item.kind === "notice" ? [[item.label, item.detail]] : [],
 			);
 		const offline = "Check your connection and try again.";
@@ -231,7 +405,7 @@ describe("following a room", () => {
 		const store = createRoomStore("desk");
 		expect(await branchRoom(store, "2026-10-15T10:00:00.000Z")).toBe(false);
 		await vi.waitFor(() =>
-			expect(getRoomSnapshot(store).items).toMatchObject([
+			expect(getRoomState(store).items).toMatchObject([
 				{ label: "Could not go back to that message", detail: error },
 			]),
 		);
@@ -258,10 +432,10 @@ describe("following a room", () => {
 			const store = createRoomStore("bot-bot_1");
 			const stop = subscribeRoom(store, () => undefined);
 			await vi.advanceTimersByTimeAsync(10_000);
-			expect(getRoomSnapshot(store)).toMatchObject({ loaded: true, items: [] });
+			expect(getRoomState(store)).toMatchObject({ loaded: true, items: [] });
 			started = true;
 			await vi.advanceTimersByTimeAsync(3_000);
-			expect(getRoomSnapshot(store).items).toMatchObject([{ kind: "bot", text: "Done." }]);
+			expect(getRoomState(store).items).toMatchObject([{ kind: "bot", text: "Done." }]);
 			stop();
 		} finally {
 			vi.useRealTimers();
@@ -282,7 +456,7 @@ describe("following a room", () => {
 			const store = createRoomStore("desk");
 			await sendMessage(store, "hello");
 			await vi.advanceTimersByTimeAsync(25_000);
-			expect(getRoomSnapshot(store).items).toMatchObject([
+			expect(getRoomState(store).items).toMatchObject([
 				{ label: "No reply", detail: "Send your message again." },
 			]);
 		} finally {
@@ -304,8 +478,107 @@ describe("following a room", () => {
 			const store = createRoomStore("desk");
 			await sendMessage(store, "hello");
 			await vi.advanceTimersByTimeAsync(10 * 60_000);
-			expect(getRoomSnapshot(store)).toMatchObject({ optimistic: ["hello"], items: [] });
+			expect(getRoomState(store)).toMatchObject({ optimistic: ["hello"], items: [] });
 		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it.each([false, true])(
+		"shows history once after 50 seconds without an acknowledgement (session changed: %s)",
+		async (changed) => {
+			vi.useFakeTimers();
+			const history =
+				JSON.stringify({
+					type: "content.completed",
+					key: "old",
+					cursor: 1,
+					data: { kind: "text", value: "Original reply" },
+				}) + "\n";
+			const ack =
+				JSON.stringify({
+					type: "delivery.consumed",
+					key: "ack",
+					cursor: 2,
+					data: { parts: [{ kind: "text", text: "hello" }] },
+				}) + "\n";
+			let session = "original";
+			vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+				if (url.endsWith("/messages")) {
+					if (changed) session = "replacement";
+					return Response.json({ sessionId: session });
+				}
+				if (url.endsWith("/recover")) {
+					session = "recovered";
+					return Response.json({});
+				}
+				const lines =
+					session === "replacement" ? "\n" : history + (session === "recovered" ? ack : "");
+				const body = new ReadableStream<Uint8Array>({
+					start(controller) {
+						controller.enqueue(new TextEncoder().encode(lines));
+						init.signal?.addEventListener("abort", () => controller.close());
+					},
+				});
+				return new Response(body, { headers: { "x-bot-session": session } });
+			});
+			const store = createRoomStore("desk");
+			const stop = subscribeRoom(store, () => undefined);
+			try {
+				await vi.advanceTimersByTimeAsync(0);
+				await sendMessage(store, "hello");
+				await vi.advanceTimersByTimeAsync(49_999);
+				expect(store.cursor).toBe(changed ? null : 1);
+				expect(getRoomState(store).items).toMatchObject([{ key: "old" }]);
+				await vi.advanceTimersByTimeAsync(1);
+				const state = getRoomState(store);
+				expect(session).toBe("recovered");
+				expect(state.items.filter((item) => item.key === "old")).toHaveLength(1);
+				expect(state.items.at(-1)).toMatchObject({ kind: "you", text: "hello" });
+				expect(state.optimistic).toEqual([]);
+				expect(store.cursor).toBe(2);
+			} finally {
+				stop();
+				vi.useRealTimers();
+			}
+		},
+	);
+
+	it('recovers each send independently when "yes" gets stuck twice', async () => {
+		vi.useFakeTimers();
+		let recoveries = 0;
+		vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+			if (url.endsWith("/recover")) recoveries++;
+			if (!url.includes("/stream")) return Response.json({});
+			const body = new ReadableStream<Uint8Array>({
+				start(controller) {
+					if (recoveries > 0) {
+						const ack = {
+							type: "delivery.consumed",
+							key: `ack-${recoveries}`,
+							cursor: recoveries,
+							data: { parts: [{ kind: "text", text: "yes" }] },
+						};
+						controller.enqueue(new TextEncoder().encode(JSON.stringify(ack) + "\n"));
+					}
+					init.signal?.addEventListener("abort", () => controller.close());
+				},
+			});
+			return new Response(body);
+		});
+		const store = createRoomStore("desk");
+		const stop = subscribeRoom(store, () => undefined);
+		try {
+			for (const attempt of [1, 2]) {
+				await sendMessage(store, "yes");
+				await vi.advanceTimersByTimeAsync(50_000);
+				expect(recoveries).toBe(attempt);
+				const state = getRoomState(store);
+				expect(state.optimistic).toEqual([]);
+				expect(state.items.at(-1)).toMatchObject({ kind: "you", text: "yes" });
+			}
+		} finally {
+			stop();
 			vi.useRealTimers();
 		}
 	});
@@ -324,7 +597,7 @@ describe("following a room", () => {
 			const store = createRoomStore("desk");
 			await sendMessage(store, "hello");
 			await vi.advanceTimersByTimeAsync(110_000);
-			expect(getRoomSnapshot(store)).toMatchObject({
+			expect(getRoomState(store)).toMatchObject({
 				optimistic: [],
 				items: [{ label: "Thread restarted" }, { label: "No reply" }],
 			});
@@ -372,17 +645,17 @@ describe("following a room", () => {
 		const store = createRoomStore("desk");
 		const stop = subscribeRoom(store, () => undefined);
 		await vi.waitFor(() =>
-			expect(getRoomSnapshot(store).items).toMatchObject([
+			expect(getRoomState(store).items).toMatchObject([
 				{ kind: "you", text: "hello" },
 				{ label: failure.label, resend: "hello" },
 			]),
 		);
 		await retryReply(store, "hello");
 		await vi.waitFor(() =>
-			expect(getRoomSnapshot(store).items).toMatchObject([{ kind: "you", key: "e1_3" }]),
+			expect(getRoomState(store).items).toMatchObject([{ kind: "you", key: "e1_3" }]),
 		);
 		expect(sent).toEqual([{ message: "hello" }]);
-		expect(getRoomSnapshot(store).optimistic).toEqual([]);
+		expect(getRoomState(store).optimistic).toEqual([]);
 		stop();
 	});
 
@@ -431,7 +704,7 @@ describe("following a room", () => {
 		const store = createRoomStore("bot-bot_1");
 		const stop = subscribeRoom(store, () => undefined);
 		const replies = () =>
-			getRoomSnapshot(store).items.flatMap((item) => (item.kind === "bot" ? [item.text] : []));
+			getRoomState(store).items.flatMap((item) => (item.kind === "bot" ? [item.text] : []));
 		await vi.waitFor(() =>
 			expect(replies()).toEqual([
 				"I couldn't start it.",
@@ -440,7 +713,7 @@ describe("following a room", () => {
 				"Here are the notes.",
 			]),
 		);
-		expect(getRoomSnapshot(store).liveLabel).toBeNull();
+		expect(getRoomState(store).liveLabel).toBeNull();
 		stop();
 	});
 

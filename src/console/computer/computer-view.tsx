@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { api, errorMessage, isRecord, SignedOutError } from "../api";
 import { Avatar, memberColor } from "../avatar";
 import { PRESENCE_LABEL } from "../format";
-import { answerRequest, roomStore, type RoomSnapshot } from "../room-store";
+import { answerRequest, roomStore, type RoomState } from "../room-store";
 import { useRoom } from "../use-room";
 import type { Member } from "../types";
 import { BrowserApp, type ScreenStatus } from "./browser-app";
@@ -32,7 +32,7 @@ const isTakeover = (request: InputRequest) =>
  * thread's copy of an id carries a task prefix the Bot's own copy lacks.
  */
 function pendingTakeover(
-	room: RoomSnapshot,
+	room: RoomState,
 	member: Member,
 	preferred: string | null,
 ): InputRequest | null {
