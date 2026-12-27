@@ -1,5 +1,6 @@
 "use client";
 
+import { Drawer } from "@base-ui/react/drawer";
 import { Command as CommandPrimitive } from "cmdk";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 import { type ReactNode, useRef, useState, type SubmitEvent } from "react";
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { cityOf, type Day, nextRun } from "../../agent/lib/schedule";
@@ -194,6 +196,7 @@ function RoutineForm({
 	const [timezone, setTimezone] = useState(routine.schedule?.timezone ?? localTimezone());
 	const [unit, setUnit] = useState(initialUnit);
 	const [count, setCount] = useState(String(every / initialUnit));
+	const isMobile = useMediaQuery("(width < 40rem)");
 	const [stopping, setStopping] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -279,37 +282,37 @@ function RoutineForm({
 		setStopping(next);
 	};
 
-	if (stopping)
-		return (
-			<div className="p-5">
-				<DialogTitle className="text-base">Stop this routine?</DialogTitle>
-				<DialogDescription className="mt-1 wrap-break-word">
-					{member.name} won't run “{routine.title}” again. Everything it has already done stays. To
-					bring it back, you'll need to ask {member.name} to set it up again.
-				</DialogDescription>
-				{error ? (
-					<p role="alert" className="mt-3 text-destructive">
-						{error}
-					</p>
-				) : null}
-				<div className="mt-5 flex justify-end gap-2">
-					<Button autoFocus variant="secondary" disabled={busy} onClick={() => showStop(false)}>
-						Keep it
-					</Button>
-					<Button
-						variant="destructive"
-						disabled={busy}
-						className={cn(busy && "disabled:opacity-100")}
-						onClick={stop}
-					>
-						<BusyLabel busy={busy}>Stop routine</BusyLabel>
-					</Button>
-				</div>
+	const confirmation = (
+		<div className="p-5">
+			<DialogTitle className="text-base">Stop this routine?</DialogTitle>
+			<DialogDescription className="mt-1 wrap-break-word">
+				{member.name} won't run “{routine.title}” again. Everything it has already done stays. To
+				bring it back, you'll need to ask {member.name} to set it up again.
+			</DialogDescription>
+			{error ? (
+				<p role="alert" className="mt-3 text-destructive">
+					{error}
+				</p>
+			) : null}
+			<div className="mt-12 flex flex-col-reverse gap-2 *:h-10 sm:flex-row sm:justify-end sm:*:h-8">
+				<Button autoFocus variant="secondary" disabled={busy} onClick={() => showStop(false)}>
+					Keep it
+				</Button>
+				<Button
+					variant="destructive"
+					disabled={busy}
+					className={cn(busy && "disabled:opacity-100")}
+					onClick={stop}
+				>
+					<BusyLabel busy={busy}>Stop routine</BusyLabel>
+				</Button>
 			</div>
-		);
+		</div>
+	);
+	if (stopping && !isMobile) return confirmation;
 
 	return (
-		<form className="min-h-0 overflow-y-auto p-5" onSubmit={save}>
+		<form className="min-h-0 touch-auto overflow-y-auto overscroll-contain p-5" onSubmit={save}>
 			<DialogTitle className="sr-only">Change routine</DialogTitle>
 			<div inert={busy} className={cn(busy && "opacity-50")}>
 				<div className="flex items-center gap-3">
@@ -444,16 +447,16 @@ function RoutineForm({
 				</div>
 			</div>
 
-			{problem || error ? (
+			{problem || (error && !stopping) ? (
 				<p role="alert" className="mt-3 text-destructive">
 					{problem ?? error}
 				</p>
 			) : null}
-			<div className="mt-5 flex items-center gap-2">
+			<div className="mt-12 flex flex-col-reverse gap-2 *:h-10 sm:flex-row sm:items-center sm:*:h-8">
 				<Button
 					type="button"
 					variant="destructive"
-					className="mr-auto"
+					className="sm:mr-auto"
 					disabled={busy}
 					onClick={() => showStop(true)}
 				>
@@ -470,6 +473,9 @@ function RoutineForm({
 					<BusyLabel busy={busy}>Save</BusyLabel>
 				</Button>
 			</div>
+			<Dialog open={stopping} onOpenChange={showStop}>
+				<DialogContent showCloseButton={false}>{confirmation}</DialogContent>
+			</Dialog>
 		</form>
 	);
 }
@@ -480,37 +486,67 @@ function RoutineForm({
  * delivered stays.
  */
 export function RoutineDialog({
+	open,
 	routine,
 	member,
 	onClose,
 	onChanged,
 }: {
+	open: boolean;
 	routine: Routine | null;
 	member: Member;
 	onClose: () => void;
 	onChanged: () => Promise<void>;
 }) {
+	const isMobile = useMediaQuery("(width < 40rem)");
 	const popup = useRef<HTMLDivElement>(null);
-	const changeOpen = (open: boolean) => {
-		if (!open) onClose();
+	const changeOpen = (next: boolean) => {
+		if (!next) onClose();
 	};
+	const form = routine ? (
+		<RoutineForm
+			key={routine.jobId}
+			routine={routine}
+			member={member}
+			onClose={onClose}
+			onChanged={onChanged}
+		/>
+	) : null;
+
+	if (isMobile)
+		return (
+			<Drawer.Root open={open} onOpenChange={changeOpen} swipeDirection="down">
+				<Drawer.VirtualKeyboardProvider>
+					<Drawer.Portal>
+						<Drawer.Backdrop
+							forceRender
+							className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0"
+						/>
+						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none items-end">
+							<Drawer.Popup
+								ref={popup}
+								initialFocus={popup}
+								className="flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full translate-y-[max(0px,var(--drawer-swipe-movement-y))] touch-none flex-col rounded-t-3xl bg-panel pb-[env(safe-area-inset-bottom)] text-sm shadow-float outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:select-none data-swiping:duration-0"
+							>
+								<div className="flex h-4 flex-none items-center justify-center" aria-hidden>
+									<span className="h-1 w-9 rounded-full bg-selected" />
+								</div>
+								{form}
+							</Drawer.Popup>
+						</Drawer.Viewport>
+					</Drawer.Portal>
+				</Drawer.VirtualKeyboardProvider>
+			</Drawer.Root>
+		);
 	return (
-		<Dialog open={routine !== null} onOpenChange={changeOpen}>
+		<Dialog open={open} onOpenChange={changeOpen}>
 			<DialogContent
 				ref={popup}
 				initialFocus={popup}
 				showCloseButton={false}
-				className="top-auto bottom-0 max-w-none translate-y-0 rounded-b-none pb-[env(safe-area-inset-bottom)] sm:top-1/2 sm:bottom-auto sm:max-w-110 sm:-translate-y-1/2 sm:rounded-b-3xl sm:pb-0"
+				className="sm:max-w-110"
 			>
-				{routine ? (
-					<RoutineForm
-						key={routine.jobId}
-						routine={routine}
-						member={member}
-						onClose={onClose}
-						onChanged={onChanged}
-					/>
-				) : null}
+				{form}
 			</DialogContent>
 		</Dialog>
 	);

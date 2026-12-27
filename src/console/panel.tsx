@@ -646,6 +646,11 @@ function UpcomingSection({
 }) {
 	const paused = member.status === "paused";
 	const [editing, setEditing] = useState<Routine | null>(null);
+	const [editOpen, setEditOpen] = useState(false);
+	const edit = (routine: Routine) => {
+		setEditing(routine);
+		setEditOpen(true);
+	};
 	return (
 		<Section title="Upcoming">
 			{member.routines.length === 0 ? (
@@ -662,7 +667,7 @@ function UpcomingSection({
 								variant="secondary"
 								size="xs"
 								className="rounded-full"
-								onClick={() => setEditing(routine)}
+								onClick={() => edit(routine)}
 								title="Change when it runs, or stop it"
 							>
 								Edit
@@ -672,9 +677,10 @@ function UpcomingSection({
 				</CardList>
 			)}
 			<RoutineDialog
+				open={editOpen}
 				routine={editing}
 				member={member}
-				onClose={() => setEditing(null)}
+				onClose={() => setEditOpen(false)}
 				onChanged={onChanged}
 			/>
 		</Section>
