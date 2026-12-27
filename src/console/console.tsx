@@ -190,8 +190,8 @@ export function Console({ children }: { children: ReactNode }) {
 			first !== undefined
 				? `(${needed.length}) ${first.name} needs you`
 				: pending > 0
-					? `(${pending}) Bot`
-					: "Bot";
+					? `(${pending}) Chibu`
+					: "Chibu";
 	}, [pending, needed]);
 
 	const reconnecting = online ? null : (

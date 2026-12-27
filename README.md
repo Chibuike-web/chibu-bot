@@ -2,7 +2,7 @@
   <img src="public/bot/icon-192.png" width="72" height="72" alt="">
 </p>
 
-<h1 align="center">chibu-bot</h1>
+<h1 align="center">Chibu</h1>
 
 <p align="center">
   A team of always-on AI teammates with a computer of their own.<br>

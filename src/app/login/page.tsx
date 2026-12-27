@@ -30,7 +30,7 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 
 	return (
 		<div className="flex w-full max-w-[400px] flex-col gap-6">
-			<Heading title="Sign in to Bot" />
+			<Heading title="Sign in to Chibu" />
 			<ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
 				{open ? (
 					<Way

@@ -8,7 +8,7 @@ import { ServiceWorker } from "./service-worker";
 
 /** The console as an app on a phone's Home Screen: its title, and a status bar over its own background. */
 export const metadata: Metadata = {
-	appleWebApp: { capable: true, title: "chibu-bot", statusBarStyle: "black-translucent" },
+	appleWebApp: { capable: true, title: "Chibu", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

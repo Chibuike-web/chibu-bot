@@ -8,8 +8,8 @@ import type { MetadataRoute } from "next";
  */
 const MANIFEST: MetadataRoute.Manifest = {
 	id: "/bot",
-	name: "chibu-bot",
-	short_name: "chibu-bot",
+	name: "Chibu",
+	short_name: "Chibu",
 	description: "A team of always-on AI teammates with a computer of their own.",
 	start_url: "/bot",
 	scope: "/bot",

@@ -7,9 +7,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { THEME_SCRIPT } from "./theme-script";
 
 export const metadata: Metadata = {
-	title: { default: "chibu-bot", template: "%s · chibu-bot" },
+	title: { default: "Chibu", template: "%s · Chibu" },
 	description: "A team of always-on AI teammates with a computer of their own.",
-	applicationName: "chibu-bot",
+	applicationName: "Chibu",
 };
 
 export const viewport: Viewport = {

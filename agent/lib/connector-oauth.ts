@@ -47,7 +47,7 @@ export interface TokenSet {
 export type Fetcher = typeof fetch;
 
 const TIMEOUT_MS = 12_000;
-const CLIENT_NAME = "chibu-bot";
+const CLIENT_NAME = "Chibu";
 
 const INITIALIZE = {
 	jsonrpc: "2.0",

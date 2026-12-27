@@ -213,7 +213,7 @@ export async function addConnector(
 	const entry: CatalogEntry | undefined =
 		input.catalog === undefined ? undefined : catalogEntry(input.catalog);
 	if (input.catalog !== undefined && entry === undefined)
-		return { ok: false, error: "That is not a connector Bot knows." };
+		return { ok: false, error: "That is not a connector Chibu knows." };
 
 	const label = (input.label ?? entry?.label ?? "").trim().slice(0, LABEL_MAX);
 	if (label === "") return { ok: false, error: "Give the connector a name." };
