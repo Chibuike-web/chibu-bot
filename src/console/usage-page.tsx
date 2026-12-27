@@ -848,29 +848,37 @@ export function UsagePage({
 						) : null}
 					</PageSection>
 
-					<details className="max-w-[640px] px-1.5 text-sm text-muted-foreground">
-						<summary className="cursor-pointer hover:text-foreground">How this is counted</summary>
-						<div className="mt-2 flex flex-col gap-2">
-							<p className="m-0">
-								<b className="font-medium text-foreground">What&apos;s counted:</b> every AI step HQ
-								and your Bots take, at the price the provider reports, plus Jev&apos;s judgements. A
-								Bot&apos;s steps count toward that Bot and toward its job.
-							</p>
-							<p className="m-0">
-								<b className="font-medium text-foreground">Not counted:</b> anything from before
-								this tracking began, eve&apos;s own background calls, and other projects using the
-								same AI Gateway key. That last one is why the Gateway account total is higher.
-							</p>
-							<p className="m-0">
-								<b className="font-medium text-foreground">How long:</b> daily figures are kept for
-								90 days, and totals forever.
-							</p>
-							{report.worker ? <WorkerNote at={report.worker.at} /> : null}
-						</div>
+					<details className="group text-sm text-muted-foreground">
+						<summary className="flex w-fit cursor-pointer list-none items-center gap-1 px-1.5 group-open:text-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+							How this is counted
+							<ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" />
+						</summary>
+						<dl className="m-0 mt-3">
+							<CountedRow label="Counted">
+								Every AI step HQ and your Bots take, at the price the provider reports, plus
+								Jev&apos;s judgements. A Bot&apos;s steps count toward that Bot and toward its job.
+							</CountedRow>
+							<CountedRow label="Not counted">
+								Anything from before tracking began, eve&apos;s own background calls, and other
+								projects using the same AI Gateway key. Those projects make the Gateway account
+								total higher.
+							</CountedRow>
+							<CountedRow label="Kept for">Daily figures for 90 days, totals forever.</CountedRow>
+							{report.worker ? <WorkerRow at={report.worker.at} /> : null}
+						</dl>
 					</details>
 				</PageBody>
 			) : null}
 		</PageFrame>
+	);
+}
+
+function CountedRow({ label, children }: { label: string; children: ReactNode }) {
+	return (
+		<div className="flex flex-col gap-1 border-t border-border px-1.5 py-3 sm:flex-row sm:gap-0">
+			<dt className="shrink-0 font-medium text-foreground sm:w-66">{label}</dt>
+			<dd className="m-0 max-w-[640px]">{children}</dd>
+		</div>
 	);
 }
 
@@ -879,7 +887,7 @@ export function UsagePage({
  * 30 seconds; two minutes without one means it stopped, and the watchdog falls
  * back to the console and the daily cron.
  */
-function WorkerNote({ at }: { at: string }) {
+function WorkerRow({ at }: { at: string }) {
 	const seconds = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000));
 	const ago =
 		seconds < 90
@@ -890,11 +898,10 @@ function WorkerNote({ at }: { at: string }) {
 					? `${Math.round(seconds / 3_600)} hours ago`
 					: `${Math.round(seconds / 86_400)} days ago`;
 	return (
-		<p className="m-0">
-			<b className="font-medium text-foreground">Background worker:</b>{" "}
+		<CountedRow label="Background worker">
 			{seconds <= 120
-				? `running, last checked ${ago}. Scheduled work, teammates' notes and idle browsers move along without the console open.`
-				: `last seen ${ago}. Until it runs again, scheduled work only moves while the console is open, or once a day.`}
-		</p>
+				? `Running, last checked ${ago}. It keeps scheduled work, teammates' notes and idle browsers moving while the console is closed.`
+				: `Last seen ${ago}. Until it runs again, scheduled work only moves while the console is open, or once a day.`}
+		</CountedRow>
 	);
 }
