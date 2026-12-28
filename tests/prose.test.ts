@@ -15,6 +15,14 @@ describe("a reply", () => {
 		expect(html).toContain("the chart");
 	});
 
+	it("shows a reply that is only a number as text", () => {
+		expect(render("391.")).toContain(">391.</p>");
+	});
+
+	it("keeps the number a list starts at", () => {
+		expect(render("3. Third\n4. Fourth")).toContain('<ol start="3"');
+	});
+
 	it("shows the words of a tag it cannot read", () => {
 		expect(render("[Atlas](mention:%E0)")).toContain("Atlas");
 	});
