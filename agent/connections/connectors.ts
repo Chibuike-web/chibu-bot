@@ -2,7 +2,7 @@ import { defineDynamic } from "eve/connections";
 
 import { connectorConnection } from "../lib/connector-connection";
 import { listConnectors } from "../lib/connectors";
-import { perTurn } from "../lib/dynamic";
+import { perTurnAndConnect } from "../lib/dynamic";
 import { guardChat } from "../lib/run-guard";
 import { operator } from "../lib/session";
 
@@ -15,10 +15,12 @@ import { operator } from "../lib/session";
  * running conversation; every call is
  * also checked against the live record (see `connector-connection.ts`).
  */
-async function resolve(ctx: Parameters<typeof operator>[0] & Parameters<typeof perTurn>[0]) {
+async function resolve(
+	ctx: Parameters<typeof operator>[0] & Parameters<typeof perTurnAndConnect>[0],
+) {
 	const { workspaceId } = operator(ctx);
-	// Read once a turn: the records are kept with the session, sealed as they are stored.
-	const entries = (await perTurn(ctx, () => listConnectors(workspaceId)))
+	// Read once a turn and after `connect_app`: the records are kept with the session, sealed as they are stored.
+	const entries = (await perTurnAndConnect(ctx, () => listConnectors(workspaceId)))
 		.map(
 			(connector) =>
 				[connector.name, connectorConnection(connector, { checkCaller: guardChat })] as const,

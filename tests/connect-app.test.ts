@@ -1,8 +1,10 @@
+import { emptySessionView, foldEvents } from "eve/events";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { catalogEntry } from "../agent/lib/catalog";
+import { perTurnAndConnect } from "../agent/lib/dynamic";
 import type { InputResolution } from "../src/console/asks";
 import { AppConnectionCard } from "../src/console/app-connection-card";
 import { createRoomStore } from "../src/console/room-store";
@@ -86,6 +88,57 @@ describe("connect_app", () => {
 	])("never reports a connection after %s", async (_name, answer) => {
 		const { result } = await ask(() => answer);
 		expect(result.connected).toBe(false);
+	});
+});
+
+describe("the apps HQ sees in a turn", () => {
+	it("are read once, and again when connect_app finishes", async () => {
+		const at = (line: number) => ({
+			scope: { turnId: "t1", callId: "c1" },
+			meta: { position: { line, index: 0 }, at: "2026-12-28T10:00:00.000Z" },
+		});
+		const waiting = foldEvents(emptySessionView(), [
+			{ type: "session.started", data: { runtime: {} }, ...at(0) },
+			{ type: "turn.started", data: { turnId: "t1", cause: {}, follows: null }, ...at(1) },
+			{
+				type: "call.requested",
+				data: {
+					callId: "c1",
+					capability: { kind: "tool", name: "connect_app" },
+					input: { app: "context7" },
+					owner: { turnId: "t1" },
+				},
+				...at(2),
+			},
+		] as never);
+		const connected = foldEvents(waiting, [
+			{
+				type: "call.settled",
+				data: { callId: "c1", outcome: "completed", output: { connected: true } },
+				...at(3),
+			},
+		] as never);
+
+		const kept = new Map<string, unknown>();
+		let reads = 0;
+		const read = (view: typeof waiting) =>
+			perTurnAndConnect(
+				{
+					turn: { id: "t1", status: "running", input: [] },
+					view,
+					memo: async (key, fn) => {
+						const id = JSON.stringify(key);
+						if (!kept.has(id)) kept.set(id, await fn({} as never));
+						return kept.get(id) as never;
+					},
+				},
+				async () => ++reads,
+			);
+
+		expect(await read(waiting)).toBe(1);
+		expect(await read(waiting)).toBe(1);
+		expect(await read(connected)).toBe(2);
+		expect(await read(connected)).toBe(2);
 	});
 });
 

@@ -1,7 +1,7 @@
 import { defineDynamic, defineInstructions } from "eve/instructions";
 
 import { listConnectors } from "../lib/connectors";
-import { perTurn } from "../lib/dynamic";
+import { perTurnAndConnect } from "../lib/dynamic";
 import { operator } from "../lib/session";
 
 /**
@@ -10,7 +10,7 @@ import { operator } from "../lib/session";
  * switched off lands at once.
  */
 export default defineDynamic(async (ctx) => {
-	const content = await perTurn(ctx, async () => {
+	const content = await perTurnAndConnect(ctx, async () => {
 		const { workspaceId } = operator(ctx);
 		const connectors = (await listConnectors(workspaceId)).filter((connector) => connector.enabled);
 		if (connectors.length === 0) return null;
