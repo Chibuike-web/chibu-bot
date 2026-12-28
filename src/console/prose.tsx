@@ -23,9 +23,13 @@ import { linkMentions, MENTION_HREF, MentionChip, useTeam } from "./mentions";
 /** Some models bullet with "•" or number with "1)", which Markdown does not read as lists. */
 const LOOSE_BULLET = /^(\s*)•\s+/gm;
 const PAREN_NUMBER = /^(\s*)(\d+)\)\s+/gm;
+const ONLY_A_NUMBER = /^(\d+)\.\s*$/;
 
 const normalize = (text: string) =>
-	text.replace(LOOSE_BULLET, "$1- ").replace(PAREN_NUMBER, "$1$2. ");
+	text
+		.replace(LOOSE_BULLET, "$1- ")
+		.replace(PAREN_NUMBER, "$1$2. ")
+		.replace(ONLY_A_NUMBER, "$1\\.");
 
 /** Some models start a sentence with spaces, which Markdown reads as code. Fenced code still works. */
 function remarkNoIndentedCode(this: Processor) {
@@ -139,8 +143,10 @@ const components: Components = {
 			{children}
 		</ul>
 	),
-	ol: ({ children }) => (
-		<ol className="my-3 list-decimal pl-6 marker:text-muted-foreground">{children}</ol>
+	ol: ({ children, start }) => (
+		<ol start={start} className="my-3 list-decimal pl-6 marker:text-muted-foreground">
+			{children}
+		</ol>
 	),
 	li: ({ children }) => (
 		<li className="my-1.5 pl-1 [&>ol]:my-1.5 [&>p]:m-0 [&>ul]:my-1.5">{children}</li>
