@@ -1,7 +1,7 @@
 "use client";
 
 import { MonitorIcon, MonitorOffIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,6 +11,7 @@ import { Avatar, memberColor } from "./avatar";
 import { Composer } from "./composer";
 import { TeamContext } from "./mentions";
 import { buildTimeline, computerProblem, roomStore } from "./room-store";
+import { useRoom } from "./use-room";
 import { Transcript } from "./transcript";
 import type { ActivityEvent, Hover, Member } from "./types";
 import type { WorkInHand } from "../../agent/lib/board";
@@ -120,7 +121,7 @@ export function ChatPane({
 	onHover: (hover: Hover | null) => void;
 }) {
 	const store = roomStore(member.room);
-	const room = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+	const room = useRoom(store);
 	const timeline = useMemo(
 		() => buildTimeline(member, room.items, activity, members),
 		[member, room.items, activity, members],
@@ -135,9 +136,9 @@ export function ChatPane({
 
 	const panelButton = (
 		<Button
-			variant="ghost"
+			variant={panelOpen ? null : "ghost"}
 			size="icon"
-			className="absolute right-4 text-muted-foreground"
+			className="absolute right-4 text-muted-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
 			aria-label="Team computer"
 			aria-pressed={panelOpen}
 			title={member.computer.active ? "The team's computer is in use" : "Team computer"}

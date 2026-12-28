@@ -9,15 +9,7 @@ import type { ToolContext } from "eve/tools";
 import { COMPUTER_PATHS } from "../../../lib/computer";
 import { ensureComputerRestored } from "../../../lib/computer-backup";
 import { AGENT_BROWSER_INSTALL } from "../../../lib/computer-config";
-import {
-	GUARD_TTL_MS,
-	guardGraceMs,
-	NETGUARD_FILE,
-	parseGuardAnswer,
-	type Stopped,
-} from "../../../lib/computer/netguard";
-import { ComputerError, currentKind, lacking, shellQuote, toolHands } from "../../../lib/hands";
-import { COMPUTER_BIN } from "../../../lib/computer/script";
+import { ComputerError, currentKind, lacking, toolHands } from "../../../lib/hands";
 import {
 	allocateScreen,
 	bindSession,
@@ -384,10 +376,6 @@ export interface BrowserResult {
 	readonly output: string;
 	readonly data: unknown;
 	readonly error?: string;
-	/** With `guard`: what the network guard stopped the action from sending (see `netguard.ts`). */
-	readonly stopped?: readonly Stopped[];
-	/** With `guard`: why the action could not be watched. When it was not run at all, `ok` is false. */
-	readonly unwatched?: string;
 }
 
 /** agent-browser commands that would take the browser away from the operator too. */
@@ -464,21 +452,21 @@ async function readyScreen(ctx: ToolContext, n: number, recorded: ServiceState):
  *
  * Failures come back as data rather than exceptions: a click that missed is
  * information the model should act on, not a tool crash.
- *
- * With `guard`, the action runs with the network guard armed on the run's tab
- * (`netguard.ts`), and the result says what the guard stopped it from sending.
- * An action that cannot be watched is not run (`unwatched`), and a guarded
- * action is not retried here: a retry might land on another tab.
  */
 /** Browser commands whose failure is routine (a wait that timed out, a read of nothing) and not worth a journal line. */
-const QUIET_FAILURES = new Set(["wait", "get", "eval", "snapshot", "screenshot", "focus", "batch"]);
+const QUIET_FAILURES = new Set([
+	"wait",
+	"get",
+	"eval",
+	"snapshot",
+	"screenshot",
+	"hover",
+	"focus",
+	"batch",
+]);
 
-export async function browser(
-	ctx: ToolContext,
-	args: readonly string[],
-	options: { readonly guard?: boolean } = {},
-): Promise<BrowserResult> {
-	const result = await browserCommand(ctx, args, options);
+export async function browser(ctx: ToolContext, args: readonly string[]): Promise<BrowserResult> {
+	const result = await browserCommand(ctx, args);
 	if (!result.ok && !QUIET_FAILURES.has(args[0] ?? "")) {
 		const why = (result.error ?? result.output).replace(/\s+/g, " ").trim().slice(0, 160);
 		await journal(ctx, {
@@ -490,11 +478,7 @@ export async function browser(
 	return result;
 }
 
-async function browserCommand(
-	ctx: ToolContext,
-	args: readonly string[],
-	options: { readonly guard?: boolean } = {},
-): Promise<BrowserResult> {
+async function browserCommand(ctx: ToolContext, args: readonly string[]): Promise<BrowserResult> {
 	const missing = lacking(currentKind(), "browser");
 	if (missing !== null) return failure(new Error(missing));
 	if (FORBIDDEN.has(args[0] ?? "")) {
@@ -528,7 +512,6 @@ async function browserCommand(
 
 	let n: number;
 	let recorded: ServiceState;
-	let tab: string | null;
 	try {
 		const screen = await currentScreen(ctx, binding);
 		const control = liveControl(screen);
@@ -544,7 +527,7 @@ async function browserCommand(
 		await readyScreen(ctx, n, recorded);
 		await currentCli(ctx);
 		// Open this run's own tab before its first action, so two Bots never share one page.
-		tab = await ensureRunTab(ctx, binding, n);
+		await ensureRunTab(ctx, binding, n);
 	} catch (error) {
 		return failure(error);
 	}
@@ -578,8 +561,6 @@ async function browserCommand(
 		).catch(() => undefined);
 	}
 
-	if (options.guard === true) return guarded(ctx, screenPorts(n).cdp, tab, run);
-
 	try {
 		return shape(await run());
 	} catch (error) {
@@ -608,57 +589,6 @@ async function browserCommand(
 		}
 		return failure(error);
 	}
-}
-
-/** One action with the network guard armed on the run's tab; see `browser`. */
-async function guarded(
-	ctx: ToolContext,
-	cdp: number,
-	tab: string | null,
-	run: () => Promise<{ json: unknown; stdout: string; stderr: string }>,
-): Promise<BrowserResult> {
-	const unwatched = (reason: string): BrowserResult => ({
-		ok: false,
-		output: "",
-		data: null,
-		error: `This was not done: what it would send could not be watched (${reason}).`,
-		unwatched: reason,
-	});
-	if (tab === null) return unwatched("this run's tab could not be found");
-	const io = (await toolHands(ctx)).shell;
-	const program = shellQuote(`${COMPUTER_BIN}/${NETGUARD_FILE}`);
-	const armed = parseGuardAnswer<{ id: string }>(
-		(
-			await io
-				.run(`node ${program} arm ${cdp} ${shellQuote(tab)} ${GUARD_TTL_MS}`, { timeoutMs: 20_000 })
-				.catch((error: unknown) => ({
-					stdout: JSON.stringify({ ok: false, error: String(error) }),
-				}))
-		).stdout,
-	);
-	if (!armed.ok) return unwatched(armed.error);
-
-	let result: BrowserResult;
-	try {
-		result = shape(await run());
-	} catch (error) {
-		result = failure(error);
-	}
-	const report = parseGuardAnswer<{ blocked: Stopped[] }>(
-		(
-			await io
-				.run(
-					`node ${program} disarm ${shellQuote(armed.id)} ${guardGraceMs(await effectiveEnv())}`,
-					{ timeoutMs: 20_000 },
-				)
-				.catch((error: unknown) => ({
-					stdout: JSON.stringify({ ok: false, error: String(error) }),
-				}))
-		).stdout,
-	);
-	return report.ok
-		? { ...result, stopped: report.blocked }
-		: { ...result, unwatched: report.error };
 }
 
 const POSTER_EVERY_MS = 5_000;

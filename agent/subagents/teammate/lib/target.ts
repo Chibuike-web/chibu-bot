@@ -23,11 +23,15 @@ export interface Target {
 	readonly name?: string;
 }
 
+/** A ref written without its @, which Bots often leave out, is still a ref. */
+export const selectorOf = (target: string): string =>
+	/^e\d+$/.test(target) ? `@${target}` : target;
+
 /** The agent-browser arguments that run `action` against the element `target` names. */
 export function targetArgs(target: Target, action: string, text?: string): string[] {
 	const value = text === undefined ? [] : [text];
 	if (target.by === undefined || target.by === "ref") {
-		return [action, target.target, ...value];
+		return [action, selectorOf(target.target), ...value];
 	}
 	const name =
 		target.by === "role" && target.name !== undefined && target.name !== ""

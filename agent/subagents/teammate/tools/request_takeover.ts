@@ -70,19 +70,19 @@ export default defineTool({
 		// Returning control releases it; a lock left behind must not stall the Bot.
 		if (control !== null && !helpingAnother) await setControl(n, null);
 		await endHandovers(who.workspaceId, (handover) => handover.sessionId === ctx.session.id);
-		try {
-			// Whatever they signed in to goes into the team's jar, which backups carry.
-			await (await toolHands(ctx)).identity.sync(n);
-		} catch {
-			// The sign-in still holds in this browser.
-		}
+		// Never await this or the backup below: they can take a minute, and the Bot would look
+		// as if it never noticed it has its browser back.
+		const signInsSaved = toolHands(ctx)
+			.then((hands) => hands.identity.sync(n))
+			.catch(() => undefined);
 		// Checked after the approval, not before: the job may have been cancelled
 		// while the person had control. The handover is released and what they
 		// signed in to is kept either way; only the bot's carrying on is refused.
 		const run = await guardSideEffect(ctx);
 		if (!run.ok) return { handedBack: true as const, reason, page: null, note: run.message };
 		// A job backs the computer up as it goes; a chat only here, so the sign-in is not lost with it.
-		if (run.job === null) await checkpointComputer(ctx);
+		if (run.job === null)
+			void signInsSaved.then(() => checkpointComputer(ctx)).catch(() => undefined);
 		await journal(ctx, {
 			kind: "handover",
 			text: "A person handed the browser back.",

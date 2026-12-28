@@ -6,7 +6,7 @@ import { looseBoolean } from "../../../lib/tool-input";
 import { guardSideEffect } from "../../../lib/run-guard";
 
 import { browser } from "../lib/browser";
-import { actChecked, gate, inspect, staleRef, staleResult } from "../lib/gate";
+import { gate, inspect, staleRef, staleResult } from "../lib/gate";
 import { act } from "../lib/page";
 import { LOCATORS, missHint, targetArgs } from "../lib/target";
 import { oncePageOpen } from "../lib/page-open";
@@ -15,12 +15,13 @@ import { oncePageOpen } from "../lib/page-open";
  * Typing is never gated: it changes nothing outside the page. The Enter that
  * `submit` presses is, because it submits whatever form or composer the field
  * belongs to — in a mail or chat app, that is "send". A search box goes
- * straight through; anything else that could submit is typed, then handed
- * back as a proposal for `page_confirm` to press Enter once a person approves.
+ * straight through, and so does an ordinary field on a site the person let Bots
+ * work on; anything else that could submit is typed, then handed back as a
+ * proposal for `page_confirm` to press Enter once a person approves.
  */
 export const tool = defineTool({
 	description:
-		"Clear a field and type into it. Name the field with an @ref, a CSS selector, or — with `by` — its label, placeholder, or text. Set submit to press Enter afterwards; unless the field is a search, the Enter waits for a person's approval (the result has needsApproval and a proposal for page_confirm). Reports what changed on the page the same way page_click does. Never pass a password or one-time code you were not explicitly given for this job.",
+		"Clear a field and type into it. Name the field with an @ref, a CSS selector, or — with `by` — its label, placeholder, or text. Set submit to press Enter afterwards; outside a search, the Enter may wait for a person's approval (the result then has needsApproval and a proposal for page_confirm). Reports what changed on the page the same way page_click does. Never pass a password or one-time code you were not explicitly given for this job.",
 	inputSchema: z.object({
 		target: z
 			.string()
@@ -96,9 +97,7 @@ export const tool = defineTool({
 					error: run.message,
 				};
 			for (const step of checked.prepare) await browser(ctx, step);
-			const pressed = await actChecked(ctx, checked);
-			if ("held" in pressed)
-				return { filled: true as const, submitted: false as const, target, ...pressed.held };
+			const pressed = await act(ctx, checked.action);
 			if (!pressed.ok)
 				return {
 					filled: true as const,

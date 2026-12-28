@@ -12,6 +12,7 @@ import {
 	DotIcon,
 	FileIcon,
 	FolderIcon,
+	HandIcon,
 	HistoryIcon,
 	ListIcon,
 	type LucideIcon,
@@ -371,7 +372,7 @@ export function DetailsPanel({
 						<Button
 							variant="ghost"
 							size="icon"
-							className="col-start-3 justify-self-end text-muted-foreground sm:hidden lg:inline-flex"
+							className="col-start-3 justify-self-end text-muted-foreground sm:hidden"
 							aria-label="Close"
 							title="Close"
 							onClick={onClose}
@@ -482,6 +483,7 @@ const ACTIVITY_ICON: Readonly<Record<string, LucideIcon>> = {
 	"bot.hired": UserIcon,
 	"bot.updated": PencilIcon,
 	"bot.retired": XIcon,
+	"input.requested": HandIcon,
 	"computer.takeover": MonitorIcon,
 	"computer.handback": MonitorIcon,
 	"computer.restored": MonitorIcon,
@@ -644,6 +646,11 @@ function UpcomingSection({
 }) {
 	const paused = member.status === "paused";
 	const [editing, setEditing] = useState<Routine | null>(null);
+	const [editOpen, setEditOpen] = useState(false);
+	const edit = (routine: Routine) => {
+		setEditing(routine);
+		setEditOpen(true);
+	};
 	return (
 		<Section title="Upcoming">
 			{member.routines.length === 0 ? (
@@ -660,7 +667,7 @@ function UpcomingSection({
 								variant="secondary"
 								size="xs"
 								className="rounded-full"
-								onClick={() => setEditing(routine)}
+								onClick={() => edit(routine)}
 								title="Change when it runs, or stop it"
 							>
 								Edit
@@ -670,9 +677,10 @@ function UpcomingSection({
 				</CardList>
 			)}
 			<RoutineDialog
+				open={editOpen}
 				routine={editing}
 				member={member}
-				onClose={() => setEditing(null)}
+				onClose={() => setEditOpen(false)}
 				onChanged={onChanged}
 			/>
 		</Section>

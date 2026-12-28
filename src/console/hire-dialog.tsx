@@ -51,13 +51,13 @@ type Hire = HireState | { readonly state: "off" };
 type HiringProps = {
 	busy: boolean;
 	startBusy: TransitionStartFunction;
-	onDone: (botId: string) => Promise<void>;
+	onDone: (bot: Pick<NewBot, "id" | "name">) => Promise<void>;
 };
 
 type HireProps = {
 	taken: readonly string[];
 	onClose: () => void;
-	onHired: (botId: string) => Promise<void>;
+	onHired: (bot: Pick<NewBot, "id" | "name">) => Promise<void>;
 };
 
 async function hire(bot: NewBot): Promise<Hire> {
@@ -158,9 +158,9 @@ function HireSteps({ taken, onClose, onHired }: HireProps) {
 		setBot(chosen);
 		openStep(chosen.template === undefined ? "edit" : "meet");
 	};
-	const finish = async (botId: string) => {
+	const finish = async (hired: Pick<NewBot, "id" | "name">) => {
 		onClose();
-		await onHired(botId);
+		await onHired(hired);
 	};
 	const goBack = () => {
 		if (step === "edit" && bot?.template !== undefined) {
@@ -514,7 +514,7 @@ function TeamStep({
 				}),
 			);
 			const first = firstJoined ?? bots[0];
-			if (first && results.every((result) => result.state === "done")) await onDone(first.id);
+			if (first && results.every((result) => result.state === "done")) await onDone(first);
 		});
 	};
 	const hirePicked = () => {
@@ -550,13 +550,13 @@ function TeamStep({
 				})}
 			</div>
 			{settled || toRetry.length > 0 ? (
-				<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
+				<div className="flex flex-wrap justify-end gap-2 pt-12 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 					{firstJoined ? (
 						<Button
 							type="button"
 							variant="secondary"
 							disabled={busy}
-							onClick={() => onDone(firstJoined.id)}
+							onClick={() => onDone(firstJoined)}
 						>
 							{joined.length === 1
 								? `Continue with ${firstJoined.name}`
@@ -572,7 +572,7 @@ function TeamStep({
 					) : null}
 				</div>
 			) : (
-				<div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+				<div className="flex flex-col gap-3 pt-12 sm:flex-row sm:items-center sm:justify-between">
 					<span className="text-muted-foreground">They ask before sending anything.</span>
 					<Button
 						type="button"
@@ -599,7 +599,7 @@ function useHireOne(bot: NewBot, { busy, startBusy, onDone }: HiringProps) {
 			setResult(undefined);
 			const next = await hire(bot);
 			setResult(next);
-			if (next.state === "done") await onDone(bot.id);
+			if (next.state === "done") await onDone(bot);
 		});
 	};
 	return { result, hireOne };
@@ -620,7 +620,7 @@ function MeetStep({
 			<div className={CARD}>
 				<BotRow bot={bot} hire={result} />
 			</div>
-			<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
+			<div className="flex flex-wrap justify-end gap-2 pt-12 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 				<Button type="button" variant="secondary" disabled={busy} onClick={onEdit}>
 					Edit
 				</Button>
@@ -697,7 +697,7 @@ function EditStep({
 				</Field>
 				{result?.state === "failed" ? <FieldError>{result.reason}</FieldError> : null}
 			</div>
-			<div className="flex flex-wrap justify-end gap-2 pt-4 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
+			<div className="flex flex-wrap justify-end gap-2 pt-12 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 				{bot.template === undefined ? null : (
 					<Button
 						type="button"

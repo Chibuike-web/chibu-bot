@@ -236,7 +236,7 @@ and the earlier text disagree, this section wins.
 | `BOT_BROWSER_ALLOWED_DOMAINS`    | Browser            | deployment (owner) | UI, live          |                                                                     |
 | `BOT_BROWSER_PAGE_CHARS`         | Browser            | deployment (owner) | UI, live          |                                                                     |
 | `BOT_BROWSER_SETTLE_MS`          | Browser            | deployment (owner) | UI, live          |                                                                     |
-| `BOT_BROWSER_GUARD_MS`           | Browser            | deployment (owner) | UI, live          |                                                                     |
+| `BOT_BROWSER_WORK_SITES`         | Browser            | workspace          | UI, live          | also added from the approval card                                   |
 | `BOT_BROWSER_MAX_OUTPUT`         | Browser            | deployment (owner) | UI, live          |                                                                     |
 | `BOT_PILOT_SECONDS`              | Browser            | deployment (owner) | UI, live          |                                                                     |
 | `BOT_WORKER`                     | Background work    | deployment (owner) | UI, live          | daemon asks the app each pass                                       |

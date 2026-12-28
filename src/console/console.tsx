@@ -1,8 +1,8 @@
 "use client";
 
-import { Drawer } from "@base-ui/react/drawer";
 import { XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -10,23 +10,21 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { Avatar } from "./avatar";
-import { ChatPane } from "./chat";
 import { ComputerView } from "./computer/computer-view";
 import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
 import { MemoryPage } from "./memory-page";
-import { DetailsPanel, useProfileEditor } from "./panel";
-import { PanelFrame } from "./panel-frame";
+import { useProfileEditor } from "./panel";
+import { usePanelWidth } from "./panel-frame";
 import { ConnectorsPage } from "./connectors-page";
-import { Sidebar } from "./sidebar";
 import { UsagePage } from "./usage-page";
 import { ModelsPage } from "./models-page";
 import { readSaved, save, useSaved } from "./saved";
 import { SettingsPage } from "./settings-page";
-import type { Hover, Member } from "./types";
+import { ConsoleContext, type Page } from "./console-context";
+import type { Hover } from "./types";
+import { threadUrl } from "../../agent/lib/thread-url";
 import { useBoard } from "./use-board";
-
-const HQ_ID = "hq";
 
 function savedIds(json: string): Set<string> {
 	try {
@@ -38,28 +36,6 @@ function savedIds(json: string): Set<string> {
 		return new Set();
 	}
 }
-
-/**
- * Whose thread the team's computer opens from. The screen is the same for
- * everyone; in a Bot's own thread it is that Bot's, and from HQ's desk it is the
- * member asking you to take over, then the Bot at work, or HQ's own view when
- * nobody is.
- */
-function computerFor(member: Member, members: readonly Member[]): Member {
-	if (member.kind === "bot") return member;
-	const bots = members.filter((entry) => entry.kind === "bot");
-	const asking = bots.find((bot) => bot.computer.handover !== null);
-	if (asking !== undefined) return asking;
-	if (member.computer.handover !== null) return member;
-	return (
-		bots.find((bot) => bot.computer.active && bot.presence === "waiting") ??
-		bots.find((bot) => bot.computer.active) ??
-		bots.find((bot) => bot.presence === "waiting") ??
-		member
-	);
-}
-
-type Page = "usage" | "memory" | "connectors" | "models" | "settings";
 
 /**
  * Usage, Memory, Models, Settings and Connectors open in a dialog over the
@@ -104,26 +80,21 @@ function pageInHash(): { readonly page: Page; readonly item: string | null } | n
 	return { page, item: rest.length === 0 ? null : decodeURIComponent(rest.join("/")) };
 }
 
-export function Console() {
+export function Console({ children }: { children: ReactNode }) {
 	const { board, online, refresh } = useBoard();
-	const selectedId = useSaved("bot.selected", HQ_ID);
-	useEffect(() => {
-		const url = new URL(window.location.href);
-		const thread = url.searchParams.get("thread");
-		if (thread === null) return;
-		save("bot.selected", thread);
-		url.searchParams.delete("thread");
-		window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-	}, []);
+	const members = board?.members ?? [];
+	const router = useRouter();
+	const { bot } = useParams<{ bot?: string }>();
 	const isTablet = useMediaQuery("(width < 64rem)");
 	const isMobile = useMediaQuery("(width < 40rem)");
 	const sidebarOpen = useSaved("bot.sidebar", "open") === "open";
 	const savedPanelOpen = useSaved("bot.panel", "open") === "open";
 	const [tabletPanelOpen, setTabletPanelOpen] = useState(false);
 	const [panelOpenings, setPanelOpenings] = useState(0);
+	const { width: panelWidth } = usePanelWidth();
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
-	const rosterOpen = rosterChoice ?? isMobile;
+	const rosterOpen = rosterChoice ?? (isMobile && bot === undefined);
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
 		null,
 	);
@@ -143,22 +114,40 @@ export function Console() {
 		save("bot.unread", JSON.stringify([...next]));
 	};
 	const profileEditor = useProfileEditor();
+	// Notifications link to /bot?thread=<id> so they survive a rename: do not remove.
+	const loaded = board !== null;
 	useEffect(() => {
-		markUnread(selectedId, false);
-	}, [selectedId]);
+		const url = new URL(window.location.href);
+		const id = url.searchParams.get("thread");
+		if (id === null || !loaded) return;
+		url.searchParams.delete("thread");
+		const name = members.find((entry) => entry.id === id)?.name ?? null;
+		router.replace(threadUrl(name) + url.search + url.hash, { scroll: false });
+	}, [loaded, router]);
 
-	const members = board?.members ?? [];
-	const member =
-		members.find((entry) => entry.id === selectedId) ?? members.find((entry) => entry.id === HQ_ID);
 	const computerMember =
 		computer === null ? undefined : members.find((entry) => entry.id === computer.botId);
 
-	const select = (id: string) => {
-		save("bot.selected", id);
+	const closeThreadOverlays = () => {
 		setComputer(null);
 		setHover(null);
 		setRosterOpen(false);
 		profileEditor.setEditingId(null);
+	};
+
+	// Called by the visible thread only; a rename keeps the id, so overlays stay open.
+	const activeId = useRef<string | null>(null);
+	const activate = (id: string) => {
+		markUnread(id, false);
+		if (activeId.current !== null && activeId.current !== id) closeThreadOverlays();
+		activeId.current = id;
+	};
+
+	const select = (id: string, name = members.find((entry) => entry.id === id)?.name) => {
+		const path = threadUrl(name ?? null);
+		if (path !== window.location.pathname)
+			router.push(path + window.location.search + window.location.hash, { scroll: false });
+		closeThreadOverlays();
 	};
 
 	const showPanel = (open: boolean) => {
@@ -174,7 +163,8 @@ export function Console() {
 	};
 	const closePage = () => {
 		setPage(null);
-		if (pageInHash() !== null) window.history.pushState(null, "", window.location.pathname);
+		if (pageInHash() !== null)
+			window.history.pushState(null, "", window.location.pathname + window.location.search);
 	};
 	useEffect(() => {
 		const onHash = () => setPage(pageInHash());
@@ -202,8 +192,8 @@ export function Console() {
 			first !== undefined
 				? `(${needed.length}) ${first.name} needs you`
 				: pending > 0
-					? `(${pending}) Bot`
-					: "Bot";
+					? `(${pending}) Chibu`
+					: "Chibu";
 	}, [pending, needed]);
 
 	const reconnecting = online ? null : (
@@ -212,29 +202,16 @@ export function Console() {
 		</div>
 	);
 
-	if (board === null || member === undefined) return reconnecting;
-
-	const details = (
-		<DetailsPanel
-			key={`${member.id}:${panelOpenings}`}
-			member={member}
-			members={members}
-			activity={board.activity}
-			user={board.user}
-			onClose={() => showPanel(false)}
-			onSelect={(id) => {
-				select(id);
-				if (isTablet) showPanel(false);
-			}}
-			onTakeover={() => {
-				setComputer({ botId: computerFor(member, members).id, requestId: null });
-				if (isTablet) showPanel(false);
-			}}
-			onChanged={refresh}
-			onHover={setHover}
-			profileEditor={profileEditor}
-		/>
-	);
+	// The page must render even while loading, or Next cannot validate instant navigation.
+	if (board === null)
+		return (
+			<>
+				<div className="grid h-dvh overflow-hidden bg-ground sm:grid-cols-[var(--saved-sidebar-width,300px)_minmax(0,1fr)_auto]">
+					<ConsoleContext value={null}>{children}</ConsoleContext>
+				</div>
+				{reconnecting}
+			</>
+		);
 
 	const computerView =
 		computer !== null && computerMember !== undefined ? (
@@ -246,34 +223,6 @@ export function Console() {
 				onClose={() => setComputer(null)}
 			/>
 		) : null;
-
-	const sidebar = (
-		<Sidebar
-			members={members}
-			selectedId={member.id}
-			user={board.user}
-			profile={board.profile}
-			workspaceId={board.workspaceId}
-			health={board.health}
-			onSelect={select}
-			onHire={() => setHiring(true)}
-			onConnectors={() => openPage("connectors")}
-			onMemory={() => openPage("memory")}
-			onUsage={() => openPage("usage")}
-			onSettings={() => openPage("settings")}
-			onHover={setHover}
-			onComputer={(id) => setComputer({ botId: id, requestId: null })}
-			unread={unread}
-			onUnread={markUnread}
-			onChanged={refresh}
-			onClose={isMobile ? () => setRosterOpen(false) : undefined}
-			onEditProfile={(id) => {
-				select(id);
-				showPanel(true);
-				profileEditor.edit(id);
-			}}
-		/>
-	);
 
 	return (
 		<>
@@ -287,68 +236,44 @@ export function Console() {
 						: "sm:grid-cols-[0px_minmax(0,1fr)_auto]",
 					"data-[resizing]:cursor-col-resize data-[resizing]:select-none",
 				)}
+				style={{ "--saved-panel-width": panelOpen ? `${panelWidth}px` : "0px" } as CSSProperties}
 				data-panel={panelOpen ? "open" : "closed"}
 				data-resizing={resizing ? "" : undefined}
 			>
-				{isMobile ? null : (
-					<div
-						className={cn(
-							"flex min-h-0 min-w-0 justify-end overflow-hidden transition-[visibility] duration-240",
-							!sidebarOpen && "invisible",
-						)}
-					>
-						{sidebar}
-					</div>
-				)}
-				<ChatPane
-					key={member.room}
-					member={member}
-					members={members}
-					activity={board.activity}
-					user={board.user}
-					onBack={() => setRosterOpen(true)}
-					sidebarOpen={sidebarOpen}
-					onToggleSidebar={() => save("bot.sidebar", sidebarOpen ? "closed" : "open")}
-					panelOpen={panelOpen}
-					onPanelOpenChange={showPanel}
-					details={isTablet && !isMobile ? details : null}
-					onOpenComputer={(requestId) =>
-						setComputer({ botId: computerFor(member, members).id, requestId })
-					}
-					onSelect={select}
-					computer={isTablet ? computerView : null}
-					computerError={board.computer.error}
-					onChanged={refresh}
-					onHover={setHover}
-				/>
-				{isTablet && !isMobile ? null : (
-					<PanelFrame
-						mode={isMobile ? "screen" : "side"}
-						open={panelOpen}
-						onOpenChange={showPanel}
-						onResizing={setResizing}
-						computer={computerView}
-					>
-						{details}
-					</PanelFrame>
-				)}
+				<ConsoleContext
+					value={{
+						board,
+						isTablet,
+						isMobile,
+						sidebarOpen,
+						toggleSidebar: () => save("bot.sidebar", sidebarOpen ? "closed" : "open"),
+						rosterOpen,
+						setRosterOpen,
+						panelOpen,
+						panelOpenings,
+						showPanel,
+						openComputer: (botId, requestId) => setComputer({ botId, requestId }),
+						computerView,
+						select,
+						activate,
+						editProfile: (id, name) => {
+							select(id, name);
+							showPanel(true);
+							profileEditor.edit(id);
+						},
+						hire: () => setHiring(true),
+						openPage,
+						unread,
+						markUnread,
+						refresh,
+						profileEditor,
+						setHover,
+						setResizing,
+					}}
+				>
+					{children}
+				</ConsoleContext>
 			</div>
-
-			{isMobile ? (
-				<Drawer.Root open={rosterOpen} onOpenChange={setRosterOpen} swipeDirection="left">
-					<Drawer.Portal>
-						<Drawer.Backdrop className="fixed inset-0 z-50 bg-black/30 opacity-[calc(1_-_var(--drawer-swipe-progress))] transition-opacity duration-240 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-						<Drawer.Viewport className="fixed inset-0 z-50 flex touch-none">
-							<Drawer.Popup
-								aria-label="Your Bots"
-								className="flex h-full w-full translate-x-(--drawer-swipe-movement-x) touch-none overflow-hidden outline-none transition-transform duration-240 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:select-none data-swiping:duration-0"
-							>
-								<div className="flex min-w-0 flex-1 touch-auto">{sidebar}</div>
-							</Drawer.Popup>
-						</Drawer.Viewport>
-					</Drawer.Portal>
-				</Drawer.Root>
-			) : null}
 
 			{banners.length > 0 && computer === null ? (
 				<div
@@ -424,9 +349,9 @@ export function Console() {
 				open={hiring}
 				taken={members.map((entry) => entry.name)}
 				onClose={() => setHiring(false)}
-				onHired={async (id) => {
+				onHired={async (bot) => {
 					await refresh();
-					select(id);
+					select(bot.id, bot.name);
 				}}
 			/>
 

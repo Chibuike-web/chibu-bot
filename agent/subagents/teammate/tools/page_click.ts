@@ -3,20 +3,20 @@ import { z } from "zod";
 
 import { guardSideEffect } from "../../../lib/run-guard";
 
-import { actChecked, gate } from "../lib/gate";
+import { gate } from "../lib/gate";
+import { act } from "../lib/page";
 import { LOCATORS, missHint } from "../lib/target";
 import { oncePageOpen } from "../lib/page-open";
 
 /**
  * One click, checked first. The element is read off the page and classified
  * (see `lib/consequence.ts`): a click that could send, spend, publish, delete
- * or commit is not made, and comes back as a proposal for `page_confirm`. One
- * that passes is made with the network guard on, and becomes a proposal too if
- * it tries to send anything but a read (see `actChecked`).
+ * or commit, or on a button of a site the person has not let Bots work on, is
+ * not made, and comes back as a proposal for `page_confirm`.
  */
 export const tool = defineTool({
 	description:
-		"Click one thing on the page. Name it with an @ref from the latest snapshot, a CSS selector, or — with `by` — the control's own text, label, placeholder, test id, or role, which saves reading the page first. Reports what the click changed: `changed` is none (nothing happened; do not repeat it), some (`added` lists what appeared, with refs), or page (a new page; read it afresh). A click that could send, pay, publish, delete or commit something is not made: it comes back with needsApproval and a proposal for page_confirm.",
+		"Click one thing on the page. Name it with an @ref from the latest snapshot, a CSS selector, or — with `by` — the control's own text, label, placeholder, test id, or role, which saves reading the page first. Reports what the click changed: `changed` is none (nothing happened; do not repeat it), some (`added` lists what appeared, with refs), or page (a new page; read it afresh). A click that could send, pay, publish, delete or commit something, or a button on a site the operator has not let Bots work on, is not clicked: it comes back with needsApproval and a proposal for page_confirm.",
 	inputSchema: z.object({
 		target: z
 			.string()
@@ -49,8 +49,7 @@ export const tool = defineTool({
 		if (!checked.go) return { clicked: false as const, target, ...checked.result };
 		const run = await guardSideEffect(ctx);
 		if (!run.ok) return { clicked: false as const, target, reason: run.reason, error: run.message };
-		const result = await actChecked(ctx, checked);
-		if ("held" in result) return { clicked: false as const, target, ...result.held };
+		const result = await act(ctx, checked.action);
 		if (!result.ok) {
 			return {
 				clicked: false as const,

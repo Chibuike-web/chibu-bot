@@ -288,7 +288,7 @@ export function NotificationsSection() {
 				setError("The app's service worker is not running. Reload the page and try again.");
 				return;
 			}
-			await registration.showNotification("chibu-bot", {
+			await registration.showNotification("Chibu", {
 				body: "Shown by this device, without the push service.",
 				icon: "/bot/icon-192.png",
 				data: { url: "/bot" },

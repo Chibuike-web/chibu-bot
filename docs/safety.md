@@ -62,45 +62,43 @@ approval.
 
 ## Browser
 
-Every click, Enter, selection, checkbox and upload is classified first. It
-asks when the control's words send, spend, publish, delete, confirm or save a
-change ("Save", "Add member", "Apply"), when it submits a non-GET form or a
-form posting to another site, on checkout and payment pages, when the element
-cannot be inspected, and for every file upload. Typing, plain navigation, and
-whole labels that only rearrange the page ("Apply filters", "Clear search",
-"Reset zoom") on a control that submits nothing do not.
+Every click, Enter, selection, checkbox and upload is decided once, before it
+happens. What it does then is not watched or held back.
+
+| Action                                                                                                                                                                                                                                                                | What happens                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Words that send, pay, publish, share, delete or confirm; submitting a non-GET form or one posting to another site; a button, or Enter outside a search, on a checkout or payment page; a file upload; Enter in a message, reply or comment field, or one with no name | asks, on every site                                 |
+| A button that cannot be read, such as one with no words that opens no menu, or in a frame from another site                                                                                                                                                           | asks, on every site                                 |
+| Links, tabs, menus, "Close", "Show more", filters and typing                                                                                                                                                                                                          | goes ahead                                          |
+| Any other button ("New page", "Save", "Continue"), switches, and Enter in any other field outside a search                                                                                                                                                            | goes ahead on a site you allowed, asks on any other |
+
+You allow a site on the approval card ("Always allow on www.notion.so") or in
+Settings, Browser (`BOT_BROWSER_WORK_SITES`). It holds for every Bot in the
+workspace. A Bot or a page cannot add one.
+
+Words and structure cannot see a button labelled "Continue" or "Done" whose
+page script posts an order, or a chat box whose name does not say it is one. On
+a site you have not allowed it asks; on one you have, it goes ahead. Allow only
+sites where ordinary edits are fine.
 
 An approval is bound to the exact page address (query and fragment included)
 and the element as it looked: its role, name, form target, its row and
 position among same-named elements, and the field's value for an Enter. If
 any of that changed, or the page renumbered the ref, it asks again.
 
-Words and structure cannot see a button labelled "Continue" or "Done" whose
-page script posts an order, so every click the gate lets through runs with a
-network guard on the Bot's tab: reads (GET, HEAD, OPTIONS) go on, and anything
-else the click sends (a POST, PUT, PATCH or DELETE, a JSON call, a form posted
-from script) is stopped inside the browser and turns the click into an
-approval request; once approved, the click is made again with nothing held
-back. The new page a link opens loads freely, and beacons and well-known
-analytics are dropped quietly rather than asked about. A click whose sending
-cannot be watched asks first.
-
 Some pages offer agents tools of their own (WebMCP: a shop's search, a mail
 app's draft). A Bot can list and call them (`page_tools`, `page_tool`), and a
-call goes through the same gate as a click. It asks when the tool's name reads
-like send, pay, delete or save (`add_to_cart` reads "add"), when the page marks
-the tool destructive, and on payment pages; any other call runs with the network
-guard on and asks if it sends anything but a read. A page that says its tool
+call goes through the same gate as a button. It asks on every site when the
+tool's name reads like send, pay or delete, when the page marks the tool
+destructive, and on payment pages; any other call goes ahead on a site you
+allowed and asks on the rest. A page that says its tool
 only reads gets no say: that is the page's claim. The approval card shows
 everything the tool is given, field by field, and a Bot that passes on anything
 else is refused before a person is asked. An approval holds for that page and
 for the tool as it described itself (name, description, schema); a page that
 changed its tool since gets asked about again.
 
-Not seen: requests a page's service worker makes on its own, WebSocket
-messages, a GET with side effects, and what a page sends more than a moment
-after the click (`BOT_BROWSER_GUARD_MS`, default 1200). Use an egress
-allow-list for anything sensitive.
+Use an egress allow-list for anything sensitive.
 
 ## Email
 

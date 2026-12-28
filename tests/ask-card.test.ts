@@ -51,3 +51,18 @@ describe("the approval card for a connected app", () => {
 		expect(card("googlecalendar__sync", {})).not.toContain("<dl");
 	});
 });
+
+describe("the approval card for a browser action", () => {
+	const action = 'Click button "New page" on www.notion.so/home';
+
+	it("offers to allow the site when that is all it lacks", () => {
+		const html = card("page_confirm", { action, flagged: [], site: "www.notion.so" });
+		expect(html).toContain("Always allow on www.notion.so");
+		expect(html).toContain("You have not let Bots work on this site.");
+	});
+
+	it("does not offer it for a step that always asks", () => {
+		const html = card("page_confirm", { action, flagged: ['the control says "share"'] });
+		expect(html).not.toContain("Always allow");
+	});
+});

@@ -150,10 +150,10 @@ describe("page tools", () => {
 	});
 
 	it("ask a person by the tool's name, a destructive mark, or a payment page, never trusting a read-only claim", () => {
-		expect(classifyTool(tool("search_products"), "https://shop.example/products").verdict).toBe(
-			"safe",
-		);
-		expect(classifyTool(tool("get-weather"), "https://a.example/").verdict).toBe("safe");
+		for (const name of ["search_products", "get-weather", "addToCart"])
+			expect(classifyTool(tool(name), "https://shop.example/products").siteCanAllow, name).toBe(
+				true,
+			);
 		expect(classifyTool(tool("addToCart"), "https://shop.example/").reasons).toEqual([
 			'the page\'s tool is called "addToCart" ("add")',
 		]);
@@ -161,15 +161,18 @@ describe("page tools", () => {
 			classifyTool(
 				tool("send_message", { annotations: { readOnlyHint: true } }),
 				"https://a.example/",
-			).verdict,
-		).toBe("consequential");
+			),
+		).toMatchObject({ verdict: "consequential", siteCanAllow: false });
 		expect(
-			classifyTool(tool("lookup", { annotations: { destructiveHint: true } }), "https://a.example/")
-				.verdict,
-		).toBe("consequential");
-		expect(classifyTool(tool("lookup"), "https://shop.example/checkout/step-2").verdict).toBe(
-			"consequential",
-		);
+			classifyTool(
+				tool("lookup", { annotations: { destructiveHint: true } }),
+				"https://a.example/",
+			),
+		).toMatchObject({ verdict: "consequential", siteCanAllow: false });
+		expect(classifyTool(tool("lookup"), "https://shop.example/checkout/step-2")).toMatchObject({
+			verdict: "consequential",
+			siteCanAllow: false,
+		});
 	});
 
 	it("pick one tool, asking for the frame when a name is in two", () => {

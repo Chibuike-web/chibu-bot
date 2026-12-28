@@ -1,4 +1,4 @@
-import { textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
+import { CAUGHT_UP, textOfParts, textOfValue, type ThreadEvent } from "../../agent/lib/events";
 import { NO_IMAGES } from "../../agent/lib/gateway-errors";
 import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
 import { type Offer, saysYes } from "../../agent/lib/offer";
@@ -215,32 +215,21 @@ export interface JobItem {
 	readonly retried: boolean;
 }
 
-export interface Unsent {
+export interface Outgoing {
 	readonly message: string;
+	readonly at: string;
+}
+
+export interface Unsent extends Outgoing {
 	readonly reason: string | null;
 }
 
 /** `old` marks what was said after a message the thread later went back to: still readable, on the old branch. */
 export type TimelineItem = (RoomItem | StepsItem | JobItem) & { readonly old?: boolean };
 
-export interface RoomSnapshot {
-	readonly loaded: boolean;
-	readonly items: readonly RoomItem[];
-	/** Assistant text still streaming in. */
-	readonly drafts: readonly string[];
-	readonly asks: ReadonlyMap<string, InputRequest>;
-	readonly resolutions: ReadonlyMap<string, InputResolution>;
-	readonly answering: ReadonlySet<string>;
-	readonly offers: ReadonlyMap<string, OfferCard>;
-	/** Sent, not yet confirmed by the stream. */
-	readonly optimistic: readonly string[];
-	readonly unsent: readonly Unsent[];
-	readonly live: boolean;
-	readonly liveLabel: string | null;
-}
-
 const TOOL_WORDS: Readonly<Record<string, string>> = {
 	hire_bot: "Hiring",
+	connect_app: "Connecting an app",
 	assign_job: "Writing the brief",
 	run_job: "Starting the job",
 	job_status: "Checking the job",
@@ -348,817 +337,79 @@ function requestFailure(error: unknown): string {
 		: "Something went wrong. Try again in a moment.";
 }
 
-/**
- * One room's conversation, read from its durable NDJSON stream.
- *
- * Stores outlive the components that show them, so switching Bots and back does
- * not replay a thread: the store keeps its cursor and resumes from there.
- * Components read it through `useSyncExternalStore`.
- */
-export class RoomStore {
+export interface RoomState {
+	readonly items: readonly RoomItem[];
+	readonly drafts: ReadonlyMap<string, string>;
+	readonly asks: ReadonlyMap<string, InputRequest>;
+	readonly resolutions: ReadonlyMap<string, InputResolution>;
+	readonly calls: ReadonlyMap<string, SeenCall>;
+	readonly offers: ReadonlyMap<string, OfferCard>;
+	readonly joinedCalls: readonly string[];
+	readonly parts: ReadonlyMap<string, string>;
+	readonly signIns: ReadonlyMap<string, string>;
+	readonly answering: ReadonlySet<string>;
+	readonly optimistic: readonly Outgoing[];
+	readonly unsent: readonly Unsent[];
+	readonly live: boolean;
+	readonly liveLabel: string | null;
+	readonly loaded: boolean;
+	readonly terminal: boolean;
+	readonly awaitingJob: boolean;
+}
+
+export interface RoomStore {
 	readonly room: string;
+	state: RoomState;
+	seen: Set<string>;
+	unanswered: Map<string, ReturnType<typeof setTimeout>>;
+	sessionIds: string | null;
+	// null means the conversation on screen is from an old stream. Rebuild it when the new one arrives.
+	cursor: number | null;
+	idle: number;
+	controller: AbortController | null;
+	wake: (() => void) | null;
+	prewarmed: boolean;
+	listeners: Set<() => void>;
+	emitQueued: boolean;
+}
 
-	private items: RoomItem[] = [];
-	private drafts = new Map<string, string>();
-	private asks = new Map<string, InputRequest>();
-	private resolutions = new Map<string, InputResolution>();
-	/** Tool calls seen requested, so a result or an approval can name its tool. */
-	private calls = new Map<string, SeenCall>();
-	private offers = new Map<string, OfferCard>();
-	private joinedCalls: string[] = [];
-	/** What each streaming part is (text or reasoning), named on its first delta only. */
-	private parts = new Map<string, string>();
-	/** Sign-ins asked for, by interaction, so their settling reads as one. */
-	private signIns = new Map<string, string>();
-	/** Events already applied: a reconnect resends the part of a line that had arrived. */
-	private seen = new Set<string>();
-	private answering = new Set<string>();
-	private optimistic: string[] = [];
-	private unsent: Unsent[] = [];
-	/** Sent messages the thread has not picked up yet, each with a deadline. */
-	private readonly unanswered = new Map<string, ReturnType<typeof setTimeout>>();
-	/** Messages the watchdog already sent again once; a second silence is shown, not retried. */
-	private readonly recovered = new Set<string>();
-	private live = false;
-	private liveLabel: string | null = null;
-	private loaded = false;
-	private terminal = false;
-	private awaitingJob = false;
-
-	/** The sessions the thread runs across, as the stream route names them in `x-bot-session`. */
-	private sessionIds: string | null = null;
-	private index = 0;
-	private idle = 0;
-	private following = false;
-	private controller: AbortController | null = null;
-	private wake: (() => void) | null = null;
-
-	private listeners = new Set<() => void>();
-	private snapshot: RoomSnapshot;
-	private emitQueued = false;
-
-	constructor(room: string) {
-		this.room = room;
-		this.snapshot = this.capture();
-	}
-
-	subscribe = (listener: () => void): (() => void) => {
-		this.listeners.add(listener);
-		void this.follow();
-		return () => {
-			this.listeners.delete(listener);
-			if (this.listeners.size === 0) this.controller?.abort();
-		};
+function initialState(): RoomState {
+	return {
+		items: [],
+		drafts: new Map(),
+		asks: new Map(),
+		resolutions: new Map(),
+		calls: new Map(),
+		offers: new Map(),
+		joinedCalls: [],
+		parts: new Map(),
+		signIns: new Map(),
+		answering: new Set(),
+		optimistic: [],
+		unsent: [],
+		live: false,
+		liveLabel: null,
+		loaded: false,
+		terminal: false,
+		awaitingJob: false,
 	};
+}
 
-	getSnapshot = (): RoomSnapshot => this.snapshot;
-
-	/** Whether this thread's session has been asked for ahead of its first message. */
-	private prewarmed = false;
-
-	/**
-	 * The person started typing in a thread with no session yet: the server gets
-	 * one ready (`POST …/prewarm`), so the durable run is up by the time they
-	 * send. Once per thread until it is started over; best effort, since the
-	 * first message makes the session anyway.
-	 */
-	prewarm(): void {
-		if (this.prewarmed || this.sessionIds !== null) return;
-		this.prewarmed = true;
-		void api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/prewarm`, { method: "POST" }).catch(
-			() => undefined,
-		);
-	}
-
-	async resend(unsent: Unsent): Promise<void> {
-		this.unsent = this.unsent.filter((entry) => entry !== unsent);
-		await this.send(unsent.message);
-	}
-
-	async retryReply(message: string): Promise<void> {
-		this.dropFailedReply(message);
-		await this.send(message);
-	}
-
-	private dropFailedReply(message: string): void {
-		const failed = this.items.at(-1);
-		if (failed?.kind !== "notice" || failed.resend !== message) return;
-		this.items.pop();
-		this.items.pop();
-	}
-
-	tick(callId: string, botId: string, checked: boolean): void {
-		const offer = this.offers.get(callId);
-		if (offer === undefined) return;
-		const unticked = new Set(offer.unticked);
-		if (checked) unticked.delete(botId);
-		else unticked.add(botId);
-		this.offers.set(callId, { ...offer, unticked });
-		this.emit();
-	}
-
-	/** The server never sees the ticks, so a yes typed after unticking a Bot has to go out as a press of Hire. */
-	private async hireTicked(message: string): Promise<boolean> {
-		const offer = [...this.offers.values()].find(
-			({ outcome, bots, unticked }) =>
-				outcome === "open" && bots.some((bot) => unticked.has(bot.id)),
-		);
-		if (offer === undefined || offer.requestId === null || this.answering.has(offer.requestId))
-			return false;
-		const ticked = offer.bots.filter((bot) => !offer.unticked.has(bot.id));
-		const names = ticked.map((bot) => bot.name);
-		if (!saysYes(message, names)) return false;
-		if (ticked.length === 0) {
-			this.unsent.push({ message, reason: "Tick the Bots you want to hire first." });
-			this.emit();
-			return true;
-		}
-		await this.answer(offer.requestId, "hire", ticked.map((bot) => bot.id).join(" "));
-		return true;
-	}
-
-	async send(message: string): Promise<void> {
-		if (await this.hireTicked(message)) return;
-		this.optimistic.push(message);
-		this.loaded = true;
-		this.terminal = false;
-		this.emit();
-		try {
-			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/messages`, {
-				method: "POST",
-				body: JSON.stringify({ message }),
-			});
-			if (!response.ok) throw new Error(await errorMessage(response, "Could not send"));
-			const sent: unknown = await response.json().catch(() => null);
-			const sessionId =
-				typeof sent === "object" &&
-				sent !== null &&
-				typeof (sent as { sessionId?: unknown }).sessionId === "string"
-					? (sent as { sessionId: string }).sessionId
-					: null;
-			// The message went into a different session than the one being read (after a
-			// branch, or once the server moved a stranded thread on): the open stream will
-			// never carry the reply, so read the room again from its start.
-			if (
-				sessionId !== null &&
-				this.sessionIds !== null &&
-				!this.sessionIds.split(" ").includes(sessionId)
-			)
-				this.switchSession();
-			void this.follow();
-			this.poke();
-			this.expectReply(message);
-		} catch (error) {
-			const pending = this.optimistic.indexOf(message);
-			if (pending >= 0) this.optimistic.splice(pending, 1);
-			// A request that never reached the server rejects with a TypeError, whose text is the browser's own.
-			const refused = error instanceof Error && !(error instanceof TypeError);
-			this.unsent.push({ message, reason: refused ? error.message : null });
-			this.emit();
-		}
-	}
-
-	/**
-	 * A message the server accepted but the thread never picks up hangs
-	 * otherwise: eve emits nothing when a turn cannot start, which is what
-	 * happens to a thread the development server made once a production server
-	 * takes over. After a while the message is taken back and the thread offers
-	 * to start over.
-	 */
-	private expectReply(message: string): void {
-		this.replied(message);
-		this.unanswered.set(
-			message,
-			setTimeout(() => {
-				this.unanswered.delete(message);
-				if (!this.optimistic.includes(message)) return;
-				if (this.recovered.has(message)) {
-					this.giveUp(message);
-					return;
-				}
-				void this.recover(message);
-			}, NO_REPLY_MS),
-		);
-	}
-
-	/**
-	 * The watchdog. The server moves the thread to a fresh session and sends the
-	 * message again; here the conversation shown stays as it was, and the new
-	 * session is read from its start. A thread that is still answering is left
-	 * alone by the server, in which case the wait simply continues.
-	 */
-	private async recover(message: string): Promise<void> {
-		try {
-			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/recover`, {
-				method: "POST",
-				body: JSON.stringify({ message }),
-			});
-			if (response.status === 409) {
-				// Not wedged: the message waits for the open turn, which can last as long as a job.
-				this.expectReply(message);
-				return;
-			}
-			if (!response.ok) throw new Error(await errorMessage(response, "The server refused."));
-		} catch (error) {
-			if (!(error instanceof SignedOutError)) this.giveUp(message);
-			return;
-		}
-		this.recovered.add(message);
-		// Same thread, new session: drop the old follower and read the new one from its first event.
-		this.controller?.abort();
-		this.controller = null;
-		this.following = false;
-		this.sessionIds = null;
-		this.index = 0;
-		this.terminal = false;
-		this.items.push({
-			kind: "notice",
-			key: `recovered:${Date.now()}:${this.items.length}`,
-			at: new Date().toISOString(),
-			icon: "check",
-			label: "Thread restarted",
-			detail:
-				"It had stopped answering, so it was started fresh and your message sent again. It will not remember this conversation, only what is in Memory.",
-		});
-		this.emit();
-		this.expectReply(message);
-		void this.follow();
-	}
-
-	private giveUp(message: string): void {
-		const pending = this.optimistic.indexOf(message);
-		if (pending < 0) return;
-		this.optimistic.splice(pending, 1);
-		this.items.push({
-			kind: "notice",
-			key: `unanswered:${Date.now()}:${this.items.length}`,
-			at: new Date().toISOString(),
-			icon: "alert",
-			label: "No reply",
-			detail:
-				"The message was accepted, but this thread never picked it up, even after a restart. Check the server logs, or start the thread over.",
-			tone: "error",
-			action: "start-over",
-		});
-		this.settle();
-		this.emit();
-	}
-
-	private replied(message: string): void {
-		const timer = this.unanswered.get(message);
-		if (timer !== undefined) clearTimeout(timer);
-		this.unanswered.delete(message);
-	}
-
-	async answer(requestId: string, optionId: string | undefined, note: string): Promise<boolean> {
-		const trimmed = note.trim();
-		if (optionId === undefined && trimmed === "") return false;
-		this.answering.add(requestId);
-		this.emit();
-		try {
-			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/respond`, {
-				method: "POST",
-				body: JSON.stringify({
-					responses: [
-						{
-							requestId,
-							...(optionId === undefined ? {} : { optionId }),
-							...(trimmed === "" ? {} : { text: trimmed }),
-						},
-					],
-				}),
-			});
-			if (!response.ok) throw new Error(`answer refused: ${response.status}`);
-			void this.follow();
-			this.poke();
-			return true;
-		} catch (error) {
-			this.answering.delete(requestId);
-			if (error instanceof SignedOutError) this.emit();
-			else this.pushError("Answer not sent", requestFailure(error));
-			return false;
-		}
-	}
-
-	async cancel(): Promise<void> {
-		try {
-			await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/cancel`, { method: "POST" });
-		} catch {
-			// The stream still shows whether the turn stopped.
-		}
-	}
-
-	/**
-	 * Starts the thread over: clears its conversation and cancels its open
-	 * one-off jobs on the server, then this store, so the next message opens a
-	 * fresh session. The roster, finished work, and memory stay.
-	 */
-	async startOver(): Promise<boolean> {
-		try {
-			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/reset`, {
-				method: "POST",
-			});
-			if (!response.ok) throw new Error(`reset refused: ${response.status}`);
-		} catch (error) {
-			if (error instanceof SignedOutError) return false;
-			this.pushError("Could not start over", requestFailure(error));
-			return false;
-		}
-		this.restart();
-		return true;
-	}
-
-	/**
-	 * Takes the thread back to one of its messages (see the fork route). What
-	 * was said after it stays where it is, faded under a divider the board
-	 * brings; the next message carries on from the chosen one.
-	 */
-	async branch(eventAt: string): Promise<boolean> {
-		try {
-			const response = await api(`/bot/v1/rooms/${encodeURIComponent(this.room)}/fork`, {
-				method: "POST",
-				body: JSON.stringify({ eventAt }),
-			});
-			if (response.status === 404 || response.status === 409) {
-				this.pushError(
-					"Could not go back to that message",
-					await errorMessage(response, "Something went wrong. Try again in a moment."),
-				);
-				return false;
-			}
-			if (!response.ok) throw new Error(`fork refused: ${response.status}`);
-		} catch (error) {
-			if (error instanceof SignedOutError) return false;
-			this.pushError("Could not go back to that message", requestFailure(error));
-			return false;
-		}
-		this.poke();
-		return true;
-	}
-
-	/**
-	 * The room moved to another session while this reader follows the old one.
-	 * The stream reads the room's earlier sessions first, so starting over from
-	 * its first event rebuilds the whole thread and then follows the new session.
-	 */
-	private switchSession(): void {
-		this.controller?.abort();
-		this.controller = null;
-		this.following = false;
-		this.reset();
-		this.sessionIds = null;
-	}
-
-	/** The thread was started over on the server: show it empty and follow whatever comes next. */
-	restart(): void {
-		// The current follower is on the old session's stream; drop it before reading again.
-		this.controller?.abort();
-		this.prewarmed = false;
-		this.controller = null;
-		this.following = false;
-		this.reset();
-		this.unsent = [];
-		this.sessionIds = null;
-		this.loaded = true;
-		this.emit();
-		void this.follow();
-	}
-
-	private capture(): RoomSnapshot {
-		return {
-			loaded: this.loaded,
-			items: [...this.items],
-			drafts: [...this.drafts.values()].filter((draft) => draft.trim() !== ""),
-			asks: new Map(this.asks),
-			resolutions: new Map(this.resolutions),
-			answering: new Set(this.answering),
-			offers: new Map(this.offers),
-			optimistic: [...this.optimistic],
-			unsent: [...this.unsent],
-			live: this.live,
-			liveLabel: this.liveLabel,
-		};
-	}
-
-	/** Coalesces a burst of events into one snapshot and one render. */
-	private emit(): void {
-		if (this.emitQueued) return;
-		this.emitQueued = true;
-		queueMicrotask(() => {
-			this.emitQueued = false;
-			this.snapshot = this.capture();
-			for (const listener of this.listeners) listener();
-		});
-	}
-
-	private pushError(label: string, detail: string): void {
-		this.items.push({
-			kind: "notice",
-			key: `error:${Date.now()}:${this.items.length}`,
-			at: new Date().toISOString(),
-			icon: "alert",
-			label,
-			tone: "error",
-			detail,
-		});
-		this.emit();
-	}
-
-	private settle(): void {
-		this.live = false;
-		this.liveLabel = null;
-		this.awaitingJob = false;
-		this.drafts.clear();
-	}
-
-	private reset(): void {
-		for (const timer of this.unanswered.values()) clearTimeout(timer);
-		this.unanswered.clear();
-		this.items = [];
-		this.drafts.clear();
-		this.asks.clear();
-		this.resolutions.clear();
-		this.calls.clear();
-		this.offers.clear();
-		this.joinedCalls = [];
-		this.parts.clear();
-		this.signIns.clear();
-		this.seen.clear();
-		this.answering.clear();
-		this.index = 0;
-		this.terminal = false;
-		this.settle();
-	}
-
-	/**
-	 * One event of the thread (eve's session facts, stream version 27, with the
-	 * thread's own key and cursor; see `ThreadEvent` in agent/lib/events.ts).
-	 */
-	private apply(event: ThreadEvent): void {
-		const at = event.meta?.at ?? new Date().toISOString();
-		const key = event.key;
-		const data = (isRecord(event.data) ? event.data : {}) as Record<string, unknown>;
-		switch (event.type) {
-			case "delivery.consumed": {
-				const message = textOfParts(data.parts as never);
-				if (message === "") break;
-				const note = teammateNote(message);
-				if (note !== null) {
-					this.items.push({ kind: "peer", key, at, from: note.from, text: note.text });
-					break;
-				}
-				const notice = systemNotice(message);
-				if (notice !== null) {
-					if (notice.label === "Due now") this.awaitingJob = true;
-					this.items.push({ kind: "notice", key, at, ...notice });
-					break;
-				}
-				this.awaitingJob = false;
-				const pending = this.optimistic.indexOf(message);
-				if (pending >= 0) this.optimistic.splice(pending, 1);
-				this.replied(message);
-				this.dropFailedReply(message);
-				this.items.push({ kind: "you", key, at, text: message });
-				break;
-			}
-			case "content.delta": {
-				const part = text(data.partId) ?? "";
-				if (typeof data.kind === "string") this.parts.set(part, data.kind);
-				if (this.awaitingJob || (this.parts.get(part) ?? "text") !== "text") break;
-				spoke(this.room);
-				this.drafts.set(part, (this.drafts.get(part) ?? "") + (text(data.delta) ?? ""));
-				break;
-			}
-			case "content.completed": {
-				const part = text(data.partId) ?? "";
-				this.drafts.delete(part);
-				this.parts.delete(part);
-				const said = data.kind === "text" ? textOfValue(data.value) : "";
-				const remark = this.awaitingJob && data.phase === "narration";
-				if (said.trim() !== "" && !remark) this.items.push({ kind: "bot", key, at, text: said });
-				break;
-			}
-			case "call.requested": {
-				const capability = isRecord(data.capability) ? data.capability : {};
-				const name = text(capability.name) ?? "a tool";
-				const callId = text(data.callId);
-				if (callId !== undefined) this.calls.set(callId, { name, input: data.input });
-				if (name.split("__").pop() === "run_job") this.awaitingJob = true;
-				// The model managing its own background work is not something to show.
-				if (capability.kind === "control") break;
-				this.liveLabel =
-					text(capability.label) ??
-					(capability.kind === "agent" ? `Asking ${name}` : humanTool(name));
-				break;
-			}
-			case "call.progress": {
-				const callId = text(data.callId) ?? "";
-				if (!isHire(this.calls.get(callId))) break;
-				const shown = this.offers.get(callId);
-				if (shown === undefined) this.items.push({ kind: "offer", key: callId, at, callId });
-				this.offers.set(callId, {
-					...(data.output as Offer),
-					requestId: shown?.requestId ?? null,
-					unticked: shown?.unticked ?? new Set(),
-					outcome: "open",
-				});
-				break;
-			}
-			case "call.settled": {
-				const callId = text(data.callId) ?? "";
-				const call = this.calls.get(callId);
-				if (call === undefined) break;
-				const output = data.output;
-				const offer = this.offers.get(callId);
-				if (offer !== undefined) {
-					const joined = offer.bots.some((bot) => bot.hire.state === "done");
-					const declined = isRecord(output) && output.declined !== undefined;
-					let outcome: OfferCard["outcome"] = "replaced";
-					if (joined) outcome = "joined";
-					else if (declined) outcome = "declined";
-					this.offers.set(callId, { ...offer, outcome });
-					if (joined) this.joinedCalls.push(callId);
-					break;
-				}
-				if (call.name.split("__").pop() === "run_job") {
-					// A job's run comes back as its call's result, after its task finishes the work.
-					this.awaitingJob = false;
-					this.liveLabel = null;
-					const result = isRecord(output) ? output : {};
-					const job = text(result.jobId);
-					if (data.outcome === "failed") {
-						this.items.push({
-							kind: "notice",
-							key,
-							at,
-							icon: "alert",
-							tone: "error",
-							label: "Work failed",
-							...(job === undefined ? {} : { jobId: job }),
-						});
-					} else if (
-						data.outcome === "completed" &&
-						result.ran === true &&
-						result.status !== "failed" &&
-						result.status !== "superseded"
-					) {
-						const stopped = result.status === "cancelled";
-						this.items.push({
-							kind: "notice",
-							key,
-							at,
-							icon: stopped ? "x" : "check",
-							label: stopped ? "Work cancelled" : "Work came back",
-							...(job === undefined ? {} : { jobId: job }),
-						});
-					}
-					break;
-				}
-				if (data.outcome !== "completed") break;
-				const notice = actionNotice(call.name, output);
-				if (notice !== null) this.items.push({ kind: "notice", key, at, ...notice });
-				break;
-			}
-			case "interaction.opened": {
-				const request = isRecord(data.request) ? data.request : {};
-				const interactionId = text(data.interactionId) ?? key;
-				if (request.kind === "sign-in") {
-					const signIn = isRecord(request.signIn) ? request.signIn : {};
-					const name = text(signIn.displayName) ?? text(signIn.name) ?? "a connector";
-					this.signIns.set(interactionId, name);
-					this.items.push({
-						kind: "notice",
-						key,
-						at,
-						icon: "plug",
-						label: `Sign in to ${name} to continue`,
-						detail: "The Bot needs an account it can use. Connect it and the work carries on.",
-						action: "open-connectors",
-					});
-					break;
-				}
-				if (this.asks.has(interactionId)) break;
-				this.asks.set(interactionId, askOf(data as never, this.calls));
-				const callId = isRecord(data.subject) ? text(data.subject.callId) : undefined;
-				const offer = this.offers.get(callId ?? "");
-				if (callId !== undefined && offer !== undefined) {
-					this.offers.set(callId, { ...offer, requestId: interactionId });
-					break;
-				}
-				this.items.push({ kind: "ask", key: interactionId, at, requestId: interactionId });
-				break;
-			}
-			case "interaction.settled": {
-				const interactionId = text(data.interactionId) ?? "";
-				const signIn = this.signIns.get(interactionId);
-				if (signIn !== undefined) {
-					this.signIns.delete(interactionId);
-					const ok = data.outcome === "accepted";
-					this.items.push({
-						kind: "notice",
-						key,
-						at,
-						icon: ok ? "check" : "alert",
-						label: ok ? `Signed in to ${signIn}` : `Could not sign in to ${signIn}`,
-						...(ok ? {} : { tone: "error" as const }),
-					});
-					break;
-				}
-				const resolution = resolutionOf(this.asks.get(interactionId), data as never);
-				const lastSaid = this.items.findLast((item) => item.kind === "you");
-				this.resolutions.set(interactionId, {
-					...resolution,
-					inThread: lastSaid?.kind === "you" && lastSaid.text === resolution.response?.text,
-				});
-				this.answering.delete(interactionId);
-				break;
-			}
-			case "turn.started":
-				// An earlier session read back before this one may have ended; this one is going.
-				this.terminal = false;
-				this.live = true;
-				this.liveLabel = null;
-				break;
-			case "turn.paused":
-				this.settle();
-				break;
-			case "turn.settled": {
-				for (const callId of this.joinedCalls)
-					this.items.push({ kind: "joined", key: `joined:${callId}`, at, callId });
-				this.joinedCalls = [];
-				if (data.outcome === "failed") {
-					const error = isRecord(data.error) ? data.error : {};
-					const notice = failureNotice(text(error.message) ?? "The turn failed.");
-					const last = this.items.at(-1);
-					// Only when the message got nothing but the error: sending it again after more could start the same job twice.
-					const canResend = notice.action === "try-again" || notice.action === "try-later";
-					const resend = canResend && last?.kind === "you" ? last.text : undefined;
-					this.items.push({
-						kind: "notice",
-						key,
-						at,
-						icon: "alert",
-						...notice,
-						resend,
-					});
-				}
-				this.settle();
-				break;
-			}
-			case "session.ended": {
-				if (data.outcome === "failed") {
-					const error = isRecord(data.error) ? data.error : {};
-					this.items.push({
-						kind: "notice",
-						key,
-						at,
-						icon: "alert",
-						...failureNotice(text(error.message) ?? "The conversation failed."),
-					});
-				}
-				for (const [callId, offer] of this.offers)
-					if (offer.outcome === "open") this.offers.set(callId, { ...offer, outcome: "replaced" });
-				this.terminal = true;
-				this.settle();
-				break;
-			}
-			default:
-				break;
-		}
-	}
-
-	/** A pause between reconnects that sending or answering cuts short. */
-	private nap(ms: number): Promise<void> {
-		return new Promise((resolve) => {
-			const done = () => {
-				clearTimeout(timer);
-				if (this.wake === done) this.wake = null;
-				resolve();
-			};
-			const timer = setTimeout(done, ms);
-			this.wake = done;
-		});
-	}
-
-	private poke(): void {
-		this.idle = 0;
-		this.wake?.();
-	}
-
-	/** Reads the room's stream from its cursor, reconnecting as needed. */
-	private async follow(): Promise<void> {
-		if (this.following || this.terminal) return;
-		this.following = true;
-		const controller = new AbortController();
-		this.controller = controller;
-		this.idle = 0;
-		let waitingForSession = 0;
-
-		try {
-			while (!controller.signal.aborted) {
-				let response: Response;
-				try {
-					response = await fetch(
-						`/bot/v1/rooms/${encodeURIComponent(this.room)}/stream?startIndex=${this.index}`,
-						{ credentials: "same-origin", signal: controller.signal },
-					);
-				} catch {
-					if (controller.signal.aborted) break;
-					await this.nap(2_000);
-					continue;
-				}
-
-				if (response.status === 503) {
-					redirectToLogin();
-					break;
-				}
-				if (response.status === 204) {
-					this.loaded = true;
-					this.emit();
-					// A first message may still be claiming its room; give it a moment.
-					if (this.optimistic.length > 0 && waitingForSession++ < 30) {
-						await this.nap(700);
-						continue;
-					}
-					if (this.optimistic.length > 0) {
-						this.optimistic = [];
-						this.pushError("No reply", "Send your message again.");
-					}
-					waitingForSession = 0;
-					await this.nap(3_000);
-					continue;
-				}
-				if (!response.ok || response.body === null) {
-					await this.nap(3_000);
-					continue;
-				}
-
-				const sessionIds = response.headers.get("x-bot-session");
-				if (sessionIds !== null && this.sessionIds !== null && sessionIds !== this.sessionIds) {
-					// The thread's sessions changed; the old cursor means nothing there.
-					void response.body.cancel();
-					this.reset();
-					this.sessionIds = sessionIds;
-					continue;
-				}
-				this.sessionIds = sessionIds;
-
-				const received = await this.read(response.body);
-				this.loaded = true;
-				this.emit();
-				if (this.terminal) break;
-				this.idle = received > 0 ? 0 : Math.min(this.idle + 1, 6);
-				await this.nap(600 * 2 ** this.idle);
-			}
-		} finally {
-			// A follower that was replaced (see `restart`) leaves the new one's state alone.
-			if (this.controller === controller) {
-				this.following = false;
-				this.controller = null;
-			}
-			// Someone came back while this reader was unwinding from an abort.
-			if (controller.signal.aborted && this.listeners.size > 0 && !this.terminal)
-				void this.follow();
-		}
-	}
-
-	private async read(body: ReadableStream<Uint8Array>): Promise<number> {
-		const reader = body.getReader();
-		const decoder = new TextDecoder();
-		let buffer = "";
-		let received = 0;
-		try {
-			for (;;) {
-				const { value, done } = await reader.read();
-				if (done) break;
-				buffer += decoder.decode(value, { stream: true });
-				let newline = buffer.indexOf("\n");
-				while (newline >= 0) {
-					const line = buffer.slice(0, newline);
-					buffer = buffer.slice(newline + 1);
-					newline = buffer.indexOf("\n");
-					if (line.trim() === "") continue;
-					received += 1;
-					try {
-						const event = JSON.parse(line) as ThreadEvent;
-						// The cursor moves once a stored line has arrived whole (see `inThread`).
-						if (typeof event.cursor === "number") this.index = Math.max(this.index, event.cursor);
-						if (!this.seen.has(event.key)) {
-							this.seen.add(event.key);
-							this.apply(event);
-						}
-					} catch {
-						// One malformed line should not end the thread.
-					}
-					this.loaded = true;
-					this.emit();
-				}
-			}
-		} catch {
-			// Dropped connection; the caller reconnects from the cursor.
-		}
-		return received;
-	}
+export function createRoomStore(room: string): RoomStore {
+	return {
+		room,
+		state: initialState(),
+		seen: new Set(),
+		unanswered: new Map(),
+		sessionIds: null,
+		cursor: 0,
+		idle: 0,
+		controller: null,
+		wake: null,
+		prewarmed: false,
+		listeners: new Set(),
+		emitQueued: false,
+	};
 }
 
 const stores = new Map<string, RoomStore>();
@@ -1166,10 +417,815 @@ const stores = new Map<string, RoomStore>();
 export function roomStore(room: string): RoomStore {
 	let store = stores.get(room);
 	if (store === undefined) {
-		store = new RoomStore(room);
+		store = createRoomStore(room);
 		stores.set(room, store);
 	}
 	return store;
+}
+
+export function subscribeRoom(store: RoomStore, listener: () => void): () => void {
+	store.listeners.add(listener);
+	void follow(store);
+	return () => {
+		store.listeners.delete(listener);
+		if (store.listeners.size > 0) return;
+		store.controller?.abort();
+		store.wake?.();
+	};
+}
+
+export function getRoomState(store: RoomStore): RoomState {
+	return store.state;
+}
+
+function updateRoom(store: RoomStore, state: RoomState): void {
+	if (state === store.state) return;
+	store.state = state;
+	if (store.emitQueued) return;
+	store.emitQueued = true;
+	queueMicrotask(() => {
+		store.emitQueued = false;
+		for (const listener of store.listeners) listener();
+	});
+}
+
+export function prewarmRoom(store: RoomStore): void {
+	if (store.prewarmed || store.sessionIds !== null) return;
+	store.prewarmed = true;
+	void api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/prewarm`, { method: "POST" }).catch(
+		() => undefined,
+	);
+}
+
+export function resendMessage(store: RoomStore, unsent: Unsent): Promise<void> {
+	updateRoom(store, {
+		...store.state,
+		unsent: store.state.unsent.filter((entry) => entry !== unsent),
+	});
+	return sendMessage(store, unsent.message);
+}
+
+export function retryReply(store: RoomStore, message: string): Promise<void> {
+	if (endsWithFailedReply(store.state.items, message))
+		updateRoom(store, { ...store.state, items: store.state.items.slice(0, -2) });
+	return sendMessage(store, message);
+}
+
+function endsWithFailedReply(items: readonly RoomItem[], message: string): boolean {
+	const failed = items.at(-1);
+	return failed?.kind === "notice" && failed.resend === message;
+}
+
+export function tickOffer(store: RoomStore, callId: string, botId: string, checked: boolean): void {
+	const { state } = store;
+	const offer = state.offers.get(callId);
+	if (offer === undefined) return;
+	const unticked = new Set(offer.unticked);
+	if (checked) unticked.delete(botId);
+	else unticked.add(botId);
+	const offers = new Map(state.offers).set(callId, { ...offer, unticked });
+	updateRoom(store, { ...state, offers });
+}
+
+function selectedHire(state: RoomState, message: string) {
+	const offer = [...state.offers.values()].find(
+		({ outcome, bots, unticked }) => outcome === "open" && bots.some((bot) => unticked.has(bot.id)),
+	);
+	if (!offer || offer.requestId === null || state.answering.has(offer.requestId)) return null;
+	const ticked = offer.bots.filter((bot) => !offer.unticked.has(bot.id));
+	const names = ticked.map((bot) => bot.name);
+	if (!saysYes(message, names)) return null;
+	return { requestId: offer.requestId, botIds: ticked.map((bot) => bot.id) };
+}
+
+export async function sendMessage(store: RoomStore, message: string): Promise<void> {
+	const at = new Date().toISOString();
+	const hire = selectedHire(store.state, message);
+	if (hire) {
+		if (hire.botIds.length === 0) {
+			updateRoom(store, {
+				...store.state,
+				unsent: [
+					...store.state.unsent,
+					{ message, at, reason: "Tick the Bots you want to hire first." },
+				],
+			});
+		} else {
+			await answerRequest(store, hire.requestId, "hire", hire.botIds.join(" "));
+		}
+		return;
+	}
+	updateRoom(store, {
+		...store.state,
+		optimistic: [...store.state.optimistic, { message, at }],
+		loaded: true,
+		terminal: false,
+	});
+	try {
+		const response = await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/messages`, {
+			method: "POST",
+			body: JSON.stringify({ message }),
+		});
+		if (!response.ok) throw new Error(await errorMessage(response, "Could not send"));
+		const sent: unknown = await response.json().catch(() => null);
+		const sessionId =
+			typeof sent === "object" &&
+			sent !== null &&
+			typeof (sent as { sessionId?: unknown }).sessionId === "string"
+				? (sent as { sessionId: string }).sessionId
+				: null;
+		// The message went into a different session than the one being read (after a
+		// branch, or once the server moved a stranded thread on): the open stream will
+		// never carry the reply, so read the room again from its start.
+		if (
+			sessionId !== null &&
+			store.sessionIds !== null &&
+			!store.sessionIds.split(" ").includes(sessionId)
+		)
+			switchSession(store);
+		void follow(store);
+		poke(store);
+		expectReply(store, message, { recovered: false });
+	} catch (error) {
+		// A request that never reached the server rejects with a TypeError, whose text is the browser's own.
+		const refused = error instanceof Error && !(error instanceof TypeError);
+		const { optimistic, unsent } = store.state;
+		const index = optimistic.findIndex((entry) => entry.message === message);
+		updateRoom(store, {
+			...store.state,
+			optimistic: index === -1 ? optimistic : optimistic.toSpliced(index, 1),
+			unsent: [...unsent, { message, at, reason: refused ? error.message : null }],
+		});
+	}
+}
+
+function expectReply(
+	store: RoomStore,
+	message: string,
+	{ recovered }: { recovered: boolean },
+): void {
+	replied(store, message);
+	const timer = setTimeout(() => {
+		store.unanswered.delete(message);
+		if (!store.state.optimistic.some((entry) => entry.message === message)) return;
+		if (recovered) {
+			giveUp(store, message);
+			return;
+		}
+		void recover(store, message);
+	}, NO_REPLY_MS);
+	store.unanswered.set(message, timer);
+}
+
+async function recover(store: RoomStore, message: string): Promise<void> {
+	try {
+		const response = await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/recover`, {
+			method: "POST",
+			body: JSON.stringify({ message }),
+		});
+		if (response.status === 409) {
+			// Not wedged: the message waits for the open turn, which can last as long as a job.
+			expectReply(store, message, { recovered: false });
+			return;
+		}
+		if (!response.ok) throw new Error(await errorMessage(response, "The server refused."));
+	} catch (error) {
+		if (!(error instanceof SignedOutError)) giveUp(store, message);
+		return;
+	}
+	// Same thread, new session: drop the old follower and read the new one from its first event.
+	store.controller?.abort();
+	store.controller = null;
+	store.sessionIds = null;
+	const state = streamState(store.state, store.cursor);
+	store.cursor = 0;
+	updateRoom(store, {
+		...state,
+		terminal: false,
+		items: [
+			...state.items,
+			{
+				kind: "notice",
+				key: `recovered:${Date.now()}:${state.items.length}`,
+				at: new Date().toISOString(),
+				icon: "check",
+				label: "Thread restarted",
+				detail:
+					"It had stopped answering, so it was started fresh and your message sent again. It will not remember this conversation, only what is in Memory.",
+			},
+		],
+	});
+	expectReply(store, message, { recovered: true });
+	void follow(store);
+}
+
+function giveUp(store: RoomStore, message: string): void {
+	const { state } = store;
+	const index = state.optimistic.findIndex((entry) => entry.message === message);
+	if (index < 0) return;
+	updateRoom(store, {
+		...state,
+		...settledFields(),
+		optimistic: state.optimistic.toSpliced(index, 1),
+		items: [
+			...state.items,
+			{
+				kind: "notice",
+				key: `unanswered:${Date.now()}:${state.items.length}`,
+				at: new Date().toISOString(),
+				icon: "alert",
+				label: "No reply",
+				detail:
+					"The message was accepted, but this thread never picked it up, even after a restart. Check the server logs, or start the thread over.",
+				tone: "error",
+				action: "start-over",
+			},
+		],
+	});
+}
+
+function replied(store: RoomStore, message: string): void {
+	const timer = store.unanswered.get(message);
+	if (timer !== undefined) clearTimeout(timer);
+	store.unanswered.delete(message);
+}
+
+export async function answerRequest(
+	store: RoomStore,
+	requestId: string,
+	optionId: string | undefined,
+	note: string,
+): Promise<boolean> {
+	const trimmed = note.trim();
+	if (optionId === undefined && trimmed === "") return false;
+	updateRoom(store, {
+		...store.state,
+		answering: new Set(store.state.answering).add(requestId),
+	});
+	try {
+		const response = await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/respond`, {
+			method: "POST",
+			body: JSON.stringify({
+				responses: [
+					{
+						requestId,
+						...(optionId === undefined ? {} : { optionId }),
+						...(trimmed === "" ? {} : { text: trimmed }),
+					},
+				],
+			}),
+		});
+		if (!response.ok) throw new Error(`answer refused: ${response.status}`);
+		void follow(store);
+		poke(store);
+		return true;
+	} catch (error) {
+		const answering = new Set(store.state.answering);
+		answering.delete(requestId);
+		updateRoom(store, { ...store.state, answering });
+		if (!(error instanceof SignedOutError))
+			pushError(store, "Answer not sent", requestFailure(error));
+		return false;
+	}
+}
+
+export async function cancelTurn(store: RoomStore): Promise<void> {
+	try {
+		await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/cancel`, { method: "POST" });
+	} catch {
+		// The stream still shows whether the turn stopped.
+	}
+}
+
+export async function startOver(store: RoomStore): Promise<boolean> {
+	try {
+		const response = await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/reset`, {
+			method: "POST",
+		});
+		if (!response.ok) throw new Error(`reset refused: ${response.status}`);
+	} catch (error) {
+		if (error instanceof SignedOutError) return false;
+		pushError(store, "Could not start over", requestFailure(error));
+		return false;
+	}
+	restartRoom(store);
+	return true;
+}
+
+export async function branchRoom(store: RoomStore, eventAt: string): Promise<boolean> {
+	try {
+		const response = await api(`/bot/v1/rooms/${encodeURIComponent(store.room)}/fork`, {
+			method: "POST",
+			body: JSON.stringify({ eventAt }),
+		});
+		if (response.status === 404 || response.status === 409) {
+			pushError(
+				store,
+				"Could not go back to that message",
+				await errorMessage(response, "Something went wrong. Try again in a moment."),
+			);
+			return false;
+		}
+		if (!response.ok) throw new Error(`fork refused: ${response.status}`);
+	} catch (error) {
+		if (error instanceof SignedOutError) return false;
+		pushError(store, "Could not go back to that message", requestFailure(error));
+		return false;
+	}
+	poke(store);
+	return true;
+}
+
+function switchSession(store: RoomStore): void {
+	store.controller?.abort();
+	store.controller = null;
+	reset(store);
+	store.sessionIds = null;
+}
+
+export function restartRoom(store: RoomStore): void {
+	switchSession(store);
+	store.prewarmed = false;
+	store.cursor = 0;
+	updateRoom(store, {
+		...initialState(),
+		loaded: true,
+		optimistic: store.state.optimistic,
+	});
+	void follow(store);
+}
+
+function pushError(store: RoomStore, label: string, detail: string): void {
+	const { state } = store;
+	updateRoom(store, {
+		...state,
+		items: [
+			...state.items,
+			{
+				kind: "notice",
+				key: `error:${Date.now()}:${state.items.length}`,
+				at: new Date().toISOString(),
+				icon: "alert",
+				label,
+				tone: "error",
+				detail,
+			},
+		],
+	});
+}
+
+function settledFields() {
+	return { live: false, liveLabel: null, awaitingJob: false, drafts: new Map<string, string>() };
+}
+
+function reset(store: RoomStore): void {
+	for (const timer of store.unanswered.values()) clearTimeout(timer);
+	store.unanswered.clear();
+	store.seen.clear();
+	store.cursor = null;
+}
+
+// A session change must not flash an empty transcript before the replacement stream arrives.
+function streamState(state: RoomState, cursor: number | null): RoomState {
+	if (cursor !== null) return state;
+	return {
+		...initialState(),
+		loaded: state.loaded,
+		optimistic: state.optimistic,
+		unsent: state.unsent,
+	};
+}
+
+function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: string) {
+	const replies: string[] = [];
+	let speaking = false;
+	let state = {
+		...previous,
+		items: [...previous.items],
+		drafts: new Map(previous.drafts),
+		asks: new Map(previous.asks),
+		resolutions: new Map(previous.resolutions),
+		calls: new Map(previous.calls),
+		offers: new Map(previous.offers),
+		joinedCalls: [...previous.joinedCalls],
+		parts: new Map(previous.parts),
+		signIns: new Map(previous.signIns),
+		answering: new Set(previous.answering),
+		optimistic: [...previous.optimistic],
+	};
+	for (const event of events) {
+		try {
+			const at = event.meta?.at ?? now;
+			const key = event.key;
+			const data = (isRecord(event.data) ? event.data : {}) as Record<string, unknown>;
+			switch (event.type) {
+				case "delivery.consumed": {
+					const message = textOfParts(data.parts as never);
+					if (message === "") break;
+					const note = teammateNote(message);
+					if (note !== null) {
+						state.items.push({ kind: "peer", key, at, from: note.from, text: note.text });
+						break;
+					}
+					const notice = systemNotice(message);
+					if (notice !== null) {
+						if (notice.label === "Due now") state.awaitingJob = true;
+						state.items.push({ kind: "notice", key, at, ...notice });
+						break;
+					}
+					state.awaitingJob = false;
+					const pending = state.optimistic.findIndex((entry) => entry.message === message);
+					if (pending >= 0) state.optimistic.splice(pending, 1);
+					replies.push(message);
+					if (endsWithFailedReply(state.items, message)) state.items.splice(-2);
+					state.items.push({ kind: "you", key, at, text: message });
+					break;
+				}
+				case "content.delta": {
+					const part = text(data.partId) ?? "";
+					if (typeof data.kind === "string") state.parts.set(part, data.kind);
+					if (state.awaitingJob || (state.parts.get(part) ?? "text") !== "text") break;
+					speaking = true;
+					state.drafts.set(part, (state.drafts.get(part) ?? "") + (text(data.delta) ?? ""));
+					break;
+				}
+				case "content.completed": {
+					const part = text(data.partId) ?? "";
+					state.drafts.delete(part);
+					state.parts.delete(part);
+					const said = data.kind === "text" ? textOfValue(data.value) : "";
+					const remark = state.awaitingJob && data.phase === "narration";
+					if (said.trim() !== "" && !remark) state.items.push({ kind: "bot", key, at, text: said });
+					break;
+				}
+				case "call.requested": {
+					const capability = isRecord(data.capability) ? data.capability : {};
+					const name = text(capability.name) ?? "a tool";
+					const callId = text(data.callId);
+					if (callId !== undefined) state.calls.set(callId, { name, input: data.input });
+					if (name.split("__").pop() === "run_job") state.awaitingJob = true;
+					// The model managing its own background work is not something to show.
+					if (capability.kind === "control") break;
+					state.liveLabel =
+						text(capability.label) ??
+						(capability.kind === "agent" ? `Asking ${name}` : humanTool(name));
+					break;
+				}
+				case "call.progress": {
+					const callId = text(data.callId) ?? "";
+					if (!isHire(state.calls.get(callId))) break;
+					const shown = state.offers.get(callId);
+					if (shown === undefined) state.items.push({ kind: "offer", key: callId, at, callId });
+					state.offers.set(callId, {
+						...(data.output as Offer),
+						requestId: shown?.requestId ?? null,
+						unticked: shown?.unticked ?? new Set(),
+						outcome: "open",
+					});
+					break;
+				}
+				case "call.settled": {
+					const callId = text(data.callId) ?? "";
+					const call = state.calls.get(callId);
+					if (call === undefined) break;
+					const output = data.output;
+					const offer = state.offers.get(callId);
+					if (offer !== undefined) {
+						const joined = offer.bots.some((bot) => bot.hire.state === "done");
+						const declined = isRecord(output) && output.declined !== undefined;
+						let outcome: OfferCard["outcome"] = "replaced";
+						if (joined) outcome = "joined";
+						else if (declined) outcome = "declined";
+						state.offers.set(callId, { ...offer, outcome });
+						if (joined) state.joinedCalls.push(callId);
+						break;
+					}
+					if (call.name.split("__").pop() === "run_job") {
+						// A job's run comes back as its call's result, after its task finishes the work.
+						state.awaitingJob = false;
+						state.liveLabel = null;
+						const result = isRecord(output) ? output : {};
+						const job = text(result.jobId);
+						if (data.outcome === "failed") {
+							state.items.push({
+								kind: "notice",
+								key,
+								at,
+								icon: "alert",
+								tone: "error",
+								label: "Work failed",
+								...(job === undefined ? {} : { jobId: job }),
+							});
+						} else if (
+							data.outcome === "completed" &&
+							result.ran === true &&
+							result.status !== "failed" &&
+							result.status !== "superseded"
+						) {
+							const stopped = result.status === "cancelled";
+							state.items.push({
+								kind: "notice",
+								key,
+								at,
+								icon: stopped ? "x" : "check",
+								label: stopped ? "Work cancelled" : "Work came back",
+								...(job === undefined ? {} : { jobId: job }),
+							});
+						}
+						break;
+					}
+					if (data.outcome !== "completed") break;
+					const notice = actionNotice(call.name, output);
+					if (notice !== null) state.items.push({ kind: "notice", key, at, ...notice });
+					break;
+				}
+				case "interaction.opened": {
+					const request = isRecord(data.request) ? data.request : {};
+					const interactionId = text(data.interactionId) ?? key;
+					if (request.kind === "sign-in") {
+						const signIn = isRecord(request.signIn) ? request.signIn : {};
+						const name = text(signIn.displayName) ?? text(signIn.name) ?? "a connector";
+						state.signIns.set(interactionId, name);
+						state.items.push({
+							kind: "notice",
+							key,
+							at,
+							icon: "plug",
+							label: `Sign in to ${name} to continue`,
+							detail: "The Bot needs an account it can use. Connect it and the work carries on.",
+							action: "open-connectors",
+						});
+						break;
+					}
+					if (state.asks.has(interactionId)) break;
+					state.asks.set(interactionId, askOf(data as never, state.calls));
+					const callId = isRecord(data.subject) ? text(data.subject.callId) : undefined;
+					const offer = state.offers.get(callId ?? "");
+					if (callId !== undefined && offer !== undefined) {
+						state.offers.set(callId, { ...offer, requestId: interactionId });
+						break;
+					}
+					state.items.push({ kind: "ask", key: interactionId, at, requestId: interactionId });
+					break;
+				}
+				case "interaction.settled": {
+					const interactionId = text(data.interactionId) ?? "";
+					const signIn = state.signIns.get(interactionId);
+					if (signIn !== undefined) {
+						state.signIns.delete(interactionId);
+						const ok = data.outcome === "accepted";
+						state.items.push({
+							kind: "notice",
+							key,
+							at,
+							icon: ok ? "check" : "alert",
+							label: ok ? `Signed in to ${signIn}` : `Could not sign in to ${signIn}`,
+							...(ok ? {} : { tone: "error" as const }),
+						});
+						break;
+					}
+					const resolution = resolutionOf(state.asks.get(interactionId), data as never);
+					const lastSaid = state.items.findLast((item) => item.kind === "you");
+					state.resolutions.set(interactionId, {
+						...resolution,
+						inThread: lastSaid?.kind === "you" && lastSaid.text === resolution.response?.text,
+					});
+					state.answering.delete(interactionId);
+					break;
+				}
+				case "turn.started":
+					// An earlier session read back before this one may have ended; this one is going.
+					state.terminal = false;
+					state.live = true;
+					state.liveLabel = null;
+					break;
+				case "turn.paused":
+					state = { ...state, ...settledFields() };
+					break;
+				case "turn.settled": {
+					for (const callId of state.joinedCalls)
+						state.items.push({ kind: "joined", key: `joined:${callId}`, at, callId });
+					state.joinedCalls = [];
+					if (data.outcome === "failed") {
+						const error = isRecord(data.error) ? data.error : {};
+						const notice = failureNotice(text(error.message) ?? "The turn failed.");
+						const last = state.items.at(-1);
+						// Only when the message got nothing but the error: sending it again after more could start the same job twice.
+						const canResend = notice.action === "try-again" || notice.action === "try-later";
+						const resend = canResend && last?.kind === "you" ? last.text : undefined;
+						state.items.push({
+							kind: "notice",
+							key,
+							at,
+							icon: "alert",
+							...notice,
+							resend,
+						});
+					}
+					state = { ...state, ...settledFields() };
+					break;
+				}
+				case "thread.cut-off": {
+					// Nobody is left to take an answer.
+					for (const [requestId, { kind }] of state.asks)
+						if (!state.resolutions.has(requestId))
+							state.resolutions.set(requestId, { requestId, kind, outcome: "ignored" });
+					for (const [callId, offer] of state.offers)
+						if (offer.outcome === "open")
+							state.offers.set(callId, { ...offer, outcome: "replaced" });
+					state.answering.clear();
+					state.items.push({
+						kind: "notice",
+						key,
+						at,
+						icon: "alert",
+						label: "Stopped by a restart",
+						detail: "Send a message to carry on.",
+					});
+					state = { ...state, ...settledFields() };
+					break;
+				}
+				case "session.ended": {
+					if (data.outcome === "failed") {
+						const error = isRecord(data.error) ? data.error : {};
+						state.items.push({
+							kind: "notice",
+							key,
+							at,
+							icon: "alert",
+							...failureNotice(text(error.message) ?? "The conversation failed."),
+						});
+					}
+					for (const [callId, offer] of state.offers)
+						if (offer.outcome === "open")
+							state.offers.set(callId, { ...offer, outcome: "replaced" });
+					state.terminal = true;
+					state = { ...state, ...settledFields() };
+					break;
+				}
+				default:
+					break;
+			}
+		} catch {
+			// One malformed event must not discard the rest of the chunk.
+		}
+	}
+	return { state, replies, speaking };
+}
+function nap(store: RoomStore, ms: number): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			clearTimeout(timer);
+			if (store.wake === done) store.wake = null;
+			resolve();
+		};
+		const timer = setTimeout(done, ms);
+		store.wake = done;
+	});
+}
+
+function poke(store: RoomStore): void {
+	store.idle = 0;
+	store.wake?.();
+}
+
+async function follow(store: RoomStore): Promise<void> {
+	if (store.controller !== null || (store.cursor !== null && store.state.terminal)) return;
+
+	const controller = new AbortController();
+	store.controller = controller;
+	store.idle = 0;
+	let waitingForSession = 0;
+
+	try {
+		while (!controller.signal.aborted) {
+			let response: Response;
+			try {
+				response = await fetch(
+					`/bot/v1/rooms/${encodeURIComponent(store.room)}/stream?startIndex=${store.cursor ?? 0}`,
+					{ credentials: "same-origin", signal: controller.signal },
+				);
+			} catch {
+				if (controller.signal.aborted) break;
+				await nap(store, 2_000);
+				continue;
+			}
+
+			if (controller.signal.aborted) break;
+			if (response.status === 503) {
+				redirectToLogin();
+				break;
+			}
+			if (response.status === 204) {
+				const loaded = { ...streamState(store.state, store.cursor), loaded: true };
+				store.cursor ??= 0;
+				updateRoom(store, loaded);
+				if (loaded.optimistic.length > 0 && waitingForSession++ < 30) {
+					await nap(store, 700);
+					continue;
+				}
+				if (loaded.optimistic.length > 0) {
+					updateRoom(store, { ...loaded, optimistic: [] });
+					pushError(store, "No reply", "Send your message again.");
+				}
+				waitingForSession = 0;
+				await nap(store, 3_000);
+				continue;
+			}
+			if (!response.ok || response.body === null) {
+				await nap(store, 3_000);
+				continue;
+			}
+
+			const sessionIds = response.headers.get("x-bot-session");
+			if (sessionIds !== null && store.sessionIds !== null && sessionIds !== store.sessionIds) {
+				// The thread's sessions changed; the old cursor means nothing there.
+				void response.body.cancel();
+				reset(store);
+				store.sessionIds = sessionIds;
+				continue;
+			}
+			store.sessionIds = sessionIds;
+
+			const received = await read(store, response.body, controller.signal);
+			if (controller.signal.aborted) break;
+			if (received === 0 || !store.state.loaded) {
+				const loaded = { ...streamState(store.state, store.cursor), loaded: true };
+				store.cursor ??= 0;
+				updateRoom(store, loaded);
+			}
+			if (store.state.terminal) break;
+			store.idle = received > 0 ? 0 : Math.min(store.idle + 1, 6);
+			await nap(store, 600 * 2 ** store.idle);
+		}
+	} finally {
+		// A follower that was replaced (see `restartRoom`) leaves the new one's state alone.
+		if (store.controller === controller) {
+			store.controller = null;
+		}
+		// Someone came back while this reader was unwinding from an abort.
+		if (controller.signal.aborted && store.listeners.size > 0) void follow(store);
+	}
+}
+
+async function read(
+	store: RoomStore,
+	body: ReadableStream<Uint8Array>,
+	signal: AbortSignal,
+): Promise<number> {
+	const reader = body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = "";
+	let received = 0;
+	let caughtUp = false;
+	try {
+		for (;;) {
+			const { value, done } = await reader.read();
+			if (done || signal.aborted) break;
+			buffer += decoder.decode(value, { stream: true });
+			const before = received;
+			let nextCursor = store.cursor ?? 0;
+			const events: ThreadEvent[] = [];
+			let newline = buffer.indexOf("\n");
+			while (newline >= 0) {
+				const line = buffer.slice(0, newline);
+				buffer = buffer.slice(newline + 1);
+				newline = buffer.indexOf("\n");
+				if (line.trim() === "") continue;
+				try {
+					const event = JSON.parse(line) as ThreadEvent;
+					if (event.type === CAUGHT_UP) {
+						caughtUp = true;
+						continue;
+					}
+					received += 1;
+					// The cursor moves once a stored line has arrived whole (see `inThread`).
+					if (typeof event.cursor === "number") nextCursor = Math.max(nextCursor, event.cursor);
+					if (!store.seen.has(event.key)) {
+						store.seen.add(event.key);
+						events.push(event);
+					}
+				} catch {
+					// One malformed line should not end the thread.
+				}
+			}
+			const loaded = store.state.loaded || caughtUp;
+			if (received === before && loaded === store.state.loaded) continue;
+			const previous = { ...streamState(store.state, store.cursor), loaded };
+			store.cursor = nextCursor;
+			if (events.length === 0) {
+				updateRoom(store, previous);
+				continue;
+			}
+			const { state, replies, speaking } = applyEvents(previous, events, new Date().toISOString());
+			for (const message of replies) replied(store, message);
+			if (speaking) spoke(store.room);
+			updateRoom(store, state);
+		}
+	} catch {
+		// Dropped connection; the caller reconnects from the cursor.
+	}
+	return received;
 }
 
 /** Bots whose hire line says the QA suite made them as a fixture. */

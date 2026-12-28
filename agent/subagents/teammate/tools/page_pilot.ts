@@ -5,7 +5,7 @@ import { jevEnabled, judge } from "../../../lib/jev";
 import { guardSideEffect } from "../../../lib/run-guard";
 import { operator } from "../../../lib/session";
 
-import { actChecked, gate } from "../lib/gate";
+import { gate } from "../lib/gate";
 import { act, isLook, look } from "../lib/page";
 import {
 	candidateActions,
@@ -122,21 +122,18 @@ export const tool = defineTool({
 
 			const pick = choice.pick as NonNullable<typeof choice.pick>;
 			let args: string[];
-			let clicking: Extract<Awaited<ReturnType<typeof gate>>, { go: true }> | null = null;
 			if (pick.action === "fill") {
 				// Typing into a field, with no Enter, changes nothing outside the page.
 				args = ["fill", pick.ref, type ?? ""];
 			} else {
-				// Every click is checked against the element itself; one the pilot
-				// already stopped at by name is checked too, to hand back a proposal.
 				const checked = await gate(ctx, {
 					kind: "click",
 					target: { target: pick.ref },
 					action: (selector) => ["click", selector],
 				});
-				if (!checked.go || choice.stop === "consequential") {
+				if (!checked.go) {
 					stop = "consequential";
-					held = checked.go ? null : checked.result;
+					held = checked.result;
 					actions.push({
 						action: "stopped at",
 						target: `${pick.role} "${pick.name}"`,
@@ -145,7 +142,6 @@ export const tool = defineTool({
 					break;
 				}
 				args = checked.action;
-				clicking = checked;
 			}
 
 			const run = await guardSideEffect(ctx);
@@ -154,17 +150,7 @@ export const tool = defineTool({
 				held = { reason: run.reason, error: run.message };
 				break;
 			}
-			const result = clicking === null ? await act(ctx, args) : await actChecked(ctx, clicking);
-			if ("held" in result) {
-				stop = "consequential";
-				held = result.held;
-				actions.push({
-					action: "stopped at",
-					target: `${pick.role} "${pick.name}"`,
-					changed: "held back",
-				});
-				break;
-			}
+			const result = await act(ctx, args);
 			if (!result.ok) {
 				// One failed action ends the run: retrying blind is how a half-submitted
 				// form becomes two of whatever it was about to create.

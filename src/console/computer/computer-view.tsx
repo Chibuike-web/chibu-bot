@@ -2,7 +2,7 @@
 
 import type { InputRequest } from "../asks";
 import { EyeIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import { api, errorMessage, isRecord, SignedOutError } from "../api";
 import { Avatar, memberColor } from "../avatar";
 import { PRESENCE_LABEL } from "../format";
-import { roomStore, type RoomSnapshot } from "../room-store";
+import { answerRequest, roomStore, type RoomState } from "../room-store";
+import { useRoom } from "../use-room";
 import type { Member } from "../types";
 import { BrowserApp, type ScreenStatus } from "./browser-app";
 import { botPath } from "./connection";
@@ -31,7 +32,7 @@ const isTakeover = (request: InputRequest) =>
  * thread's copy of an id carries a task prefix the Bot's own copy lacks.
  */
 function pendingTakeover(
-	room: RoomSnapshot,
+	room: RoomState,
 	member: Member,
 	preferred: string | null,
 ): InputRequest | null {
@@ -96,7 +97,7 @@ export function ComputerView({
 
 	const handover = member.computer.handover;
 	const store = roomStore(handover?.room ?? member.room);
-	const room = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+	const room = useRoom(store);
 	const request = pendingTakeover(room, member, requestId);
 	const waiting = handover !== null || request !== null;
 
@@ -144,7 +145,7 @@ export function ComputerView({
 							(ask) => ask.requestId === serverId || ask.requestId.endsWith(`:${serverId}`),
 						) ?? null));
 			if (target !== null && !room.resolutions.has(target.requestId)) {
-				await store.answer(target.requestId, "approve", "");
+				await answerRequest(store, target.requestId, "approve", "");
 				onClose();
 			}
 		} catch (caught) {
@@ -160,7 +161,7 @@ export function ComputerView({
 			request.options?.find((entry: { id: string }) => entry.id !== "approve")?.id ?? "deny";
 		setBusy(true);
 		try {
-			await store.answer(request.requestId, option, "");
+			await answerRequest(store, request.requestId, option, "");
 		} finally {
 			setBusy(false);
 		}
@@ -220,15 +221,11 @@ export function ComputerView({
 	const off =
 		screen === "error" || (screen === "connecting" && member.computer.browser === "error");
 	const down = off || screen === "starting";
-	const status = controlling
-		? "You're in control"
-		: heldByOther
-			? `${control.by} has control`
-			: off
-				? "Off"
-				: screen === "starting"
-					? "Starting"
-					: `${state}${member.action ? ` · ${member.action}` : ""}`;
+	let status: string = state;
+	if (off) status = "Off";
+	else if (screen === "starting") status = "Starting";
+	else if (controlling) status = "You're in control";
+	else if (heldByOther) status = `${control.by} has control`;
 	const reason =
 		handover?.reason ?? (request ? String(request.action?.input?.reason ?? request.prompt) : null);
 	const returnLabel = member.kind === "hq" ? "Return control" : `Return control to ${member.name}`;

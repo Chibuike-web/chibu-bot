@@ -13,7 +13,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<head>
-				<title>Something went wrong · chibu-bot</title>
+				<title>Something went wrong · Chibu</title>
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
 			</head>
 			<body>

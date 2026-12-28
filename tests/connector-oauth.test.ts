@@ -173,7 +173,7 @@ describe("OAuth for MCP servers", () => {
 			server.calls.find((call) => call.url.endsWith("/register"))!.body!,
 		) as Record<string, unknown>;
 		expect(registration).toMatchObject({
-			client_name: "chibu-bot",
+			client_name: "Chibu",
 			token_endpoint_auth_method: "none",
 			grant_types: ["authorization_code", "refresh_token"],
 		});

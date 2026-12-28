@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { RoomStore } from "../src/console/room-store";
+import {
+	sendMessage,
+	tickOffer,
+	subscribeRoom,
+	getRoomState,
+	createRoomStore,
+} from "../src/console/room-store";
 
 /** The card in the thread follows the hire_bot call, and never stays open once nobody can answer it. */
 
@@ -48,11 +54,11 @@ async function read(events: Event[]) {
 			return new Response(`${lines.join("\n")}\n`, { headers: { "x-bot-session": "s1" } });
 		}),
 	);
-	const store = new RoomStore("desk");
-	const stop = store.subscribe(() => undefined);
-	await vi.waitFor(() => expect(store.getSnapshot().offers.size).toBe(1));
+	const store = createRoomStore("desk");
+	const stop = subscribeRoom(store, () => undefined);
+	await vi.waitFor(() => expect(getRoomState(store).offers.size).toBe(1));
 	stop();
-	const { items, offers } = store.getSnapshot();
+	const { items, offers } = getRoomState(store);
 	return { kinds: items.map((item) => item.kind), offer: offers.get("call_1"), store };
 }
 
@@ -109,14 +115,14 @@ describe("a yes typed under a card for several Bots", () => {
 	/** Unticks `botIds`, types `message`, and gives back what was sent to the server. */
 	async function type(message: string, ...botIds: string[]) {
 		const { store } = await read(TEAM);
-		for (const botId of botIds) store.tick("call_1", botId, false);
+		for (const botId of botIds) tickOffer(store, "call_1", botId, false);
 		const sent = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}));
 		vi.stubGlobal("fetch", sent);
-		await store.send(message);
+		await sendMessage(store, message);
 		const posts = sent.mock.calls
 			.filter(([, init]) => init?.method === "POST")
 			.map(([url, init]) => [url.split("/").at(-1), JSON.parse(String(init.body))]);
-		return { posts, unsent: store.getSnapshot().unsent };
+		return { posts, unsent: getRoomState(store).unsent };
 	}
 
 	it.each(["yes", "hire her", "hire Juno"])(
@@ -139,6 +145,8 @@ describe("a yes typed under a card for several Bots", () => {
 	it("hires nobody when no Bot is ticked, and says what to do", async () => {
 		const { posts, unsent } = await type("yes", "bot_w", "bot_j");
 		expect(posts).toEqual([]);
-		expect(unsent).toEqual([{ message: "yes", reason: "Tick the Bots you want to hire first." }]);
+		expect(unsent).toMatchObject([
+			{ message: "yes", reason: "Tick the Bots you want to hire first." },
+		]);
 	});
 });

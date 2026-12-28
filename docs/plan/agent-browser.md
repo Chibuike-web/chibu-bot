@@ -48,7 +48,7 @@ What 0.40 (27 Oct) adds, and what we take from it. Checked by hand against a loc
 - `[done]` `page_tools`: the tools the page offers (name, description, frame), or one tool's input schema.
 - `[done]` `page_tool`: call one. Through the same gate as a click: a tool whose name or description reads
   like send, pay, delete or publish, or that calls itself destructive, waits for a person (`page_confirm`);
-  any other runs with the network guard on, and becomes a proposal if it tries to send anything but a read.
+  any other runs on a site the operator let Bots work on, and is proposed everywhere else.
   The page's own `readOnlyHint` never lets anything through.
 - `[done]` `page_confirm` carries out an approved tool call only if the page is the same and the tool still
   says the same thing (name, description and schema).

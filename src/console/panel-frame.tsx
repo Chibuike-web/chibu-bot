@@ -31,7 +31,7 @@ function subscribeToResize(onResize: () => void): () => void {
  * browser under `key`, and narrowed while the window is too small to fit it beside
  * the chat. `max` is the widest it can be in the window as it is now.
  */
-function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_WIDTH) {
+export function usePanelWidth(key = "bot.panel-width", initial = PANEL_DEFAULT_WIDTH) {
 	const saved = Number(useSaved(key, String(initial)));
 	const [dragged, setDragged] = useState<number | null>(null);
 	const preferred = dragged ?? (Number.isFinite(saved) && saved > 0 ? saved : initial);

@@ -634,7 +634,7 @@ export function UsagePage({
 									setRange(RANGES.find((option) => option.value === next) ?? range)
 								}
 							>
-								<SelectTrigger aria-label="Period" className="data-[size=default]:h-9">
+								<SelectTrigger aria-label="Period" className="h-9 w-36 sm:w-fit">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>

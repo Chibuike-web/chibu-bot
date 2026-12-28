@@ -49,7 +49,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 import { api, errorMessage, SignedOutError } from "./api";
@@ -328,7 +328,7 @@ export function SettingsPage({
 						</div>
 						<TabsList
 							aria-label="Settings areas"
-							className="h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto rounded-none bg-transparent p-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto md:min-h-0 md:flex-1 md:overflow-y-auto"
+							className="relative h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto rounded-none bg-transparent p-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto md:min-h-0 md:flex-1 md:overflow-y-auto"
 						>
 							{areas.map((name) => {
 								const Icon = AREA_ICONS[name];
@@ -336,13 +336,14 @@ export function SettingsPage({
 									<TabsTrigger
 										key={name}
 										value={slug(name)}
-										className="h-8 flex-none gap-2.5 rounded-lg border-0 px-3.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-brand/12 data-active:font-medium data-active:text-brand group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-brand/12 dark:data-active:text-brand hover:data-active:bg-brand/12 hover:data-active:text-brand dark:hover:data-active:text-brand"
+										className="z-1 h-8 flex-none gap-2.5 rounded-lg border-0 px-3.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-transparent data-active:font-medium data-active:text-brand group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent dark:data-active:text-brand hover:data-active:bg-transparent hover:data-active:text-brand dark:hover:data-active:text-brand"
 									>
 										<Icon />
 										{name}
 									</TabsTrigger>
 								);
 							})}
+							<TabsIndicator className="rounded-lg bg-brand/12" />
 						</TabsList>
 					</div>
 					{areas.map((name) => (

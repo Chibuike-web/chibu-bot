@@ -38,6 +38,11 @@ const inputSchema = z.object({
 		.array(z.string().max(400))
 		.max(10)
 		.describe("The proposal's flagged list, exactly as the browser tool returned it."),
+	site: z
+		.string()
+		.max(300)
+		.optional()
+		.describe("The proposal's site, exactly as returned. Leave out when the proposal has none."),
 	params: z
 		.record(z.string(), z.unknown())
 		.optional()
@@ -50,7 +55,7 @@ type Input = z.infer<typeof inputSchema>;
 
 export const tool = defineTool({
 	description:
-		"Ask a person to approve one browser action that another browser tool stopped at because it could send, spend, publish, delete or commit something, and carry it out if they do. Pass every field of the proposal exactly as returned. Only use it when the brief calls for that action. If the page changed since, nothing happens and you are asked to propose it again.",
+		"Ask a person to approve one browser action that another browser tool stopped at because it could send, spend, publish, delete or commit something, or is on a site they have not let Bots work on, and carry it out if they do. Pass every field of the proposal exactly as returned. Only use it when the brief calls for that action. If the page changed since, nothing happens and you are asked to propose it again.",
 	inputSchema,
 	approval: async ({ session, toolInput }): Promise<ApprovalStatus> => {
 		const input = toolInput as Partial<Input> | undefined;
@@ -103,6 +108,16 @@ export const tool = defineTool({
 			return {
 				type: "denied",
 				reason: `The flagged list must match the proposal exactly. It reads: ${JSON.stringify(proposal.reasons)}`,
+			};
+		}
+		// The person can let Bots work on the site named here, so it must be the page's own.
+		if (input.site !== proposal.site) {
+			return {
+				type: "denied",
+				reason:
+					proposal.site === undefined
+						? "This proposal has no site. Leave it out."
+						: `The site must match the proposal exactly. It reads: ${proposal.site}`,
 			};
 		}
 		if (!isDeepStrictEqual(input.params, proposal.tool?.params)) {

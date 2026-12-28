@@ -30,6 +30,7 @@ import {
 	XIcon,
 } from "lucide-react";
 
+import { catalogEntry } from "../../agent/lib/catalog";
 import { jobFailure } from "../../agent/lib/job-failure";
 
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ import {
 	TraceTitle,
 } from "@/components/ui/trace";
 
+import { AppConnectionCard } from "./app-connection-card";
 import { AskCard } from "./ask-card";
 import { Avatar } from "./avatar";
 import { clock, dividerWhen, needsDivider } from "./format";
@@ -57,14 +59,22 @@ import { MentionText, useTeam } from "./mentions";
 import { DeclinedOffer, JoinedCard, OfferCard } from "./offer-card";
 import { Prose } from "./prose";
 import {
+	sendMessage,
+	resendMessage,
+	answerRequest,
+	branchRoom,
+	tickOffer,
+	startOver,
+	retryReply,
 	type JobItem,
 	type Notice,
 	type NoticeIcon,
-	type RoomSnapshot,
+	type RoomState,
 	type RoomStore,
 	type StepsItem,
 	type TimelineItem,
 } from "./room-store";
+import { MessagesSkeleton } from "./skeletons";
 import { suggestionsFor } from "./suggestions";
 import type { ActivityEvent, Member } from "./types";
 
@@ -148,7 +158,7 @@ export function Transcript({
 	className,
 }: {
 	member: Member;
-	room: RoomSnapshot;
+	room: RoomState;
 	timeline: readonly TimelineItem[];
 	activity: readonly ActivityEvent[];
 	/** Teammates on work for this thread; see `busyIn` in chat.tsx. */
@@ -202,7 +212,7 @@ export function Transcript({
 		});
 
 	const answer = async (requestId: string, optionId: string | undefined) => {
-		const sent = await store.answer(requestId, optionId, notes.get(requestId) ?? "");
+		const sent = await answerRequest(store, requestId, optionId, notes.get(requestId) ?? "");
 		if (!sent) return;
 		setNotes((current) => {
 			const next = new Map(current);
@@ -211,33 +221,41 @@ export function Transcript({
 		});
 	};
 
-	let body: ReactNode = null;
+	let body: ReactNode;
 	const outgoing = room.optimistic.length + room.unsent.length;
-	if (room.loaded && timeline.length === 0 && outgoing === 0) {
+	if (!room.loaded) {
+		body = <MessagesSkeleton />;
+	} else if (timeline.length === 0 && outgoing === 0) {
 		body = (
 			<EmptyChat
 				member={member}
 				showMore={showMore}
 				onMore={() => setShowMore(true)}
-				onSuggest={(text) => void store.send(text)}
+				onSuggest={(text) => void sendMessage(store, text)}
 			/>
 		);
-	} else if (timeline.length > 0 || outgoing > 0) {
+	} else {
 		const rows: ReactNode[] = [];
 		let lastAt: string | null = null;
-
-		for (const item of timeline) {
-			if (needsDivider(lastAt, item.at)) {
+		// Changing the divider key on confirmation would replay its entrance animation.
+		let dividers = 0;
+		const addDivider = (at: string, visibility: "visible" | "invisible" = "visible") => {
+			if (needsDivider(lastAt, at)) {
 				rows.push(
 					<div
-						key={`divider:${item.key}`}
-						className="mt-3.5 mb-2.5 text-center text-sm text-faint tabular-nums"
+						key={`divider:${dividers}`}
+						className={cn("mt-3.5 mb-2.5 text-center text-sm text-faint tabular-nums", visibility)}
 					>
-						{dividerWhen(item.at)}
+						{dividerWhen(at)}
 					</div>,
 				);
+				dividers += 1;
 			}
-			lastAt = item.at;
+			lastAt = at;
+		};
+
+		for (const item of timeline) {
+			addDivider(item.at);
 
 			switch (item.kind) {
 				case "you":
@@ -345,7 +363,7 @@ export function Transcript({
 											variant="secondary"
 											size="sm"
 											className="mt-2.5"
-											onClick={() => void store.startOver()}
+											onClick={() => void startOver(store)}
 										>
 											Start over
 										</Button>
@@ -354,7 +372,7 @@ export function Transcript({
 										<Button
 											size="sm"
 											className="mt-2.5"
-											onClick={() => window.location.assign("/bot#connectors")}
+											onClick={() => window.location.assign("#connectors")}
 										>
 											Open connectors
 										</Button>
@@ -364,7 +382,7 @@ export function Transcript({
 											variant="secondary"
 											size="sm"
 											className="mt-2.5"
-											onClick={() => window.location.assign("/bot#models")}
+											onClick={() => window.location.assign("#models")}
 										>
 											Choose a model
 										</Button>
@@ -374,7 +392,7 @@ export function Transcript({
 											variant="secondary"
 											size="sm"
 											className="mt-2.5"
-											onClick={() => void store.retryReply(resend)}
+											onClick={() => void retryReply(store, resend)}
 										>
 											Try again
 										</Button>
@@ -420,6 +438,27 @@ export function Transcript({
 				case "ask": {
 					const request = room.asks.get(item.requestId);
 					if (request === undefined) break;
+					const resolution =
+						room.resolutions.get(item.requestId) ?? answeredResolution(member, request);
+					const app =
+						request.action?.toolName === "connect_app"
+							? catalogEntry(String(request.action.input?.app))
+							: undefined;
+					if (app !== undefined) {
+						rows.push(
+							<AppConnectionCard
+								key={item.key}
+								app={app}
+								prompt={request.prompt}
+								requestId={item.requestId}
+								resolution={resolution}
+								answering={room.answering.has(item.requestId)}
+								old={item.old === true}
+								store={store}
+							/>,
+						);
+						break;
+					}
 					const callId = request.action?.callId;
 					const email = activity.find(
 						(event) => event.data?.email !== undefined && event.data.callId === callId,
@@ -428,9 +467,7 @@ export function Transcript({
 						<AskCard
 							key={item.key}
 							request={request}
-							resolution={
-								room.resolutions.get(item.requestId) ?? answeredResolution(member, request)
-							}
+							resolution={resolution}
 							emailState={email === undefined ? undefined : String(email.data?.email)}
 							answering={room.answering.has(item.requestId)}
 							note={notes.get(item.requestId) ?? ""}
@@ -466,9 +503,10 @@ export function Transcript({
 									requestId !== null &&
 									(room.answering.has(requestId) || room.resolutions.has(requestId))
 								}
-								onTick={(botId, checked) => store.tick(item.callId, botId, checked)}
+								onTick={(botId, checked) => tickOffer(store, item.callId, botId, checked)}
 								onAnswer={(optionId, botIds) => {
-									if (requestId !== null) void store.answer(requestId, optionId, botIds.join(" "));
+									if (requestId !== null)
+										void answerRequest(store, requestId, optionId, botIds.join(" "));
 								}}
 							/>,
 						);
@@ -494,21 +532,24 @@ export function Transcript({
 			}
 		}
 
-		room.drafts.forEach((draft, index) => {
+		const drafts = [...room.drafts.values()].filter((draft) => draft.trim() !== "");
+		drafts.forEach((draft, index) => {
 			rows.push(
 				<div key={`draft:${index}`} className={cn(BUBBLE, THEIRS, "self-start")}>
 					<Prose text={draft} />
 				</div>,
 			);
 		});
-		room.optimistic.forEach((message, index) => {
+		room.optimistic.forEach((sending, index) => {
+			addDivider(sending.at, "invisible");
 			rows.push(
 				<div key={`sending:${index}`} className={cn(BUBBLE, YOURS, "self-end opacity-60")}>
-					{message}
+					{sending.message}
 				</div>,
 			);
 		});
 		room.unsent.forEach((unsent, index) => {
+			addDivider(unsent.at, "invisible");
 			rows.push(
 				<div key={`unsent:${index}`} className="flex flex-col items-end self-end">
 					<div className={cn(BUBBLE, YOURS)}>{unsent.message}</div>
@@ -519,7 +560,7 @@ export function Transcript({
 							variant="link"
 							size="sm"
 							className="text-inherit underline"
-							onClick={() => void store.resend(unsent)}
+							onClick={() => void resendMessage(store, unsent)}
 						>
 							Try again
 						</Button>
@@ -533,7 +574,7 @@ export function Transcript({
 			!["job.done", "job.failed", "job.cancelled"].includes(last.events.at(-1)?.kind ?? "") &&
 			outgoing === 0 &&
 			member.jobs.some((job) => job.id === last.jobId && job.status !== "blocked");
-		if (room.live && room.drafts.length === 0 && !jobShowsWork) {
+		if (room.live && drafts.length === 0 && !jobShowsWork) {
 			rows.push(
 				<div
 					key="working"
@@ -661,7 +702,7 @@ function ConnectionCard({
 						<ChevronDownIcon className="size-3.5 text-muted-foreground transition-transform group-aria-expanded/details:rotate-180" />
 					</CollapsibleTrigger>
 					{resend === undefined ? null : (
-						<Button onClick={() => void store.retryReply(resend)}>Try again</Button>
+						<Button onClick={() => void retryReply(store, resend)}>Try again</Button>
 					)}
 				</div>
 				<CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
@@ -1212,7 +1253,7 @@ function BranchButton({
 			disabled={disabled || busy}
 			onClick={async () => {
 				setBusy(true);
-				await store.branch(eventAt);
+				await branchRoom(store, eventAt);
 				setBusy(false);
 			}}
 		>

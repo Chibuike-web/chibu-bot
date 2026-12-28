@@ -110,6 +110,7 @@ describe("export and import", () => {
 		});
 		expect(JSON.parse((await target.get("rooms/default/desk.json"))!.value)).toMatchObject({
 			sessionId: null,
+			sessions: ["sess_1"],
 			active: false,
 			pending: [],
 		});
@@ -185,7 +186,7 @@ describe("export and import", () => {
 		const { gzipSync } = await import("node:zlib");
 		await expect(
 			transfer.importFrom(inMemoryKv(), Readable.from(gzipSync('{"format":"other"}\n'))),
-		).rejects.toThrow(/Not a chibu-bot export/);
+		).rejects.toThrow(/Not a Chibu export/);
 	});
 });
 

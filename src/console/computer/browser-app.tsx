@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -53,6 +53,19 @@ function usePageVisible(): boolean {
 		return () => document.removeEventListener("visibilitychange", update);
 	}, []);
 	return visible;
+}
+
+/**
+ * Brings a Bot's tab to the front of a picture that is already live. If the browser is
+ * gone, the picture is dropped, so the view reconnects and says why it cannot.
+ */
+async function showMember(
+	client: Viewer,
+	botId: string,
+	access: "view" | "control",
+): Promise<void> {
+	const answer = await requestConnection(botPath(botId, "computer/browser"), { access });
+	if (answer.mode === "unavailable") client.disconnect();
 }
 
 /**
@@ -139,10 +152,7 @@ export function BrowserApp({
 				hold(parkedEntry, container.current);
 				connected = true;
 				setStatus({ kind: "live" });
-				// A fresh view would bring this Bot's tab to the front; ask for that, and drop the token it brings.
-				void requestConnection(botPath(botId, "computer/browser"), {
-					access: parkedEntry.access,
-				}).catch(() => undefined);
+				void showMember(parkedEntry.client, botId, parkedEntry.access).catch(() => undefined);
 				return;
 			}
 			let connection;
@@ -253,6 +263,9 @@ export function BrowserApp({
 		};
 	}, [botId, compact, watching, attempt]);
 
+	const showInControl = useEffectEvent((client: Viewer) => {
+		void showMember(client, botId, "control").catch(() => undefined);
+	});
 	const mounted = useRef(false);
 	useEffect(() => {
 		controllingNow.current = controlling;
@@ -268,7 +281,9 @@ export function BrowserApp({
 		if (client === null || compact) return;
 		client.viewOnly = !controlling;
 		client.focusOnClick = controlling;
-		if (controlling) client.focus();
+		if (!controlling) return;
+		client.focus();
+		showInControl(client);
 	}, [controlling, compact]);
 
 	const live = status.kind === "live";
