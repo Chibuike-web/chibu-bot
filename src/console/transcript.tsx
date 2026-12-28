@@ -30,6 +30,7 @@ import {
 	XIcon,
 } from "lucide-react";
 
+import { catalogEntry } from "../../agent/lib/catalog";
 import { jobFailure } from "../../agent/lib/job-failure";
 
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ import {
 	TraceTitle,
 } from "@/components/ui/trace";
 
+import { AppConnectionCard } from "./app-connection-card";
 import { AskCard } from "./ask-card";
 import { Avatar } from "./avatar";
 import { clock, dividerWhen, needsDivider } from "./format";
@@ -436,6 +438,27 @@ export function Transcript({
 				case "ask": {
 					const request = room.asks.get(item.requestId);
 					if (request === undefined) break;
+					const resolution =
+						room.resolutions.get(item.requestId) ?? answeredResolution(member, request);
+					const app =
+						request.action?.toolName === "connect_app"
+							? catalogEntry(String(request.action.input?.app))
+							: undefined;
+					if (app !== undefined) {
+						rows.push(
+							<AppConnectionCard
+								key={item.key}
+								app={app}
+								prompt={request.prompt}
+								requestId={item.requestId}
+								resolution={resolution}
+								answering={room.answering.has(item.requestId)}
+								old={item.old === true}
+								store={store}
+							/>,
+						);
+						break;
+					}
 					const callId = request.action?.callId;
 					const email = activity.find(
 						(event) => event.data?.email !== undefined && event.data.callId === callId,
@@ -444,9 +467,7 @@ export function Transcript({
 						<AskCard
 							key={item.key}
 							request={request}
-							resolution={
-								room.resolutions.get(item.requestId) ?? answeredResolution(member, request)
-							}
+							resolution={resolution}
 							emailState={email === undefined ? undefined : String(email.data?.email)}
 							answering={room.answering.has(item.requestId)}
 							note={notes.get(item.requestId) ?? ""}

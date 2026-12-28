@@ -545,19 +545,28 @@ export function ConnectorsPage({
 		(entry) => !connectors?.some((connector) => connector.catalog === entry.id),
 	);
 
-	const startConnect = useEffectEvent((entry: CatalogEntry) => void connect(entry));
+	const startSignIn = async (id: string) => {
+		setBusy(id);
+		const failed = await signIn(id).catch(() => "Could not start the sign-in.");
+		if (failed !== null) {
+			setError(failed);
+			setBusy(null);
+		}
+	};
+
+	const startWanted = useEffectEvent((app: string) => {
+		const added = connectors?.find((connector) => connector.catalog === app);
+		const entry = available.find((candidate) => candidate.id === app);
+		select(added?.id ?? null);
+		if (entry !== undefined) void connect(entry);
+		else if (added !== undefined && needsConnect(added)) void startSignIn(added.id);
+	});
 	const wanted = useRef(initialId?.startsWith("add/") ? initialId.slice(4) : null);
 	useEffect(() => {
 		if (wanted.current === null || connectors === null) return;
-		const entry = catalog.find(
-			(candidate) =>
-				candidate.id === wanted.current &&
-				!connectors.some((connector) => connector.catalog === candidate.id),
-		);
+		startWanted(wanted.current);
 		wanted.current = null;
-		window.history.replaceState(null, "", "#connectors");
-		if (entry !== undefined) startConnect(entry);
-	}, [connectors, catalog]);
+	}, [connectors]);
 
 	return (
 		<PageFrame
@@ -597,14 +606,7 @@ export function ConnectorsPage({
 							showError,
 						)
 					}
-					onSignIn={async () => {
-						setBusy(selected.id);
-						const failed = await signIn(selected.id).catch(() => "Could not start the sign-in.");
-						if (failed !== null) {
-							setError(failed);
-							setBusy(null);
-						}
-					}}
+					onSignIn={() => startSignIn(selected.id)}
 					onDisconnect={() =>
 						act(
 							selected.id,

@@ -229,6 +229,7 @@ export type TimelineItem = (RoomItem | StepsItem | JobItem) & { readonly old?: b
 
 const TOOL_WORDS: Readonly<Record<string, string>> = {
 	hire_bot: "Hiring",
+	connect_app: "Connecting an app",
 	assign_job: "Writing the brief",
 	run_job: "Starting the job",
 	job_status: "Checking the job",

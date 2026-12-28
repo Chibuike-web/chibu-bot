@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 
 import {
 	catalogEntry,
+	KEY_REFUSED,
 	mergePolicy,
 	type CatalogEntry,
 	type ConnectorField,
@@ -146,7 +147,6 @@ const DESCRIPTION_MAX = 400;
 const SECRET_MAX = 4_000;
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 const PROBE_TIMEOUT_MS = 15_000;
-const KEY_REFUSED = "The server turned the key down.";
 
 const key = (workspaceId: string, id: string) => `connectors/${workspaceId}/${id}.json`;
 

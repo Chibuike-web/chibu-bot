@@ -24,7 +24,8 @@ export interface CatalogEntry {
 	readonly detail: string;
 	readonly url: string;
 	readonly key: { readonly kind: ConnectorKeyKind; readonly header?: string };
-	/** How to get the key, when one is needed. */
+	/** What the key is called and how to get it, when one is needed. */
+	readonly keyLabel?: string;
 	readonly keyHelp?: string;
 	readonly keyUrl?: string;
 	readonly gate: ConnectorGate;
@@ -46,8 +47,9 @@ export const CATALOG: readonly CatalogEntry[] = [
 		detail: "Issues, pull requests, code, and Actions",
 		url: "https://api.githubcopilot.com/mcp/",
 		key: { kind: "bearer" },
+		keyLabel: "Personal access token",
 		keyHelp:
-			"A personal access token. Fine-grained tokens work; give it only the repositories and permissions the team needs.",
+			"Use a fine-grained personal access token. Only grant access to the repositories your team needs.",
 		keyUrl: "https://github.com/settings/personal-access-tokens/new",
 		gate: "writes",
 		reads: [
@@ -137,6 +139,8 @@ export const CATALOG: readonly CatalogEntry[] = [
 		reads: ["resolve-library-id", "get-library-docs", "query-docs"],
 	},
 ];
+
+export const KEY_REFUSED = "The server turned the key down.";
 
 export const catalogEntry = (id: string): CatalogEntry | undefined =>
 	CATALOG.find((entry) => entry.id === id);
