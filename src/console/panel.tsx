@@ -334,7 +334,7 @@ export function DetailsPanel({
 					<TabsTrigger
 						key={entry.id}
 						value={entry.id}
-						className="relative z-1 h-7 rounded-lg px-2.5 text-sm text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
+						className="relative z-1 h-7 rounded-lg px-1.5 text-sm text-muted-foreground @2xs:px-2.5 sm:px-2.5 data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
 					>
 						{entry.label}
 					</TabsTrigger>
@@ -358,7 +358,7 @@ export function DetailsPanel({
 					<div
 						ref={bar}
 						className={cn(
-							"relative z-1 grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 transition-shadow duration-200 sm:h-14",
+							"relative z-1 flex h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 transition-shadow duration-200 sm:h-14 sm:@min-[21rem]:grid",
 							faceInBar && "bg-panel shadow-[inset_0_-1px_var(--border)] sm:bg-popover lg:bg-panel",
 						)}
 					>
@@ -383,7 +383,7 @@ export function DetailsPanel({
 								</motion.div>
 							) : null}
 						</AnimatePresence>
-						{tabsInBar ? <div className="col-span-3 flex @min-[21rem]:col-2">{tabList}</div> : null}
+						{tabsInBar ? tabList : null}
 						<Button
 							variant="ghost"
 							size="icon"
