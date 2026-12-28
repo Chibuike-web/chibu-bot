@@ -27,7 +27,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { type ReactNode, type UIEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, requireText } from "@/components/ui/field";
@@ -300,12 +300,18 @@ export function DetailsPanel({
 	const shown = viewFor(member, view);
 	const paused = member.status === "paused";
 	const dot = paused ? "paused" : member.presence;
-	const [stuck, setStuck] = useState(false);
+	const [faceInBar, setFaceInBar] = useState(false);
+	const [tabsInBar, setTabsInBar] = useState(false);
+	const bar = useRef<HTMLDivElement>(null);
 	const body = useRef<HTMLDivElement>(null);
 	const hero = useRef<HTMLDivElement>(null);
+	const face = useRef<HTMLDivElement>(null);
 
-	const onScroll = (event: UIEvent<HTMLDivElement>) => {
-		setStuck(hero.current !== null && event.currentTarget.scrollTop >= hero.current.offsetHeight);
+	const onScroll = () => {
+		if (bar.current === null || hero.current === null || face.current === null) return;
+		const barBottom = bar.current.getBoundingClientRect().bottom;
+		setFaceInBar(face.current.getBoundingClientRect().bottom <= barBottom);
+		setTabsInBar(hero.current.getBoundingClientRect().bottom <= barBottom);
 	};
 
 	const changeTab = (value: PanelView) => {
@@ -319,7 +325,7 @@ export function DetailsPanel({
 	const editProfile = () => profileEditor.edit(member.id);
 
 	const tabList = (
-		<motion.div layoutId="details-tabs" layoutDependency={stuck}>
+		<motion.div layoutId="details-tabs" layoutDependency={tabsInBar}>
 			<TabsList
 				aria-label={`${member.name}'s details`}
 				className="relative flex w-fit gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9"
@@ -350,29 +356,38 @@ export function DetailsPanel({
 					className="min-h-0 flex-1 gap-0"
 				>
 					<div
+						ref={bar}
 						className={cn(
-							"relative z-1 grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center px-3 transition-shadow duration-200 sm:h-14",
-							stuck && "bg-panel shadow-[inset_0_-1px_var(--border)] sm:bg-popover lg:bg-panel",
+							"relative z-1 grid h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 transition-shadow duration-200 sm:h-14",
+							faceInBar && "bg-panel shadow-[inset_0_-1px_var(--border)] sm:bg-popover lg:bg-panel",
 						)}
 					>
 						<AnimatePresence initial={false}>
-							{stuck ? (
-								<motion.span
+							{faceInBar ? (
+								<motion.div
 									key="face"
-									className="hidden @xs:block"
+									className={cn(
+										"flex min-w-0 items-center gap-2",
+										tabsInBar ? "hidden @min-[21rem]:flex" : "col-span-3 pr-8 sm:pr-0",
+									)}
 									initial={{ opacity: 0, y: 6 }}
 									animate={{ opacity: 1, y: 0 }}
 									exit={{ opacity: 0, y: 6 }}
 								>
 									<Avatar member={member} size={24} />
-								</motion.span>
+									<span
+										className={cn("truncate text-sm font-medium", tabsInBar && "hidden @lg:block")}
+									>
+										{member.name}
+									</span>
+								</motion.div>
 							) : null}
 						</AnimatePresence>
-						<div className="col-start-2 flex">{stuck ? tabList : null}</div>
+						{tabsInBar ? <div className="col-start-2 flex">{tabList}</div> : null}
 						<Button
 							variant="ghost"
 							size="icon"
-							className="col-start-3 justify-self-end text-muted-foreground sm:hidden"
+							className="absolute top-1.5 right-3 text-muted-foreground sm:hidden"
 							aria-label="Close"
 							title="Close"
 							onClick={onClose}
@@ -387,6 +402,7 @@ export function DetailsPanel({
 					>
 						<div ref={hero} className="flex flex-col items-center px-4 pb-3.5 text-center">
 							<div
+								ref={face}
 								data-base-ui-swipe-ignore
 								className="hero-face group/face relative rounded-full p-1.5"
 							>
@@ -407,7 +423,9 @@ export function DetailsPanel({
 									</button>
 								) : null}
 							</div>
-							<h2 className="m-0 mt-1 text-sm font-medium">{member.name}</h2>
+							<h2 className={cn("m-0 mt-1 text-sm font-medium", faceInBar && "invisible")}>
+								{member.name}
+							</h2>
 							<p className="m-0 mt-0.5 max-w-full truncate text-sm text-faint">{member.title}</p>
 							<p className="m-0 mt-1.5 inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground">
 								<i
@@ -425,7 +443,9 @@ export function DetailsPanel({
 								</span>
 							</p>
 						</div>
-						<div className="mb-1 flex h-9 justify-center">{stuck ? null : tabList}</div>
+						<div className="mb-1 flex h-9 flex-none justify-center">
+							{tabsInBar ? null : tabList}
+						</div>
 						<TabsContent
 							value={shown}
 							key={`${member.id}:${shown}`}
