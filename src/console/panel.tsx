@@ -358,7 +358,7 @@ export function DetailsPanel({
 					<div
 						ref={bar}
 						className={cn(
-							"relative z-1 flex h-12 flex-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 transition-shadow duration-200 sm:h-14 sm:@min-[21rem]:grid",
+							"relative z-1 flex h-12 flex-none items-center px-4 transition-shadow duration-200 sm:h-14",
 							faceInBar && "bg-panel shadow-[inset_0_-1px_var(--border)] sm:bg-popover lg:bg-panel",
 						)}
 					>
@@ -367,8 +367,8 @@ export function DetailsPanel({
 								<motion.div
 									key="face"
 									className={cn(
-										"flex min-w-0 items-center gap-2",
-										tabsInBar ? "hidden @min-[21rem]:flex" : "col-span-3 pr-8 sm:pr-0",
+										"flex min-w-0 flex-1 items-center gap-2",
+										tabsInBar && "hidden @min-[21rem]:flex",
 									)}
 									initial={{ opacity: 0, y: 6 }}
 									animate={{ opacity: 1, y: 0 }}
@@ -376,7 +376,10 @@ export function DetailsPanel({
 								>
 									<Avatar member={member} size={24} />
 									<span
-										className={cn("truncate text-sm font-medium", tabsInBar && "hidden @lg:block")}
+										className={cn(
+											"truncate pr-2 text-sm font-medium",
+											tabsInBar && "hidden @lg:block",
+										)}
 									>
 										{member.name}
 									</span>
@@ -384,16 +387,18 @@ export function DetailsPanel({
 							) : null}
 						</AnimatePresence>
 						{tabsInBar ? tabList : null}
-						<Button
-							variant="ghost"
-							size="icon"
-							className="absolute top-1.5 right-3 text-muted-foreground sm:hidden"
-							aria-label="Close"
-							title="Close"
-							onClick={onClose}
-						>
-							<XIcon />
-						</Button>
+						<div className={cn("ml-auto flex justify-end", tabsInBar && "flex-1")}>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="-mr-1 text-muted-foreground sm:hidden"
+								aria-label="Close"
+								title="Close"
+								onClick={onClose}
+							>
+								<XIcon />
+							</Button>
+						</div>
 					</div>
 					<div
 						ref={body}
