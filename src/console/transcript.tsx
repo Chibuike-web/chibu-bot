@@ -235,14 +235,14 @@ export function Transcript({
 	} else {
 		const rows: ReactNode[] = [];
 		let lastAt: string | null = null;
-		// Numbered, so a time shown while sending is not replaced, and animated again, once the message is confirmed.
+		// Changing the divider key on confirmation would replay its entrance animation.
 		let dividers = 0;
-		const addDivider = (at: string) => {
+		const addDivider = (at: string, visibility: "visible" | "invisible" = "visible") => {
 			if (needsDivider(lastAt, at)) {
 				rows.push(
 					<div
 						key={`divider:${dividers}`}
-						className="mt-3.5 mb-2.5 text-center text-sm text-faint tabular-nums"
+						className={cn("mt-3.5 mb-2.5 text-center text-sm text-faint tabular-nums", visibility)}
 					>
 						{dividerWhen(at)}
 					</div>,
@@ -520,7 +520,7 @@ export function Transcript({
 			);
 		});
 		room.optimistic.forEach((sending, index) => {
-			addDivider(sending.at);
+			addDivider(sending.at, "invisible");
 			rows.push(
 				<div key={`sending:${index}`} className={cn(BUBBLE, YOURS, "self-end opacity-60")}>
 					{sending.message}
@@ -528,7 +528,7 @@ export function Transcript({
 			);
 		});
 		room.unsent.forEach((unsent, index) => {
-			addDivider(unsent.at);
+			addDivider(unsent.at, "invisible");
 			rows.push(
 				<div key={`unsent:${index}`} className="flex flex-col items-end self-end">
 					<div className={cn(BUBBLE, YOURS)}>{unsent.message}</div>
