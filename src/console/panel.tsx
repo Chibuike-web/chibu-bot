@@ -383,7 +383,7 @@ export function DetailsPanel({
 								</motion.div>
 							) : null}
 						</AnimatePresence>
-						{tabsInBar ? <div className="col-start-2 flex">{tabList}</div> : null}
+						{tabsInBar ? <div className="col-span-3 flex @min-[21rem]:col-2">{tabList}</div> : null}
 						<Button
 							variant="ghost"
 							size="icon"
