@@ -96,8 +96,11 @@ const fieldsOf = (value: unknown): Fields =>
 const text = (value: unknown): string | null =>
 	typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 
+/** A Notion database can call its title column anything, and the reply doesn't say which one it is. */
 function titleOf(page: Fields): string | null {
-	return text(page.title) ?? text(fieldsOf(page.properties).title);
+	const properties = fieldsOf(page.properties);
+	const firstText = Object.values(properties).find((value) => text(value) !== null);
+	return text(page.title) ?? text(properties.title) ?? text(firstText);
 }
 
 function addressOf(page: Fields): string | null {
