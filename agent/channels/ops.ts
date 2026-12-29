@@ -196,6 +196,18 @@ const json = (body: unknown, status = 200) =>
 
 const denied = (gate: Extract<Gate, { ok: false }>) => json({ error: gate.error }, gate.status);
 
+/**
+ * Bots save things they found on the web. Never show HTML or SVG here, which can
+ * run code, and only ever show text as plain text.
+ */
+function shownAs(mediaType: string): string | null {
+	if (/^image\/(png|jpeg|gif|webp)$/.test(mediaType)) return mediaType;
+	if (mediaType === "video/webm" || mediaType === "application/pdf") return mediaType;
+	if (/^(text\/(plain|csv|markdown)|application\/json)\b/.test(mediaType))
+		return "text/plain; charset=utf-8";
+	return null;
+}
+
 const POLICY_TOOLS = 200;
 
 /** `{ toolName: true | false }`, or null when the body carries nothing usable. */
@@ -2316,10 +2328,6 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return gate.ok ? computer.deleteFile(request, gate.access) : denied(gate);
 		}),
 
-		/**
-		 * Downloads a saved artifact. Bots save things they found on the web, so
-		 * nothing but plain images renders inline, and even those are sandboxed.
-		 */
 		GET("/bot/v1/artifacts/:artifactId", async (request, { params }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
@@ -2334,13 +2342,11 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const { meta } = stored;
 			const body = await artifactBytes(stored);
 			if (body === null) return json({ error: "not found" }, 404);
-			// A browser recording plays in the page; it is a video the app made, not something from the web.
-			const inline =
-				/^image\/(png|jpeg|gif|webp)$/.test(meta.mediaType) || meta.mediaType === "video/webm";
+			const shown = shownAs(meta.mediaType);
 			return new Response(Buffer.from(body), {
 				headers: {
-					"content-type": inline ? meta.mediaType : "application/octet-stream",
-					"content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
+					"content-type": shown ?? "application/octet-stream",
+					"content-disposition": `${shown === null ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
 					"content-security-policy": "sandbox",
 					"cache-control": "private, max-age=300",
 					...SECURITY_HEADERS,
