@@ -9,43 +9,57 @@ import {
 	CheckIcon,
 	ChevronDownIcon,
 	ChevronRightIcon,
+	ChevronUpIcon,
 	DotIcon,
 	FileIcon,
+	FileTextIcon,
 	FolderIcon,
 	HandIcon,
 	HistoryIcon,
+	ImageIcon,
 	ListIcon,
 	type LucideIcon,
 	MailIcon,
 	MonitorIcon,
+	NotebookTextIcon,
 	PencilIcon,
 	PlayIcon,
 	PlusIcon,
+	SearchIcon,
 	SparklesIcon,
+	TableIcon,
 	TriangleAlertIcon,
 	UserIcon,
 	XIcon,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupInput,
+} from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import { api, errorMessage, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
+import { BrandMark } from "./brands";
 import { Mascot } from "./mascot";
 import { posterUrl } from "./computer/browser-app";
-import { bytes, clock, PRESENCE_LABEL, scheduleText, shortWhen } from "./format";
+import { clock, libraryGroup, PRESENCE_LABEL, scheduleText, shortWhen } from "./format";
 import { headline } from "./room-store";
 import { RoutineDialog } from "./routine-dialog";
 import { save, useSaved } from "./saved";
-import type { ActivityEvent, Hover, Member, Routine } from "./types";
+import type { ActivityEvent, Hover, LibraryItem, Member, Routine } from "./types";
 import { modelsOf, tokens, usd } from "../../agent/lib/usage-format";
 
 /**
@@ -469,7 +483,7 @@ export function DetailsPanel({
 									onChanged={onChanged}
 								/>
 							) : null}
-							{shown === "library" ? <LibraryTab member={member} /> : null}
+							{shown === "library" ? <LibraryTab member={member} activity={activity} /> : null}
 							{shown === "profile" ? (
 								<SettingsPanel
 									member={member}
@@ -712,67 +726,174 @@ function UpcomingSection({
 	);
 }
 
-const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
+const LIBRARY_SHOWN = 10;
 
-/** Files the member saved, newest first: this week's, then older, a few at a time. */
-function LibraryTab({ member }: { member: Member }) {
-	const [more, setMore] = useState<Record<string, boolean>>({});
-	if (member.files.length === 0) {
+function FileTile({ mediaType }: { mediaType: string }) {
+	let icon = <FileIcon className="size-4 text-muted-foreground" />;
+	if (mediaType.startsWith("image/")) icon = <ImageIcon className="size-4 text-info" />;
+	else if (mediaType.startsWith("text/csv")) icon = <TableIcon className="size-4 text-success" />;
+	else if (mediaType === "application/pdf")
+		icon = <FileTextIcon className="size-4 text-destructive" />;
+	else if (/^text\/(plain|markdown)/.test(mediaType))
+		icon = <NotebookTextIcon className="size-4 text-warning" />;
+	return (
+		<span className="grid size-[26px] flex-none place-items-center rounded-md border border-border bg-secondary">
+			{icon}
+		</span>
+	);
+}
+
+function LibraryRow({ item }: { item: LibraryItem }) {
+	return (
+		<CardRow>
+			<a
+				href={item.kind === "page" ? item.url : `/bot/v1/artifacts/${encodeURIComponent(item.id)}`}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="group/row flex w-full min-w-0 items-center gap-2.5 text-left text-inherit no-underline"
+			>
+				{item.kind === "page" ? (
+					<BrandMark brand={item.app.catalog} label={item.app.label} url={item.app.url} size={26} />
+				) : (
+					<FileTile mediaType={item.mediaType} />
+				)}
+				<RowText title={item.name}>
+					<span className="flex">
+						{item.job === null ? null : (
+							<>
+								<span className="truncate">{item.job}</span>
+								<span className="flex-none whitespace-pre"> · </span>
+							</>
+						)}
+						<span className="flex-none">{shortWhen(item.at)}</span>
+					</span>
+				</RowText>
+				<ChevronRightIcon className="size-4 flex-none text-faint" />
+			</a>
+		</CardRow>
+	);
+}
+
+function LibraryTab({ member, activity }: { member: Member; activity: readonly ActivityEvent[] }) {
+	const [items, setItems] = useState<readonly LibraryItem[] | null>(null);
+	const [failed, setFailed] = useState(false);
+	const [query, setQuery] = useState("");
+	const [showAll, setShowAll] = useState(false);
+	const lastSaved = activity.findLast(
+		(event) => event.kind === "job.artifact" && event.botId === member.id,
+	)?.id;
+
+	const load = useCallback(async () => {
+		try {
+			const response = await api(`/bot/v1/bots/${encodeURIComponent(member.id)}/library`);
+			if (!response.ok) throw new Error(`library ${response.status}`);
+			const body = (await response.json()) as { items: LibraryItem[] };
+			setItems(body.items);
+		} catch (error) {
+			if (!(error instanceof SignedOutError)) setFailed(true);
+		}
+	}, [member.id]);
+
+	useEffect(() => {
+		void load();
+	}, [load, lastSaved]);
+
+	const tryAgain = () => {
+		setFailed(false);
+		void load();
+	};
+
+	if (items === null && failed) {
 		return (
 			<EmptyTab
 				icon={FolderIcon}
-				title="No files yet"
-				text={`Screenshots, exports and drafts ${member.name} saves land here.`}
+				title="Couldn't open the Library"
+				text="Check your connection, then try again."
+			>
+				<Button variant="secondary" size="sm" className="mt-2" onClick={tryAgain}>
+					Try again
+				</Button>
+			</EmptyTab>
+		);
+	}
+	if (items === null) {
+		return (
+			<div role="status" aria-label="Loading the Library">
+				<Skeleton className="h-8 rounded-lg" />
+				<Skeleton className="mt-9 h-46 rounded-2xl" />
+			</div>
+		);
+	}
+	if (items.length === 0) {
+		return (
+			<EmptyTab
+				icon={FolderIcon}
+				title="Nothing here yet"
+				text={`Files ${member.name} saves and pages it makes in your apps land here.`}
 			/>
 		);
 	}
-	const week = Date.now() - 7 * 86_400_000;
-	const groups = [
-		{ label: "This week", files: member.files.filter((file) => Date.parse(file.at) >= week) },
-		{ label: "Older", files: member.files.filter((file) => Date.parse(file.at) < week) },
-	].filter((group) => group.files.length > 0);
+
+	const needle = query.trim().toLowerCase();
+	const matches = items.filter((item) =>
+		[item.name, item.job ?? "", shortWhen(item.at), libraryGroup(item.at)]
+			.join(" ")
+			.toLowerCase()
+			.includes(needle),
+	);
+	const shown = needle === "" && !showAll ? matches.slice(0, LIBRARY_SHOWN) : matches;
+	const groups = [...new Set(shown.map((item) => libraryGroup(item.at)))];
+	const Chevron = showAll ? ChevronUpIcon : ChevronDownIcon;
+
 	return (
 		<>
+			<InputGroup className="mb-4 border-transparent bg-secondary dark:bg-secondary">
+				<InputGroupAddon className="pl-3">
+					<SearchIcon />
+				</InputGroupAddon>
+				<InputGroupInput
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+					placeholder="Search files, pages or jobs"
+					aria-label="Search the Library"
+				/>
+				{query === "" ? null : (
+					<InputGroupAddon align="inline-end">
+						<InputGroupButton size="icon-xs" aria-label="Clear search" onClick={() => setQuery("")}>
+							<XIcon />
+						</InputGroupButton>
+					</InputGroupAddon>
+				)}
+			</InputGroup>
+			{matches.length === 0 ? (
+				<EmptyTab
+					icon={SearchIcon}
+					title="Nothing found"
+					text="Try part of the name, or the job it came from."
+				/>
+			) : null}
 			{groups.map((group) => (
-				<Section key={group.label} title={group.label}>
+				<Section key={group} title={group} className="[&>h3]:pl-3">
 					<CardList>
-						{(more[group.label] ? group.files : group.files.slice(0, 5)).map((file) => {
-							const href = `/bot/v1/artifacts/${encodeURIComponent(file.id)}`;
-							return (
-								<CardRow key={file.id}>
-									<a
-										href={href}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="group/row flex w-full min-w-0 items-center gap-2.5 text-left text-inherit no-underline"
-									>
-										<span className="grid size-[26px] flex-none place-items-center overflow-hidden rounded-md border border-border bg-secondary text-muted-foreground">
-											{IMAGE.test(file.mediaType) ? (
-												<img
-													src={href}
-													alt=""
-													loading="lazy"
-													className="size-full object-cover object-top-left"
-												/>
-											) : (
-												<FileIcon className="size-3.5" />
-											)}
-										</span>
-										<RowText title={file.name}>
-											{bytes(file.bytes)} · {shortWhen(file.at)}
-										</RowText>
-									</a>
-								</CardRow>
-							);
-						})}
-						{group.files.length > 5 && !more[group.label] ? (
-							<CardRow className="py-1.5">
-								<ShowMore onClick={() => setMore((value) => ({ ...value, [group.label]: true }))} />
-							</CardRow>
-						) : null}
+						{shown
+							.filter((item) => libraryGroup(item.at) === group)
+							.map((item) => (
+								<LibraryRow key={item.id} item={item} />
+							))}
 					</CardList>
 				</Section>
 			))}
+			{needle === "" && items.length > LIBRARY_SHOWN ? (
+				<Button
+					variant="ghost"
+					size="xs"
+					className="ml-1 text-sm text-muted-foreground"
+					onClick={() => setShowAll(!showAll)}
+				>
+					{showAll ? "Show less" : `Show ${items.length - LIBRARY_SHOWN} more`}
+					<Chevron />
+				</Button>
+			) : null}
 		</>
 	);
 }

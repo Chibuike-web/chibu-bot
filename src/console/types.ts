@@ -1,8 +1,9 @@
-import type { Board, FileRef, Member, Presence, Routine } from "../../agent/lib/board";
+import type { Board, Member, Presence, Routine } from "../../agent/lib/board";
+import type { LibraryItem } from "../../agent/lib/library";
 import type { ActivityEvent } from "../../agent/lib/types";
 
 /** The console renders exactly what the agent's board route returns. */
-export type { ActivityEvent, Board, FileRef, Member, Presence, Routine };
+export type { ActivityEvent, Board, LibraryItem, Member, Presence, Routine };
 
 export interface BoardResponse extends Board {
 	readonly user: string;

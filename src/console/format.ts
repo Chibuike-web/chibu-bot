@@ -35,6 +35,16 @@ export function shortWhen(iso: string | null | undefined): string {
 	return date.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
+export function libraryGroup(iso: string): string {
+	const date = new Date(iso);
+	const now = new Date();
+	if (now.getTime() - date.getTime() < 7 * 86_400_000) return "This week";
+	if (date.getFullYear() !== now.getFullYear())
+		return date.toLocaleDateString([], { month: "long", year: "numeric" });
+	const month = date.toLocaleDateString([], { month: "long" });
+	return date.getMonth() === now.getMonth() ? `Earlier in ${month}` : month;
+}
+
 export function dividerWhen(iso: string): string {
 	const date = new Date(iso);
 	return sameDay(date, new Date()) ? clock(date) : `${shortWhen(iso)} ${clock(date)}`;
