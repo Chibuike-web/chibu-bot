@@ -5,6 +5,7 @@ import { record } from "../../../lib/activity";
 import { HQ_BOT_ID } from "../../../lib/bot-record";
 import { MAX_ARTIFACT_BYTES, saveArtifact } from "../../../lib/artifacts";
 import { attachArtifact, describeRunRefusal } from "../../../lib/jobs";
+import { addToLibrary } from "../../../lib/library";
 import { guardSideEffect } from "../../../lib/run-guard";
 import { journal } from "../lib/journal";
 import { operator } from "../../../lib/session";
@@ -75,10 +76,21 @@ export default defineTool({
 				data: { id: artifact.id, name: fileName, path },
 			});
 		}
+		const botId = job?.botId ?? who.botId ?? HQ_BOT_ID;
+		await addToLibrary(who.workspaceId, botId, [
+			{
+				kind: "file",
+				id: artifact.id,
+				name: artifact.name,
+				mediaType: artifact.mediaType,
+				job: job?.title ?? null,
+				at: artifact.savedAt,
+			},
+		]);
 		await record({
 			workspaceId: who.workspaceId,
 			kind: "job.artifact",
-			botId: job?.botId ?? who.botId ?? HQ_BOT_ID,
+			botId,
 			jobId,
 			text: `Saved ${artifact.name} (${artifact.bytes} bytes).`,
 			data: {

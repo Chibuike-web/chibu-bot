@@ -172,7 +172,7 @@ const GENERIC_WORD =
 	/^(and|or|sql|query|queries|graphql|gql|http|https|url|curl|request|requests|rpc|invoke|call|raw|api|webhook|shell|bash|sh|terminal|exec|execute|run|command|cmd|script|eval|code_exec)$/;
 
 /** The words of a tool name, lowercased: `get_SQL-result` and `getSqlResult` both read as get, sql, result. */
-const words = (name: string): string[] =>
+export const words = (name: string): string[] =>
 	name
 		.replace(/([a-z0-9])([A-Z])/g, "$1_$2")
 		.toLowerCase()
