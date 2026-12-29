@@ -82,6 +82,23 @@ describe("reading the pages out of an app's reply", () => {
 		]);
 	});
 
+	it("names a page in a Notion database by its first text, whatever the column is called", () => {
+		const row = {
+			url: "https://www.notion.so/1",
+			properties: { Done: 0, Note: "Tabs are off centre", Area: "Panel", Status: "New" },
+		};
+		const titled = {
+			url: "https://www.notion.so/2",
+			properties: { Status: "New", title: "Launch plan" },
+		};
+		const unnamed = { url: "https://www.notion.so/3", properties: { Done: 0 } };
+		expect(createdPages({}, { pages: [row, titled, unnamed] }, "Notion")).toEqual([
+			{ name: "Tabs are off centre", url: "https://www.notion.so/1" },
+			{ name: "Launch plan", url: "https://www.notion.so/2" },
+			{ name: "Notion page", url: "https://www.notion.so/3" },
+		]);
+	});
+
 	it("joins the two halves of a Confluence address", () => {
 		const output = {
 			title: "Onboarding guide",
