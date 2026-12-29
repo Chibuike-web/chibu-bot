@@ -46,15 +46,6 @@ export interface Routine {
 	readonly lastRunAt: string | null;
 }
 
-export interface FileRef {
-	readonly id: string;
-	readonly name: string;
-	readonly mediaType: string;
-	readonly bytes: number;
-	readonly at: string;
-	readonly jobId: string | null;
-}
-
 /**
  * The team's one screen, as seen from a member's thread. The browser, control,
  * and still frame are the same for everyone; `active`, `jobId`, and `handover`
@@ -117,7 +108,6 @@ export interface Member {
 	>;
 	readonly computer: MemberComputer;
 	readonly routines: readonly Routine[];
-	readonly files: readonly FileRef[];
 	/** Work in hand right now, and the thread each job was asked in, so that thread can show who is on it. */
 	readonly jobs: readonly WorkInHand[];
 	/** Roster placement from the row menu: pinned rows first, grouped by section, hidden rows folded away. */
@@ -338,7 +328,6 @@ function hqMember(
 			own.computer.site,
 		),
 		routines: own.routines,
-		files: own.files,
 		jobs: own.jobs,
 		pinned: false,
 		section: null,
@@ -432,22 +421,6 @@ function botMember(
 				nextRunAt: job.runAt,
 				status: job.status,
 				lastRunAt: job.lastRunAt,
-			})),
-		files: events
-			.filter(
-				(event) => event.kind === "job.artifact" && typeof event.data?.artifactId === "string",
-			)
-			.slice(0, 40)
-			.map((event) => ({
-				id: String(event.data?.artifactId),
-				name: typeof event.data?.name === "string" ? event.data.name : "file",
-				mediaType:
-					typeof event.data?.mediaType === "string"
-						? event.data.mediaType
-						: "application/octet-stream",
-				bytes: typeof event.data?.bytes === "number" ? event.data.bytes : 0,
-				at: event.at,
-				jobId: event.jobId,
 			})),
 		jobs: jobs
 			.filter(
