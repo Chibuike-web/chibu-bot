@@ -44,6 +44,7 @@ import { computerControl } from "../lib/computer/control";
 import { stopRunCommands } from "../lib/computer/shell";
 import { chargeComputerRuntimeSoon } from "../lib/computer-spend";
 import { getJob, isRoutine, listJobs, listOpenJobs, rescheduleJob, retryJob } from "../lib/jobs";
+import { readLibrary } from "../lib/library";
 import { listRecipes, removeRecipe } from "../lib/recipes";
 import { type Day, DAYS, isSchedule, type Schedule } from "../lib/schedule";
 import { defaultTimezone } from "../lib/timezone";
@@ -2326,6 +2327,15 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 		DELETE("/bot/v1/computer/files", async (request) => {
 			const gate = await authenticate(request);
 			return gate.ok ? computer.deleteFile(request, gate.access) : denied(gate);
+		}),
+
+		GET("/bot/v1/bots/:botId/library", async (request, { params }) => {
+			const gate = await authenticate(request);
+			if (!gate.ok) return denied(gate);
+			const { workspaceId } = gate.access;
+			const bot = params.botId === undefined ? null : await getBot(workspaceId, params.botId);
+			if (bot === null) return json({ error: "no such bot" }, 404);
+			return json({ items: await readLibrary(workspaceId, bot.id) });
 		}),
 
 		GET("/bot/v1/artifacts/:artifactId", async (request, { params }) => {
