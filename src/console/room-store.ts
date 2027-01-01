@@ -167,6 +167,7 @@ export type RoomItem =
 	| {
 			readonly kind: "you" | "bot";
 			readonly key: string;
+			readonly renderKey?: string;
 			readonly at: string;
 			readonly text: string;
 			/** A job's result, shown here but not said in this thread, so the thread can't go back to it. */
@@ -348,7 +349,7 @@ export interface RoomState {
 	readonly parts: ReadonlyMap<string, string>;
 	readonly signIns: ReadonlyMap<string, string>;
 	readonly answering: ReadonlySet<string>;
-	readonly optimistic: readonly Outgoing[];
+	readonly optimistic: readonly (Outgoing & { readonly renderKey: string })[];
 	readonly unsent: readonly Unsent[];
 	readonly live: boolean;
 	readonly liveLabel: string | null;
@@ -359,6 +360,7 @@ export interface RoomState {
 
 export interface RoomStore {
 	readonly room: string;
+	nextSendId: number;
 	state: RoomState;
 	seen: Set<string>;
 	unanswered: Map<string, ReturnType<typeof setTimeout>>;
@@ -403,6 +405,7 @@ export function createRoomStore(room: string): RoomStore {
 		unanswered: new Map(),
 		sessionIds: null,
 		cursor: 0,
+		nextSendId: 0,
 		idle: 0,
 		controller: null,
 		wake: null,
@@ -515,9 +518,10 @@ export async function sendMessage(store: RoomStore, message: string): Promise<vo
 		}
 		return;
 	}
+	const outgoing = { message, at, renderKey: `sending:${store.nextSendId++}` };
 	updateRoom(store, {
 		...store.state,
-		optimistic: [...store.state.optimistic, { message, at }],
+		optimistic: [...store.state.optimistic, outgoing],
 		loaded: true,
 		terminal: false,
 	});
@@ -550,7 +554,7 @@ export async function sendMessage(store: RoomStore, message: string): Promise<vo
 		// A request that never reached the server rejects with a TypeError, whose text is the browser's own.
 		const refused = error instanceof Error && !(error instanceof TypeError);
 		const { optimistic, unsent } = store.state;
-		const index = optimistic.findIndex((entry) => entry.message === message);
+		const index = optimistic.indexOf(outgoing);
 		updateRoom(store, {
 			...store.state,
 			optimistic: index === -1 ? optimistic : optimistic.toSpliced(index, 1),
@@ -835,10 +839,11 @@ function applyEvents(previous: RoomState, events: readonly ThreadEvent[], now: s
 					}
 					state.awaitingJob = false;
 					const pending = state.optimistic.findIndex((entry) => entry.message === message);
+					const renderKey = state.optimistic[pending]?.renderKey;
 					if (pending >= 0) state.optimistic.splice(pending, 1);
 					replies.push(message);
 					if (endsWithFailedReply(state.items, message)) state.items.splice(-2);
-					state.items.push({ kind: "you", key, at, text: message });
+					state.items.push({ kind: "you", key, renderKey, at, text: message });
 					break;
 				}
 				case "content.delta": {

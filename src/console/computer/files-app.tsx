@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -332,9 +333,11 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 			);
 		if (listing === "failed")
 			return (
-				<p className={hint} style={indent(depth + 1)}>
-					Could not open this folder.
-				</p>
+				<AnimatedCollapse>
+					<p className={hint} style={indent(depth + 1)}>
+						Could not open this folder.
+					</p>
+				</AnimatedCollapse>
 			);
 		if (listing.entries.length === 0)
 			return (
@@ -397,11 +400,16 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 								}}
 							/>
 						</div>
-						{notice ? (
-							<p className="m-0 flex-none border-b border-border px-4 py-2 text-destructive">
-								{notice}
-							</p>
-						) : null}
+						<AnimatedCollapse>
+							{notice ? (
+								<p
+									role="alert"
+									className="m-0 flex-none border-b border-border px-4 py-2 text-destructive"
+								>
+									{notice}
+								</p>
+							) : null}
+						</AnimatedCollapse>
 						<div className="min-h-0 flex-1 overflow-y-auto p-1.5">
 							{listing === null ? (
 								<ul className="m-0 list-none p-0" aria-busy="true" aria-label="Loading folder">
@@ -449,9 +457,11 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 									{preview.kind === "image" ? (
 										<img className="max-w-full rounded-md" src={preview.url} alt={selected.name} />
 									) : null}
-									{preview.kind === "none" ? (
-										<p className="m-0 text-muted-foreground">{preview.reason}</p>
-									) : null}
+									<AnimatedCollapse>
+										{preview.kind === "none" ? (
+											<p className="m-0 text-muted-foreground">{preview.reason}</p>
+										) : null}
+									</AnimatedCollapse>
 									{preview.kind === "loading" ? (
 										<p className="m-0 text-muted-foreground">Loading…</p>
 									) : null}

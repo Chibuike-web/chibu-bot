@@ -33,14 +33,17 @@ import {
 import {
 	type ComponentType,
 	type ContextType,
+	type ReactElement,
 	type ReactNode,
 	useContext,
 	useEffect,
+	useRef,
 	useState,
 } from "react";
 
 import { threadName } from "../../agent/lib/thread-url";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,7 +72,12 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import {
+	HoverCard,
+	HoverCardContent,
+	HoverCardTrigger,
+	HoverCardViewport,
+} from "@/components/ui/hover-card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
@@ -77,13 +85,13 @@ import { api, errorMessage, SignedOutError } from "./api";
 import { ConsoleContext } from "./console-context";
 import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
-import { shortWhen, withoutEmoji } from "./format";
+import { PRESENCE_LABEL, shortWhen, withoutEmoji } from "./format";
 import { useScreen } from "./panel";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { restartRoom, roomStore } from "./room-store";
 import { RosterSkeleton } from "./skeletons";
 import { useThemePreference } from "./theme";
-import type { Board, Hover, Member } from "./types";
+import type { Board, Member } from "./types";
 
 /** The roster: HQ, then pinned Bots, then each section, then the rest; hidden ones folded away. */
 function grouped(rows: readonly Member[]) {
@@ -186,7 +194,6 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		markUnread: onUnread,
 		refresh: onChanged,
 		editProfile: onEditProfile,
-		setHover: onHover,
 		openPage,
 		hire: onHire,
 		isMobile,
@@ -202,7 +209,8 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 	const [notice, setNotice] = useState<string | null>(null);
 	// The row or tile under the pointer, whose face is alive.
 	const [hovered, setHovered] = useState<string | null>(null);
-	const [peeking, setPeeking] = useState<string | null>(null);
+	const [peeking, setPeeking] = useState(false);
+	const pressedTrigger = useRef<HTMLElement | null>(null);
 	const connected = useAppsConnected();
 
 	const needle = query.trim().toLowerCase();
@@ -377,6 +385,23 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		remove,
 	};
 
+	const preview = (member: Member, trigger: ReactElement) => (
+		<HoverCardTrigger
+			key={member.id}
+			payload={member.id}
+			delay={peeking ? 0 : 400}
+			onPointerDown={(event) => {
+				pressedTrigger.current = event.currentTarget;
+				setPeeking(false);
+			}}
+			onPointerLeave={() => {
+				pressedTrigger.current = null;
+			}}
+			closeDelay={0}
+			render={trigger}
+		/>
+	);
+
 	const row = (member: Member) => {
 		const blocked = member.presence === "blocked" && member.status !== "paused";
 		const needsYou = member.pending > 0 || member.presence === "waiting";
@@ -390,23 +415,14 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		if (site !== null) line = `On ${site}`;
 		line = withoutEmoji(line);
 
-		const onPeekChange = (open: boolean) => {
-			if (open) setPeeking(member.id);
-			else setPeeking((current) => (current === member.id ? null : current));
-		};
-		const openComputer = () => {
-			setPeeking(null);
-			app.openComputer(member.id, null);
-		};
 		return (
 			<ContextMenu key={member.id}>
 				{/* A right-click anywhere on the row opens its menu; so does the ⋯ that appears on hover. */}
 				<ContextMenuTrigger className="group/row relative select-auto">
-					<HoverCard open={peeking === member.id} onOpenChange={onPeekChange}>
-						<HoverCardTrigger
-							delay={200}
-							closeDelay={100}
-							render={<button type="button" />}
+					{preview(
+						member,
+						<button
+							type="button"
 							className="row flex w-full cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-left aria-[current=false]:hover:bg-sidebar-accent aria-[current=true]:bg-selected"
 							aria-current={member.id === selectedId}
 							onClick={() => onSelect(member.id)}
@@ -416,12 +432,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 							}
 						>
 							<span className="relative flex flex-none">
-								<LiveAvatar
-									member={member}
-									size={48}
-									alive={hovered === member.id}
-									onHover={(hover) => onHover(site === null ? hover : null)}
-								/>
+								<LiveAvatar member={member} size={48} alive={hovered === member.id} />
 								{isUnread ? (
 									<span
 										className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-destructive ring-2 ring-sidebar"
@@ -471,19 +482,8 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 									{paused ? `Paused · ${line}` : line}
 								</span>
 							</span>
-						</HoverCardTrigger>
-						{site === null ? null : (
-							<HoverCardContent
-								side="right"
-								sideOffset={8}
-								align="start"
-								alignOffset={0}
-								className="w-76 rounded-xl p-0 data-closed:hidden"
-							>
-								<ScreenPeek member={member} site={site} onOpen={openComputer} />
-							</HoverCardContent>
-						)}
-					</HoverCard>
+						</button>,
+					)}
 					<DropdownMenu>
 						<DropdownMenuTrigger
 							render={
@@ -525,13 +525,12 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		<div className="px-2.5 pt-3 pb-1 text-xs font-medium text-faint">{title}</div>
 	);
 
-	const hoverBrief = (hover: Hover | null) => onHover(hover && { ...hover, brief: true });
-
 	/** HQ, and the pinned Bots in a row that scrolls sideways, above the list: a click away. */
 	const tile = (member: Member) => {
 		const needsYou = member.pending > 0 || member.presence === "waiting";
 		const isUnread = unread.has(member.id) && member.id !== selectedId;
-		const face = (
+		const face = preview(
+			member,
 			<button
 				key={member.id}
 				type="button"
@@ -540,18 +539,12 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 					"w-15.5 flex-none snap-start p-1",
 				)}
 				aria-current={member.id === selectedId}
-				title={member.title}
 				onClick={() => onSelect(member.id)}
 				onPointerEnter={() => setHovered(member.id)}
 				onPointerLeave={() => setHovered((current) => (current === member.id ? null : current))}
 			>
 				<span className="relative flex">
-					<LiveAvatar
-						member={member}
-						size={40}
-						alive={hovered === member.id}
-						onHover={hoverBrief}
-					/>
+					<LiveAvatar member={member} size={40} alive={hovered === member.id} />
 					{isUnread ? (
 						<span
 							className="absolute top-0 right-0 size-3.5 rounded-full bg-destructive ring-2 ring-sidebar"
@@ -567,7 +560,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 				) : (
 					<span className="max-w-full truncate text-sm text-muted-foreground">{member.name}</span>
 				)}
-			</button>
+			</button>,
 		);
 		if (member.kind !== "bot") return face;
 		return (
@@ -623,6 +616,56 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		</UserAvatar>
 	);
 
+	const roster = (
+		<>
+			{" "}
+			{needle === "" ? (
+				<div className="pb-2">
+					<div className="-my-4 flex snap-x snap-proximity gap-0.5 overflow-x-auto px-2.5 py-4 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_calc(100%-36px),transparent)]">
+						{groups.hq ? tile(groups.hq) : null}
+						{groups.pinned.map(tile)}
+					</div>
+				</div>
+			) : null}
+			<ScrollArea className="min-h-0 flex-1">
+				<nav className="flex flex-col gap-0.5 px-2.5 pt-1 pb-2">
+					{rows.length === 0 ? (
+						<p className="m-0 p-2.5 text-sm text-faint">No Bots match.</p>
+					) : (
+						<>
+							{needle === "" ? null : (
+								<>
+									{groups.hq ? row(groups.hq) : null}
+									{groups.pinned.map(row)}
+								</>
+							)}
+							{groups.sections.map(([name, bots]) => (
+								<div key={`section:${name}`}>
+									{head(name)}
+									{bots.map(row)}
+								</div>
+							))}
+							{groups.grouping && groups.rest.length > 0 ? head("Bots") : null}
+							{groups.rest.map(row)}
+							{groups.hidden.length > 0 ? (
+								<>
+									<Button
+										variant="ghost"
+										className="mt-1.5 h-auto w-full justify-start gap-1.5 px-2 py-2 text-sm font-normal text-faint hover:text-muted-foreground"
+										onClick={() => setShowHidden((value) => !value)}
+									>
+										<EyeOffIcon className="size-3" />
+										{showHidden ? "Hide hidden Bots" : `Hidden (${groups.hidden.length})`}
+									</Button>
+									{showHidden ? groups.hidden.map(row) : null}
+								</>
+							) : null}
+						</>
+					)}
+				</nav>
+			</ScrollArea>{" "}
+		</>
+	);
 	return (
 		<aside
 			className="flex min-h-0 w-full flex-none flex-col bg-sidebar pt-[env(safe-area-inset-top)] text-sidebar-foreground sm:w-[300px] sm:border-r sm:px-1.5 sm:pb-3.5"
@@ -664,61 +707,56 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 					</Button>
 				</div>
 			</div>
-			{needle === "" ? (
-				<div className="pb-2">
-					<div className="-my-4 flex snap-x snap-proximity gap-0.5 overflow-x-auto px-2.5 py-4 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_calc(100%-36px),transparent)]">
-						{groups.hq ? tile(groups.hq) : null}
-						{groups.pinned.map(tile)}
-					</div>
-				</div>
-			) : null}
-
-			<ScrollArea className="min-h-0 flex-1">
-				<nav className="flex flex-col gap-0.5 px-2.5 pt-1 pb-2">
-					{rows.length === 0 ? (
-						<p className="m-0 p-2.5 text-sm text-faint">No Bots match.</p>
-					) : (
+			<HoverCard<string>
+				open={peeking}
+				onOpenChange={(open, details) => {
+					if (open && pressedTrigger.current && details.trigger === pressedTrigger.current) {
+						details.cancel();
+						return;
+					}
+					setPeeking(open);
+				}}
+			>
+				{({ payload }) => {
+					const active = members.find((member) => member.id === payload);
+					return (
 						<>
-							{needle === "" ? null : (
-								<>
-									{groups.hq ? row(groups.hq) : null}
-									{groups.pinned.map(row)}
-								</>
-							)}
-							{groups.sections.map(([name, bots]) => (
-								<div key={`section:${name}`}>
-									{head(name)}
-									{bots.map(row)}
-								</div>
-							))}
-							{groups.grouping && groups.rest.length > 0 ? head("Bots") : null}
-							{groups.rest.map(row)}
-							{groups.hidden.length > 0 ? (
-								<>
-									<Button
-										variant="ghost"
-										className="mt-1.5 h-auto w-full justify-start gap-1.5 px-2 py-2 text-sm font-normal text-faint hover:text-muted-foreground"
-										onClick={() => setShowHidden((value) => !value)}
-									>
-										<EyeOffIcon className="size-3" />
-										{showHidden ? "Hide hidden Bots" : `Hidden (${groups.hidden.length})`}
-									</Button>
-									{showHidden ? groups.hidden.map(row) : null}
-								</>
-							) : null}
+							{roster}
+							<HoverCardContent
+								side="right"
+								sideOffset={8}
+								align="start"
+								alignOffset={0}
+								positionerClassName="motion-safe:transition-[top,left] motion-safe:duration-150 motion-safe:ease-smooth-out"
+								className="w-76 h-(--popup-height) overflow-hidden rounded-xl p-0 motion-safe:transition-[height] motion-safe:ease-smooth-out"
+							>
+								<HoverCardViewport className="relative *:w-full motion-safe:*:transition-opacity motion-safe:*:duration-120 motion-safe:*:ease-out [&>[data-previous]]:inset-x-0 [&>[data-previous]]:top-0 [&>[data-ending-style]]:opacity-0 [&>[data-starting-style]]:opacity-0 motion-reduce:[&>[data-previous]]:hidden">
+									{active ? (
+										<BotPreview
+											member={active}
+											onOpen={() => {
+												setPeeking(false);
+												app.openComputer(active.id, null);
+											}}
+										/>
+									) : null}
+								</HoverCardViewport>
+							</HoverCardContent>
 						</>
-					)}
-				</nav>
-			</ScrollArea>
+					);
+				}}
+			</HoverCard>
 
-			{notice ? (
-				<p
-					className="mx-2.5 mt-0 mb-1.5 rounded-lg border border-input bg-card px-2 py-1.5 text-sm text-muted-foreground"
-					role="status"
-				>
-					{notice}
-				</p>
-			) : null}
+			<AnimatedCollapse>
+				{notice ? (
+					<p
+						className="mx-2.5 mt-0 mb-1.5 rounded-lg border border-input bg-card px-2 py-1.5 text-sm text-muted-foreground"
+						role="status"
+					>
+						{notice}
+					</p>
+				) : null}
+			</AnimatedCollapse>
 
 			<div className="relative flex flex-col gap-1 px-2.5 pt-1.5">
 				<HealthNote health={health} members={members} />
@@ -815,6 +853,46 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 
 			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
 		</aside>
+	);
+}
+
+function BotPreview({ member, onOpen }: { member: Member; onOpen: () => void }) {
+	const { site, handover } = member.computer;
+	if (!site && !handover) return <ActivityPeek member={member} />;
+	const hostname = handover?.url ? URL.parse(handover.url)?.hostname : null;
+	return <ScreenPeek member={member} site={site || hostname || "Computer"} onOpen={onOpen} />;
+}
+
+function ActivityPeek({ member }: { member: Member }) {
+	const presence = member.pending > 0 ? "waiting" : member.presence;
+	const paused = member.status === "paused";
+	const status = paused ? "Paused" : PRESENCE_LABEL[presence];
+	const activity = withoutEmoji(
+		member.jobs.find((job) => job.status === "running")?.title ?? member.action ?? "",
+	);
+	return (
+		<div className="wrap-anywhere p-3.5">
+			<div className="flex items-baseline justify-between gap-3">
+				<span className="font-medium">{member.name}</span>
+				<span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+					<span
+						className={cn("size-1.5 rounded-full", {
+							"bg-muted-foreground": paused || presence === "idle",
+							"bg-warning": !paused && presence === "waiting",
+							"bg-destructive": !paused && presence === "blocked",
+							"bg-success":
+								!paused &&
+								(presence === "working" || presence === "thinking" || presence === "done"),
+						})}
+					/>
+					{status}
+				</span>
+			</div>
+			<p className="text-xs text-muted-foreground">{member.title}</p>
+			{activity && activity !== member.title ? (
+				<p className="mt-2 truncate text-[13px] leading-5">{activity}</p>
+			) : null}
+		</div>
 	);
 }
 

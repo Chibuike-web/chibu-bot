@@ -5,6 +5,7 @@ import { Command as CommandPrimitive } from "cmdk";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 import { type ReactNode, useRef, useState, type SubmitEvent } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import {
@@ -289,11 +290,13 @@ function RoutineForm({
 				{member.name} won't run “{routine.title}” again. Everything it has already done stays. To
 				bring it back, you'll need to ask {member.name} to set it up again.
 			</DialogDescription>
-			{error ? (
-				<p role="alert" className="mt-3 text-destructive">
-					{error}
-				</p>
-			) : null}
+			<AnimatedCollapse>
+				{error ? (
+					<p role="alert" className="mt-3 text-destructive">
+						{error}
+					</p>
+				) : null}
+			</AnimatedCollapse>
 			<div className="mt-12 flex flex-col-reverse gap-2 *:h-10 sm:flex-row sm:justify-end sm:*:h-8">
 				<Button autoFocus variant="secondary" disabled={busy} onClick={() => showStop(false)}>
 					Keep it
@@ -447,11 +450,13 @@ function RoutineForm({
 				</div>
 			</div>
 
-			{problem || (error && !stopping) ? (
-				<p role="alert" className="mt-3 text-destructive">
-					{problem ?? error}
-				</p>
-			) : null}
+			<AnimatedCollapse>
+				{problem || (error && !stopping) ? (
+					<p role="alert" className="mt-3 text-destructive">
+						{problem ?? error}
+					</p>
+				) : null}
+			</AnimatedCollapse>
 			<div className="mt-12 flex flex-col-reverse gap-2 *:h-10 sm:flex-row sm:items-center sm:*:h-8">
 				<Button
 					type="button"

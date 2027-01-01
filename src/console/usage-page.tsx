@@ -25,6 +25,7 @@ import {
 	type MouseHandlerDataParam,
 } from "recharts";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import {
@@ -236,7 +237,15 @@ export function Faint({ className, children }: { className?: string; children: R
 }
 
 export function PageError({ children }: { children: ReactNode }) {
-	return <p className="m-0 px-4 py-6 text-sm text-destructive">{children}</p>;
+	return (
+		<AnimatedCollapse>
+			{children ? (
+				<p role="alert" className="m-0 px-4 py-6 text-sm text-destructive">
+					{children}
+				</p>
+			) : null}
+		</AnimatedCollapse>
+	);
 }
 
 type Measure = "cost" | "tokens" | "steps";
@@ -621,7 +630,7 @@ export function UsagePage({
 				</span>
 			}
 		>
-			{error ? <PageError>{error}</PageError> : null}
+			<PageError>{error}</PageError>
 
 			{report ? (
 				<PageBody>

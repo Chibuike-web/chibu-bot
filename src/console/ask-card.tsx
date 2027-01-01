@@ -5,6 +5,7 @@ import { Fragment, startTransition, useState, useTransition } from "react";
 
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
@@ -405,7 +406,9 @@ export function AskCard({
 					)}
 					{foot}
 				</Card>
-				{allowError === null ? null : <FieldError className="mb-2 px-3">{allowError}</FieldError>}
+				<AnimatedCollapse>
+					{allowError === null ? null : <FieldError className="mb-2 px-3">{allowError}</FieldError>}
+				</AnimatedCollapse>
 			</>
 		);
 	}

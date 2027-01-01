@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { Avatar } from "./avatar";
-import type { Hover, Member } from "./types";
+import type { Member } from "./types";
 
 const Mascot = dynamic(() => import("./mascot").then((module) => module.Mascot), { ssr: false });
 
@@ -19,24 +19,17 @@ export function LiveAvatar({
 	member,
 	size,
 	alive,
-	onHover,
 }: {
 	member: Member;
 	size: number;
 	alive: boolean;
-	onHover?: (hover: Hover | null) => void;
 }) {
 	return (
 		<span
 			className="group/face live-av relative inline-grid flex-none place-items-center"
 			style={{ width: size, height: size }}
 		>
-			<Avatar
-				member={member}
-				size={size}
-				className="group-has-data-ready/face:opacity-0"
-				onHover={onHover}
-			/>
+			<Avatar member={member} size={size} className="group-has-data-ready/face:opacity-0" />
 			{alive ? <LiveFace member={member} size={size} /> : null}
 		</span>
 	);

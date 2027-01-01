@@ -1,6 +1,7 @@
 import { MonitorOffIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import {
 	Empty,
 	EmptyContent,
@@ -32,7 +33,13 @@ export function ComputerState({
 					{loading ? <Spinner className="size-5" /> : <MonitorOffIcon className="size-5" />}
 				</EmptyMedia>
 				<EmptyTitle>{title}</EmptyTitle>
-				<EmptyDescription className="[overflow-wrap:anywhere]">{detail}</EmptyDescription>
+				{loading ? (
+					<EmptyDescription className="[overflow-wrap:anywhere]">{detail}</EmptyDescription>
+				) : (
+					<AnimatedCollapse>
+						<EmptyDescription className="[overflow-wrap:anywhere]">{detail}</EmptyDescription>
+					</AnimatedCollapse>
+				)}
 			</EmptyHeader>
 			{children ? (
 				<EmptyContent className="flex-row justify-center">{children}</EmptyContent>

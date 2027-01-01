@@ -3,6 +3,7 @@
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { Form } from "@base-ui/react/form";
 import {
+	ArrowRightLeftIcon,
 	BellIcon,
 	BrainIcon,
 	CalendarClockIcon,
@@ -10,6 +11,8 @@ import {
 	ChevronDownIcon,
 	ChevronRightIcon,
 	ChevronUpIcon,
+	CoinsIcon,
+	CpuIcon,
 	DotIcon,
 	FileIcon,
 	FileTextIcon,
@@ -35,6 +38,7 @@ import {
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { Field, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -75,7 +79,8 @@ function UsageSection({ member }: { member: Member }) {
 		<Section title="Usage">
 			<ul className="m-0 list-none p-0">
 				<ListRow
-					icon={DotIcon}
+					boxed
+					icon={CpuIcon}
 					title={
 						models.length === 0
 							? "Model not reported"
@@ -89,7 +94,8 @@ function UsageSection({ member }: { member: Member }) {
 						: `${usage.steps} model ${usage.steps === 1 ? "step" : "steps"}`}
 				</ListRow>
 				<ListRow
-					icon={DotIcon}
+					boxed
+					icon={ArrowRightLeftIcon}
 					title={`${tokens(usage.inputTokens)} in · ${tokens(usage.outputTokens)} out`}
 				>
 					{usage.cacheReadTokens > 0
@@ -99,7 +105,7 @@ function UsageSection({ member }: { member: Member }) {
 						? ` · ${tokens(usage.cacheWriteTokens ?? 0)} written`
 						: ""}
 				</ListRow>
-				<ListRow icon={DotIcon} title={usd(usage.costUsd)}>
+				<ListRow boxed icon={CoinsIcon} title={usd(usage.costUsd)}>
 					{usage.costUsd === 0 && usage.steps > 0
 						? "AI Gateway did not report a cost"
 						: `as ${modelsOf(usage) ?? "the provider"} priced it`}
@@ -129,17 +135,26 @@ function Section({
 
 /** A line of a plain list: an icon, a line, and a quieter one under it. */
 function ListRow({
+	boxed = false,
 	icon: RowIcon,
 	title,
 	children,
 }: {
+	boxed?: boolean;
 	icon: LucideIcon;
 	title: ReactNode;
 	children?: ReactNode;
 }) {
 	return (
-		<li className="flex items-start gap-2 py-1.5">
-			<RowIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+		<li className={cn("flex items-start py-1.5", boxed ? "gap-3" : "gap-2")}>
+			<span
+				className={cn(
+					"flex-none text-muted-foreground",
+					boxed ? "grid size-8 place-items-center rounded-lg bg-secondary" : "mt-0.5",
+				)}
+			>
+				<RowIcon className={boxed ? "size-3.5" : "size-4"} />
+			</span>
 			<div className="min-w-0">
 				<span className="block text-sm [overflow-wrap:anywhere]">{title}</span>
 				{children ? <span className="block text-sm text-muted-foreground">{children}</span> : null}
@@ -373,7 +388,9 @@ export function DetailsPanel({
 						ref={bar}
 						className={cn(
 							"relative z-1 flex h-12 flex-none items-center px-4 transition-shadow duration-200 sm:h-14",
-							faceInBar && "bg-panel shadow-[inset_0_-1px_var(--border)] sm:bg-popover lg:bg-panel",
+							faceInBar || tabsInBar
+								? "bg-panel shadow-[inset_0_-1px_var(--border)] sm:bg-popover lg:bg-panel"
+								: "sm:invisible",
 						)}
 					>
 						<AnimatePresence initial={false}>
@@ -416,7 +433,7 @@ export function DetailsPanel({
 					</div>
 					<div
 						ref={body}
-						className="-mt-8 flex min-h-0 flex-1 flex-col overflow-y-auto lg:mt-0"
+						className="-mt-8 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto sm:-mt-14"
 						onScroll={onScroll}
 					>
 						<div ref={hero} className="flex flex-col items-center px-4 pb-3.5 text-center">
@@ -469,7 +486,8 @@ export function DetailsPanel({
 							value={shown}
 							key={`${member.id}:${shown}`}
 							className={cn(
-								"px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-in",
+								"px-4 pt-3 pb-6 text-sm motion-safe:animate-panel-tab",
+								"data-[activation-direction=left]:[--tab-offset:-12px] data-[activation-direction=right]:[--tab-offset:12px]",
 								shown === "profile" && "flex flex-col",
 							)}
 						>
@@ -1208,7 +1226,13 @@ function SettingsPanel({
 					Applies from the next message and the next job. A job already running keeps what it
 					started with.
 				</p>
-				{error ? <p className="m-0 text-sm text-destructive">{error}</p> : null}
+				<AnimatedCollapse gap={0.75}>
+					{error ? (
+						<p role="alert" className="m-0 text-sm text-destructive">
+							{error}
+						</p>
+					) : null}
+				</AnimatedCollapse>
 				{/* -mx-4 and -mb-6 cancel the profile wrapper's px-4 and pb-6 in DetailsPanel; change them together. */}
 				<div className="sticky bottom-0 -mx-4 -mb-6 mt-auto flex justify-end gap-2 border-t border-border bg-panel px-4 py-3 sm:bg-popover lg:bg-panel">
 					<Button
@@ -1287,7 +1311,13 @@ function SettingsPanel({
 				<Button variant="secondary" disabled={busy} onClick={() => void toggle()}>
 					{paused ? `Resume ${member.name}` : `Pause ${member.name}`}
 				</Button>
-				{error ? <p className="m-0 mt-1.5 text-sm text-destructive">{error}</p> : null}
+				<AnimatedCollapse>
+					{error ? (
+						<p role="alert" className="m-0 mt-1.5 text-sm text-destructive">
+							{error}
+						</p>
+					) : null}
+				</AnimatedCollapse>
 			</Section>
 			<UsageSection member={member} />
 			<p className="m-0 text-sm text-faint">{`To retire ${member.name}, ask HQ. It will ask for your approval first.`}</p>
@@ -1308,7 +1338,7 @@ function ProfileField({
 	children: ReactNode;
 }) {
 	return (
-		<Field className="gap-1.5" validate={validate}>
+		<Field compact validate={validate}>
 			<Label htmlFor={htmlFor} className="text-sm font-normal text-muted-foreground">
 				{label}
 			</Label>

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -388,11 +389,13 @@ export function Composer({
 
 	return (
 		<div className="flex-none">
-			{notice ? (
-				<p className="mx-auto mb-2 max-w-[760px] px-3 text-sm text-destructive" role="alert">
-					{notice}
-				</p>
-			) : null}
+			<AnimatedCollapse>
+				{notice ? (
+					<p className="mx-auto mb-2 max-w-[760px] px-3 text-sm text-destructive" role="alert">
+						{notice}
+					</p>
+				) : null}
+			</AnimatedCollapse>
 			<form
 				className={cn(
 					"composer relative mx-auto flex max-w-[760px] items-end gap-2 rounded-3xl bg-composer p-1.5 shadow-composer transition-shadow duration-150 focus-within:shadow-composer-focus",

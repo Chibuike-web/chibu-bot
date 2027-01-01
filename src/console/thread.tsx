@@ -93,7 +93,6 @@ export function Thread({ name }: { name: string }) {
 					thread.openComputer(computerFor(member, board.members).id, requestId)
 				}
 				computer={isTablet ? computerView : null}
-				onHover={thread.setHover}
 			/>
 			{isTablet && !isMobile ? null : (
 				<PanelFrame
