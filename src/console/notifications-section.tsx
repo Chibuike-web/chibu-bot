@@ -3,6 +3,7 @@
 import { BellIcon, BellOffIcon, SendIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import {
 	Select,
@@ -15,7 +16,7 @@ import { Switch } from "@/components/ui/switch";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { shortWhen } from "./format";
-import { Faint, PageBody, PageHeading, PageNote } from "./usage-page";
+import { Faint, PageBody, PageNote } from "./usage-page";
 
 /**
  * Settings → Notifications (docs/plan/notifications.md, N2): turn push
@@ -326,9 +327,6 @@ export function NotificationsSection() {
 
 	return (
 		<PageBody className="max-w-[760px]">
-			<PageHeading title="Notifications">
-				Approvals, questions, and jobs that finish or fail.
-			</PageHeading>
 			{supported === "install-first" ? (
 				<PageNote>
 					On iPhone and iPad, install the app first: Share, then Add to Home Screen. Then open it
@@ -337,7 +335,13 @@ export function NotificationsSection() {
 			) : supported === "no" ? (
 				<PageNote>This browser cannot receive push notifications.</PageNote>
 			) : null}
-			{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
+			<AnimatedCollapse gap={1.5}>
+				{error ? (
+					<p role="alert" className="m-0 px-1.5 text-sm text-destructive">
+						{error}
+					</p>
+				) : null}
+			</AnimatedCollapse>
 			{note ? <p className="m-0 px-1.5 text-sm text-brand">{note}</p> : null}
 			{heard ? <p className="m-0 px-1.5 text-sm text-muted-foreground">{heard}</p> : null}
 

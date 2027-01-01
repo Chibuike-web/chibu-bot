@@ -4,13 +4,14 @@ import { LinkIcon, SendIcon, Unlink2Icon } from "lucide-react";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { shortWhen } from "./format";
-import { Faint, PageBody, PageHeading } from "./usage-page";
+import { Faint, PageBody } from "./usage-page";
 
 /**
  * Settings → Telegram (docs/plan/telegram.md): paste a token from @BotFather,
@@ -153,8 +154,13 @@ export function TelegramSection() {
 
 	return (
 		<PageBody className="max-w-[760px]">
-			<PageHeading title="Telegram">Text HQ from your phone and get approvals there.</PageHeading>
-			{pageError ? <p className="m-0 px-1.5 text-sm text-destructive">{pageError}</p> : null}
+			<AnimatedCollapse gap={1.5}>
+				{pageError ? (
+					<p role="alert" className="m-0 px-1.5 text-sm text-destructive">
+						{pageError}
+					</p>
+				) : null}
+			</AnimatedCollapse>
 			{note ? <p className="m-0 px-1.5 text-sm text-brand">{note}</p> : null}
 
 			{status === null ? null : !status.connected ? (
@@ -192,7 +198,9 @@ export function TelegramSection() {
 								aria-invalid={tokenError !== null}
 								className="font-mono text-sm"
 							/>
-							{tokenError ? <FieldError>{tokenError}</FieldError> : null}
+							<AnimatedCollapse gap={0.5}>
+								{tokenError ? <FieldError>{tokenError}</FieldError> : null}
+							</AnimatedCollapse>
 						</Field>
 						<Button type="submit" disabled={busy || token.trim().length < 20}>
 							<LinkIcon /> Connect

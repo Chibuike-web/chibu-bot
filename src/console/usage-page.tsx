@@ -204,19 +204,6 @@ export function PageSection({
 	);
 }
 
-export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
-	return (
-		<header className="flex flex-col gap-1 px-1.5">
-			<h2 className="m-0 text-base font-medium">{title}</h2>
-			{children ? (
-				<p className="m-0 text-sm text-muted-foreground [&_code]:font-mono [&_code]:text-sm">
-					{children}
-				</p>
-			) : null}
-		</header>
-	);
-}
-
 /** A boxed notice on a page. */
 export function PageNote({ className, children }: { className?: string; children: ReactNode }) {
 	return (
