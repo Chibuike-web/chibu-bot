@@ -720,7 +720,7 @@ export function MemoryPage({
 							inside ? "block" : "hidden",
 						)}
 					>
-						<div className="mx-auto flex w-full max-w-[744px] flex-col gap-7 px-1 pt-4 pb-22 motion-safe:animate-in motion-safe:duration-240 motion-safe:ease-smooth-out fade-in-0 slide-in-from-right-6 sm:px-3 sm:pt-6 sm:slide-in-from-right-0">
+						<div className="mx-auto flex w-full max-w-[744px] flex-col gap-7 px-4 pt-4 pb-22 motion-safe:animate-in motion-safe:duration-240 motion-safe:ease-smooth-out fade-in-0 slide-in-from-right-6 sm:pt-6 sm:slide-in-from-right-0">
 							{view === null && !failed ? <Loading /> : null}
 							{view === null && failed ? (
 								<Message>
