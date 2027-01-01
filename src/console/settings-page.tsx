@@ -23,6 +23,7 @@ import {
 	startTransition,
 	useEffect,
 	useOptimistic,
+	useRef,
 	useState,
 	useTransition,
 	type FormEvent,
@@ -30,6 +31,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import {
 	Autocomplete,
 	AutocompleteContent,
@@ -56,7 +58,7 @@ import { api, errorMessage, SignedOutError } from "./api";
 import { ModelsSection } from "./models-page";
 import { NotificationsSection } from "./notifications-section";
 import { TelegramSection } from "./telegram-section";
-import { PageBody, PageError, PageFrame, PageHeading } from "./usage-page";
+import { PageBody, PageError, PageFrame } from "./usage-page";
 
 /**
  * Settings: everything the console can change, by area, drawn from the
@@ -230,6 +232,11 @@ export function SettingsPage({
 	);
 	const [active, setActive] = useState(initialArea);
 	const current = areas.find((name) => slug(name) === active) ?? areas[0] ?? "Models";
+	const activeTab = useRef<HTMLButtonElement>(null);
+	const loaded = report !== null;
+	useEffect(() => {
+		if (loaded) activeTab.current?.scrollIntoView({ block: "nearest", inline: "center" });
+	}, [current, loaded]);
 	const wide = useMediaQuery("(width >= 48rem)");
 	const [query, setQuery] = useState("");
 	const areaResults: SearchResult[] = areas.map((area) => ({ kind: "area", area }));
@@ -267,11 +274,8 @@ export function SettingsPage({
 
 	return (
 		<PageFrame title="Settings" label="Settings" onClose={onClose}>
-			{report === null ? (
-				error ? (
-					<PageError>{error}</PageError>
-				) : null
-			) : (
+			<PageError>{report === null ? error : null}</PageError>
+			{report === null ? null : (
 				<Tabs
 					orientation={wide ? "vertical" : "horizontal"}
 					value={slug(current)}
@@ -328,13 +332,14 @@ export function SettingsPage({
 						</div>
 						<TabsList
 							aria-label="Settings areas"
-							className="relative h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto rounded-none bg-transparent p-2 [scrollbar-width:none] group-data-horizontal/tabs:h-auto md:min-h-0 md:flex-1 md:overflow-y-auto"
+							className="relative h-auto w-full flex-none justify-start gap-0.5 overflow-x-auto overscroll-x-contain rounded-none bg-transparent p-2 [scrollbar-width:none] motion-safe:scroll-smooth group-data-horizontal/tabs:h-auto md:min-h-0 md:flex-1 md:overflow-y-auto"
 						>
 							{areas.map((name) => {
 								const Icon = AREA_ICONS[name];
 								return (
 									<TabsTrigger
 										key={name}
+										ref={name === current ? activeTab : null}
 										value={slug(name)}
 										className="z-1 h-8 flex-none gap-2.5 rounded-lg border-0 px-3.5 text-sm font-normal text-muted-foreground transition-none hover:bg-secondary hover:text-foreground data-active:bg-transparent data-active:font-medium data-active:text-brand group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:bg-transparent dark:data-active:text-brand hover:data-active:bg-transparent hover:data-active:text-brand dark:hover:data-active:text-brand"
 									>
@@ -361,8 +366,13 @@ export function SettingsPage({
 							(name === "Models" &&
 								!report.settings.some((setting) => setting.area === name)) ? null : (
 								<PageBody className="max-w-[760px] gap-4">
-									{name === "Models" ? null : <PageHeading title={name} />}
-									{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
+									<AnimatedCollapse gap={1}>
+										{error ? (
+											<p role="alert" className="m-0 px-1.5 text-sm text-destructive">
+												{error}
+											</p>
+										) : null}
+									</AnimatedCollapse>
 									<section className="flex flex-col gap-2">
 										<ul className="@container m-0 list-none p-0">
 											{report.settings
@@ -448,7 +458,7 @@ const searchCollator = new Intl.Collator(undefined, {
 	ignorePunctuation: true,
 });
 
-function Marked({ text, query }: { text: string; query: string }) {
+export function Marked({ text, query }: { text: string; query: string }) {
 	const needle = query.trim();
 	let start = -1;
 	for (let index = 0; needle !== "" && index + needle.length <= text.length; index += 1) {

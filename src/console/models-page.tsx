@@ -3,6 +3,7 @@
 import { ChevronRightIcon, EyeIcon, TriangleAlertIcon } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import {
 	Command,
 	CommandEmpty,
@@ -17,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 
 import { api, errorMessage, SignedOutError } from "./api";
 import { BrandMark } from "./brands";
-import { Faint, PageBody, PageError, PageFrame, PageHeading } from "./usage-page";
+import { Faint, PageBody, PageError, PageFrame } from "./usage-page";
 
 /**
  * The Models page: which Vercel AI Gateway model each role runs on, picked
@@ -186,24 +187,28 @@ export function ModelsSection() {
 
 	return (
 		<>
-			{report === null ? (
-				error ? (
-					<PageError>{error}</PageError>
-				) : null
-			) : (
+			<PageError>{report === null ? error : null}</PageError>
+			{report === null ? null : (
 				<PageBody className="max-w-[760px]">
-					<PageHeading title="Models">
-						Models run through Vercel AI Gateway. Changes apply to the next message or job.
-						{report.editable ? null : " Set by this deployment, so read-only here."}
-					</PageHeading>
-					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
-					{report.catalog.error ? (
-						<Faint className="px-1.5">
-							Could not load the AI Gateway model list ({report.catalog.error})
-							{report.catalog.at === null ? "" : "; showing the last one"}. You can still name a
-							model.
-						</Faint>
-					) : null}
+					{report.editable ? null : (
+						<Faint className="px-1.5">Set by this deployment, so read-only here.</Faint>
+					)}
+					<AnimatedCollapse gap={1.5}>
+						{error ? (
+							<p role="alert" className="m-0 px-1.5 text-sm text-destructive">
+								{error}
+							</p>
+						) : null}
+					</AnimatedCollapse>
+					<AnimatedCollapse gap={1.5}>
+						{report.catalog.error ? (
+							<Faint className="px-1.5">
+								Could not load the AI Gateway model list ({report.catalog.error})
+								{report.catalog.at === null ? "" : "; showing the last one"}. You can still name a
+								model.
+							</Faint>
+						) : null}
+					</AnimatedCollapse>
 
 					<div className="flex flex-col gap-2">
 						<div className="flex items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm">
@@ -442,7 +447,9 @@ function Picker({
 						)}
 					</CommandList>
 				</Command>
-				{error ? <FieldError className="flex-none px-4 pt-2 pb-4">{error}</FieldError> : null}
+				<AnimatedCollapse>
+					{error ? <FieldError className="flex-none px-4 pt-2 pb-4">{error}</FieldError> : null}
+				</AnimatedCollapse>
 			</DialogContent>
 		</Dialog>
 	);
