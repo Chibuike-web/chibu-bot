@@ -104,14 +104,6 @@ keep it on a private network such as Tailscale.
 3. In **Settings → Deployment Protection**, turn on Vercel Authentication for All Deployments.
 4. Open `/bot` and sign in with your Vercel account.
 
-## What is different from eve-bot
-
-- A redesigned console: neutral colours, 14px text, and the same rows and dialogs everywhere, in light and dark.
-- One sign-in screen at `/login`, with a row for each way in.
-- Settings with short hints, defaults in every list, and switches that respond at once.
-- One codebase for local and hosted use.
-- Bun for packages, oxfmt and oxlint for formatting and linting.
-
 ## Docs
 
 | Guide                                  | What it covers                                        |
