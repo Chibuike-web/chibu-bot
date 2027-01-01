@@ -3,6 +3,7 @@
 import { CheckCircle2Icon } from "lucide-react";
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -194,7 +195,6 @@ export function AppConnectionCard({
 	let description = prompt;
 	let action = needsToken ? `Set up ${app.label}` : `Connect ${app.label}`;
 	if (error !== null) {
-		description = error;
 		action = "Try again";
 	} else if (signingIn) {
 		description = `Finish signing in to ${app.label} in the other tab. I’ll continue here once you’re signed in.`;
@@ -265,9 +265,10 @@ export function AppConnectionCard({
 
 			{!connected && (step === "ask" || step === "waiting") && (
 				<>
-					<p aria-live="polite" className="wrap-anywhere">
-						{description}
-					</p>
+					<div aria-live="polite" className="wrap-anywhere">
+						<AnimatedCollapse>{error ? <p>{error}</p> : null}</AnimatedCollapse>
+						<AnimatedCollapse>{!error ? <p>{description}</p> : null}</AnimatedCollapse>
+					</div>
 					{!old && (
 						<div className="flex items-center gap-2">
 							{signingIn && (

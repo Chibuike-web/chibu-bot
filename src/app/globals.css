@@ -172,6 +172,7 @@
 }
 
 @theme inline {
+	--ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--font-sans: var(--font);
 	--font-heading: var(--font);
 	--font-mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -224,4 +225,29 @@
 	--radius-lg: var(--radius);
 	--radius-xl: 12px;
 	--radius-2xl: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.lucide-check > path {
+		--check-length: 23;
+	}
+
+	.lucide-circle-check > path {
+		--check-length: 12;
+	}
+
+	:is(.lucide-check, .lucide-circle-check) > path {
+		stroke-dasharray: var(--check-length);
+		animation: draw-check 220ms ease-out;
+	}
+}
+
+@keyframes draw-check {
+	from {
+		/* Lucide starts both paths on the right, so reveal them from the end. */
+		stroke-dashoffset: calc(-1 * var(--check-length));
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
 }

@@ -5,6 +5,7 @@ import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 
@@ -70,23 +71,43 @@ const fieldVariants = cva("group/field flex w-full gap-2 data-[invalid=true]:tex
 function Field({
 	className,
 	orientation = "vertical",
+	compact = false,
 	children,
 	...props
-}: FieldPrimitive.Root.Props & VariantProps<typeof fieldVariants>) {
+}: FieldPrimitive.Root.Props & VariantProps<typeof fieldVariants> & { compact?: boolean }) {
 	return (
 		<FieldPrimitive.Root
 			role="group"
 			data-slot="field"
 			data-orientation={orientation}
-			className={cn(fieldVariants({ orientation }), className)}
+			className={cn(fieldVariants({ orientation }), compact && "gap-1.5", className)}
 			{...props}
 		>
 			{children}
-			<FieldPrimitive.Error
-				role="alert"
-				data-slot="field-error"
-				className="text-sm font-normal text-destructive"
-			/>
+			<FieldPrimitive.Validity>
+				{({ validity, error, errors }) => (
+					<AnimatedCollapse gap={compact ? 0.375 : 0.5}>
+						{validity.valid === false && !props.disabled ? (
+							<FieldPrimitive.Error
+								match
+								role="alert"
+								data-slot="field-error"
+								className="text-sm font-normal text-destructive"
+							>
+								{errors.length > 1 ? (
+									<ul>
+										{errors.map((message) => (
+											<li key={message}>{message}</li>
+										))}
+									</ul>
+								) : (
+									error
+								)}
+							</FieldPrimitive.Error>
+						) : null}
+					</AnimatedCollapse>
+				)}
+			</FieldPrimitive.Validity>
 		</FieldPrimitive.Root>
 	);
 }

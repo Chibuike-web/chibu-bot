@@ -13,6 +13,7 @@ import {
 	useTransition,
 } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -308,11 +309,13 @@ export function BotRow({
 					>
 						{bot.summary}
 					</span>
-					{failure ? (
-						<span role="alert" className="col-start-1 row-start-1 text-destructive">
-							{failure}
-						</span>
-					) : null}
+					<AnimatedCollapse className="col-start-1 row-start-1">
+						{failure ? (
+							<span role="alert" className="col-start-1 row-start-1 text-destructive">
+								{failure}
+							</span>
+						) : null}
+					</AnimatedCollapse>
 				</div>
 			</div>
 			{children}
@@ -423,7 +426,9 @@ function StartStep({
 						</Button>
 					</div>
 				</div>
-				{error ? <FieldError className="pt-3">{error}</FieldError> : null}
+				<AnimatedCollapse>
+					{error ? <FieldError className="pt-3">{error}</FieldError> : null}
+				</AnimatedCollapse>
 			</form>
 			<section inert={busy} className={cn("transition-opacity", busy && "opacity-40")}>
 				<h3 className="m-0 pt-5 pb-2 text-sm font-normal text-muted-foreground">
@@ -666,7 +671,9 @@ function EditStep({
 						placeholder="Ava"
 						aria-invalid={clash}
 					/>
-					{clash ? <FieldError>{bot.name.trim()} is already on the team.</FieldError> : null}
+					<AnimatedCollapse gap={0.5}>
+						{clash ? <FieldError>{bot.name.trim()} is already on the team.</FieldError> : null}
+					</AnimatedCollapse>
 				</Field>
 				{bot.template === undefined ? (
 					<Field validate={requireText("Enter a job.")}>
@@ -695,7 +702,9 @@ function EditStep({
 						render={<Textarea className="max-h-60 resize-none wrap-anywhere" />}
 					/>
 				</Field>
-				{result?.state === "failed" ? <FieldError>{result.reason}</FieldError> : null}
+				<AnimatedCollapse gap={1}>
+					{result?.state === "failed" ? <FieldError>{result.reason}</FieldError> : null}
+				</AnimatedCollapse>
 			</div>
 			<div className="flex flex-wrap justify-end gap-2 pt-12 *:h-10 *:flex-1 sm:*:h-8 sm:*:flex-none">
 				{bot.template === undefined ? null : (

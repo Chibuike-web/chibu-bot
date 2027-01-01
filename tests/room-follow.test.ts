@@ -415,12 +415,12 @@ describe("following a room", () => {
 			const store = createRoomStore("desk");
 			const send = sendMessage(store, "hello");
 			const at = "2026-01-01T13:19:00.000Z";
-			expect(getRoomState(store).optimistic).toEqual([{ message: "hello", at }]);
+			expect(getRoomState(store).optimistic).toMatchObject([{ message: "hello", at }]);
 			await vi.advanceTimersByTimeAsync(60_000);
 			await send;
 			expect(getRoomState(store).unsent).toEqual([{ message: "hello", at, reason: null }]);
 			void resendMessage(store, getRoomState(store).unsent[0]!);
-			expect(getRoomState(store).optimistic).toEqual([
+			expect(getRoomState(store).optimistic).toMatchObject([
 				{ message: "hello", at: "2026-01-01T13:20:00.000Z" },
 			]);
 		} finally {
@@ -622,6 +622,7 @@ describe("following a room", () => {
 			try {
 				await vi.advanceTimersByTimeAsync(0);
 				await sendMessage(store, "hello");
+				const renderKey = getRoomState(store).optimistic[0]!.renderKey;
 				await vi.advanceTimersByTimeAsync(49_999);
 				expect(store.cursor).toBe(changed ? null : 1);
 				expect(getRoomState(store).items).toMatchObject([{ key: "old" }]);
@@ -629,7 +630,7 @@ describe("following a room", () => {
 				const state = getRoomState(store);
 				expect(session).toBe("recovered");
 				expect(state.items.filter((item) => item.key === "old")).toHaveLength(1);
-				expect(state.items.at(-1)).toMatchObject({ kind: "you", text: "hello" });
+				expect(state.items.at(-1)).toMatchObject({ kind: "you", text: "hello", renderKey });
 				expect(state.optimistic).toEqual([]);
 				expect(store.cursor).toBe(2);
 			} finally {

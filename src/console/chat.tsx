@@ -1,19 +1,23 @@
 "use client";
 
+import { cn } from "cn";
 import { MonitorIcon, MonitorOffIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
+import { HoverCard, HoverCardTrigger, HoverCardContent } from "@/components/ui/hover-card";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { api, errorMessage, SignedOutError } from "./api";
 import { Avatar, memberColor } from "./avatar";
+import { PRESENCE_LABEL } from "./format";
 import { Composer } from "./composer";
 import { TeamContext } from "./mentions";
 import { buildTimeline, computerProblem, roomStore } from "./room-store";
 import { useRoom } from "./use-room";
 import { Transcript } from "./transcript";
-import type { ActivityEvent, Hover, Member } from "./types";
+import type { ActivityEvent, Member } from "./types";
 import type { WorkInHand } from "../../agent/lib/board";
 
 /** A teammate at work for this thread: whoever took a job asked here, and this Bot on work asked elsewhere. */
@@ -75,11 +79,13 @@ function PausedNotice({ member, onChanged }: { member: Member; onChanged: () => 
 					Resume
 				</Button>
 			</div>
-			{error === null ? null : (
-				<p className="m-0 mt-1.5 text-sm text-destructive" role="alert">
-					{error}
-				</p>
-			)}
+			<AnimatedCollapse>
+				{error === null ? null : (
+					<p className="m-0 mt-1.5 text-sm text-destructive" role="alert">
+						{error}
+					</p>
+				)}
+			</AnimatedCollapse>
 		</div>
 	);
 }
@@ -100,7 +106,6 @@ export function ChatPane({
 	computer,
 	computerError,
 	onChanged,
-	onHover,
 }: {
 	member: Member;
 	members: readonly Member[];
@@ -118,7 +123,6 @@ export function ChatPane({
 	computer: ReactNode;
 	computerError: string | null;
 	onChanged: () => Promise<void>;
-	onHover: (hover: Hover | null) => void;
 }) {
 	const store = roomStore(member.room);
 	const room = useRoom(store);
@@ -176,15 +180,34 @@ export function ChatPane({
 					>
 						{sidebarOpen ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
 					</Button>
-					<button
-						type="button"
-						className="head-chip mx-auto inline-flex h-9 max-w-[60%] cursor-pointer items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-raised"
-						aria-label={`Show ${member.name}'s details`}
-						onClick={() => onPanelOpenChange(true)}
-					>
-						<Avatar member={member} size={24} onHover={onHover} />
-						<span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
-					</button>
+					<HoverCard>
+						<HoverCardTrigger
+							delay={200}
+							closeDelay={0}
+							render={
+								<button
+									type="button"
+									className="head-chip mx-auto inline-flex h-9 max-w-[60%] cursor-pointer items-center gap-2 rounded-full bg-card pr-4 pl-1.5 shadow-raised"
+									aria-label={`Show ${member.name}'s details`}
+									onClick={() => onPanelOpenChange(true)}
+								>
+									<Avatar member={member} size={24} />
+									<span className="min-w-0 truncate text-sm font-medium">{member.name}</span>
+								</button>
+							}
+						/>
+						<HoverCardContent
+							sideOffset={8}
+							alignOffset={0}
+							className="w-fit max-w-65 px-2.5 py-1.5"
+						>
+							<b className="block font-medium">
+								{member.name} ·{" "}
+								{member.status === "paused" ? "Paused" : PRESENCE_LABEL[member.presence]}
+							</b>
+							<span className="text-muted-foreground">{member.action ?? member.title}</span>
+						</HoverCardContent>
+					</HoverCard>
 					{details === null ? (
 						panelButton
 					) : (
@@ -212,30 +235,35 @@ export function ChatPane({
 					store={store}
 					onOpenComputer={onOpenComputer}
 					onSelect={onSelect}
-					className={banner === null && !paused ? "pb-28" : "pb-52 sm:pb-44"}
+					className={cn(
+						"motion-safe:transition-[padding-bottom] motion-safe:duration-200 motion-safe:ease-smooth-out",
+						banner === null && !paused ? "pb-28" : "pb-52 sm:pb-44",
+					)}
 				/>
 				<div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] before:absolute before:inset-0 before:-z-10 before:bg-chat after:absolute after:inset-x-0 after:bottom-full after:-z-10 after:h-12 after:bg-chat after:[mask-image:linear-gradient(to_top,#000,rgb(0_0_0/0.987)_8.1%,rgb(0_0_0/0.951)_15.5%,rgb(0_0_0/0.896)_22.5%,rgb(0_0_0/0.825)_29%,rgb(0_0_0/0.741)_35.3%,rgb(0_0_0/0.648)_41.2%,rgb(0_0_0/0.55)_47.1%,rgb(0_0_0/0.45)_52.9%,rgb(0_0_0/0.352)_58.8%,rgb(0_0_0/0.259)_64.7%,rgb(0_0_0/0.175)_71%,rgb(0_0_0/0.104)_77.5%,rgb(0_0_0/0.049)_84.5%,rgb(0_0_0/0.013)_91.9%,transparent)] sm:pb-4 [&>*]:pointer-events-auto">
-					{banner === null ? null : (
-						<div
-							className="mx-auto mb-2 flex max-w-[760px] items-start gap-3 rounded-xl border border-border bg-card py-2.5 pr-2.5 pl-3.5 text-sm"
-							role="status"
-						>
-							<MonitorOffIcon className="mt-0.5 size-4 flex-none text-destructive" />
-							<div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
-								<div className="min-w-0 flex-1">
-									<p className="m-0 font-medium">The team computer has a problem</p>
-									<p className="m-0 text-muted-foreground">{computerProblem(banner)}</p>
+					<AnimatedCollapse>
+						{banner === null ? null : (
+							<div
+								className="mx-auto mb-2 flex max-w-[760px] items-start gap-3 rounded-xl border border-border bg-card py-2.5 pr-2.5 pl-3.5 text-sm"
+								role="status"
+							>
+								<MonitorOffIcon className="mt-0.5 size-4 flex-none text-destructive" />
+								<div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+									<div className="min-w-0 flex-1">
+										<p className="m-0 font-medium">The team computer has a problem</p>
+										<p className="m-0 text-muted-foreground">{computerProblem(banner)}</p>
+									</div>
+									<Button
+										variant="secondary"
+										size="sm"
+										onClick={() => window.location.assign("#settings/team-computer")}
+									>
+										Open settings
+									</Button>
 								</div>
-								<Button
-									variant="secondary"
-									size="sm"
-									onClick={() => window.location.assign("#settings/team-computer")}
-								>
-									Open settings
-								</Button>
 							</div>
-						</div>
-					)}
+						)}
+					</AnimatedCollapse>
 					{paused ? <PausedNotice member={member} onChanged={onChanged} /> : null}
 					<Composer member={member} live={room.live} offering={offering} store={store} />
 				</div>

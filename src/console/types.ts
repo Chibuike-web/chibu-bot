@@ -20,5 +20,4 @@ export interface Profile {
 export interface Hover {
 	readonly member: Member;
 	readonly rect: DOMRect;
-	readonly brief?: boolean;
 }

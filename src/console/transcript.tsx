@@ -33,6 +33,7 @@ import {
 import { catalogEntry } from "../../agent/lib/catalog";
 import { jobFailure } from "../../agent/lib/job-failure";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -260,17 +261,7 @@ export function Transcript({
 			switch (item.kind) {
 				case "you":
 					rows.push(
-						<div
-							key={item.key}
-							className={cn(
-								"group/msg flex max-w-full origin-bottom-right flex-row-reverse items-center gap-1 self-end",
-								item.old && OLD,
-							)}
-						>
-							<div className={cn(BUBBLE, YOURS)}>
-								<MentionText text={item.text} onColor />
-							</div>
-						</div>,
+						<SentBubble key={item.renderKey ?? item.key} text={item.text} old={item.old} />,
 					);
 					break;
 				case "bot":
@@ -333,72 +324,72 @@ export function Transcript({
 					}
 					if (item.action === "try-again") {
 						rows.push(
-							<ConnectionCard
-								key={item.key}
-								notice={item}
-								name={member.name}
-								old={item.old}
-								store={store}
-							/>,
+							<AnimatedCollapse key={item.key}>
+								<ConnectionCard notice={item} name={member.name} old={item.old} store={store} />
+							</AnimatedCollapse>,
 						);
 						break;
 					}
 					if (error || item.action !== undefined) {
 						const { resend } = item;
 						rows.push(
-							<Card key={item.key} size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
-								<Glyph
-									className={cn(
-										"mt-0.5 size-4 flex-none",
-										error ? "text-destructive" : "text-muted-foreground",
-									)}
-								/>
-								<div className="min-w-0 flex-1">
-									<p className="m-0 font-medium">{item.label}</p>
-									{item.detail ? (
-										<p className="m-0 mt-0.5 text-muted-foreground wrap-anywhere">{item.detail}</p>
-									) : null}
-									{item.action === "start-over" ? (
-										<Button
-											variant="secondary"
-											size="sm"
-											className="mt-2.5"
-											onClick={() => void startOver(store)}
-										>
-											Start over
-										</Button>
-									) : null}
-									{item.action === "open-connectors" ? (
-										<Button
-											size="sm"
-											className="mt-2.5"
-											onClick={() => window.location.assign("#connectors")}
-										>
-											Open connectors
-										</Button>
-									) : null}
-									{item.action === "open-models" ? (
-										<Button
-											variant="secondary"
-											size="sm"
-											className="mt-2.5"
-											onClick={() => window.location.assign("#models")}
-										>
-											Choose a model
-										</Button>
-									) : null}
-									{resend === undefined ? null : (
-										<Button
-											variant="secondary"
-											size="sm"
-											className="mt-2.5"
-											onClick={() => void retryReply(store, resend)}
-										>
-											Try again
-										</Button>
-									)}
-								</div>
-							</Card>,
+							<AnimatedCollapse key={item.key}>
+								<Card size="sm" className={cn(EVENT_CARD, item.old && OLD)}>
+									<Glyph
+										className={cn(
+											"mt-0.5 size-4 flex-none",
+											error ? "text-destructive" : "text-muted-foreground",
+										)}
+									/>
+									<div className="min-w-0 flex-1">
+										<p className="m-0 font-medium">{item.label}</p>
+										{item.detail ? (
+											<p className="m-0 mt-0.5 text-muted-foreground wrap-anywhere">
+												{item.detail}
+											</p>
+										) : null}
+										{item.action === "start-over" ? (
+											<Button
+												variant="secondary"
+												size="sm"
+												className="mt-2.5"
+												onClick={() => void startOver(store)}
+											>
+												Start over
+											</Button>
+										) : null}
+										{item.action === "open-connectors" ? (
+											<Button
+												size="sm"
+												className="mt-2.5"
+												onClick={() => window.location.assign("#connectors")}
+											>
+												Open connectors
+											</Button>
+										) : null}
+										{item.action === "open-models" ? (
+											<Button
+												variant="secondary"
+												size="sm"
+												className="mt-2.5"
+												onClick={() => window.location.assign("#models")}
+											>
+												Choose a model
+											</Button>
+										) : null}
+										{resend === undefined ? null : (
+											<Button
+												variant="secondary"
+												size="sm"
+												className="mt-2.5"
+												onClick={() => void retryReply(store, resend)}
+											>
+												Try again
+											</Button>
+										)}
+									</div>
+								</Card>
+							</AnimatedCollapse>,
 						);
 						break;
 					}
@@ -540,31 +531,29 @@ export function Transcript({
 				</div>,
 			);
 		});
-		room.optimistic.forEach((sending, index) => {
+		room.optimistic.forEach((sending) => {
 			addDivider(sending.at, "invisible");
-			rows.push(
-				<div key={`sending:${index}`} className={cn(BUBBLE, YOURS, "self-end opacity-60")}>
-					{sending.message}
-				</div>,
-			);
+			rows.push(<SentBubble key={sending.renderKey} text={sending.message} pending />);
 		});
 		room.unsent.forEach((unsent, index) => {
 			addDivider(unsent.at, "invisible");
 			rows.push(
 				<div key={`unsent:${index}`} className="flex flex-col items-end self-end">
 					<div className={cn(BUBBLE, YOURS)}>{unsent.message}</div>
-					<div className="mb-1 flex items-center gap-1.5 text-sm text-destructive" role="alert">
-						<CircleAlertIcon className="size-3.5 flex-none" />
-						<span>{unsent.reason === null ? "Not sent" : `Not sent: ${unsent.reason}`}</span>
-						<Button
-							variant="link"
-							size="sm"
-							className="text-inherit underline"
-							onClick={() => void resendMessage(store, unsent)}
-						>
-							Try again
-						</Button>
-					</div>
+					<AnimatedCollapse>
+						<div className="mb-1 flex items-center gap-1.5 text-sm text-destructive" role="alert">
+							<CircleAlertIcon className="size-3.5 flex-none" />
+							<span>{unsent.reason === null ? "Not sent" : `Not sent: ${unsent.reason}`}</span>
+							<Button
+								variant="link"
+								size="sm"
+								className="text-inherit underline"
+								onClick={() => void resendMessage(store, unsent)}
+							>
+								Try again
+							</Button>
+						</div>
+					</AnimatedCollapse>
 				</div>,
 			);
 		});
@@ -659,6 +648,21 @@ function useJobRetry(jobId: string | null, retried: boolean) {
 	return { again: retrying || retried, problem, retry };
 }
 
+function SentBubble({ text, old, pending }: { text: string; old?: boolean; pending?: boolean }) {
+	return (
+		<div
+			className={cn(
+				"group/msg flex max-w-full origin-bottom-right flex-row-reverse items-center gap-1 self-end",
+				old && OLD,
+			)}
+		>
+			<div className={cn(BUBBLE, YOURS, pending && "opacity-60")}>
+				<MentionText text={text} onColor />
+			</div>
+		</div>
+	);
+}
+
 function ConnectionCard({
 	notice,
 	name,
@@ -750,9 +754,10 @@ function JobCard({
 						{item.failed ? `${name} couldn't finish` : `Done by ${name}`}
 					</p>
 				</div>
-				{item.failed ? (
-					<p className="m-0 mt-1 wrap-anywhere">{jobFailure(item.text)}</p>
-				) : (
+				<AnimatedCollapse>
+					{item.failed ? <p className="m-0 mt-1 wrap-anywhere">{jobFailure(item.text)}</p> : null}
+				</AnimatedCollapse>
+				{item.failed ? null : (
 					<div className="mt-1">
 						<Prose text={item.text} />
 					</div>
@@ -772,11 +777,13 @@ function JobCard({
 						) : null}
 					</div>
 				) : null}
-				{problem === null ? null : (
-					<p className="m-0 mt-1.5 text-destructive" role="alert">
-						{problem}
-					</p>
-				)}
+				<AnimatedCollapse>
+					{problem === null ? null : (
+						<p className="m-0 mt-1.5 text-destructive" role="alert">
+							{problem}
+						</p>
+					)}
+				</AnimatedCollapse>
 			</div>
 		</Card>
 	);
@@ -1017,14 +1024,16 @@ function StepsBlock({
 					</Trace>
 				</TraceCollapsibleContent>
 			</TraceCollapsible>
-			{failed ? (
-				<FailedWork
-					// Without the key, a second failure would still say "Started again".
-					key={latest.id}
-					jobId={block.jobId}
-					reason={jobFailure(latest.text)}
-				/>
-			) : null}
+			<AnimatedCollapse>
+				{failed ? (
+					<FailedWork
+						// Without the key, a second failure would still say "Started again".
+						key={latest.id}
+						jobId={block.jobId}
+						reason={jobFailure(latest.text)}
+					/>
+				) : null}
+			</AnimatedCollapse>
 		</Trace>
 	);
 }
@@ -1044,11 +1053,13 @@ function FailedWork({ jobId, reason }: { jobId: string | null; reason: string })
 					Try again
 				</Button>
 			)}
-			{problem === null ? null : (
-				<p className="m-0 text-destructive" role="alert">
-					{problem}
-				</p>
-			)}
+			<AnimatedCollapse gap={0.5}>
+				{problem === null ? null : (
+					<p className="m-0 text-destructive" role="alert">
+						{problem}
+					</p>
+				)}
+			</AnimatedCollapse>
 		</div>
 	);
 }

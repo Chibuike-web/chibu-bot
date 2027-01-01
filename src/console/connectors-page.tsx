@@ -23,6 +23,7 @@ import {
 	useState,
 } from "react";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -576,7 +577,7 @@ export function ConnectorsPage({
 			onBack={selected === null ? undefined : () => select(null)}
 			backLabel="Back to connectors"
 		>
-			{error ? <PageError>{error}</PageError> : null}
+			<PageError>{error}</PageError>
 
 			{connectors === null ? null : selected !== null ? (
 				<ConnectorDetail
@@ -888,7 +889,9 @@ function ConnectorDetail({
 							<Button type="submit" disabled={busy || secret.trim() === ""}>
 								{busy ? "Checking…" : "Replace"}
 							</Button>
-							{keyError ? <FieldError className="w-full">{keyError}</FieldError> : null}
+							<AnimatedCollapse className="w-full" gap={0.5}>
+								{keyError ? <FieldError className="w-full">{keyError}</FieldError> : null}
+							</AnimatedCollapse>
 						</form>
 					) : (
 						<button type="button" className={rowBtnCls} onClick={() => setReplacing(true)}>
@@ -1296,7 +1299,9 @@ function AddForm({
 				<FormField label="Ask me first" id={field("gate")}>
 					<GateSelect className="w-full" value={gate} onChange={setGate} />
 				</FormField>
-				{failure?.field === null ? <FieldError>{failure.error}</FieldError> : null}
+				<AnimatedCollapse gap={1}>
+					{failure?.field === null ? <FieldError>{failure.error}</FieldError> : null}
+				</AnimatedCollapse>
 			</DialogBody>
 			<DialogFooter>
 				<Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
@@ -1331,12 +1336,14 @@ function FormField({
 	children: ReactNode;
 }) {
 	return (
-		<Field className="gap-1.5" validate={validate}>
+		<Field compact validate={validate}>
 			<FieldLabel htmlFor={id} className="text-sm font-normal text-muted-foreground">
 				{label}
 			</FieldLabel>
 			{children}
-			{error ? <FieldError>{error}</FieldError> : null}
+			<AnimatedCollapse gap={0.375}>
+				{error ? <FieldError>{error}</FieldError> : null}
+			</AnimatedCollapse>
 		</Field>
 	);
 }
