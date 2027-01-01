@@ -773,7 +773,9 @@ function Row({ highlights = false, children }: { highlights?: boolean; children:
 			transition={SLIDE}
 			className={cn(
 				"relative before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-border before:transition-opacity",
-				highlights && "hover:before:opacity-0 hover:[&+li]:before:opacity-0",
+				highlights
+					? "hover:before:opacity-0 hover:[&+li]:before:opacity-0"
+					: "before:hidden [&+li]:before:hidden",
 			)}
 		>
 			{children}
