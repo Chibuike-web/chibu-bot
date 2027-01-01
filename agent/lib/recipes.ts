@@ -78,6 +78,7 @@ export async function saveRecipe(input: {
 	notes?: readonly string[];
 	fromJobId?: string | null;
 	botId?: string | null;
+	uses?: number;
 }): Promise<{ ok: true; recipe: Recipe } | { ok: false; error: string }> {
 	const name = input.name.trim().slice(0, NAME_MAX);
 	const brief = input.brief.trim().slice(0, BRIEF_MAX);
@@ -108,7 +109,7 @@ export async function saveRecipe(input: {
 		createdAt: clash?.createdAt ?? new Date().toISOString(),
 		createdBy: input.createdBy,
 		// Rewriting a recipe keeps its history: it is the same piece of work.
-		uses: clash?.uses ?? 0,
+		uses: clash?.uses ?? input.uses ?? 0,
 	};
 	await writeDoc(key(input.workspaceId, recipe.id), recipe);
 	return { ok: true, recipe };

@@ -1,202 +1,170 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+	type KeyboardEvent,
+	type ReactNode,
+	type Ref,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useState,
+} from "react";
 
-import { ChevronRightIcon, PencilIcon, PinIcon, SearchIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { AutocompleteRootChangeEventDetails } from "@base-ui/react/autocomplete";
+import {
+	BookOpenIcon,
+	CheckIcon,
+	ChevronRightIcon,
+	EllipsisIcon,
+	HistoryIcon,
+	PencilIcon,
+	PinIcon,
+	PlusIcon,
+	SearchIcon,
+	Trash2Icon,
+	UsersIcon,
+} from "lucide-react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { flushSync } from "react-dom";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
+import {
+	Autocomplete,
+	AutocompleteCollection,
+	AutocompleteContent,
+	AutocompleteEmpty,
+	AutocompleteGroup,
+	AutocompleteGroupLabel,
+	AutocompleteInput,
+	AutocompleteItem,
+	AutocompleteList,
+} from "@/components/ui/autocomplete";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage, isRecord, SignedOutError } from "./api";
+import { type Action, ActionMenu } from "./action-menu";
 import { Avatar } from "./avatar";
+import {
+	bringBack,
+	type Edit,
+	type Item,
+	type List,
+	loadMemory,
+	type MemorySection,
+	type MemoryView,
+	removeItem,
+	type Reply,
+	restoreItem,
+	saveEdit,
+	sectionsOf,
+	setAside,
+	setPinned,
+	shareLesson,
+	unshareLesson,
+} from "./memory-data";
+import { type Prompt, PromptDialog } from "./prompt-dialog";
+import { Marked } from "./settings-page";
 import type { Member } from "./types";
-import { PageBody, PageError, PageFrame } from "./usage-page";
+import { PageFrame } from "./usage-page";
 
-type Slot = "profile" | "team" | "craft";
-type Kind = "preference" | "fact" | "rule" | "lesson";
-
-interface Source {
-	readonly who: "hq" | "bot" | "you" | "auto" | "import";
-	readonly name?: string;
-	readonly room?: string | null;
-	readonly jobId?: string | null;
+export interface MemoryHandle {
+	/** Closes the page, asking first when a change is not saved. */
+	readonly close: () => void;
 }
 
-interface Entry {
-	readonly id: string;
+interface Toast {
 	readonly text: string;
-	readonly kind: Kind;
-	readonly source: Source;
-	readonly at: string;
-	readonly pinned: boolean;
-	readonly recalls: number;
-	readonly lastRecalledAt: string | null;
-	readonly history?: readonly {
-		readonly text: string;
-		readonly at: string;
-		readonly source: Source;
-	}[];
-	readonly retired?: {
-		readonly at: string;
-		readonly source: Source;
-		readonly reason: string;
-	} | null;
-	readonly confidence?: number;
-	readonly lastConfirmedAt?: string | null;
+	readonly undo: () => Promise<Reply>;
 }
 
-const FADE_AFTER_MS = 90 * 24 * 60 * 60 * 1000;
-const DEFAULT_CONFIDENCE: Readonly<Record<Source["who"], number>> = {
-	you: 1,
-	hq: 0.85,
-	bot: 0.8,
-	auto: 0.7,
-	import: 0.75,
-};
-const confidenceOf = (entry: Entry) => entry.confidence ?? DEFAULT_CONFIDENCE[entry.source.who];
-/** Not needed for ninety days: kept, but not recalled until brought back. */
-const isFaded = (entry: Entry) => {
-	if (entry.pinned || entry.retired) return false;
-	const last = Math.max(
-		Date.parse(entry.at),
-		Date.parse(entry.lastRecalledAt ?? entry.at),
-		Date.parse(entry.lastConfirmedAt ?? entry.at),
-	);
-	return Number.isFinite(last) && Date.now() - last > FADE_AFTER_MS;
-};
-const sureness = (entry: Entry) => {
-	const value = confidenceOf(entry);
-	return value >= 0.9 ? "sure" : value >= 0.7 ? "fairly sure" : "unsure";
-};
-
-interface FieldDefinition {
+interface RowError {
 	readonly key: string;
-	readonly label: string;
-	readonly hint: string;
+	readonly text: string;
+	readonly retry: (() => void) | null;
 }
 
-interface FieldValue {
+interface Found {
+	readonly section: MemorySection;
+	readonly item: Item;
+}
+
+interface FoundGroup {
 	readonly value: string;
-	readonly at: string;
-	readonly source: Source;
-	readonly history?: readonly {
-		readonly value: string;
-		readonly at: string;
-		readonly source: Source;
-	}[];
+	readonly items: readonly Found[];
 }
 
-interface SlotView {
-	readonly slot: Slot;
-	readonly label: string;
-	readonly detail: string;
-	readonly maxEntries: number;
-	readonly entries: readonly Entry[];
-	readonly fieldDefinitions?: readonly FieldDefinition[];
-	readonly fields?: Readonly<Record<string, FieldValue>>;
-}
-
-interface Playbook {
-	readonly botId: string;
-	readonly name: string;
-	readonly playbook: readonly string[];
-}
-
-interface RecipeRow {
-	readonly id: string;
-	readonly name: string;
-	readonly when: string;
-	readonly brief: string;
-	readonly uses: number;
-}
-
-interface View {
-	readonly slots: readonly SlotView[];
-	readonly playbooks: readonly Playbook[];
-}
-
-const PLACEHOLDER: Readonly<Record<Slot, string>> = {
-	profile: "Prefers summaries as three bullets",
-	team: "Invoices over $5,000 need Priya's approval",
-	craft: "Export reports from the CRM as CSV; the PDF drops rows",
+const SECTION_ICONS: Readonly<Record<string, typeof UsersIcon>> = {
+	everyone: UsersIcon,
+	recipes: BookOpenIcon,
+	older: HistoryIcon,
 };
 
-const ROW = "flex items-center gap-4 border-t border-border px-1.5 py-3.5 first:border-t-0";
+const COPY = {
+	memory: { add: "Add memory", removed: "Memory forgotten", failed: "Couldn't forget this." },
+	detail: { removed: "Detail deleted", failed: "Couldn't delete this." },
+	instruction: {
+		add: "Add instruction",
+		removed: "Instruction deleted",
+		failed: "Couldn't delete this.",
+	},
+	lesson: { add: "Add lesson", removed: "Lesson deleted", failed: "Couldn't delete this." },
+	recipe: { removed: "Recipe deleted", failed: "Couldn't delete this." },
+};
 
-const when = (at: string) =>
-	new Date(at).toLocaleString(undefined, {
-		month: "short",
-		day: "numeric",
-		hour: "numeric",
-		minute: "2-digit",
-	});
+const EDITOR_ID = "memory-editor";
+const SLIDE = { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const };
 
-/** Where a memory came from, in a few words. */
-function provenance(source: Source, at: string): string {
-	const from =
-		source.room === undefined || source.room === null
-			? ""
-			: source.room === "desk"
-				? " from the desk"
-				: "";
-	switch (source.who) {
-		case "you":
-			return `You saved it · ${when(at)}`;
-		case "hq":
-			return `HQ saved it${from} · ${when(at)}`;
-		case "bot":
-			return `${source.name ?? "A Bot"} saved it${source.jobId ? " during a job" : ""} · ${when(at)}`;
-		case "auto":
-			return `Picked up${source.name ? ` from ${source.name}'s job` : from} · ${when(at)}`;
-		case "import":
-			return `Carried over · ${when(at)}`;
-	}
+const rowId = (item: Item) => `memory-row-${item.key}`;
+const isChanged = (edit: Edit) => edit.draft.trim() !== (edit.item?.text ?? "");
+const editorOrButton = () => document.getElementById(EDITOR_ID) ?? true;
+
+function searchGroups(sections: readonly MemorySection[]): readonly FoundGroup[] {
+	return sections.flatMap((section) =>
+		section.lists
+			.filter((list) => list.items.length > 0)
+			.map((list) => {
+				const names = section.id === "everyone" ? [list.title] : [section.label, list.title];
+				return {
+					value: names.filter((name) => name !== null).join(" · "),
+					items: list.items.map((item) => ({ section, item })),
+				};
+			}),
+	);
 }
 
-/**
- * Everything the team remembers, on one page: the three shared slots with
- * where each memory came from, each Bot's playbook, and the recipes. Memory
- * forms on its own as people talk to HQ and Bots do jobs; here it can be
- * read, searched, pinned, corrected, and forgotten.
- */
 export function MemoryPage({
+	ref,
 	onClose,
 	members,
 }: {
+	ref: Ref<MemoryHandle>;
 	onClose: () => void;
 	members: readonly Member[];
 }) {
-	const [view, setView] = useState<View | null>(null);
-	const [recipes, setRecipes] = useState<readonly RecipeRow[]>([]);
-	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState<string | null>(null);
+	const isMobile = useMediaQuery("(width < 40rem)");
+	const [view, setView] = useState<MemoryView | null>(null);
+	const [failed, setFailed] = useState(false);
+	const [sectionId, setSectionId] = useState("everyone");
+	// A phone shows the list of sections first, then one section at a time.
+	const [inside, setInside] = useState(false);
 	const [query, setQuery] = useState("");
-	const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
-	const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
-	const [editingField, setEditingField] = useState<{
-		slot: Slot;
-		key: string;
-		value: string;
-	} | null>(null);
+	const [edit, setEdit] = useState<Edit | null>(null);
+	const [fullList, setFullList] = useState<string | null>(null);
+	const [openRecipe, setOpenRecipe] = useState<string | null>(null);
+	const [savedKey, setSavedKey] = useState<string | null>(null);
+	const [rowError, setRowError] = useState<RowError | null>(null);
+	const [toast, setToast] = useState<Toast | null>(null);
+	const [prompt, setPrompt] = useState<Prompt | null>(null);
 
 	const load = useCallback(async () => {
-		try {
-			const response = await api("/bot/v1/memory");
-			const body: unknown = await response.json().catch(() => null);
-			if (response.ok && isRecord(body) && Array.isArray(body.slots)) {
-				setView(body as unknown as View);
-				setError(null);
-			} else setError("Could not load memory.");
-			const saved = await api("/bot/v1/recipes");
-			const list: unknown = await saved.json().catch(() => null);
-			if (saved.ok && isRecord(list) && Array.isArray(list.recipes))
-				setRecipes(list.recipes as RecipeRow[]);
-		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError("Could not load memory.");
-		}
+		const fresh = await loadMemory();
+		setFailed(fresh === null);
+		if (fresh !== null) setView(fresh);
+		return fresh;
 	}, []);
 
 	useEffect(() => {
@@ -206,588 +174,688 @@ export function MemoryPage({
 	}, [load]);
 
 	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && editing === null && editingField === null) onClose();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose, editing, editingField]);
+		if (savedKey === null) return;
+		const timer = window.setTimeout(() => setSavedKey(null), 1_400);
+		return () => window.clearTimeout(timer);
+	}, [savedKey]);
 
-	/** Runs one change, shows its error if any, and reloads. */
-	const act = async (
-		id: string,
-		request: () => Promise<Response>,
-		fallback: string,
-	): Promise<boolean> => {
-		setBusy(id);
-		setError(null);
-		try {
-			const response = await request();
-			if (!response.ok) {
-				setError(await errorMessage(response, fallback));
-				return false;
+	useEffect(() => {
+		if (toast === null) return;
+		const timer = window.setTimeout(() => setToast(null), 6_000);
+		return () => window.clearTimeout(timer);
+	}, [toast]);
+
+	const sections = view === null ? [] : sectionsOf(view);
+	const section = sections.find((entry) => entry.id === sectionId) ?? sections[0];
+
+	/** Goes on with `next`, asking first when a change would be lost. */
+	const leave = (next: () => void) => {
+		if (edit?.saving) return;
+		if (edit === null || !isChanged(edit)) {
+			setEdit(null);
+			next();
+			return;
+		}
+		setPrompt({
+			title: "Discard your changes?",
+			confirm: "Discard",
+			cancel: "Keep editing",
+			danger: true,
+			onConfirm: async () => {
+				setEdit(null);
+				next();
+				return null;
+			},
+		});
+	};
+
+	const close = () => leave(onClose);
+	useImperativeHandle(ref, () => ({ close }));
+
+	const showSection = (id: string) => {
+		setSectionId(id);
+		setInside(true);
+		setFullList(null);
+		setRowError(null);
+	};
+
+	const openFound = ({ section: target, item }: Found) =>
+		leave(() => {
+			setQuery("");
+			flushSync(() => {
+				showSection(target.id);
+				if (item.kind === "recipe") setOpenRecipe(item.key);
+			});
+			const row = document.getElementById(rowId(item));
+			if (row === null) return;
+			row.scrollIntoView({ block: "center" });
+			row.animate([{ backgroundColor: "var(--selected)" }, { backgroundColor: "transparent" }], {
+				duration: 1600,
+				easing: "ease-out",
+			});
+		});
+
+	const handleQueryChange = (value: string, details: AutocompleteRootChangeEventDetails) => {
+		if (details.reason !== "item-press") setQuery(value);
+	};
+
+	const startEdit = (list: List, item: Item) => {
+		setRowError(null);
+		setFullList(null);
+		setEdit({
+			list,
+			item,
+			field: item.kind === "detail" ? item.field : null,
+			draft: item.text,
+			saving: false,
+			error: null,
+			current: null,
+		});
+	};
+
+	const startNew = (list: List, field: Edit["field"]) => {
+		setRowError(null);
+		const isFull = field === null && "full" in list && list.full !== null;
+		setFullList(isFull ? list.key : null);
+		if (isFull) return;
+		setEdit({ list, item: null, field, draft: "", saving: false, error: null, current: null });
+	};
+
+	const showSaved = (fresh: MemoryView | null, listKey: string, text: string) => {
+		if (fresh === null) return;
+		const lists = sectionsOf(fresh).flatMap((entry) => entry.lists);
+		const items = lists.find((list) => list.key === listKey)?.items ?? [];
+		setSavedKey(items.findLast((item) => item.text === text)?.key ?? null);
+	};
+
+	const submit = async () => {
+		if (edit === null || edit.saving || !isChanged(edit)) return;
+		const text = edit.draft.trim().replace(/\s+/g, " ");
+		if (text === "") {
+			setEdit(null);
+			if (edit.item !== null) void remove(edit.item);
+			return;
+		}
+		setEdit({ ...edit, draft: text, saving: true, error: null });
+		const reply = await saveEdit(edit, text);
+		if (!reply.ok) {
+			setEdit({
+				...edit,
+				draft: text,
+				error: reply.error ?? "Couldn't save. Try again.",
+				current: typeof reply.body.current === "string" ? reply.body.current : null,
+			});
+			return;
+		}
+		const fresh = await load();
+		setEdit(null);
+		showSaved(fresh, edit.list.key, text);
+	};
+
+	const takeCurrent = async () => {
+		if (edit === null || edit.current === null) return;
+		const { list, current } = edit;
+		const fresh = await load();
+		setEdit(null);
+		showSaved(fresh, list.key, current);
+	};
+
+	/** Makes one change to a row; a failure shows under that row. */
+	const change = async (
+		item: Item,
+		request: () => Promise<Reply>,
+		problem: string,
+		done?: (reply: Reply) => Toast,
+	) => {
+		setRowError(null);
+		setFullList(null);
+		const reply = await request();
+		if (!reply.ok) {
+			const retry = () => void change(item, request, problem, done);
+			setRowError({
+				key: item.key,
+				text: reply.error ?? problem,
+				retry: reply.error === null ? retry : null,
+			});
+			return;
+		}
+		await load();
+		setToast(done ? done(reply) : null);
+	};
+
+	const remove = async (item: Item) => {
+		if (item.kind === "older") {
+			await change(item, () => removeItem(item), "Couldn't delete this.");
+			return;
+		}
+		await change(
+			item,
+			() => removeItem(item),
+			COPY[item.kind].failed,
+			() => ({ text: COPY[item.kind].removed, undo: () => restoreItem(item) }),
+		);
+	};
+
+	const undo = async () => {
+		if (toast === null) return;
+		setToast(null);
+		const reply = await toast.undo();
+		if (reply.ok) await load();
+		else setToast({ ...toast, text: "Couldn't undo. Try again." });
+	};
+
+	const actionsFor = (list: List, item: Item): readonly Action[] => {
+		const editing: Action = {
+			label: "Edit",
+			icon: PencilIcon,
+			onSelect: () => leave(() => startEdit(list, item)),
+		};
+		const removing: Action = {
+			label: item.kind === "memory" ? "Forget" : "Delete",
+			icon: Trash2Icon,
+			danger: true,
+			onSelect: () => leave(() => void remove(item)),
+		};
+		switch (item.kind) {
+			case "memory": {
+				const pinning: Action = {
+					label: item.pinned ? "Unpin" : "Pin",
+					icon: PinIcon,
+					onSelect: () =>
+						leave(
+							() => void change(item, () => setPinned(item, !item.pinned), "Couldn't change this."),
+						),
+				};
+				return [editing, pinning, removing];
 			}
-			await load();
-			return true;
-		} catch (caught) {
-			if (!(caught instanceof SignedOutError)) setError(fallback);
-			return false;
-		} finally {
-			setBusy(null);
+			case "lesson": {
+				const sharing: Action = {
+					label: "Share with everyone",
+					icon: UsersIcon,
+					onSelect: () =>
+						leave(
+							() =>
+								void change(
+									item,
+									() => shareLesson(item),
+									"Couldn't share this.",
+									(reply) => ({
+										text: "Shared with everyone",
+										undo: () => unshareLesson(item, reply),
+									}),
+								),
+						),
+				};
+				return [editing, sharing, removing];
+			}
+			case "older":
+				return [
+					{
+						label: "Delete for good",
+						icon: Trash2Icon,
+						danger: true,
+						onSelect: () =>
+							setPrompt({
+								title: "Delete this memory for good?",
+								confirm: "Delete",
+								danger: true,
+								onConfirm: async () => {
+									await remove(item);
+									return null;
+								},
+							}),
+					},
+				];
+			case "recipe":
+				return [removing];
+			default:
+				return [editing, removing];
 		}
 	};
 
-	const needle = query.trim().toLowerCase();
-	const matches = (text: string) => needle === "" || text.toLowerCase().includes(needle);
-	const shownRecipes = recipes.filter((recipe) =>
-		matches(`${recipe.name} ${recipe.when} ${recipe.brief}`),
-	);
+	const handleEditorKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+		if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+			event.preventDefault();
+			void submit();
+		}
+		if (event.key === "Escape" && !edit?.saving) {
+			event.preventDefault();
+			event.stopPropagation();
+			setEdit(null);
+		}
+	};
 
-	return (
-		<PageFrame title="Memory" label="Memory" onClose={onClose}>
-			{view === null ? (
-				error ? (
-					<PageError>{error}</PageError>
-				) : null
-			) : (
-				<PageBody className="max-w-[760px]">
-					<div className="flex flex-col gap-2">
-						<div className="flex h-8 items-center gap-2.5 rounded-lg bg-secondary px-3.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
-							<SearchIcon className="size-4 flex-none" />
-							<input
-								type="search"
-								value={query}
-								onChange={(event) => setQuery(event.target.value)}
-								placeholder="Search memory"
-								aria-label="Search memory"
-								className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-faint"
-							/>
-						</div>
-						<p className="m-0 px-1.5 text-sm text-muted-foreground">
-							What HQ and every Bot remember. You can correct it.
+	const editor =
+		edit === null ? null : (
+			<Row key={edit.item?.key ?? "new"}>
+				<Editor
+					edit={edit}
+					onChange={(draft) => setEdit({ ...edit, draft, error: null, current: null })}
+					onKeyDown={handleEditorKey}
+					onCancel={() => setEdit(null)}
+					onSave={() => void submit()}
+					onTakeCurrent={() => void takeCurrent()}
+				/>
+			</Row>
+		);
+
+	const renderItem = (list: List, item: Item) => {
+		if (edit?.item?.key === item.key) return editor;
+		const isOpen = openRecipe === item.key;
+		const text = (
+			<>
+				{item.kind === "detail" ? (
+					<span className="w-26 flex-none text-muted-foreground sm:w-32">{item.field.label}</span>
+				) : null}
+				<span className="min-w-0 [overflow-wrap:anywhere]">{item.text}</span>
+			</>
+		);
+		const textClass = "flex min-w-0 flex-1 items-baseline py-3.5 text-left sm:py-3";
+		const handlePress = () =>
+			leave(() => {
+				if (item.kind === "recipe") setOpenRecipe(isOpen ? null : item.key);
+				else startEdit(list, item);
+			});
+		return (
+			<Row key={item.key} highlights>
+				<div
+					id={rowId(item)}
+					className={cn(
+						"flex min-h-12 items-center gap-1 rounded-lg pr-1 pl-3 transition-colors sm:min-h-11 [@media(hover:hover)]:hover:bg-secondary",
+						savedKey === item.key && "motion-safe:animate-row-saved",
+					)}
+				>
+					{item.kind === "recipe" ? (
+						<ChevronRightIcon
+							className={cn(
+								"mr-1.5 size-4 flex-none text-muted-foreground motion-safe:transition-transform motion-safe:duration-200",
+								isOpen && "rotate-90",
+							)}
+						/>
+					) : null}
+					{item.kind === "older" ? (
+						<div className={textClass}>{text}</div>
+					) : (
+						<button
+							type="button"
+							className={cn(
+								textClass,
+								"cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring",
+							)}
+							aria-expanded={item.kind === "recipe" ? isOpen : undefined}
+							onClick={handlePress}
+						>
+							{text}
+						</button>
+					)}
+					{item.kind === "memory" && item.pinned ? (
+						<PinIcon role="img" aria-label="Pinned" className="mx-1 size-4 flex-none text-brand" />
+					) : null}
+					{item.kind === "older" ? (
+						<Button
+							variant="ghost"
+							onClick={() =>
+								void change(
+									item,
+									() => bringBack(item),
+									"Couldn't bring this back.",
+									() => ({ text: "Back in Everyone", undo: () => setAside(item) }),
+								)
+							}
+						>
+							Bring back
+						</Button>
+					) : null}
+					{savedKey === item.key ? (
+						<span role="status" className="grid size-8 flex-none place-items-center text-success">
+							<CheckIcon className="size-4" />
+							<span className="sr-only">Saved</span>
+						</span>
+					) : (
+						<ActionMenu
+							label={item.text}
+							align="end"
+							actions={actionsFor(list, item)}
+							finalFocus={editorOrButton}
+							trigger={
+								<Button
+									variant="ghost"
+									size="icon"
+									className="size-8 rounded-lg text-muted-foreground"
+									aria-label="More"
+								/>
+							}
+						>
+							<EllipsisIcon />
+						</ActionMenu>
+					)}
+				</div>
+				<AnimatedCollapse>
+					{item.kind === "recipe" && isOpen ? (
+						<p className="m-0 pr-3 pb-4 pl-9.5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+							{item.recipe.brief}
 						</p>
-					</div>
-					{error ? <p className="m-0 px-1.5 text-sm text-destructive">{error}</p> : null}
+					) : null}
+				</AnimatedCollapse>
+				<AnimatedCollapse>
+					{rowError?.key === item.key ? (
+						<div role="alert" className="flex items-center gap-2 px-3 pb-3 text-destructive">
+							<span className="min-w-0 flex-1">{rowError.text}</span>
+							{rowError.retry ? (
+								<Button variant="secondary" onClick={rowError.retry}>
+									Try again
+								</Button>
+							) : null}
+						</div>
+					) : null}
+				</AnimatedCollapse>
+			</Row>
+		);
+	};
 
-					{view.slots.map((slot) => {
-						const kept = slot.entries.filter((entry) => !entry.retired && !isFaded(entry)).length;
-						const shown = slot.entries
-							.filter((entry) => !entry.retired && !isFaded(entry) && matches(entry.text))
-							.sort(
-								(left, right) =>
-									Number(right.pinned) - Number(left.pinned) || right.at.localeCompare(left.at),
-							);
-						const faded = slot.entries.filter(
-							(entry) => !entry.retired && isFaded(entry) && matches(entry.text),
-						);
-						const gone = slot.entries.filter((entry) => entry.retired && matches(entry.text));
-						const fields = (slot.fieldDefinitions ?? []).filter(
-							(field) => matches(field.label) || matches(slot.fields?.[field.key]?.value ?? ""),
-						);
-						const draft = drafts[slot.slot] ?? "";
-						return (
-							<Group
-								key={slot.slot}
-								title={slot.label}
-								count={`${kept} of ${slot.maxEntries}`}
-								hint={slot.detail}
+	const renderList = (list: List) => {
+		const details = list.items.filter((item) => item.kind === "detail");
+		const others = list.items.filter((item) => item.kind !== "detail");
+		const isHere = edit?.list.key === list.key;
+		// A row someone else removed during the edit keeps its editor, so the draft is not lost.
+		const isLoose = isHere && !list.items.some((item) => item.key === edit.item?.key);
+		const isDetail = isHere && edit.field !== null;
+		return (
+			<section key={list.key}>
+				{list.title === null ? null : (
+					<motion.h3
+						layout="position"
+						transition={SLIDE}
+						className="m-0 px-3 py-1.5 text-sm font-medium"
+					>
+						{list.title}
+					</motion.h3>
+				)}
+				<ul className={cn("m-0 list-none p-0", list.title === null && "first:*:before:hidden")}>
+					<AnimatePresence initial={false}>
+						{details.map((item) => renderItem(list, item))}
+						{isLoose && isDetail ? editor : null}
+						{others.map((item) => renderItem(list, item))}
+						{isLoose && !isDetail ? editor : null}
+					</AnimatePresence>
+				</ul>
+				{list.kind === "recipe" || list.kind === "older" ? null : (
+					<motion.div layout="position" transition={SLIDE} className="flex gap-1 pt-1">
+						<Button
+							variant="ghost"
+							className="h-9 gap-2 px-3"
+							onClick={() => leave(() => startNew(list, null))}
+						>
+							<PlusIcon />
+							{COPY[list.kind].add}
+						</Button>
+						{list.kind === "memory" && list.freeFields.length > 0 ? (
+							<ActionMenu
+								label="Add detail"
+								align="start"
+								actions={list.freeFields.map((field) => ({
+									label: field.label,
+									onSelect: () => leave(() => startNew(list, field)),
+								}))}
+								finalFocus={editorOrButton}
+								trigger={<Button variant="ghost" className="h-9 gap-2 px-3" />}
 							>
-								{fields.map((field) => {
-									const current = slot.fields?.[field.key];
-									const isEditing =
-										editingField?.slot === slot.slot && editingField.key === field.key;
-									return (
-										<li key={field.key} className={ROW}>
-											<span className="min-w-0 flex-1 truncate text-sm" title={field.hint}>
-												{field.label}
-											</span>
-											{isEditing ? (
-												<form
-													className="flex min-w-0 flex-[2] gap-2"
-													onSubmit={async (event) => {
-														event.preventDefault();
-														const saved = await act(
-															`${slot.slot}:${field.key}`,
-															() =>
-																api(`/bot/v1/memory/${slot.slot}/fields`, {
-																	method: "POST",
-																	body: JSON.stringify({
-																		field: field.key,
-																		value: editingField.value,
-																	}),
-																}),
-															"Could not change that.",
-														);
-														if (saved) setEditingField(null);
-													}}
-												>
-													<Input
-														className="h-8 min-w-0 flex-1 text-sm"
-														value={editingField.value}
-														onChange={(event) =>
-															setEditingField({
-																slot: slot.slot,
-																key: field.key,
-																value: event.target.value,
-															})
-														}
-														placeholder={field.hint}
-														maxLength={200}
-														aria-label={field.label}
-														autoFocus
-													/>
-													<Button
-														type="button"
-														variant="secondary"
-														onClick={() => setEditingField(null)}
-													>
-														Cancel
-													</Button>
-													<Button type="submit" disabled={busy !== null}>
-														Save
-													</Button>
-												</form>
-											) : (
-												<button
-													type="button"
-													className={cn(
-														"max-w-[60%] cursor-pointer truncate rounded-lg px-2 py-1.5 text-right text-sm hover:bg-secondary",
-														current === undefined ? "text-faint" : "text-muted-foreground",
-													)}
-													title={
-														current === undefined
-															? `Not known yet. ${field.hint}.`
-															: `${provenance(current.source, current.at)}${current.history && current.history.length > 0 ? `\nWas: ${current.history.map((rev) => rev.value).join(", ")}` : ""}`
-													}
-													onClick={() =>
-														setEditingField({
-															slot: slot.slot,
-															key: field.key,
-															value: current?.value ?? "",
-														})
-													}
-												>
-													{current?.value ?? "Add"}
-												</button>
-											)}
-										</li>
-									);
-								})}
+								<PlusIcon />
+								Add detail
+							</ActionMenu>
+						) : null}
+					</motion.div>
+				)}
+				{fullList === list.key && "full" in list ? (
+					<p role="alert" className="m-0 px-3 pt-2 text-destructive">
+						{list.full}
+					</p>
+				) : null}
+			</section>
+		);
+	};
 
-								{shown.map((entry) =>
-									editing?.id === entry.id ? (
-										<li key={entry.id} className={ROW}>
-											<form
-												className="flex min-w-0 flex-1 gap-2"
-												onSubmit={async (event) => {
-													event.preventDefault();
-													const saved = await act(
-														entry.id,
-														() =>
-															api(`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`, {
-																method: "PATCH",
-																body: JSON.stringify({ text: editing.text }),
-															}),
-														"Could not change that.",
-													);
-													if (saved) setEditing(null);
-												}}
-											>
-												<Input
-													className="h-8 min-w-0 flex-1 text-sm"
-													value={editing.text}
-													onChange={(event) =>
-														setEditing({ id: entry.id, text: event.target.value })
-													}
-													maxLength={500}
-													aria-label="Edit memory"
-													autoFocus
-												/>
-												<Button type="button" variant="secondary" onClick={() => setEditing(null)}>
-													Cancel
-												</Button>
-												<Button
-													type="submit"
-													disabled={busy !== null || editing.text.trim() === ""}
-												>
-													Save
-												</Button>
-											</form>
-										</li>
-									) : (
-										<li key={entry.id} className={cn(ROW, "group/entry")}>
-											<span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm [overflow-wrap:anywhere]">
-												<span>
-													{entry.pinned ? (
-														<PinIcon className="mr-2 inline size-3.5 align-[-2px] text-brand" />
-													) : null}
-													{entry.text}
-												</span>
-												<span
-													className="text-sm text-muted-foreground"
-													title={`Confidence ${Math.round(confidenceOf(entry) * 100)}%${entry.lastConfirmedAt ? `, last confirmed ${when(entry.lastConfirmedAt)}` : ""}`}
-												>
-													{entry.kind} · {provenance(entry.source, entry.at)}
-													{entry.recalls > 0 ? ` · recalled ${entry.recalls}×` : ""}
-													{` · ${sureness(entry)}`}
-												</span>
-												{entry.history && entry.history.length > 0 ? (
-													<span
-														className="text-sm text-muted-foreground"
-														title={entry.history
-															.map((rev) => `${when(rev.at)}: ${rev.text}`)
-															.join("\n")}
-													>
-														Replaced “{entry.history[0]!.text}”
-														{entry.history.length > 1
-															? ` and ${entry.history.length - 1} earlier`
-															: ""}
-													</span>
-												) : null}
-											</span>
-											<RowActions>
-												<RowAction
-													label={entry.pinned ? "Unpin" : "Pin: recall this every turn"}
-													disabled={busy !== null}
-													onClick={() =>
-														void act(
-															entry.id,
-															() =>
-																api(`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`, {
-																	method: "PATCH",
-																	body: JSON.stringify({ pinned: !entry.pinned }),
-																}),
-															"Could not change that.",
-														)
-													}
-												>
-													<PinIcon />
-												</RowAction>
-												<RowAction
-													label="Edit"
-													disabled={busy !== null}
-													onClick={() => setEditing({ id: entry.id, text: entry.text })}
-												>
-													<PencilIcon />
-												</RowAction>
-												<RowAction
-													label="Forget"
-													disabled={busy !== null}
-													onClick={() =>
-														void act(
-															entry.id,
-															() =>
-																api(`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`, {
-																	method: "DELETE",
-																}),
-															"Could not forget that.",
-														)
-													}
-												>
-													<XIcon />
-												</RowAction>
-											</RowActions>
-										</li>
-									),
-								)}
+	const navRow = (entry: MemorySection) => {
+		const Icon = SECTION_ICONS[entry.id];
+		const member = members.find((candidate) => candidate.id === entry.id);
+		const isCurrent = entry.id === section?.id;
+		return (
+			<button
+				key={entry.id}
+				type="button"
+				aria-current={isCurrent ? "page" : undefined}
+				className={cn(
+					"relative flex h-11 w-full flex-none cursor-pointer items-center gap-2.5 rounded-lg px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8",
+					isCurrent
+						? "sm:font-medium sm:text-brand"
+						: "hover:bg-secondary sm:text-muted-foreground",
+				)}
+				onClick={() => leave(() => showSection(entry.id))}
+			>
+				{isCurrent ? (
+					<motion.span
+						layoutId="memory-section"
+						transition={{ ...SLIDE, duration: 0.2 }}
+						className="absolute inset-0 hidden rounded-lg bg-brand/12 sm:block"
+					/>
+				) : null}
+				{Icon ? <Icon className="size-4 flex-none" /> : null}
+				{member ? <Avatar member={member} size={16} /> : null}
+				<span className="min-w-0 flex-1 truncate">{entry.label}</span>
+				<ChevronRightIcon className="size-4 flex-none text-muted-foreground sm:hidden" />
+			</button>
+		);
+	};
 
-								<li className={ROW}>
-									<form
-										className="flex min-w-0 flex-1 items-center gap-2"
-										onSubmit={async (event) => {
-											event.preventDefault();
-											const saved = await act(
-												slot.slot,
-												() =>
-													api(`/bot/v1/memory/${slot.slot}`, {
-														method: "POST",
-														body: JSON.stringify({ text: draft }),
-													}),
-												"Could not save that.",
-											);
-											if (saved) setDrafts((current) => ({ ...current, [slot.slot]: "" }));
-										}}
-									>
-										<input
-											className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
-											value={draft}
-											onChange={(event) =>
-												setDrafts((current) => ({ ...current, [slot.slot]: event.target.value }))
-											}
-											placeholder={PLACEHOLDER[slot.slot]}
-											maxLength={500}
-											aria-label={`Add to ${slot.label}`}
-										/>
-										<Button type="submit" disabled={busy !== null || draft.trim() === ""}>
-											Remember
-										</Button>
-									</form>
-								</li>
+	const isEmpty = section?.empty && section.lists.every((list) => list.items.length === 0);
+	const isInside = isMobile && inside;
 
-								{faded.length === 0 ? null : (
-									<Folded summary={`${faded.length} not needed for 90 days`}>
-										{faded.map((entry) => (
-											<li key={entry.id} className={cn(ROW, "group/entry")}>
-												<span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm [overflow-wrap:anywhere]">
-													<span className="text-muted-foreground">{entry.text}</span>
-													<span className="text-sm text-muted-foreground">
-														{entry.kind} · {provenance(entry.source, entry.at)} · left out of recall
-														until brought back
-													</span>
-												</span>
-												<RowActions>
-													<Button
-														variant="secondary"
-														size="lg"
-														disabled={busy !== null}
-														onClick={() =>
-															void act(
-																entry.id,
-																() =>
-																	api(
-																		`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`,
-																		{ method: "PATCH", body: JSON.stringify({ revive: true }) },
-																	),
-																"Could not bring that back.",
-															)
-														}
-													>
-														Bring back
-													</Button>
-													<RowAction
-														label="Forget"
-														disabled={busy !== null}
-														onClick={() =>
-															void act(
-																entry.id,
-																() =>
-																	api(
-																		`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`,
-																		{ method: "DELETE" },
-																	),
-																"Could not forget that.",
-															)
-														}
-													>
-														<XIcon />
-													</RowAction>
-												</RowActions>
-											</li>
-										))}
-									</Folded>
-								)}
-
-								{gone.length === 0 ? null : (
-									<Folded summary={`${gone.length} no longer true`}>
-										{gone.map((entry) => (
-											<li key={entry.id} className={cn(ROW, "group/entry")}>
-												<span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm [overflow-wrap:anywhere]">
-													<span className="text-muted-foreground line-through">{entry.text}</span>
-													<span className="text-sm text-muted-foreground">
-														Retired {when(entry.retired!.at)} · {entry.retired!.reason}
-													</span>
-												</span>
-												<RowActions>
-													<Button
-														variant="secondary"
-														size="lg"
-														disabled={busy !== null}
-														onClick={() =>
-															void act(
-																entry.id,
-																() =>
-																	api(
-																		`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`,
-																		{ method: "PATCH", body: JSON.stringify({ revive: true }) },
-																	),
-																"Could not bring that back.",
-															)
-														}
-													>
-														Still true
-													</Button>
-													<RowAction
-														label="Forget for good"
-														disabled={busy !== null}
-														onClick={() =>
-															void act(
-																entry.id,
-																() =>
-																	api(
-																		`/bot/v1/memory/${slot.slot}/${encodeURIComponent(entry.id)}`,
-																		{ method: "DELETE" },
-																	),
-																"Could not forget that.",
-															)
-														}
-													>
-														<XIcon />
-													</RowAction>
-												</RowActions>
-											</li>
-										))}
-									</Folded>
-								)}
-							</Group>
-						);
-					})}
-
-					<Group
-						title="Playbooks"
-						hint="Rules a Bot wrote for itself with learn, replayed into every brief it gets. Edit them in the Bot's settings."
-					>
-						{view.playbooks.length === 0 ? (
-							<li className={cn(ROW, "text-sm text-muted-foreground")}>No Bots yet.</li>
-						) : (
-							view.playbooks.map((bot) => {
-								const lessons = bot.playbook.filter(matches);
-								if (needle !== "" && lessons.length === 0) return null;
-								const member = members.find((entry) => entry.id === bot.botId);
-								return (
-									<li key={bot.botId} className={cn(ROW, "items-start")}>
-										<span className="flex min-w-0 flex-1 flex-col gap-1 py-1.5 text-sm">
-											<span className="flex items-center gap-2">
-												{member ? <Avatar member={member} size={20} /> : null}
-												{bot.name}
-											</span>
-											{lessons.length === 0 ? (
-												<span className="text-sm text-muted-foreground">Nothing learned yet.</span>
-											) : (
-												<ul className="m-0 list-disc pl-5 text-muted-foreground">
-													{lessons.map((lesson) => (
-														<li key={lesson} className="my-1">
-															{lesson}
-														</li>
-													))}
-												</ul>
-											)}
-										</span>
-									</li>
-								);
-							})
+	return (
+		<MotionConfig reducedMotion="user">
+			<PageFrame
+				title={isInside && section ? section.label : "Memory"}
+				label="Memory"
+				onClose={close}
+				onBack={isInside ? () => leave(() => setInside(false)) : undefined}
+				backLabel="Back to Memory"
+			>
+				<div className="relative flex h-full text-sm">
+					<nav
+						aria-label="Memory"
+						className={cn(
+							"min-h-0 w-full flex-none flex-col overflow-y-auto p-4 sm:flex sm:w-[200px] sm:border-r sm:p-2",
+							inside ? "hidden" : "flex",
 						)}
-					</Group>
-
-					<Group
-						title="Recipes"
-						hint="Work that went well, saved as the brief that worked. HQ briefs a repeat request from it; ask HQ to save one after a job you liked."
 					>
-						{shownRecipes.length === 0 ? (
-							<li className={cn(ROW, "text-sm text-muted-foreground")}>
-								{recipes.length === 0 ? "No recipes yet." : "Nothing matches your search."}
-							</li>
-						) : (
-							shownRecipes.map((recipe) => (
-								<li key={recipe.id} className={cn(ROW, "group/entry")}>
-									<span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm [overflow-wrap:anywhere]">
-										<span>
-											{recipe.name} · {recipe.when}
-										</span>
-										<span className="text-sm text-muted-foreground">
-											{recipe.brief.slice(0, 160)}
-											{recipe.brief.length > 160 ? "…" : ""}
-											{recipe.uses > 0 ? ` · used ${recipe.uses}×` : ""}
-										</span>
-									</span>
-									<RowActions>
-										<RowAction
-											label={`Forget recipe ${recipe.name}`}
-											disabled={busy !== null}
-											onClick={() =>
-												void act(
-													`recipe:${recipe.id}`,
-													() =>
-														api(`/bot/v1/recipes/${encodeURIComponent(recipe.id)}`, {
-															method: "DELETE",
-														}),
-													"Could not forget that recipe.",
-												)
-											}
-										>
-											<XIcon />
-										</RowAction>
-									</RowActions>
-								</li>
-							))
+						<Autocomplete
+							items={searchGroups(sections)}
+							itemToStringValue={(found: Found) => found.item.text}
+							value={query}
+							onValueChange={handleQueryChange}
+							autoHighlight
+						>
+							<AutocompleteInput placeholder="Search memory" aria-label="Search memory">
+								<SearchIcon />
+							</AutocompleteInput>
+							<AutocompleteContent className="sm:w-75">
+								<AutocompleteEmpty>Nothing found</AutocompleteEmpty>
+								<AutocompleteList>
+									{(group: FoundGroup) => (
+										<AutocompleteGroup key={group.value} items={group.items}>
+											<AutocompleteGroupLabel>{group.value}</AutocompleteGroupLabel>
+											<AutocompleteCollection>
+												{(found: Found) => (
+													<AutocompleteItem
+														key={found.item.key}
+														value={found}
+														className="py-3 [overflow-wrap:anywhere] sm:py-2"
+														onClick={() => openFound(found)}
+													>
+														<span className="min-w-0">
+															<Marked text={found.item.text} query={query} />
+														</span>
+													</AutocompleteItem>
+												)}
+											</AutocompleteCollection>
+										</AutocompleteGroup>
+									)}
+								</AutocompleteList>
+							</AutocompleteContent>
+						</Autocomplete>
+						<div className="mt-3 flex flex-col sm:mt-2 sm:gap-0.5">
+							{sections.slice(0, 3).map(navRow)}
+							{sections.length > 3 ? (
+								<h2 className="m-0 px-3 pt-5 pb-2 text-xs font-medium text-muted-foreground">
+									Bots
+								</h2>
+							) : null}
+							{sections.slice(3).map(navRow)}
+						</div>
+					</nav>
+					<motion.div
+						layoutScroll
+						key={section?.id}
+						className={cn(
+							"min-h-0 min-w-0 flex-1 overflow-y-auto sm:block",
+							inside ? "block" : "hidden",
 						)}
-					</Group>
-				</PageBody>
+					>
+						<div className="mx-auto flex w-full max-w-[744px] flex-col gap-7 px-1 pt-4 pb-22 motion-safe:animate-in motion-safe:duration-240 motion-safe:ease-smooth-out fade-in-0 slide-in-from-right-6 sm:px-3 sm:pt-6 sm:slide-in-from-right-0">
+							{view === null && !failed ? <Loading /> : null}
+							{view === null && failed ? (
+								<Message>
+									Memory couldn&apos;t open.
+									<Button variant="secondary" onClick={() => void load()}>
+										Try again
+									</Button>
+								</Message>
+							) : null}
+							{isEmpty ? <Message>{section.empty}</Message> : section?.lists.map(renderList)}
+						</div>
+					</motion.div>
+					{toast ? (
+						<div
+							key={toast.text}
+							role="status"
+							className="absolute inset-x-0 bottom-6 z-10 mx-auto flex w-fit items-center gap-3 rounded-xl bg-popover py-1.5 pr-1.5 pl-4 whitespace-nowrap shadow-float motion-safe:animate-in motion-safe:duration-240 motion-safe:ease-smooth-out fade-in-0 slide-in-from-bottom-2"
+						>
+							{toast.text}
+							<Button variant="secondary" onClick={() => void undo()}>
+								Undo
+							</Button>
+						</div>
+					) : null}
+				</div>
+			</PageFrame>
+			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
+		</MotionConfig>
+	);
+}
+
+/** One line of a list. It slides to its new place when a line above it comes or goes. */
+function Row({ highlights = false, children }: { highlights?: boolean; children: ReactNode }) {
+	return (
+		<motion.li
+			layout="position"
+			initial={{ opacity: 0, y: -6 }}
+			animate={{ opacity: 1, y: 0 }}
+			transition={SLIDE}
+			className={cn(
+				"relative before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-border before:transition-opacity",
+				highlights && "hover:before:opacity-0 hover:[&+li]:before:opacity-0",
 			)}
-		</PageFrame>
-	);
-}
-
-function Group({
-	title,
-	count,
-	hint,
-	children,
-}: {
-	title: string;
-	count?: string;
-	hint: string;
-	children: ReactNode;
-}) {
-	return (
-		<section className="flex flex-col gap-2">
-			<div className="flex min-h-6 items-center justify-between gap-2 px-1.5">
-				<h3 className="m-0 text-sm font-medium">{title}</h3>
-				{count ? <span className="text-sm text-muted-foreground tabular-nums">{count}</span> : null}
-			</div>
-			<ul className="m-0 list-none border-b border-border p-0">{children}</ul>
-			<p className="m-0 px-1.5 text-sm text-muted-foreground">{hint}</p>
-		</section>
-	);
-}
-
-/** A row's buttons: hidden until the row is pointed at or focused, always shown on touch. */
-function RowActions({ children }: { children: ReactNode }) {
-	return (
-		<span className="flex flex-none items-center gap-1 opacity-0 group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 pointer-coarse:opacity-100">
-			{children}
-		</span>
-	);
-}
-
-function RowAction({
-	label,
-	disabled,
-	onClick,
-	children,
-}: {
-	label: string;
-	disabled?: boolean;
-	onClick: () => void;
-	children: ReactNode;
-}) {
-	return (
-		<Button
-			variant="ghost"
-			size="icon"
-			className="text-muted-foreground hover:text-foreground"
-			aria-label={label}
-			title={label}
-			disabled={disabled}
-			onClick={onClick}
 		>
 			{children}
-		</Button>
+		</motion.li>
 	);
 }
 
-/** Memories kept out of the main list, folded until asked for. */
-function Folded({ summary, children }: { summary: string; children: ReactNode }) {
+function Editor({
+	edit,
+	onChange,
+	onKeyDown,
+	onCancel,
+	onSave,
+	onTakeCurrent,
+}: {
+	edit: Edit;
+	onChange: (draft: string) => void;
+	onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+	onCancel: () => void;
+	onSave: () => void;
+	onTakeCurrent: () => void;
+}) {
+	const moveCursorToEnd = (field: HTMLTextAreaElement) =>
+		field.setSelectionRange(field.value.length, field.value.length);
 	return (
-		<li className="border-t border-border first:border-t-0">
-			<Collapsible>
-				<CollapsibleTrigger className="group/fold relative isolate flex min-h-12 w-full cursor-pointer items-center gap-2 px-1.5 text-sm text-muted-foreground before:absolute before:inset-y-0 before:-inset-x-1.5 before:-z-10 before:rounded-lg hover:text-foreground focus-visible:outline-none focus-visible:before:ring-2 focus-visible:before:ring-ring">
-					<ChevronRightIcon className="size-4 transition-transform group-aria-expanded/fold:rotate-90" />
-					{summary}
-				</CollapsibleTrigger>
-				<CollapsibleContent>
-					<ul className="m-0 list-none border-t border-border p-0">{children}</ul>
-				</CollapsibleContent>
-			</Collapsible>
-		</li>
+		<div className="flex flex-col gap-2 px-3 pt-2 pb-3">
+			{edit.field ? <span className="text-muted-foreground">{edit.field.label}</span> : null}
+			<Textarea
+				id={EDITOR_ID}
+				rows={1}
+				autoFocus
+				value={edit.draft}
+				readOnly={edit.saving}
+				maxLength={maxLengthOf(edit)}
+				aria-label={edit.field?.label ?? "Text"}
+				aria-invalid={edit.error !== null}
+				aria-describedby={edit.error === null ? undefined : `${EDITOR_ID}-error`}
+				className="min-h-0 resize-none bg-secondary"
+				onFocus={(event) => moveCursorToEnd(event.currentTarget)}
+				onChange={(event) => onChange(event.target.value)}
+				onKeyDown={onKeyDown}
+			/>
+			<AnimatedCollapse gap={0.5}>
+				{edit.error ? (
+					<p id={`${EDITOR_ID}-error`} role="alert" className="m-0 text-destructive">
+						{edit.error}
+					</p>
+				) : null}
+			</AnimatedCollapse>
+			<div className="flex justify-end gap-2">
+				{edit.current === null ? (
+					<Button variant="ghost" disabled={edit.saving} onClick={onCancel}>
+						Cancel
+					</Button>
+				) : (
+					<Button variant="ghost" onClick={onTakeCurrent}>
+						Use the new one
+					</Button>
+				)}
+				<Button disabled={edit.saving || !isChanged(edit)} aria-busy={edit.saving} onClick={onSave}>
+					<span className="relative">
+						<span className={cn(edit.saving && "opacity-0")}>
+							{edit.current === null ? "Save" : "Save mine"}
+						</span>
+						{edit.saving ? <Spinner className="absolute inset-0 m-auto" /> : null}
+					</span>
+				</Button>
+			</div>
+		</div>
 	);
+}
+
+function maxLengthOf({ list, field }: Edit): number {
+	if (field !== null) return 200;
+	if (list.kind === "lesson") return 300;
+	if (list.kind === "instruction") return 4_000;
+	return 500;
+}
+
+function Message({ children }: { children: ReactNode }) {
+	return (
+		<div className="flex flex-col items-center gap-3 py-40 text-center text-muted-foreground">
+			{children}
+		</div>
+	);
+}
+
+function Loading() {
+	return ["first", "second", "third"].map((name) => (
+		<div key={name} aria-busy className="flex flex-col gap-7 px-3 py-2.5">
+			<Skeleton className="h-3 w-28" />
+			<Skeleton className="h-3 w-3/4" />
+			<Skeleton className="h-3 w-1/2" />
+		</div>
+	));
 }

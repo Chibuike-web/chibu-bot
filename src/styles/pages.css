@@ -1,2 +1,9 @@
 @theme {
+	--animate-row-saved: row-saved 1.4s ease-out;
+
+	@keyframes row-saved {
+		from {
+			background-color: color-mix(in srgb, var(--success) 22%, transparent);
+		}
+	}
 }
