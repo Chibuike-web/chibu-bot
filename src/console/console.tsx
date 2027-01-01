@@ -94,7 +94,6 @@ export function Console({ children }: { children: ReactNode }) {
 	const { width: panelWidth } = usePanelWidth();
 	const panelOpen = isTablet ? tabletPanelOpen : savedPanelOpen;
 	const [rosterChoice, setRosterOpen] = useState<boolean | null>(null);
-	const rosterOpen = rosterChoice ?? (isMobile && bot === undefined);
 	const [computer, setComputer] = useState<{ botId: string; requestId: string | null } | null>(
 		null,
 	);
@@ -102,6 +101,8 @@ export function Console({ children }: { children: ReactNode }) {
 	const [page, setPage] = useState<{ readonly page: Page; readonly item: string | null } | null>(
 		null,
 	);
+	const dialogOpen = page !== null || hiring || computer !== null || (isMobile && panelOpen);
+	const rosterOpen = !dialogOpen && (rosterChoice ?? (isMobile && bot === undefined));
 	const memoryPage = useRef<MemoryHandle>(null);
 	const [hover, setHover] = useState<Hover | null>(null);
 	const [resizing, setResizing] = useState(false);
