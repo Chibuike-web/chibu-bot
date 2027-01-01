@@ -16,13 +16,6 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -31,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { cityOf, type Day, nextRun } from "../../agent/lib/schedule";
 import { api, SignedOutError } from "./api";
 import { Avatar } from "./avatar";
+import { PhoneDrawer } from "./phone-drawer";
+import { PickList } from "./pick-list";
 import {
 	isLocalTimezone,
 	localTimezone,
@@ -97,6 +92,7 @@ function SearchPicker({
 	search: (query: string) => readonly { value: string; label: string }[];
 	onPick: (value: string) => void;
 }) {
+	const isMobile = useMediaQuery("(width < 40rem)");
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const changeOpen = (next: boolean) => {
@@ -107,6 +103,59 @@ function SearchPicker({
 		onPick(picked);
 		setOpen(false);
 	};
+	const list = (
+		<Command shouldFilter={false} defaultValue={value} className="bg-transparent p-0">
+			<CommandPrimitive.Input
+				value={query}
+				onValueChange={setQuery}
+				placeholder={placeholder}
+				aria-label={placeholder}
+				className="mb-1 h-10 w-full flex-none rounded-lg bg-secondary px-3 text-base outline-none placeholder:text-faint sm:h-8 sm:px-2 sm:text-sm"
+			/>
+			<CommandList className="max-h-none min-h-0 flex-1 touch-auto scroll-py-0 sm:max-h-40">
+				<CommandEmpty className="px-3 py-1.5 text-left text-muted-foreground sm:px-2">
+					{empty}
+				</CommandEmpty>
+				{search(query).map((option) => (
+					<CommandItem
+						key={option.value}
+						value={option.value}
+						data-checked={option.value === value}
+						onSelect={pick}
+						className="min-h-11 justify-between px-3 sm:min-h-8 sm:px-2"
+					>
+						{option.label}
+					</CommandItem>
+				))}
+			</CommandList>
+		</Command>
+	);
+
+	if (isMobile)
+		return (
+			<>
+				<button
+					type="button"
+					className={PICKER}
+					aria-label={`${label}: ${text}`}
+					aria-haspopup="dialog"
+					aria-expanded={open}
+					onClick={() => changeOpen(true)}
+				>
+					{text}
+					<ChevronDownIcon className="size-4 text-faint" />
+				</button>
+				<PhoneDrawer
+					label={label}
+					open={open}
+					onClose={() => changeOpen(false)}
+					className="h-[85dvh]"
+				>
+					<div className="flex min-h-0 flex-1 flex-col px-4 pt-2 pb-4">{list}</div>
+				</PhoneDrawer>
+			</>
+		);
+
 	return (
 		<Popover open={open} onOpenChange={changeOpen}>
 			<PopoverTrigger type="button" className={PICKER} aria-label={`${label}: ${text}`}>
@@ -114,31 +163,7 @@ function SearchPicker({
 				<ChevronDownIcon className="size-4 text-faint" />
 			</PopoverTrigger>
 			<PopoverContent align="end" className="w-60 rounded-xl p-1">
-				<Command shouldFilter={false} defaultValue={value} className="bg-transparent p-0">
-					<CommandPrimitive.Input
-						value={query}
-						onValueChange={setQuery}
-						placeholder={placeholder}
-						aria-label={placeholder}
-						className="mb-1 h-8 w-full flex-none rounded-lg bg-secondary px-2 text-sm outline-none placeholder:text-faint"
-					/>
-					<CommandList className="max-h-40 scroll-py-0">
-						<CommandEmpty className="px-2 py-1.5 text-left text-muted-foreground">
-							{empty}
-						</CommandEmpty>
-						{search(query).map((option) => (
-							<CommandItem
-								key={option.value}
-								value={option.value}
-								data-checked={option.value === value}
-								onSelect={pick}
-								className="justify-between"
-							>
-								{option.label}
-							</CommandItem>
-						))}
-					</CommandList>
-				</Command>
+				{list}
 			</PopoverContent>
 		</Popover>
 	);
@@ -205,9 +230,9 @@ function RoutineForm({
 	const minutes = Number(count) * unit;
 	const plural = count === "1" ? "" : "s";
 	const units = [
-		{ value: 1, label: `minute${plural}` },
-		{ value: 60, label: `hour${plural}` },
-		{ value: 1440, label: `day${plural}` },
+		{ value: "1", label: `minute${plural}` },
+		{ value: "60", label: `hour${plural}` },
+		{ value: "1440", label: `day${plural}` },
 	];
 	const [hour = 0, minute = 0] = time.split(":").map(Number);
 	let onDays: readonly Day[] = [];
@@ -297,7 +322,7 @@ function RoutineForm({
 					</p>
 				) : null}
 			</AnimatedCollapse>
-			<div className="mt-12 flex flex-col-reverse gap-2 *:h-10 sm:flex-row sm:justify-end sm:*:h-8">
+			<div className="mt-12 flex justify-end gap-2">
 				<Button autoFocus variant="secondary" disabled={busy} onClick={() => showStop(false)}>
 					Keep it
 				</Button>
@@ -349,25 +374,16 @@ function RoutineForm({
 				<div className="mt-5 divide-y divide-border rounded-xl bg-secondary">
 					<div>
 						<Row label="Repeats">
-							<Select
-								items={
+							<PickList
+								label="Repeats"
+								options={
 									initial === "once" ? [{ value: "once", label: "Once only" }, ...REPEATS] : REPEATS
 								}
 								value={repeats}
-								onValueChange={(value) => setRepeats(value as Repeats)}
-							>
-								<SelectTrigger aria-label="Repeats" className={cn(PICKER, "w-40 sm:w-fit")}>
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent align="end" sideOffset={4}>
-									{initial === "once" ? <SelectItem value="once">Once only</SelectItem> : null}
-									{REPEATS.map((entry) => (
-										<SelectItem key={entry.value} value={entry.value}>
-											{entry.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+								align="end"
+								className={PICKER}
+								onPick={setRepeats}
+							/>
 						</Row>
 						{repeats === "days" ? (
 							<ToggleGroup
@@ -402,22 +418,14 @@ function RoutineForm({
 									maxLength={6}
 									className="h-8 w-14 rounded-lg bg-secondary text-center text-foreground tabular-nums outline-none focus:ring-2 focus:ring-brand aria-invalid:ring-2 aria-invalid:ring-destructive"
 								/>
-								<Select
-									items={units}
-									value={unit}
-									onValueChange={(value) => setUnit(Number(value))}
-								>
-									<SelectTrigger aria-label="Unit" className={cn(PICKER, "w-28 sm:w-fit")}>
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent align="end" sideOffset={4}>
-										{units.map((entry) => (
-											<SelectItem key={entry.value} value={entry.value}>
-												{entry.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+								<PickList
+									label="Unit"
+									options={units}
+									value={String(unit)}
+									align="end"
+									className={PICKER}
+									onPick={(value) => setUnit(Number(value))}
+								/>
 							</div>
 						</Row>
 					) : null}

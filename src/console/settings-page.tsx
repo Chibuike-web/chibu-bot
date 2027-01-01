@@ -43,13 +43,6 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -57,6 +50,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { api, errorMessage, SignedOutError } from "./api";
 import { ModelsSection } from "./models-page";
 import { NotificationsSection } from "./notifications-section";
+import { PickList } from "./pick-list";
 import { TelegramSection } from "./telegram-section";
 import { PageBody, PageError, PageFrame } from "./usage-page";
 
@@ -581,28 +575,21 @@ function ChoiceControl({
 	onSave: (value: unknown) => Promise<boolean>;
 }) {
 	const [saving, startSaving] = useTransition();
-	const choose = (next: string | null) =>
+	const choose = (next: string) =>
 		startSaving(async () => {
 			await onSave(next === "" ? null : next);
 		});
 	return (
-		<Select
-			items={options}
+		<PickList
+			label={setting.label}
+			options={options}
 			value={setting.value ?? ""}
+			placeholder={setting.fallback}
 			disabled={disabled || saving}
-			onValueChange={choose}
-		>
-			<SelectTrigger className="w-full @xl:w-[200px]" aria-label={setting.label}>
-				<SelectValue placeholder={setting.fallback} />
-			</SelectTrigger>
-			<SelectContent align="end">
-				{options.map((option) => (
-					<SelectItem key={option.value} value={option.value}>
-						{option.label}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+			align="end"
+			className="w-full @xl:w-[200px]"
+			onPick={choose}
+		/>
 	);
 }
 

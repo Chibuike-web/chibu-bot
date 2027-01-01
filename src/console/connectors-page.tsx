@@ -35,14 +35,8 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import { BrandMark } from "./brands";
@@ -56,6 +50,8 @@ import {
 } from "../../agent/lib/catalog";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
+import { PhoneDrawer } from "./phone-drawer";
+import { PickList } from "./pick-list";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { Faint, PageBody, PageError, PageFrame, PageSection } from "./usage-page";
 
@@ -197,23 +193,15 @@ function GateSelect({
 	align?: "start" | "end";
 }) {
 	return (
-		<Select
-			items={GATE_ITEMS}
+		<PickList
+			label="Ask me first"
+			options={GATE_ITEMS}
 			value={value}
 			disabled={disabled}
-			onValueChange={(next) => next !== null && onChange(next as ConnectorGate)}
-		>
-			<SelectTrigger className={cn("min-w-0", className)}>
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent align={align}>
-				{GATE_ITEMS.map((item) => (
-					<SelectItem key={item.value} value={item.value}>
-						{item.label}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+			align={align}
+			className={cn("min-w-0", className)}
+			onPick={onChange}
+		/>
 	);
 }
 
@@ -369,7 +357,7 @@ async function signIn(connectorId: string): Promise<string | null> {
 }
 
 /** What is being added: a catalog entry that needs a key, or a custom MCP server. */
-type Adding = { kind: "catalog"; entry: CatalogEntry } | { kind: "custom" } | null;
+type Adding = { kind: "catalog"; entry: CatalogEntry } | { kind: "custom" };
 
 /**
  * Connectors, as a page: what is connected, what can be, and one screen per
@@ -389,7 +377,9 @@ export function ConnectorsPage({
 	const [connectAvailable, setConnectAvailable] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
-	const [adding, setAdding] = useState<Adding>(null);
+	const isMobile = useMediaQuery("(width < 40rem)");
+	const [adding, setAdding] = useState<Adding>({ kind: "custom" });
+	const [isAdding, setIsAdding] = useState(false);
 	const [prompt, setPrompt] = useState<Prompt | null>(null);
 
 	const load = useCallback(async () => {
@@ -422,13 +412,13 @@ export function ConnectorsPage({
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || adding !== null || prompt !== null) return;
+			if (event.key !== "Escape" || isAdding || prompt !== null) return;
 			if (selectedId !== null) select(null);
 			else onClose();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [adding, onClose, prompt, select, selectedId]);
+	}, [isAdding, onClose, prompt, select, selectedId]);
 
 	/** Runs one change, shows its error if any, and refreshes. */
 	const act = async (
@@ -487,7 +477,11 @@ export function ConnectorsPage({
 			},
 		});
 
-	const closeAdding = () => setAdding(null);
+	const openAdding = (next: Adding) => {
+		setAdding(next);
+		setIsAdding(true);
+	};
+	const closeAdding = () => setIsAdding(false);
 	const finishAdding = async () => {
 		await load();
 		closeAdding();
@@ -538,7 +532,7 @@ export function ConnectorsPage({
 			} finally {
 				setBusy(null);
 			}
-		} else setAdding({ kind: "catalog", entry });
+		} else openAdding({ kind: "catalog", entry });
 	};
 
 	const selected = connectors?.find((connector) => connector.id === selectedId) ?? null;
@@ -568,6 +562,15 @@ export function ConnectorsPage({
 		startWanted(wanted.current);
 		wanted.current = null;
 	}, [connectors]);
+
+	const addForm = (
+		<AddForm
+			adding={adding}
+			connectAvailable={connectAvailable}
+			onCancel={closeAdding}
+			onAdded={finishAdding}
+		/>
+	);
 
 	return (
 		<PageFrame
@@ -694,7 +697,7 @@ export function ConnectorsPage({
 								title="Custom MCP server"
 								line="Any server that speaks MCP over https"
 								aside={
-									<Button variant="secondary" onClick={() => setAdding({ kind: "custom" })}>
+									<Button variant="secondary" onClick={() => openAdding({ kind: "custom" })}>
 										Add
 									</Button>
 								}
@@ -716,18 +719,15 @@ export function ConnectorsPage({
 				</PageBody>
 			)}
 
-			<Dialog open={adding !== null} onOpenChange={(open) => (open ? undefined : closeAdding())}>
-				<DialogContent>
-					{adding ? (
-						<AddForm
-							adding={adding}
-							connectAvailable={connectAvailable}
-							onCancel={closeAdding}
-							onAdded={finishAdding}
-						/>
-					) : null}
-				</DialogContent>
-			</Dialog>
+			{isMobile ? (
+				<PhoneDrawer label="Connect an app" open={isAdding} onClose={closeAdding}>
+					{addForm}
+				</PhoneDrawer>
+			) : (
+				<Dialog open={isAdding} onOpenChange={setIsAdding}>
+					<DialogContent>{addForm}</DialogContent>
+				</Dialog>
+			)}
 			<PromptDialog prompt={prompt} onClose={() => setPrompt(null)} />
 		</PageFrame>
 	);
@@ -1041,7 +1041,7 @@ function AddForm({
 	onCancel,
 	onAdded,
 }: {
-	adding: NonNullable<Adding>;
+	adding: Adding;
 	/** This is a Vercel deployment, where Vercel Connect can sign connectors in. */
 	connectAvailable: boolean;
 	onCancel: () => void;
@@ -1072,7 +1072,7 @@ function AddForm({
 
 	const clearFailure = () => setFailure(null);
 
-	const changeKind = (next: ConnectorKeyKind | null) => {
+	const changeKind = (next: ConnectorKeyKind) => {
 		if (next === null) return;
 		setKind(next);
 		clearFailure();
@@ -1123,12 +1123,12 @@ function AddForm({
 
 	return (
 		<Form className="flex min-h-0 flex-col" onChange={clearFailure} onSubmit={submit}>
-			<DialogHeader>
+			<DialogHeader className="border-b-0 sm:border-b">
 				<DialogTitle>
 					{adding.kind === "catalog" ? `Connect ${adding.entry.label}` : "Custom MCP server"}
 				</DialogTitle>
 			</DialogHeader>
-			<DialogBody className="pb-8">
+			<DialogBody className="pt-1 pb-8 sm:pt-4">
 				{adding.kind === "catalog" ? (
 					<>
 						{adding.entry.keyHelp ? (
@@ -1201,22 +1201,15 @@ function AddForm({
 							/>
 						</FormField>
 						<FormField label="Key" id={field("kind")} error={errorOn("kind")}>
-							<Select items={kinds} value={kind} onValueChange={changeKind}>
-								<SelectTrigger
-									id={field("kind")}
-									aria-invalid={errorOn("kind") !== null}
-									className="w-full"
-								>
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{kinds.map((item) => (
-										<SelectItem key={item.value} value={item.value}>
-											{item.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							<PickList
+								label="Key"
+								id={field("kind")}
+								options={kinds}
+								value={kind}
+								invalid={errorOn("kind") !== null}
+								className="w-full"
+								onPick={changeKind}
+							/>
 						</FormField>
 						{kind === "none" ? (
 							<Faint>
@@ -1303,7 +1296,7 @@ function AddForm({
 					{failure?.field === null ? <FieldError>{failure.error}</FieldError> : null}
 				</AnimatedCollapse>
 			</DialogBody>
-			<DialogFooter>
+			<DialogFooter className="border-t-0 *:h-10 sm:border-t sm:*:h-8">
 				<Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
 					Cancel
 				</Button>

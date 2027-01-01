@@ -15,6 +15,7 @@ import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
 import { type MemoryHandle, MemoryPage } from "./memory-page";
 import { useProfileEditor } from "./panel";
+import { PhoneDrawer } from "./phone-drawer";
 import { usePanelWidth } from "./panel-frame";
 import { ConnectorsPage } from "./connectors-page";
 import { UsagePage } from "./usage-page";
@@ -40,29 +41,41 @@ function savedIds(json: string): Set<string> {
 /**
  * Usage, Memory, Models, Settings and Connectors open in a dialog over the
  * console rather than as pages of their own, so a click on the dimmed
- * console, or Escape, is the way back.
+ * console, or Escape, is the way back. On a phone they are drawers.
  */
 function PageDialog({
 	label,
 	open,
+	isDrawer,
 	onClose,
 	children,
 }: {
 	label: string;
 	open: boolean;
+	isDrawer: boolean;
 	onClose: () => void;
 	children: ReactNode;
 }) {
 	return (
-		<Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-			<DialogContent
-				showCloseButton={false}
-				className="h-[min(1080px,calc(100dvh-2rem))] w-[min(1280px,calc(100%-2rem))] bg-background text-foreground shadow-dialog sm:max-w-none"
+		<>
+			<PhoneDrawer
+				label={label}
+				open={open && isDrawer}
+				onClose={onClose}
+				className="h-dvh bg-background"
 			>
-				<DialogTitle className="sr-only">{label}</DialogTitle>
 				{children}
-			</DialogContent>
-		</Dialog>
+			</PhoneDrawer>
+			<Dialog open={open && !isDrawer} onOpenChange={(next) => (next ? undefined : onClose())}>
+				<DialogContent
+					showCloseButton={false}
+					className="h-[min(1080px,calc(100dvh-2rem))] w-[min(1280px,calc(100%-2rem))] bg-background text-foreground shadow-dialog sm:max-w-none"
+				>
+					<DialogTitle className="sr-only">{label}</DialogTitle>
+					{children}
+				</DialogContent>
+			</Dialog>
+		</>
 	);
 }
 
@@ -101,6 +114,13 @@ export function Console({ children }: { children: ReactNode }) {
 	const [page, setPage] = useState<{ readonly page: Page; readonly item: string | null } | null>(
 		null,
 	);
+	// The page stays drawn while its dialog closes, and a turned phone keeps what was typed in it.
+	const [shownPage, setShownPage] = useState(page);
+	const [isPageDrawer, setIsPageDrawer] = useState(false);
+	if (page !== null && page !== shownPage) {
+		setShownPage(page);
+		setIsPageDrawer(isMobile);
+	}
 	const dialogOpen = page !== null || hiring || computer !== null || (isMobile && panelOpen);
 	const rosterOpen = !dialogOpen && (rosterChoice ?? (isMobile && bot === undefined));
 	const memoryPage = useRef<MemoryHandle>(null);
@@ -323,34 +343,35 @@ export function Console({ children }: { children: ReactNode }) {
 
 			<PageDialog
 				open={page !== null}
+				isDrawer={isPageDrawer}
 				onClose={leavePage}
 				label={
-					page?.page === "usage"
+					shownPage?.page === "usage"
 						? "Usage"
-						: page?.page === "memory"
+						: shownPage?.page === "memory"
 							? "Memory"
-							: page?.page === "models"
+							: shownPage?.page === "models"
 								? "Models"
-								: page?.page === "settings"
+								: shownPage?.page === "settings"
 									? "Settings"
 									: "Connectors"
 				}
 			>
-				{page?.page === "usage" ? <UsagePage onClose={closePage} members={members} /> : null}
-				{page?.page === "memory" ? (
+				{shownPage?.page === "usage" ? <UsagePage onClose={closePage} members={members} /> : null}
+				{shownPage?.page === "memory" ? (
 					<MemoryPage ref={memoryPage} onClose={closePage} members={members} />
 				) : null}
-				{page?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
-				{page?.page === "settings" ? (
+				{shownPage?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
+				{shownPage?.page === "settings" ? (
 					<SettingsPage
-						key={page.item}
-						initialArea={page.item}
+						key={shownPage.item}
+						initialArea={shownPage.item}
 						exportable={board.exportable === true}
 						onClose={closePage}
 					/>
 				) : null}
-				{page?.page === "connectors" ? (
-					<ConnectorsPage initialId={page.item} onClose={closePage} />
+				{shownPage?.page === "connectors" ? (
+					<ConnectorsPage initialId={shownPage.item} onClose={closePage} />
 				) : null}
 			</PageDialog>
 

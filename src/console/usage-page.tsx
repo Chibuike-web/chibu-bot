@@ -28,15 +28,10 @@ import {
 import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Tabs, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+
+import { PickList } from "./pick-list";
 
 interface Line {
 	readonly usage: UsageLike;
@@ -278,7 +273,7 @@ const axisLabel = (value: number, measure: Measure) => {
 
 function Total({ label, value, detail }: { label: string; value: string; detail?: string }) {
 	return (
-		<li className="flex min-w-0 flex-col gap-0.5 border-border p-3 last:odd:col-span-2 even:border-l nth-[n+3]:border-t sm:px-4 sm:py-3.5 sm:not-first:border-l sm:last:odd:col-span-1 sm:nth-[n+3]:border-t-0">
+		<li className="flex min-w-0 flex-col gap-0.5 border-border px-4 py-3 not-first:border-t sm:py-3.5 sm:not-first:border-t-0 sm:not-first:border-l">
 			<span className="text-muted-foreground">{label}</span>
 			<span className="text-xl font-medium tabular-nums">{value}</span>
 			{detail ? <span className="text-muted-foreground tabular-nums">{detail}</span> : null}
@@ -352,7 +347,8 @@ const RANGES: readonly Range[] = [
 ];
 
 const quiet = "text-sm text-faint";
-const TABS = "relative gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9";
+const TABS =
+	"relative w-full gap-0.5 rounded-xl bg-secondary p-1 group-data-horizontal/tabs:h-9 sm:w-fit";
 const TRIGGER =
 	"relative z-1 h-7 rounded-lg px-3 text-sm text-muted-foreground data-active:bg-transparent data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent";
 const INDICATOR = "rounded-lg bg-card shadow-raised dark:bg-selected dark:shadow-none";
@@ -510,6 +506,8 @@ export function UsagePage({
 	const [report, setReport] = useState<Report | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [range, setRange] = useState<Range>(LAST_30_DAYS);
+	const pickRange = (value: string) =>
+		setRange(RANGES.find((option) => option.value === value) ?? LAST_30_DAYS);
 	const [pickedMeasure, setPickedMeasure] = useState<Measure>("cost");
 	const [breakdown, setBreakdown] = useState<"who" | "models" | "jobs">("who");
 
@@ -621,26 +619,15 @@ export function UsagePage({
 
 			{report ? (
 				<PageBody>
-					<div className="flex flex-wrap items-center justify-between gap-3">
+					<div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
 						<div className="flex items-center gap-3">
-							<Select
-								items={RANGES}
+							<PickList
+								label="Period"
+								options={RANGES}
 								value={range.value}
-								onValueChange={(next) =>
-									setRange(RANGES.find((option) => option.value === next) ?? range)
-								}
-							>
-								<SelectTrigger aria-label="Period" className="h-9 w-36 sm:w-fit">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{RANGES.map((option) => (
-										<SelectItem key={option.value} value={option.value}>
-											{option.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+								className="h-9 w-full sm:w-fit"
+								onPick={pickRange}
+							/>
 							{range.days !== null && range.days > 1 && inRange[0] && today ? (
 								<span className={cn(quiet, "hidden sm:inline")}>
 									{shortDay(inRange[0].day)} to {shortDay(today.day)}
@@ -663,7 +650,7 @@ export function UsagePage({
 						aria-label={`Totals, ${range.label.toLowerCase()}`}
 						className="flex flex-col gap-4 text-sm"
 					>
-						<ul className="m-0 grid list-none grid-cols-2 rounded-xl border border-border bg-card p-0 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+						<ul className="m-0 grid list-none rounded-xl border border-border bg-card p-0 sm:auto-cols-fr sm:grid-flow-col">
 							<Total label="Spent" value={unpriced ? "—" : usd(spent)} detail={spentDetail()} />
 							<Total
 								label="Tokens"

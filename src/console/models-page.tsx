@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronRightIcon, EyeIcon, TriangleAlertIcon } from "lucide-react";
+import { ChevronRightIcon, EyeIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useState } from "react";
 
 import { AnimatedCollapse } from "@/components/ui/animated-collapse";
+import { Button } from "@/components/ui/button";
 import {
 	Command,
 	CommandEmpty,
@@ -15,9 +16,11 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 import { api, errorMessage, SignedOutError } from "./api";
 import { BrandMark } from "./brands";
+import { PhoneDrawer } from "./phone-drawer";
 import { Faint, PageBody, PageError, PageFrame } from "./usage-page";
 
 /**
@@ -126,7 +129,9 @@ export function ModelsPage({ onClose }: { onClose: () => void }) {
 export function ModelsSection() {
 	const [report, setReport] = useState<Report | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const [picking, setPicking] = useState<Role | null>(null);
+	const isMobile = useMediaQuery("(width < 40rem)");
+	const [role, setRole] = useState<Role>("hq");
+	const [picking, setPicking] = useState(false);
 
 	const load = useCallback(async () => {
 		try {
@@ -181,8 +186,17 @@ export function ModelsSection() {
 	);
 	const openPicker = (role: Role) => {
 		setError(null);
-		setPicking(role);
+		setRole(role);
+		setPicking(true);
 	};
+	const closePicker = () => setPicking(false);
+	const pick = async (id: string | null) => {
+		if (await save({ roles: { [role]: id } })) closePicker();
+	};
+	const picker =
+		report === null ? null : (
+			<Picker report={report} role={role} error={error} onClose={closePicker} onPick={pick} />
+		);
 	const freeDefault = report?.freeDefault ? byId.get(report.freeDefault.id) : undefined;
 
 	return (
@@ -263,7 +277,7 @@ export function ModelsSection() {
 									row={row}
 									model={byId.get(row.resolved.id)}
 									editable={report.editable}
-									picking={picking === row.role}
+									picking={picking && role === row.role}
 									onPick={() => openPicker(row.role)}
 								/>
 							))}
@@ -284,17 +298,24 @@ export function ModelsSection() {
 				</PageBody>
 			)}
 
-			{report !== null && picking !== null ? (
-				<Picker
-					report={report}
-					role={picking}
-					error={error}
-					onClose={() => setPicking(null)}
-					onPick={async (id) => {
-						if (await save({ roles: { [picking]: id } })) setPicking(null);
-					}}
-				/>
-			) : null}
+			{isMobile ? (
+				<PhoneDrawer label="Pick a model" open={picking} onClose={closePicker}>
+					{picker}
+					<Button
+						variant="ghost"
+						size="icon"
+						className="absolute top-5.5 right-2 text-muted-foreground"
+						aria-label="Close"
+						onClick={closePicker}
+					>
+						<XIcon />
+					</Button>
+				</PhoneDrawer>
+			) : (
+				<Dialog open={picking} onOpenChange={setPicking}>
+					<DialogContent>{picker}</DialogContent>
+				</Dialog>
+			)}
 		</>
 	);
 }
@@ -379,79 +400,77 @@ function Picker({
 	const defaultMaker = defaultId.split("/")[0]!;
 	const defaultModel = report.catalog.models.find((model) => model.id === defaultId);
 	return (
-		<Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>Model for {ROLES[role].label}</DialogTitle>
-				</DialogHeader>
-				<Command className="min-h-0 flex-1 rounded-none bg-transparent p-0">
-					<div className="flex-none px-4 pt-4 pb-2">
-						<CommandInput value={query} onValueChange={setQuery} placeholder="Search models" />
-					</div>
-					<CommandList className="max-h-[420px] px-2 pb-2">
-						<CommandEmpty>
-							{report.freeOnly
-								? "No free model by that name."
-								: "No model by that name. Type its full id to use it."}
-						</CommandEmpty>
-						{offerTyped && !report.freeOnly ? (
-							<CommandGroup heading="By name">
-								<CommandItem value={`typed ${typed}`} onSelect={() => onPick(typed)}>
-									<BrandMark brand={typed.split("/")[0]} label={typed} size={22} />
-									<span className="flex min-w-0 flex-1 flex-col">
-										<span className="truncate">Use this model</span>
-										<code className="truncate font-mono text-sm text-faint">{typed}</code>
-									</span>
-								</CommandItem>
-							</CommandGroup>
-						) : null}
-						<CommandGroup heading="Default">
-							<CommandItem
-								value={`default ${defaultModel?.name ?? ""} ${defaultId}`}
-								data-checked={!usesOwnModel}
-								onSelect={() => (usesOwnModel ? onPick(null) : onClose())}
-							>
-								<BrandMark brand={defaultMaker} label={defaultMaker} size={22} />
+		<>
+			<DialogHeader className="border-b-0 sm:border-b">
+				<DialogTitle>Model for {ROLES[role].label}</DialogTitle>
+			</DialogHeader>
+			<Command className="min-h-0 flex-1 rounded-none bg-transparent p-0">
+				<div className="flex-none px-4 pt-1 pb-2 sm:pt-4">
+					<CommandInput value={query} onValueChange={setQuery} placeholder="Search models" />
+				</div>
+				<CommandList className="max-h-[420px] px-2 pb-2">
+					<CommandEmpty>
+						{report.freeOnly
+							? "No free model by that name."
+							: "No model by that name. Type its full id to use it."}
+					</CommandEmpty>
+					{offerTyped && !report.freeOnly ? (
+						<CommandGroup heading="By name">
+							<CommandItem value={`typed ${typed}`} onSelect={() => onPick(typed)}>
+								<BrandMark brand={typed.split("/")[0]} label={typed} size={22} />
 								<span className="flex min-w-0 flex-1 flex-col">
-									<span className="truncate">{defaultModel?.name ?? defaultId}</span>
-									<code className="truncate font-mono text-sm text-faint">{defaultId}</code>
+									<span className="truncate">Use this model</span>
+									<code className="truncate font-mono text-sm text-faint">{typed}</code>
 								</span>
-								<OptionPrice model={defaultModel} />
 							</CommandItem>
 						</CommandGroup>
-						{free.length === 0 ? null : (
-							<CommandGroup heading="Free">
-								{free.map((model) => (
-									<Option
-										key={model.id}
-										model={model}
-										current={usesOwnModel && row.resolved.id === model.id}
-										needsVision={forBots}
-										onPick={onPick}
-									/>
-								))}
-							</CommandGroup>
-						)}
-						{paid.length === 0 ? null : (
-							<CommandGroup heading="Paid, cheapest first">
-								{paid.map((model) => (
-									<Option
-										key={model.id}
-										model={model}
-										current={usesOwnModel && row.resolved.id === model.id}
-										needsVision={forBots}
-										onPick={onPick}
-									/>
-								))}
-							</CommandGroup>
-						)}
-					</CommandList>
-				</Command>
-				<AnimatedCollapse>
-					{error ? <FieldError className="flex-none px-4 pt-2 pb-4">{error}</FieldError> : null}
-				</AnimatedCollapse>
-			</DialogContent>
-		</Dialog>
+					) : null}
+					<CommandGroup heading="Default">
+						<CommandItem
+							value={`default ${defaultModel?.name ?? ""} ${defaultId}`}
+							data-checked={!usesOwnModel}
+							onSelect={() => (usesOwnModel ? onPick(null) : onClose())}
+						>
+							<BrandMark brand={defaultMaker} label={defaultMaker} size={22} />
+							<span className="flex min-w-0 flex-1 flex-col">
+								<span className="truncate">{defaultModel?.name ?? defaultId}</span>
+								<code className="truncate font-mono text-sm text-faint">{defaultId}</code>
+							</span>
+							<OptionPrice model={defaultModel} />
+						</CommandItem>
+					</CommandGroup>
+					{free.length === 0 ? null : (
+						<CommandGroup heading="Free">
+							{free.map((model) => (
+								<Option
+									key={model.id}
+									model={model}
+									current={usesOwnModel && row.resolved.id === model.id}
+									needsVision={forBots}
+									onPick={onPick}
+								/>
+							))}
+						</CommandGroup>
+					)}
+					{paid.length === 0 ? null : (
+						<CommandGroup heading="Paid, cheapest first">
+							{paid.map((model) => (
+								<Option
+									key={model.id}
+									model={model}
+									current={usesOwnModel && row.resolved.id === model.id}
+									needsVision={forBots}
+									onPick={onPick}
+								/>
+							))}
+						</CommandGroup>
+					)}
+				</CommandList>
+			</Command>
+			<AnimatedCollapse>
+				{error ? <FieldError className="flex-none px-4 pt-2 pb-4">{error}</FieldError> : null}
+			</AnimatedCollapse>
+		</>
 	);
 }
 

@@ -104,7 +104,9 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 					{error ? <FieldError>{error}</FieldError> : null}
 				</AnimatedCollapse>
 			</DialogBody>
-			<DialogFooter className="border-t-0 pt-12 *:h-10 sm:*:h-8">
+			<DialogFooter
+				className={cn("border-t-0 pt-12", isDrawer ? "*:h-10" : "flex-row justify-end")}
+			>
 				<Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
 					{shown.cancel ?? "Cancel"}
 				</Button>

@@ -5,17 +5,11 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { shortWhen } from "./format";
+import { PickList } from "./pick-list";
 import { Faint, PageBody, PageNote } from "./usage-page";
 
 /**
@@ -489,21 +483,13 @@ function HourSelect({
 	onChange: (hour: number) => void;
 }) {
 	return (
-		<Select
-			items={HOURS}
+		<PickList
+			label={label}
+			options={HOURS}
 			value={String(value)}
-			onValueChange={(next) => next !== null && onChange(Number(next))}
-		>
-			<SelectTrigger className="w-[84px]" aria-label={label}>
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent align="end">
-				{HOURS.map((hour) => (
-					<SelectItem key={hour.value} value={hour.value}>
-						{hour.label}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
+			align="end"
+			className="w-[84px]"
+			onPick={(next) => onChange(Number(next))}
+		/>
 	);
 }
