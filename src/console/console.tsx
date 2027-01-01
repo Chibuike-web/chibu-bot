@@ -179,9 +179,10 @@ export function Console({ children }: { children: ReactNode }) {
 		else save("bot.panel", open ? "open" : "closed");
 	};
 
-	const openPage = (next: Page) => {
-		setPage({ page: next, item: null });
-		if (window.location.hash !== `#${next}`) window.history.pushState(null, "", `#${next}`);
+	const openPage = (next: Page, item?: string) => {
+		setPage({ page: next, item: item ?? null });
+		const hash = item === undefined ? `#${next}` : `#${next}/${encodeURIComponent(item)}`;
+		if (window.location.hash !== hash) window.history.pushState(null, "", hash);
 	};
 	const closePage = () => {
 		setPage(null);
@@ -359,7 +360,13 @@ export function Console({ children }: { children: ReactNode }) {
 			>
 				{shownPage?.page === "usage" ? <UsagePage onClose={closePage} members={members} /> : null}
 				{shownPage?.page === "memory" ? (
-					<MemoryPage ref={memoryPage} onClose={closePage} members={members} />
+					<MemoryPage
+						key={shownPage.item}
+						ref={memoryPage}
+						initialListKey={shownPage.item}
+						onClose={closePage}
+						members={members}
+					/>
 				) : null}
 				{shownPage?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
 				{shownPage?.page === "settings" ? (

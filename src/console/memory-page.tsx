@@ -138,19 +138,21 @@ function searchGroups(sections: readonly MemorySection[]): readonly FoundGroup[]
 
 export function MemoryPage({
 	ref,
+	initialListKey,
 	onClose,
 	members,
 }: {
 	ref: Ref<MemoryHandle>;
+	initialListKey: string | null;
 	onClose: () => void;
 	members: readonly Member[];
 }) {
 	const isMobile = useMediaQuery("(width < 40rem)");
 	const [view, setView] = useState<MemoryView | null>(null);
 	const [failed, setFailed] = useState(false);
-	const [sectionId, setSectionId] = useState("everyone");
+	const [sectionId, setSectionId] = useState<string | null>(null);
 	// A phone shows the list of sections first, then one section at a time.
-	const [inside, setInside] = useState(false);
+	const [inside, setInside] = useState(initialListKey !== null);
 	const [query, setQuery] = useState("");
 	const [edit, setEdit] = useState<Edit | null>(null);
 	const [fullList, setFullList] = useState<string | null>(null);
@@ -186,7 +188,16 @@ export function MemoryPage({
 	}, [toast]);
 
 	const sections = view === null ? [] : sectionsOf(view);
-	const section = sections.find((entry) => entry.id === sectionId) ?? sections[0];
+	const initialSection = sections.find((entry) =>
+		entry.lists.some((list) => list.key === initialListKey),
+	);
+	const section = sections.find((entry) => entry.id === sectionId) ?? initialSection ?? sections[0];
+
+	const loaded = view !== null;
+	useEffect(() => {
+		if (loaded && initialListKey !== null)
+			document.getElementById(initialListKey)?.scrollIntoView();
+	}, [loaded, initialListKey]);
 
 	/** Goes on with `next`, asking first when a change would be lost. */
 	const leave = (next: () => void) => {
@@ -561,7 +572,7 @@ export function MemoryPage({
 		const isLoose = isHere && !list.items.some((item) => item.key === edit.item?.key);
 		const isDetail = isHere && edit.field !== null;
 		return (
-			<section key={list.key}>
+			<section key={list.key} id={list.key} className="scroll-mt-4">
 				{list.title === null ? null : (
 					<motion.h3
 						layout="position"

@@ -25,7 +25,7 @@ export const ConsoleContext = createContext<{
 	activate: (id: string) => void;
 	editProfile: (id: string, name: string) => void;
 	hire: () => void;
-	openPage: (page: Page) => void;
+	openPage: (page: Page, item?: string) => void;
 	unread: ReadonlySet<string>;
 	markUnread: (id: string, unread: boolean) => void;
 	refresh: () => Promise<void>;

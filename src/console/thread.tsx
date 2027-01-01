@@ -67,6 +67,7 @@ export function Thread({ name }: { name: string }) {
 				thread.openComputer(computerFor(member, board.members).id, null);
 				if (isTablet) showPanel(false);
 			}}
+			onOpenMemory={(listKey) => thread.openPage("memory", listKey)}
 			onChanged={thread.refresh}
 			onHover={thread.setHover}
 			profileEditor={thread.profileEditor}

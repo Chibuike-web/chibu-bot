@@ -8,9 +8,7 @@ import {
 	BrainIcon,
 	CalendarClockIcon,
 	CheckIcon,
-	ChevronDownIcon,
 	ChevronRightIcon,
-	ChevronUpIcon,
 	CoinsIcon,
 	CpuIcon,
 	DotIcon,
@@ -21,6 +19,7 @@ import {
 	HistoryIcon,
 	ImageIcon,
 	ListIcon,
+	LightbulbIcon,
 	type LucideIcon,
 	MailIcon,
 	MonitorIcon,
@@ -40,6 +39,7 @@ import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useStat
 
 import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, requireText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -76,10 +76,9 @@ function UsageSection({ member }: { member: Member }) {
 	if (usage === undefined || usage.steps === 0) return null;
 	const models = Object.entries(usage.models).sort((left, right) => right[1] - left[1]);
 	return (
-		<Section title="Usage">
-			<ul className="m-0 list-none p-0">
+		<FoldingSection title="Usage" startOpen={false}>
+			<ul className="m-0 list-none px-3 py-0">
 				<ListRow
-					boxed
 					icon={CpuIcon}
 					title={
 						models.length === 0
@@ -94,7 +93,6 @@ function UsageSection({ member }: { member: Member }) {
 						: `${usage.steps} model ${usage.steps === 1 ? "step" : "steps"}`}
 				</ListRow>
 				<ListRow
-					boxed
 					icon={ArrowRightLeftIcon}
 					title={`${tokens(usage.inputTokens)} in · ${tokens(usage.outputTokens)} out`}
 				>
@@ -105,13 +103,13 @@ function UsageSection({ member }: { member: Member }) {
 						? ` · ${tokens(usage.cacheWriteTokens ?? 0)} written`
 						: ""}
 				</ListRow>
-				<ListRow boxed icon={CoinsIcon} title={usd(usage.costUsd)}>
+				<ListRow icon={CoinsIcon} title={usd(usage.costUsd)}>
 					{usage.costUsd === 0 && usage.steps > 0
 						? "AI Gateway did not report a cost"
 						: `as ${modelsOf(usage) ?? "the provider"} priced it`}
 				</ListRow>
 			</ul>
-		</Section>
+		</FoldingSection>
 	);
 }
 
@@ -127,33 +125,84 @@ function Section({
 }) {
 	return (
 		<section className={cn("mb-4", className)}>
-			{title ? <h3 className="m-0 mb-2 text-xs font-medium text-faint">{title}</h3> : null}
+			{title ? (
+				<h3 className="m-0 mb-2 px-3 text-sm font-medium text-muted-foreground">{title}</h3>
+			) : null}
 			{children}
 		</section>
 	);
 }
 
+function FoldingSection({
+	title,
+	startOpen = true,
+	children,
+}: {
+	title: string;
+	startOpen?: boolean;
+	children: ReactNode;
+}) {
+	return (
+		<Collapsible defaultOpen={startOpen} render={<section className="mb-4" />}>
+			<h3 className="m-0 mb-2 flex px-3 text-sm font-medium text-muted-foreground">
+				<CollapsibleTrigger className="group/fold relative flex items-center gap-1 rounded-md outline-none after:absolute after:-inset-2 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+					{title}
+					<ChevronRightIcon className="size-4 text-faint transition-transform duration-200 group-aria-expanded/fold:rotate-90 motion-reduce:transition-none" />
+				</CollapsibleTrigger>
+			</h3>
+			<CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
+				{children}
+			</CollapsibleContent>
+		</Collapsible>
+	);
+}
+
+const ITEMS_SHOWN = 3;
+
+function ItemsSection<Item>({
+	title,
+	items,
+	startOpen,
+	children,
+}: {
+	title: string;
+	items: readonly Item[];
+	startOpen?: boolean;
+	children: (shown: readonly Item[]) => ReactNode;
+}) {
+	const [showAll, setShowAll] = useState(false);
+	if (items.length < 2) return <Section title={title}>{children(items)}</Section>;
+	return (
+		<FoldingSection title={title} startOpen={startOpen}>
+			{children(showAll ? items : items.slice(0, ITEMS_SHOWN))}
+			{items.length > ITEMS_SHOWN ? (
+				<Button
+					variant="ghost"
+					size="xs"
+					className="mt-0.5 ml-1 text-sm text-muted-foreground"
+					onClick={() => setShowAll(!showAll)}
+				>
+					{showAll ? "Show less" : `Show ${items.length - ITEMS_SHOWN} more`}
+				</Button>
+			) : null}
+		</FoldingSection>
+	);
+}
+
 /** A line of a plain list: an icon, a line, and a quieter one under it. */
 function ListRow({
-	boxed = false,
 	icon: RowIcon,
 	title,
 	children,
 }: {
-	boxed?: boolean;
 	icon: LucideIcon;
 	title: ReactNode;
 	children?: ReactNode;
 }) {
 	return (
-		<li className={cn("flex items-start py-1.5", boxed ? "gap-3" : "gap-2")}>
-			<span
-				className={cn(
-					"flex-none text-muted-foreground",
-					boxed ? "grid size-8 place-items-center rounded-lg bg-secondary" : "mt-0.5",
-				)}
-			>
-				<RowIcon className={boxed ? "size-3.5" : "size-4"} />
+		<li className="flex items-start gap-3 py-1.5">
+			<span className="grid size-8 flex-none place-items-center rounded-lg bg-secondary text-muted-foreground">
+				<RowIcon className="size-3.5" />
 			</span>
 			<div className="min-w-0">
 				<span className="block text-sm [overflow-wrap:anywhere]">{title}</span>
@@ -310,6 +359,7 @@ export function DetailsPanel({
 	onClose,
 	onSelect,
 	onTakeover,
+	onOpenMemory,
 	onChanged,
 	onHover,
 }: {
@@ -321,6 +371,7 @@ export function DetailsPanel({
 	onClose: () => void;
 	onSelect: (id: string) => void;
 	onTakeover: () => void;
+	onOpenMemory: (listKey: string) => void;
 	onChanged: () => Promise<void>;
 	onHover: (hover: Hover | null) => void;
 }) {
@@ -505,6 +556,7 @@ export function DetailsPanel({
 							{shown === "profile" ? (
 								<SettingsPanel
 									member={member}
+									onOpenMemory={onOpenMemory}
 									onChanged={onChanged}
 									editing={editing}
 									onEditingDone={() => profileEditor.setEditingId(null)}
@@ -549,14 +601,6 @@ const ACTIVITY_ICON: Readonly<Record<string, LucideIcon>> = {
 	"push.sent": BellIcon,
 };
 
-/** 09.10.26, the way Muse dates its cards. */
-const dateStamp = (at: string): string => {
-	const date = new Date(at);
-	return [date.getMonth() + 1, date.getDate(), date.getFullYear() % 100]
-		.map((part) => String(part).padStart(2, "0"))
-		.join(".");
-};
-
 function dayLabel(at: string): string {
 	const day = new Date(at);
 	const today = new Date();
@@ -585,16 +629,14 @@ function ActivityTab({
 	onTakeover: () => void;
 	onChanged: () => Promise<void>;
 }) {
-	const [limit, setLimit] = useState(5);
 	const events = useMemo(() => {
 		const mine = activity.filter((event) =>
 			member.kind === "hq" ? /^(job|bot|computer)\./.test(event.kind) : event.botId === member.id,
 		);
 		return [...mine].sort((left, right) => right.at.localeCompare(left.at));
 	}, [activity, member]);
-	const shown = events.slice(0, limit);
 	const days: { label: string; events: ActivityEvent[] }[] = [];
-	for (const event of shown) {
+	for (const event of events) {
 		const label = dayLabel(event.at);
 		const last = days[days.length - 1];
 		if (last !== undefined && last.label === label) last.events.push(event);
@@ -615,45 +657,46 @@ function ActivityTab({
 					}
 				/>
 			) : null}
-			{days.map((day) => (
-				<Section key={day.label} title={day.label}>
-					<ul className="m-0 flex list-none flex-col gap-3 p-0">
-						{day.events.map((event) => {
-							const { title, detail } = headline(event);
-							const bad =
-								event.kind === "job.failed" ||
-								event.kind === "job.crashed" ||
-								event.kind === "computer.failed";
-							const EventIcon = ACTIVITY_ICON[event.kind] ?? DotIcon;
-							return (
-								<li key={event.id} className="flex items-start gap-3">
-									<span
-										className={cn(
-											"grid size-8 flex-none place-items-center rounded-lg bg-secondary text-muted-foreground",
-											bad && "text-destructive",
-											event.kind === "job.done" && "text-success",
-										)}
-									>
-										<EventIcon className="size-3.5" />
-									</span>
-									<div className="flex min-w-0 flex-col">
-										<span className="text-sm [overflow-wrap:anywhere]">{title}</span>
-										{detail === "" ? null : (
-											<span className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-												{detail}
-											</span>
-										)}
-										<time className="mt-0.5 text-sm text-faint tabular-nums">
-											{clock(new Date(event.at))}
-										</time>
-									</div>
-								</li>
-							);
-						})}
-					</ul>
-				</Section>
+			{days.map((day, index) => (
+				<ItemsSection key={day.label} title={day.label} items={day.events} startOpen={index === 0}>
+					{(shown) => (
+						<ul className="m-0 flex list-none flex-col gap-3 px-3 py-0">
+							{shown.map((event) => {
+								const { title, detail } = headline(event);
+								const bad =
+									event.kind === "job.failed" ||
+									event.kind === "job.crashed" ||
+									event.kind === "computer.failed";
+								const EventIcon = ACTIVITY_ICON[event.kind] ?? DotIcon;
+								return (
+									<li key={event.id} className="flex items-start gap-3">
+										<span
+											className={cn(
+												"grid size-8 flex-none place-items-center rounded-lg bg-secondary text-muted-foreground",
+												bad && "text-destructive",
+												event.kind === "job.done" && "text-success",
+											)}
+										>
+											<EventIcon className="size-3.5" />
+										</span>
+										<div className="flex min-w-0 flex-col">
+											<span className="text-sm [overflow-wrap:anywhere]">{title}</span>
+											{detail === "" ? null : (
+												<span className="line-clamp-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+													{detail}
+												</span>
+											)}
+											<time className="mt-0.5 text-sm text-faint tabular-nums">
+												{clock(new Date(event.at))}
+											</time>
+										</div>
+									</li>
+								);
+							})}
+						</ul>
+					)}
+				</ItemsSection>
 			))}
-			{events.length > limit ? <ShowMore onClick={() => setLimit((value) => value + 30)} /> : null}
 		</>
 	);
 }
@@ -679,20 +722,6 @@ function EmptyTab({
 	);
 }
 
-function ShowMore({ onClick }: { onClick: () => void }) {
-	return (
-		<Button
-			variant="ghost"
-			size="xs"
-			className="-ml-2 flex text-sm text-muted-foreground"
-			onClick={onClick}
-		>
-			Show more
-			<ChevronRightIcon />
-		</Button>
-	);
-}
-
 /** The member's routines, each a press away from changing, or a hint while it has none. */
 function UpcomingSection({
 	member,
@@ -709,29 +738,35 @@ function UpcomingSection({
 		setEditOpen(true);
 	};
 	return (
-		<Section title="Upcoming">
+		<>
 			{member.routines.length === 0 ? (
-				<p className="m-0 flex items-center gap-3 rounded-2xl bg-card px-3 py-4 text-sm text-muted-foreground outline outline-1 -outline-offset-1 outline-border">
-					<CalendarClockIcon className="size-4 flex-none" />
-					No routines yet
-				</p>
+				<Section title="Upcoming">
+					<p className="m-0 flex items-center gap-3 rounded-2xl bg-card px-3 py-4 text-sm text-muted-foreground outline outline-1 -outline-offset-1 outline-border">
+						<CalendarClockIcon className="size-4 flex-none" />
+						No routines yet
+					</p>
+				</Section>
 			) : (
-				<CardList>
-					{member.routines.map((routine) => (
-						<CardRow key={routine.jobId}>
-							<RowText title={routine.title}>{scheduleText(routine, paused)}</RowText>
-							<Button
-								variant="secondary"
-								size="xs"
-								className="rounded-full"
-								onClick={() => edit(routine)}
-								title="Change when it runs, or stop it"
-							>
-								Edit
-							</Button>
-						</CardRow>
-					))}
-				</CardList>
+				<ItemsSection title="Upcoming" items={member.routines}>
+					{(shown) => (
+						<CardList>
+							{shown.map((routine) => (
+								<CardRow key={routine.jobId}>
+									<RowText title={routine.title}>{scheduleText(routine, paused)}</RowText>
+									<Button
+										variant="secondary"
+										size="xs"
+										className="rounded-full"
+										onClick={() => edit(routine)}
+										title="Change when it runs, or stop it"
+									>
+										Edit
+									</Button>
+								</CardRow>
+							))}
+						</CardList>
+					)}
+				</ItemsSection>
 			)}
 			<RoutineDialog
 				open={editOpen}
@@ -740,11 +775,9 @@ function UpcomingSection({
 				onClose={() => setEditOpen(false)}
 				onChanged={onChanged}
 			/>
-		</Section>
+		</>
 	);
 }
-
-const LIBRARY_SHOWN = 10;
 
 function FileTile({ mediaType }: { mediaType: string }) {
 	let icon = <FileIcon className="size-4 text-muted-foreground" />;
@@ -792,11 +825,20 @@ function LibraryRow({ item }: { item: LibraryItem }) {
 	);
 }
 
+function LibraryList({ items }: { items: readonly LibraryItem[] }) {
+	return (
+		<CardList>
+			{items.map((item) => (
+				<LibraryRow key={item.id} item={item} />
+			))}
+		</CardList>
+	);
+}
+
 function LibraryTab({ member, activity }: { member: Member; activity: readonly ActivityEvent[] }) {
 	const [items, setItems] = useState<readonly LibraryItem[] | null>(null);
 	const [failed, setFailed] = useState(false);
 	const [query, setQuery] = useState("");
-	const [showAll, setShowAll] = useState(false);
 	const lastSaved = activity.findLast(
 		(event) => event.kind === "job.artifact" && event.botId === member.id,
 	)?.id;
@@ -838,7 +880,7 @@ function LibraryTab({ member, activity }: { member: Member; activity: readonly A
 		return (
 			<div role="status" aria-label="Loading the Library">
 				<Skeleton className="h-8 rounded-lg" />
-				<Skeleton className="mt-9 h-46 rounded-2xl" />
+				<Skeleton className="mt-11 h-46 rounded-2xl" />
 			</div>
 		);
 	}
@@ -859,9 +901,10 @@ function LibraryTab({ member, activity }: { member: Member; activity: readonly A
 			.toLowerCase()
 			.includes(needle),
 	);
-	const shown = needle === "" && !showAll ? matches.slice(0, LIBRARY_SHOWN) : matches;
-	const groups = [...new Set(shown.map((item) => libraryGroup(item.at)))];
-	const Chevron = showAll ? ChevronUpIcon : ChevronDownIcon;
+	const groups = [...new Set(matches.map((item) => libraryGroup(item.at)))].map((title) => ({
+		title,
+		items: matches.filter((item) => libraryGroup(item.at) === title),
+	}));
 
 	return (
 		<>
@@ -890,28 +933,22 @@ function LibraryTab({ member, activity }: { member: Member; activity: readonly A
 					text="Try part of the name, or the job it came from."
 				/>
 			) : null}
-			{groups.map((group) => (
-				<Section key={group} title={group} className="[&>h3]:pl-3">
-					<CardList>
-						{shown
-							.filter((item) => libraryGroup(item.at) === group)
-							.map((item) => (
-								<LibraryRow key={item.id} item={item} />
-							))}
-					</CardList>
-				</Section>
-			))}
-			{needle === "" && items.length > LIBRARY_SHOWN ? (
-				<Button
-					variant="ghost"
-					size="xs"
-					className="ml-1 text-sm text-muted-foreground"
-					onClick={() => setShowAll(!showAll)}
-				>
-					{showAll ? "Show less" : `Show ${items.length - LIBRARY_SHOWN} more`}
-					<Chevron />
-				</Button>
-			) : null}
+			{groups.map((group, index) =>
+				needle === "" ? (
+					<ItemsSection
+						key={group.title}
+						title={group.title}
+						items={group.items}
+						startOpen={index < 2}
+					>
+						{(shown) => <LibraryList items={shown} />}
+					</ItemsSection>
+				) : (
+					<Section key={group.title} title={group.title}>
+						<LibraryList items={group.items} />
+					</Section>
+				),
+			)}
 		</>
 	);
 }
@@ -932,38 +969,44 @@ function TeamTab({
 	return (
 		<>
 			{waiting.length === 0 ? null : (
-				<Section title="Waiting on you">
-					<CardList>
-						{waiting.map((bot) => (
-							<CardRow key={bot.id}>
-								<TeamRow bot={bot} presence="waiting" onSelect={onSelect} onHover={onHover}>
-									{bot.action ?? "Needs a decision"}
-								</TeamRow>
-							</CardRow>
-						))}
-					</CardList>
-				</Section>
+				<ItemsSection title="Waiting on you" items={waiting}>
+					{(shown) => (
+						<CardList>
+							{shown.map((bot) => (
+								<CardRow key={bot.id}>
+									<TeamRow bot={bot} presence="waiting" onSelect={onSelect} onHover={onHover}>
+										{bot.action ?? "Needs a decision"}
+									</TeamRow>
+								</CardRow>
+							))}
+						</CardList>
+					)}
+				</ItemsSection>
 			)}
-			<Section title="Team">
-				{bots.length === 0 ? (
+			{bots.length === 0 ? (
+				<Section title="Team">
 					<EmptyTab
 						icon={UserIcon}
 						title="No Bots yet"
 						text="Ask HQ to hire one, or press + in the sidebar."
 					/>
-				) : (
-					<CardList>
-						{bots.map((bot) => (
-							<CardRow key={bot.id}>
-								<TeamRow bot={bot} onSelect={onSelect} onHover={onHover}>
-									{bot.status === "paused" ? "Paused" : PRESENCE_LABEL[bot.presence]} ·{" "}
-									{bot.action ?? bot.title}
-								</TeamRow>
-							</CardRow>
-						))}
-					</CardList>
-				)}
-			</Section>
+				</Section>
+			) : (
+				<ItemsSection title="Team" items={bots}>
+					{(shown) => (
+						<CardList>
+							{shown.map((bot) => (
+								<CardRow key={bot.id}>
+									<TeamRow bot={bot} onSelect={onSelect} onHover={onHover}>
+										{bot.status === "paused" ? "Paused" : PRESENCE_LABEL[bot.presence]} ·{" "}
+										{bot.action ?? bot.title}
+									</TeamRow>
+								</CardRow>
+							))}
+						</CardList>
+					)}
+				</ItemsSection>
+			)}
 			<UsageSection member={member} />
 		</>
 	);
@@ -1110,11 +1153,13 @@ function usingScreen(member: Member, members: readonly Member[]): Member | null 
 
 function SettingsPanel({
 	member,
+	onOpenMemory,
 	onChanged,
 	editing,
 	onEditingDone,
 }: {
 	member: Member;
+	onOpenMemory: (listKey: string) => void;
 	onChanged: () => Promise<void>;
 	editing: boolean;
 	onEditingDone: () => void;
@@ -1123,7 +1168,6 @@ function SettingsPanel({
 	const [error, setError] = useState<string | null>(null);
 	const profile = member.profile;
 	const paused = member.status === "paused";
-	const [open, setOpen] = useState<"soul" | "playbook" | null>(null);
 
 	/** Saves the Bot's name, job, and instructions. The next message and the next job use them. */
 	const saveProfile = async (form: HTMLFormElement) => {
@@ -1258,48 +1302,24 @@ function SettingsPanel({
 		<>
 			{profile ? (
 				<>
-					<div className="mb-4 grid grid-cols-2 gap-2.5">
-						<SoulCard
-							tone="soul"
-							title="Soul"
-							note="How it works"
-							stamp={dateStamp(profile.hiredAt)}
-							open={open === "soul"}
-							onClick={() => setOpen(open === "soul" ? null : "soul")}
-						/>
-						<SoulCard
-							tone="playbook"
-							title="Playbook"
-							note={
-								profile.playbook.length === 1 ? "1 lesson" : `${profile.playbook.length} lessons`
-							}
-							stamp={`${profile.stats.jobsCompleted} done`}
-							open={open === "playbook"}
-							onClick={() => setOpen(open === "playbook" ? null : "playbook")}
-						/>
-					</div>
-					{open === "soul" ? (
-						<Section title={`How ${member.name} works`} className="motion-safe:animate-panel-in">
-							<p className="m-0 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
-								{profile.persona}
-							</p>
-						</Section>
-					) : null}
-					{open !== "playbook" ? null : (
-						<Section title="Playbook" className="motion-safe:animate-panel-in">
-							<ul className="m-0 list-none p-0">
-								{profile.playbook.length === 0 ? (
-									<li className="py-0.5 text-sm text-faint">Nothing learned yet</li>
-								) : (
-									profile.playbook.map((lesson) => (
-										<ListRow key={lesson} icon={BrainIcon} title={lesson} />
-									))
-								)}
-							</ul>
-						</Section>
-					)}
+					<Section>
+						<CardList>
+							<KnowledgeRow
+								icon={FileTextIcon}
+								title="Instructions"
+								color="bg-(--instructions)"
+								onClick={() => onOpenMemory(`${member.id}:instructions`)}
+							/>
+							<KnowledgeRow
+								icon={LightbulbIcon}
+								title="Playbook"
+								color="bg-(--playbook)"
+								onClick={() => onOpenMemory(`${member.id}:playbook`)}
+							/>
+						</CardList>
+					</Section>
 					<Section title="Record">
-						<p className="m-0 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+						<p className="m-0 px-3 text-sm whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
 							{`${profile.stats.jobsCompleted} done · ${profile.stats.jobsFailed} failed · joined ${shortWhen(profile.hiredAt)}`}
 							{profile.createdBy === null ? "" : ` · created by ${profile.createdBy}`}
 						</p>
@@ -1320,7 +1340,6 @@ function SettingsPanel({
 				</AnimatedCollapse>
 			</Section>
 			<UsageSection member={member} />
-			<p className="m-0 text-sm text-faint">{`To retire ${member.name}, ask HQ. It will ask for your approval first.`}</p>
 		</>
 	);
 }
@@ -1347,42 +1366,32 @@ function ProfileField({
 	);
 }
 
-/** One of the two gradient cards on a profile: the Bot's soul (how it works) and its playbook. */
-function SoulCard({
-	tone,
+function KnowledgeRow({
+	icon: RowIcon,
 	title,
-	note,
-	stamp,
-	open,
+	color,
 	onClick,
 }: {
-	tone: "soul" | "playbook";
+	icon: LucideIcon;
 	title: string;
-	note: string;
-	stamp: string;
-	open: boolean;
+	color: string;
 	onClick: () => void;
 }) {
 	return (
-		<button
-			type="button"
-			aria-expanded={open}
-			onClick={onClick}
-			className={cn(
-				"relative flex aspect-[1/0.92] flex-col overflow-hidden rounded-2xl p-3 text-left text-white transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-0.5 hover:shadow-float",
-				"after:pointer-events-none after:absolute after:inset-0 after:bg-radial-[120%_80%_at_80%_10%] after:from-white/28 after:to-transparent after:to-60% after:content-['']",
-				tone === "soul"
-					? "bg-linear-150 from-(--soul-from) to-(--soul-to)"
-					: "bg-linear-150 from-(--playbook-from) to-(--playbook-to)",
-				open && "-translate-y-0.5",
-			)}
-		>
-			<b className="text-sm font-medium tracking-[0.04em] uppercase">{title}</b>
-			<small className="text-[10px] tracking-[0.08em] uppercase opacity-75">{note}</small>
-			<span className="mt-auto flex items-center justify-between font-mono text-xs opacity-90">
-				<time>{stamp}</time>
-				<ChevronDownIcon className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-			</span>
-		</button>
+		<li className="border-t border-border first:border-t-0">
+			<button
+				type="button"
+				className="flex w-full items-center gap-3 p-3 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+				onClick={onClick}
+			>
+				<span
+					className={cn("grid size-9 flex-none place-items-center rounded-xl text-white", color)}
+				>
+					<RowIcon className="size-4" />
+				</span>
+				<span className="flex-1 font-medium">{title}</span>
+				<ChevronRightIcon className="size-4 flex-none text-muted-foreground" />
+			</button>
+		</li>
 	);
 }
