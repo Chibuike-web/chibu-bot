@@ -1,3 +1,4 @@
+import { Agentation } from "agentation";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 				<div className="isolate">
 					<TooltipProvider>{children}</TooltipProvider>
 				</div>
+				{process.env.NODE_ENV === "development" && <Agentation />}
 			</body>
 		</html>
 	);
