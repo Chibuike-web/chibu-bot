@@ -5,6 +5,7 @@ import { Drawer } from "@base-ui/react/drawer";
 import { Form } from "@base-ui/react/form";
 import { cn } from "cn";
 
+import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -29,6 +30,8 @@ export interface Prompt {
 	readonly placeholder?: string;
 	readonly maxLength?: number;
 	readonly confirm: string;
+	/** The button that leaves things as they are; "Cancel" when absent. */
+	readonly cancel?: string;
 	readonly danger?: boolean;
 	/** Returns an error to show, or null when done. */
 	readonly onConfirm: (value: string) => Promise<string | null>;
@@ -97,11 +100,13 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 						/>
 					</Field>
 				) : null}
-				{error ? <FieldError>{error}</FieldError> : null}
+				<AnimatedCollapse gap={0.75}>
+					{error ? <FieldError>{error}</FieldError> : null}
+				</AnimatedCollapse>
 			</DialogBody>
 			<DialogFooter className="border-t-0 pt-12 *:h-10 sm:*:h-8">
 				<Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
-					Cancel
+					{shown.cancel ?? "Cancel"}
 				</Button>
 				<Button
 					type="submit"

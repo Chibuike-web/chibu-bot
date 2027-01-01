@@ -32,6 +32,7 @@ import {
 	resolveField,
 	revive,
 	rewrite,
+	setAside,
 	setField,
 } from "../agent/lib/memory/store";
 
@@ -291,6 +292,15 @@ describe("memory store", () => {
 			{ who: "you" },
 		);
 		expect(byHand.added).toHaveLength(1);
+	});
+
+	it("does not pick up again what a person set aside", async () => {
+		const memory = { text: "Invoices need approval from Priya.", kind: "rule" as const };
+		const saved = await remember("ws5b", "team", [memory], { who: "auto" });
+		await setAside("ws5b", "team", saved.added[0]!.id, { who: "you" });
+		expect((await readForgotten("ws5b", "team")).map((item) => item.text)).toEqual([memory.text]);
+		const again = await remember("ws5b", "team", [memory], { who: "auto" });
+		expect(again.duplicates).toBe(1);
 	});
 
 	it("carries how sure the team is: by who saved it, by what Jev thought, and rising when said again", async () => {

@@ -19,12 +19,14 @@ import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
 import {
+	changeLine,
 	findBot,
 	getBot,
 	hireBot,
 	isHq,
 	isReservedName,
 	listBots,
+	MAX_LESSONS,
 	patchBot,
 	RESERVED_NAME_REFUSAL,
 	retireBot,
@@ -45,10 +47,11 @@ import { stopRunCommands } from "../lib/computer/shell";
 import { chargeComputerRuntimeSoon } from "../lib/computer-spend";
 import { getJob, isRoutine, listJobs, listOpenJobs, rescheduleJob, retryJob } from "../lib/jobs";
 import { readLibrary } from "../lib/library";
-import { listRecipes, removeRecipe } from "../lib/recipes";
+import { listRecipes, removeRecipe, saveRecipe } from "../lib/recipes";
 import { type Day, DAYS, isSchedule, type Schedule } from "../lib/schedule";
 import { defaultTimezone } from "../lib/timezone";
 import {
+	acceptable,
 	FIELDS as MEMORY_FIELDS,
 	forget as forgetMemory,
 	isMemoryKind,
@@ -61,6 +64,7 @@ import {
 	resolveField,
 	revive as reviveMemory,
 	rewrite as rewriteMemory,
+	setAside as setMemoryAside,
 	setField,
 	SLOTS as MEMORY_SLOT_COPY,
 } from "../lib/memory";
@@ -1390,6 +1394,36 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return json({ bot: { id: bot.id, name: bot.name, role: bot.role, status: bot.status } });
 		}),
 
+		/** Adds, rewords or removes one lesson, or one line of a Bot's instructions. */
+		PATCH("/bot/v1/bots/:botId/lines", async (request, { params }) => {
+			const gate = await authenticate(request);
+			if (!gate.ok) return denied(gate);
+			const workspaceId = gate.access.workspaceId;
+			const botId = params.botId ?? "";
+			const body = await readJson(request);
+			const list = body?.list;
+			if (isHq(botId) || (list !== "instructions" && list !== "playbook"))
+				return json({ error: "no such list" }, 404);
+			const previous = typeof body?.previous === "string" ? body.previous : undefined;
+			const text =
+				typeof body?.text === "string" ? body.text.replace(/\s*\n\s*/g, " ").trimEnd() : undefined;
+			if (previous === undefined && text === undefined)
+				return json({ error: "nothing to change" }, 400);
+			const at = Number.isInteger(body?.at) ? Number(body?.at) : undefined;
+			const outcome = await changeLine(workspaceId, botId, { list, previous, text, at });
+			if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
+			await record({
+				workspaceId,
+				kind: "bot.updated",
+				botId,
+				text:
+					list === "playbook"
+						? `${outcome.bot.name}'s playbook was updated.`
+						: `${outcome.bot.name}'s instructions were updated.`,
+			});
+			return json({ changed: true });
+		}),
+
 		/**
 		 * A copy of a Bot: same job, instructions, skills, and playbook, its own
 		 * name and a fresh thread. For a second specialist, or a variant to try.
@@ -1647,7 +1681,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
 		/**
 		 * Everything the team remembers: the workspace's three slots, with where
-		 * each memory came from, and each Bot's playbook. Whose memory it is comes
+		 * each memory came from, and each Bot's instructions and playbook. Whose memory it is comes
 		 * from the session, never the path.
 		 */
 		GET("/bot/v1/memory", async (request) => {
@@ -1669,10 +1703,12 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			]);
 			return json({
 				slots,
-				playbooks: bots.map((bot) => ({
-					botId: bot.id,
+				bots: bots.map((bot) => ({
+					id: bot.id,
 					name: bot.name,
+					persona: bot.persona,
 					playbook: bot.playbook,
+					playbookFull: bot.playbook.length >= MAX_LESSONS,
 				})),
 			});
 		}),
@@ -1694,13 +1730,12 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			);
 			const entry = outcome.added[0];
 			if (entry !== undefined) return json({ saved: true, entry }, 201);
-			if (outcome.duplicates > 0) return json({ error: "Already remembered." }, 409);
+			if (outcome.duplicates > 0)
+				return json({ error: "This is already saved.", duplicate: true }, 409);
 			if (outcome.refused > 0)
-				return json({ error: "This memory is full. Forget something first." }, 409);
-			return json(
-				{ error: "That cannot be remembered: it is empty, too long, or looks like a secret." },
-				400,
-			);
+				return json({ error: "Memory is full. Forget something to add more." }, 409);
+			const checked = acceptable({ text: typeof body?.text === "string" ? body.text : "", kind });
+			return json({ error: checked.ok ? "This could not be saved." : checked.reason }, 400);
 		}),
 
 		/** Sets one field of the typed core by hand; an empty value clears it. (A POST: eve treats `:slot/fields` and `:slot/:id` as one PATCH route.) */
@@ -1726,7 +1761,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return json({ changed: true });
 		}),
 
-		/** Pins, unpins, or rewrites one memory. */
+		/** Pins, unpins, rewrites, sets aside, or brings back one memory. */
 		PATCH("/bot/v1/memory/:slot/:id", async (request, { params }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
@@ -1735,11 +1770,16 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (!isMemorySlot(slot) || id === "") return json({ error: "no such memory" }, 404);
 			const body = await readJson(request);
 			if (typeof body?.text === "string") {
-				const outcome = await rewriteMemory(gate.access.workspaceId, slot, id, body.text, {
-					who: "you",
-					name: gate.access.profile.name,
-				});
-				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
+				const outcome = await rewriteMemory(
+					gate.access.workspaceId,
+					slot,
+					id,
+					body.text,
+					{ who: "you", name: gate.access.profile.name },
+					typeof body.previous === "string" ? body.previous : undefined,
+				);
+				if (!outcome.ok)
+					return json({ error: outcome.error, current: outcome.current }, outcome.status);
 				if (outcome.change !== undefined)
 					await record({
 						workspaceId: gate.access.workspaceId,
@@ -1751,6 +1791,13 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				const outcome = await pinMemory(gate.access.workspaceId, slot, id, body.pinned);
 				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
 			}
+			if (body?.setAside === true) {
+				const outcome = await setMemoryAside(gate.access.workspaceId, slot, id, {
+					who: "you",
+					name: gate.access.profile.name,
+				});
+				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
+			}
 			if (body?.revive === true) {
 				const outcome = await reviveMemory(gate.access.workspaceId, slot, id);
 				if (!outcome.ok) return json({ error: outcome.error }, outcome.status);
@@ -1758,7 +1805,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			return json({ changed: true });
 		}),
 
-		/** Forgets one memory. */
+		/** Deletes one memory for good. */
 		DELETE("/bot/v1/memory/:slot/:id", async (request, { params }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
@@ -1783,6 +1830,33 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
 			return json({ recipes: await listRecipes(gate.access.workspaceId) });
+		}),
+
+		/** Puts back a recipe the person just deleted. */
+		POST("/bot/v1/recipes", async (request) => {
+			const gate = await authenticate(request);
+			if (!gate.ok) return denied(gate);
+			const body = await readJson(request);
+			const field = (value: unknown) => (typeof value === "string" ? value : "");
+			const lines = (value: unknown) =>
+				Array.isArray(value)
+					? value.filter((line): line is string => typeof line === "string")
+					: [];
+			const outcome = await saveRecipe({
+				workspaceId: gate.access.workspaceId,
+				createdBy: gate.access.user,
+				name: field(body?.name),
+				when: field(body?.when),
+				brief: field(body?.brief),
+				successCriteria: lines(body?.successCriteria),
+				notes: lines(body?.notes),
+				fromJobId: field(body?.fromJobId) || null,
+				botId: field(body?.botId) || null,
+				uses: Number.isInteger(body?.uses) ? Number(body?.uses) : 0,
+			});
+			return outcome.ok
+				? json({ recipe: outcome.recipe }, 201)
+				: json({ error: outcome.error }, 409);
 		}),
 
 		DELETE("/bot/v1/recipes/:recipeId", async (request, { params }) => {

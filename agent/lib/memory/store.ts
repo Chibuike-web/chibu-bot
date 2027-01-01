@@ -292,7 +292,7 @@ export function acceptable(
 	if (looksSecret(text))
 		return {
 			ok: false,
-			reason: "That looks like a secret; passwords, codes and keys are never remembered.",
+			reason: "Passwords, codes and card numbers can't be saved here.",
 		};
 	return { ok: true, text };
 }
@@ -417,7 +417,7 @@ export async function applyOperations(
 			return null;
 		}
 		const entries = [...doc.entries];
-		const forgottenTexts = new Set((doc.forgotten ?? []).map((item) => comparable(item.text)));
+		const forgottenTexts = new Set(forgottenIn(doc).map((item) => comparable(item.text)));
 		const live = () => entries.filter((entry) => !entry.retired);
 		const known = () => new Set(live().map((entry) => comparable(entry.text)));
 		const added: MemoryEntry[] = [];
@@ -552,7 +552,13 @@ type EditOutcome =
 			readonly ok: true;
 			readonly change?: { readonly previous: string; readonly current: string };
 	  }
-	| { readonly ok: false; readonly status: 400 | 404 | 409; readonly error: string };
+	| {
+			readonly ok: false;
+			readonly status: 400 | 404 | 409;
+			readonly error: string;
+			/** What the entry says now, when it changed after the person opened it. */
+			readonly current?: string;
+	  };
 
 async function editEntry(
 	workspaceId: string,
@@ -560,12 +566,12 @@ async function editEntry(
 	id: string,
 	change: (entry: MemoryEntry, all: readonly MemoryEntry[]) => MemoryEntry | null | EditOutcome,
 ): Promise<EditOutcome> {
-	let outcome: EditOutcome = { ok: false, status: 404, error: "No such memory." };
+	let outcome: EditOutcome = { ok: false, status: 404, error: "This memory was deleted." };
 	await updateDoc<MemoryDoc>(key(workspaceId, slot), (current) => {
 		const doc = current ?? EMPTY;
 		const entry = doc.entries.find((candidate) => candidate.id === id);
 		if (entry === undefined) {
-			outcome = { ok: false, status: 404, error: "No such memory." };
+			outcome = { ok: false, status: 404, error: "This memory was deleted." };
 			return null;
 		}
 		const next = change(entry, doc.entries);
@@ -611,7 +617,7 @@ export async function setField(
 		return {
 			ok: false,
 			status: 400,
-			error: "That looks like a secret; passwords, codes and keys are never remembered.",
+			error: "Passwords, codes and card numbers can't be saved here.",
 		};
 	const outcome = await applyOperations(workspaceId, slot, [{ op: "set", field, value }], source);
 	const change = outcome.fields[0];
@@ -685,7 +691,7 @@ export async function forget(
 	slot: MemorySlot,
 	id: string,
 ): Promise<EditOutcome> {
-	let outcome: EditOutcome = { ok: false, status: 404, error: "No such memory." };
+	let outcome: EditOutcome = { ok: false, status: 404, error: "This memory was deleted." };
 	await updateDoc<MemoryDoc>(key(workspaceId, slot), (current) => {
 		const doc = current ?? EMPTY;
 		const entry = doc.entries.find((candidate) => candidate.id === id);
@@ -704,12 +710,32 @@ export async function forget(
 	return outcome;
 }
 
-/** What a person forgot by hand in this slot, newest first. */
+/** What a person forgot by hand: deleted for good, or set aside and still listed as an older memory. */
+function forgottenIn(doc: MemoryDoc): readonly { readonly text: string; readonly at: string }[] {
+	const setAside = doc.entries.flatMap((entry) =>
+		entry.retired?.source.who === "you" ? [{ text: entry.text, at: entry.retired.at }] : [],
+	);
+	return [...setAside, ...(doc.forgotten ?? [])];
+}
+
 export async function readForgotten(
 	workspaceId: string,
 	slot: MemorySlot,
 ): Promise<readonly { readonly text: string; readonly at: string }[]> {
-	return (await readMemoryDoc(workspaceId, slot)).forgotten ?? [];
+	return forgottenIn(await readMemoryDoc(workspaceId, slot));
+}
+
+/** Sets an entry aside by hand: no longer recalled, and kept until the person brings it back or deletes it. */
+export function setAside(
+	workspaceId: string,
+	slot: MemorySlot,
+	id: string,
+	source: MemorySource,
+): Promise<EditOutcome> {
+	return editEntry(workspaceId, slot, id, (entry) => ({
+		...entry,
+		retired: { at: new Date().toISOString(), source, reason: "Forgotten by hand" },
+	}));
 }
 
 export function pin(
@@ -727,14 +753,23 @@ export function rewrite(
 	id: string,
 	text: string,
 	source: MemorySource,
+	/** What the person was shown; the edit is refused when the entry says something else by now. */
+	previous?: string,
 ): Promise<EditOutcome> {
 	return editEntry(workspaceId, slot, id, (entry, all) => {
+		if (previous !== undefined && previous !== entry.text)
+			return {
+				ok: false,
+				status: 409,
+				error: `This just changed to \u201c${entry.text}\u201d`,
+				current: entry.text,
+			};
 		const checked = acceptable({ text, kind: entry.kind });
 		if (!checked.ok) return { ok: false, status: 400, error: checked.reason };
 		if (
 			all.some((other) => other.id !== id && comparable(other.text) === comparable(checked.text))
 		) {
-			return { ok: false, status: 409, error: "Another memory already says that." };
+			return { ok: false, status: 409, error: "This is already saved." };
 		}
 		if (checked.text === entry.text) return { ok: true };
 		return {

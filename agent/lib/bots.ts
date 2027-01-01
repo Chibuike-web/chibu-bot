@@ -2,6 +2,7 @@ import { record } from "./activity";
 import { botRecordKey, getBot, isHq } from "./bot-record";
 import { DEFAULT_BOT, defaultBotName } from "./default-bot";
 import { newId } from "./ids";
+import { looksSecret } from "./memory/store";
 import { createDoc, deleteDoc, isConflict, listDocs, readDoc, updateDoc, writeDoc } from "./store";
 import type { Bot } from "./types";
 import { effectiveEnv } from "./settings/store";
@@ -133,12 +134,17 @@ export async function patchBot(
 	);
 }
 
+export const MAX_LESSONS = 40;
+const MAX_LESSON_CHARS = 300;
+const MIN_PERSONA_CHARS = 20;
+const MAX_PERSONA_CHARS = 4_000;
+
 /** Appends a durable lesson. Bounded, because the playbook is replayed into every brief. */
 export async function teachBot(
 	workspaceId: string,
 	botId: string,
 	lesson: string,
-	limit = 40,
+	limit = MAX_LESSONS,
 ): Promise<Bot | null> {
 	const trimmed = lesson.trim();
 	return patchBot(workspaceId, botId, (bot) => ({
@@ -147,6 +153,91 @@ export async function teachBot(
 			? bot.playbook
 			: [...bot.playbook, trimmed].slice(-limit),
 	}));
+}
+
+/** One line added, reworded or removed: without `previous` it is new, without `text` it goes. */
+export interface LineChange {
+	readonly list: "instructions" | "playbook";
+	readonly previous?: string;
+	readonly text?: string;
+	/** Where the line sits, so an undone removal goes back to its place. */
+	readonly at?: number;
+}
+
+export type LineOutcome =
+	| { readonly ok: true; readonly bot: Bot }
+	| { readonly ok: false; readonly status: 400 | 404 | 409; readonly error: string };
+
+function refuseLesson(bot: Bot, lessons: readonly string[], change: LineChange): string | null {
+	const { text, previous } = change;
+	if (text === undefined) return null;
+	if (text.length < 10) return "Write a little more.";
+	if (text.length > MAX_LESSON_CHARS) return `Keep a lesson under ${MAX_LESSON_CHARS} characters.`;
+	if (looksSecret(text)) return "Passwords, codes and card numbers can't be saved here.";
+	if (text !== previous && bot.playbook.includes(text)) return "This is already saved.";
+	if (lessons.length > MAX_LESSONS)
+		return `${bot.name}'s playbook is full. Delete a lesson to add another.`;
+	return null;
+}
+
+function refuseInstruction(bot: Bot, lines: readonly string[], change: LineChange): string | null {
+	const length = lines.join("\n").trim().length;
+	if (length < MIN_PERSONA_CHARS)
+		return change.text === undefined
+			? "A Bot needs at least one instruction."
+			: "Write a little more.";
+	if (length > MAX_PERSONA_CHARS)
+		return `${bot.name}'s instructions are full. Delete one to add another.`;
+	return null;
+}
+
+/** Changes one lesson, or one line of the instructions, and leaves the rest as it is. */
+export async function changeLine(
+	workspaceId: string,
+	botId: string,
+	change: LineChange,
+): Promise<LineOutcome> {
+	const { list, previous, text, at } = change;
+	let outcome: LineOutcome = {
+		ok: false,
+		status: 404,
+		error: "This Bot is no longer on the team.",
+	};
+	await updateDoc<Bot>(botRecordKey(workspaceId, botId), (current) => {
+		if (current === null) return null;
+		const lines = list === "playbook" ? [...current.playbook] : current.persona.split("\n");
+		if (previous === undefined) {
+			if (text !== undefined) lines.splice(at ?? lines.length, 0, text);
+		} else {
+			const index = lines.indexOf(previous);
+			if (index === -1) {
+				outcome = {
+					ok: false,
+					status: 409,
+					error: "This just changed somewhere else. Cancel to see it.",
+				};
+				return null;
+			}
+			if (text === undefined) lines.splice(index, 1);
+			else lines[index] = text;
+		}
+		const error =
+			list === "playbook"
+				? refuseLesson(current, lines, change)
+				: refuseInstruction(current, lines, change);
+		if (error !== null) {
+			outcome = { ok: false, status: 400, error };
+			return null;
+		}
+		const updatedAt = new Date().toISOString();
+		const bot: Bot =
+			list === "playbook"
+				? { ...current, playbook: lines, updatedAt }
+				: { ...current, persona: lines.join("\n"), updatedAt };
+		outcome = { ok: true, bot };
+		return bot;
+	});
+	return outcome;
 }
 
 export async function retireBot(workspaceId: string, botId: string): Promise<void> {

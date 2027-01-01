@@ -68,6 +68,7 @@ export {
 	resolveField,
 	revive,
 	rewrite,
+	setAside,
 	setField,
 	SLOTS,
 } from "./store";

@@ -13,7 +13,7 @@ import { Avatar } from "./avatar";
 import { ComputerView } from "./computer/computer-view";
 import { PRESENCE_LABEL } from "./format";
 import { HireDialog } from "./hire-dialog";
-import { MemoryPage } from "./memory-page";
+import { type MemoryHandle, MemoryPage } from "./memory-page";
 import { useProfileEditor } from "./panel";
 import { usePanelWidth } from "./panel-frame";
 import { ConnectorsPage } from "./connectors-page";
@@ -102,6 +102,7 @@ export function Console({ children }: { children: ReactNode }) {
 	const [page, setPage] = useState<{ readonly page: Page; readonly item: string | null } | null>(
 		null,
 	);
+	const memoryPage = useRef<MemoryHandle>(null);
 	const [hover, setHover] = useState<Hover | null>(null);
 	const [resizing, setResizing] = useState(false);
 	const unreadJson = useSaved("bot.unread", "[]");
@@ -172,6 +173,11 @@ export function Console({ children }: { children: ReactNode }) {
 		window.addEventListener("hashchange", onHash);
 		return () => window.removeEventListener("hashchange", onHash);
 	}, []);
+
+	const leavePage = () => {
+		if (memoryPage.current) memoryPage.current.close();
+		else closePage();
+	};
 
 	const pending = members.reduce((count, entry) => count + entry.pending, 0);
 	// HQ's desk shows any Bot's request too, so HQ is the one asking only when no Bot is.
@@ -316,7 +322,7 @@ export function Console({ children }: { children: ReactNode }) {
 
 			<PageDialog
 				open={page !== null}
-				onClose={closePage}
+				onClose={leavePage}
 				label={
 					page?.page === "usage"
 						? "Usage"
@@ -330,7 +336,9 @@ export function Console({ children }: { children: ReactNode }) {
 				}
 			>
 				{page?.page === "usage" ? <UsagePage onClose={closePage} members={members} /> : null}
-				{page?.page === "memory" ? <MemoryPage onClose={closePage} members={members} /> : null}
+				{page?.page === "memory" ? (
+					<MemoryPage ref={memoryPage} onClose={closePage} members={members} />
+				) : null}
 				{page?.page === "models" ? <ModelsPage onClose={closePage} /> : null}
 				{page?.page === "settings" ? (
 					<SettingsPage

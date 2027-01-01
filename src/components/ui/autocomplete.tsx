@@ -97,6 +97,20 @@ function AutocompleteItem({ className, ...props }: AutocompletePrimitive.Item.Pr
 	);
 }
 
+const AutocompleteGroup = AutocompletePrimitive.Group;
+
+const AutocompleteCollection = AutocompletePrimitive.Collection;
+
+function AutocompleteGroupLabel({ className, ...props }: AutocompletePrimitive.GroupLabel.Props) {
+	return (
+		<AutocompletePrimitive.GroupLabel
+			data-slot="autocomplete-group-label"
+			className={cn("px-2.5 pt-2 pb-1 text-xs font-medium text-muted-foreground", className)}
+			{...props}
+		/>
+	);
+}
+
 function AutocompleteEmpty({ className, ...props }: AutocompletePrimitive.Empty.Props) {
 	return (
 		<AutocompletePrimitive.Empty
@@ -116,5 +130,8 @@ export {
 	AutocompleteContent,
 	AutocompleteList,
 	AutocompleteItem,
+	AutocompleteGroup,
+	AutocompleteGroupLabel,
+	AutocompleteCollection,
 	AutocompleteEmpty,
 };
