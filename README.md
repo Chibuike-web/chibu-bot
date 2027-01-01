@@ -16,10 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="The console: the team on the left, a conversation with HQ in the middle, and the activity panel on the right, where HQ is labeled Chief of Staff.">
-</picture>
+<img src="docs/images/overview-light.png" alt="The console: the team on the left, a conversation with HQ in the middle, and the activity panel on the right, where HQ is labeled Chief of Staff.">
 
 Chibu started as a fork of [eve-bot](https://github.com/Shaivpidadi/eve-bot) by
 Shaishav Pidadi. It builds on eve-bot's agent and adds a redesigned console, one
@@ -44,49 +41,31 @@ console works on a phone too, and you can text HQ from
 <table>
   <tr>
     <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/computer-dark.png">
-        <img src="docs/images/computer-light.png" alt="A Bot named Scout filling in a table on the team's computer, with its chat beside the live screen and a button to take control.">
-      </picture>
+      <img src="docs/images/computer-light.png" alt="A Bot named Scout filling in a table on the team's computer, with its chat beside the live screen and a button to take control.">
       <p align="center"><b>Team computer</b><br>Watch a Bot work, and take control when you want.</p>
     </td>
     <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/connectors-dark.png">
-        <img src="docs/images/connectors-light.png" alt="Connectors: GitHub, Linear, Notion, Atlassian, Sentry and more.">
-      </picture>
+      <img src="docs/images/connectors-light.png" alt="Connectors: GitHub, Linear, Notion, Atlassian, Sentry and more.">
       <p align="center"><b>Connectors</b><br>Connect a service once and every Bot can use it.</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/models-dark.png">
-        <img src="docs/images/models-light.png" alt="Models: the model each role uses, with a switch for free models only.">
-      </picture>
+      <img src="docs/images/models-light.png" alt="Models: the model each role uses, with a switch for free models only.">
       <p align="center"><b>Models</b><br>Pick a model per role, free ones first.</p>
     </td>
     <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/new-bot-dark.png">
-        <img src="docs/images/new-bot-light.png" alt="New Bot: describe your team or start from a template.">
-      </picture>
+      <img src="docs/images/new-bot-light.png" alt="New Bot: describe your team or start from a template.">
       <p align="center"><b>New Bot</b><br>Describe your team, or start from a template.</p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/usage-dark.png">
-        <img src="docs/images/usage-light.png" alt="Usage with a daily spending chart, cost by Bot, token totals, and prompt cache usage.">
-      </picture>
+      <img src="docs/images/usage-light.png" alt="Usage with a daily spending chart, cost by Bot, token totals, and prompt cache usage.">
       <p align="center"><b>Usage</b><br>Track spending by Bot, model, or job.</p>
     </td>
     <td width="50%">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-        <img src="docs/images/settings-light.png" alt="Settings, open on the Browser area.">
-      </picture>
+      <img src="docs/images/settings-light.png" alt="Settings, open on the Browser area.">
       <p align="center"><b>Settings</b><br>Every setting in one place, with its default.</p>
     </td>
   </tr>
