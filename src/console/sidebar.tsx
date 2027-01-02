@@ -17,13 +17,11 @@ import {
 	MailIcon,
 	MailOpenIcon,
 	MonitorIcon,
-	MoonIcon,
 	PencilIcon,
 	PinIcon,
 	PlusIcon,
 	SearchIcon,
 	SettingsIcon,
-	SunIcon,
 	SunMoonIcon,
 	Trash2Icon,
 	TriangleAlertIcon,
@@ -44,7 +42,6 @@ import {
 import { threadName } from "../../agent/lib/thread-url";
 
 import { AnimatedCollapse } from "@/components/ui/animated-collapse";
-import { Avatar as UserAvatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
 	ContextMenu,
@@ -64,8 +61,6 @@ import {
 	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuLabel,
-	DropdownMenuRadioGroup,
-	DropdownMenuRadioItem,
 	DropdownMenuSeparator,
 	DropdownMenuSub,
 	DropdownMenuSubContent,
@@ -87,10 +82,10 @@ import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
 import { PRESENCE_LABEL, shortWhen, withoutEmoji } from "./format";
 import { useScreen } from "./panel";
+import { ProfileAvatar } from "./profile-avatar";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { restartRoom, roomStore } from "./room-store";
 import { RosterSkeleton } from "./skeletons";
-import { useThemePreference } from "./theme";
 import type { Board, Member } from "./types";
 
 /** The roster: HQ, then pinned Bots, then each section, then the rest; hidden ones folded away. */
@@ -203,7 +198,6 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 	const openName = threadName(bot ?? "hq");
 	const selectedId = members.find((member) => member.name.toLowerCase() === openName)?.id;
 	const [query, setQuery] = useState("");
-	const [themePreference, changeThemePreference] = useThemePreference();
 	const [prompt, setPrompt] = useState<Prompt | null>(null);
 	const [showHidden, setShowHidden] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -583,39 +577,6 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		profile === undefined || profile === null || profile.source === "none" ? "You" : profile.name;
 	const workspaceName = workspaceId === "default" ? "Personal workspace" : workspaceId;
 
-	const saveName = async (name: string): Promise<string | null> => {
-		try {
-			const response = await api("/bot/v1/profile", {
-				method: "PATCH",
-				body: JSON.stringify({ name }),
-			});
-			if (!response.ok) return await errorMessage(response, "Could not set your name.");
-			await onChanged();
-			return null;
-		} catch (caught) {
-			return caught instanceof SignedOutError ? null : "Could not set your name.";
-		}
-	};
-
-	const changeName = () =>
-		setPrompt({
-			title: meName === "You" ? "Set your name" : "Change your name",
-			label: "Name",
-			defaultValue: profile?.source === "workspace" ? profile.name : "",
-			placeholder: "Your name",
-			maxLength: 80,
-			confirm: "Update",
-			onConfirm: saveName,
-		});
-	const avatar = (className: string) => (
-		<UserAvatar className={className}>
-			{profile?.avatarUrl ? <AvatarImage src={profile.avatarUrl} alt="" /> : null}
-			<AvatarFallback className="bg-linear-135 from-(--account-avatar-from) to-(--account-avatar-to) text-xs font-medium text-white">
-				{(profile?.name ?? user ?? "You").charAt(0).toUpperCase()}
-			</AvatarFallback>
-		</UserAvatar>
-	);
-
 	const roster = (
 		<>
 			{" "}
@@ -773,7 +734,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 							/>
 						}
 					>
-						{avatar("size-8")}
+						<ProfileAvatar profile={profile} user={user} className="size-8" />
 						<span className="flex min-w-0 flex-1 flex-col text-left">
 							<span className="truncate text-sm font-medium">{meName}</span>
 							<span className="truncate text-sm font-normal text-muted-foreground">
@@ -784,7 +745,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 					</DropdownMenuTrigger>
 					<DropdownMenuContent side="top" align="start" sideOffset={8}>
 						<div className="mb-1 flex flex-col items-center gap-2 rounded-lg bg-secondary p-3 text-center">
-							{avatar("size-10")}
+							<ProfileAvatar profile={profile} user={user} className="size-10" />
 							<span className="flex max-w-full min-w-0 flex-col">
 								<span className="truncate text-sm font-medium">{meName}</span>
 								<span className="truncate text-sm text-muted-foreground">{workspaceName}</span>
@@ -807,45 +768,10 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 								<ChartColumnIcon />
 								Usage
 							</DropdownMenuItem>
-							<DropdownMenuItem
-								disabled={profile?.source === "vercel" || profile?.source === "header"}
-								title={
-									profile?.source === "vercel"
-										? "Signed in with Vercel"
-										: profile?.source === "header"
-											? "Named by the caller"
-											: undefined
-								}
-								onClick={changeName}
-							>
-								<PencilIcon />
-								{meName === "You" ? "Set your name" : "Change your name"}
+							<DropdownMenuItem onClick={() => openPage("settings", "appearance")}>
+								<SunMoonIcon />
+								Appearance
 							</DropdownMenuItem>
-							<DropdownMenuSub>
-								<DropdownMenuSubTrigger>
-									<SunMoonIcon />
-									Theme
-								</DropdownMenuSubTrigger>
-								<DropdownMenuSubContent className="w-40">
-									<DropdownMenuRadioGroup
-										value={themePreference}
-										onValueChange={changeThemePreference}
-									>
-										<DropdownMenuRadioItem value="system">
-											<MonitorIcon />
-											System
-										</DropdownMenuRadioItem>
-										<DropdownMenuRadioItem value="light">
-											<SunIcon />
-											Light
-										</DropdownMenuRadioItem>
-										<DropdownMenuRadioItem value="dark">
-											<MoonIcon />
-											Dark
-										</DropdownMenuRadioItem>
-									</DropdownMenuRadioGroup>
-								</DropdownMenuSubContent>
-							</DropdownMenuSub>
 						</DropdownMenuGroup>
 					</DropdownMenuContent>
 				</DropdownMenu>

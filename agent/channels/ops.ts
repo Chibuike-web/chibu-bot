@@ -14,7 +14,15 @@ import {
 import { parseAnswers } from "eve/client";
 import type { SessionAuthContext } from "eve/context";
 
-import { authenticate, setStoredName, type Access, type Gate } from "../lib/access";
+import {
+	authenticate,
+	storedProfile,
+	updateStoredProfile,
+	workspaceProfile,
+	type Access,
+	type Gate,
+} from "../lib/access";
+import { profileSchema } from "../lib/schemas";
 import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
@@ -1666,16 +1674,27 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			if (gate.access.profile.source === "vercel" || gate.access.profile.source === "header") {
 				return json({ error: "Your name comes from your sign-in here." }, 409);
 			}
-			const body = await readJson(request);
-			const name = await setStoredName(
-				gate.access.workspaceId,
-				typeof body?.name === "string" ? body.name : "",
-			);
-			return json({
-				profile:
-					name === null
-						? { name: "operator", avatarUrl: null, source: "none" }
-						: { name, avatarUrl: null, source: "workspace" },
+			const input = profileSchema.safeParse(await readJson(request));
+			if (!input.success) return json({ error: "That name or photo can't be saved." }, 400);
+
+			const stored = await updateStoredProfile(gate.access.workspaceId, input.data);
+			return json({ profile: workspaceProfile(stored) });
+		}),
+
+		GET("/bot/v1/profile/photo", async (request) => {
+			const gate = await authenticate(request);
+			if (!gate.ok) return denied(gate);
+			const photo = (await storedProfile(gate.access.workspaceId))?.photo;
+			const upload = /^data:(image\/(?:webp|png));base64,(.+)$/.exec(photo ?? "");
+			if (!upload) return json({ error: "No photo." }, 404);
+
+			const [, contentType = "", data = ""] = upload;
+			return new Response(Buffer.from(data, "base64"), {
+				headers: {
+					"content-type": contentType,
+					"cache-control": "private, max-age=31536000, immutable",
+					"x-content-type-options": "nosniff",
+				},
 			});
 		}),
 

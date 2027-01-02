@@ -14,6 +14,7 @@ export interface Profile {
 	readonly name: string;
 	readonly avatarUrl: string | null;
 	readonly source: "header" | "vercel" | "workspace" | "none";
+	readonly photo?: string | null;
 }
 
 /** An avatar the pointer is over, and where to anchor its card. */

@@ -1,3 +1,4 @@
+import { avatars } from "./avatars";
 import { hostIsProtected, requestHost } from "./protection";
 import { readDoc, writeDoc } from "./store";
 
@@ -24,6 +25,7 @@ export interface Profile {
 	readonly avatarUrl: string | null;
 	/** Where the name came from: the caller's header, Vercel's sign-in, a name set in the console, or nothing (the shared operator). */
 	readonly source: "header" | "vercel" | "workspace" | "none";
+	readonly photo?: string | null;
 }
 
 export type Gate =
@@ -92,32 +94,71 @@ export function profile(request: Request): Profile {
 export const vercelAuthentication = (): boolean => process.env.VERCEL === "1";
 
 // ---------------------------------------------------------------------------
-// A name set in the console, for a workspace nobody signs in to by name.
+// A name and photo set in the console, for a workspace nobody signs in to by name.
 // ---------------------------------------------------------------------------
 
-const nameKey = (workspaceId: string) => `settings/${workspaceId}/operator.json`;
+const profileKey = (workspaceId: string) => `settings/${workspaceId}/operator.json`;
 const NAME_MAX = 80;
 
-export async function storedName(workspaceId: string): Promise<string | null> {
-	const doc = (await readDoc<{ readonly name: string }>(nameKey(workspaceId)))?.value;
-	return doc === undefined || doc.name.trim() === "" ? null : doc.name;
+interface StoredProfile {
+	readonly name: string;
+	readonly photo?: string | null;
+	readonly at: string;
 }
 
-/** Sets, or with an empty name clears, what the console calls the person in this workspace. */
-export async function setStoredName(workspaceId: string, raw: string): Promise<string | null> {
-	const name = raw.trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
-	await writeDoc(nameKey(workspaceId), { name, at: new Date().toISOString() });
-	return name === "" ? null : name;
+export async function storedProfile(workspaceId: string): Promise<StoredProfile | null> {
+	return (await readDoc<StoredProfile>(profileKey(workspaceId)))?.value ?? null;
+}
+
+export async function updateStoredProfile(
+	workspaceId: string,
+	changes: { readonly name?: string; readonly photo?: string | null },
+): Promise<StoredProfile> {
+	const current = await storedProfile(workspaceId);
+	const name = changes.name ?? current?.name ?? "";
+	const next = {
+		name: name.trim().replace(/\s+/g, " ").slice(0, NAME_MAX),
+		photo: changes.photo === undefined ? (current?.photo ?? null) : changes.photo,
+		at: new Date().toISOString(),
+	};
+	await writeDoc(profileKey(workspaceId), next);
+	return next;
+}
+
+export function workspaceProfile(stored: StoredProfile | null): Profile {
+	const name = stored?.name.trim() || null;
+	const photo = stored?.photo ?? null;
+	const drawing = avatars.find((avatar) => avatar.label === photo);
+	const uploaded = photo?.startsWith("data:") === true;
+
+	let avatarUrl: string | null = null;
+	if (drawing) {
+		avatarUrl = drawing.photo;
+	} else if (uploaded) {
+		avatarUrl = `/bot/v1/profile/photo?v=${Date.parse(stored?.at ?? "")}`;
+	} else if (name === null) {
+		avatarUrl = avatars[0]!.photo;
+	}
+
+	return {
+		name: name ?? "operator",
+		avatarUrl,
+		source: name === null ? "none" : "workspace",
+		photo: uploaded ? "upload" : photo,
+	};
 }
 
 /** Who this is, for the console and the session: a header or Vercel first, then the name set in the console. */
 async function accessFor(request: Request, workspaceId: string, owner: boolean): Promise<Access> {
 	const known = profile(request);
-	const name = known.source === "none" ? await storedName(workspaceId).catch(() => null) : null;
+	let shown = known;
+	if (known.source === "none") {
+		shown = workspaceProfile(await storedProfile(workspaceId).catch(() => null));
+	}
 	return {
 		workspaceId,
 		user: user(request),
-		profile: name === null ? known : { name, avatarUrl: null, source: "workspace" },
+		profile: shown,
 		owner,
 	};
 }

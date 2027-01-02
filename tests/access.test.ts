@@ -62,7 +62,12 @@ describe("authenticate", () => {
 			access: {
 				workspaceId: "default",
 				user: "operator",
-				profile: { name: "operator", avatarUrl: null, source: "none" },
+				profile: {
+					name: "operator",
+					avatarUrl: expect.stringContaining("data:image"),
+					source: "none",
+					photo: null,
+				},
 				owner: true,
 			},
 		});
@@ -142,9 +147,11 @@ describe("stored name", () => {
 		vi.stubEnv("BOT_STORE", "memory");
 		vi.stubEnv("VERCEL", "");
 		vi.stubEnv("NODE_ENV", "test");
-		const { authenticate, setStoredName, storedName } = await import("../agent/lib/access");
-		expect(await storedName("default")).toBeNull();
-		expect(await setStoredName("default", "  Ava   Pidadi ")).toBe("Ava Pidadi");
+		const { authenticate, updateStoredProfile, storedProfile } =
+			await import("../agent/lib/access");
+		expect(await storedProfile("default")).toBeNull();
+		const saved = await updateStoredProfile("default", { name: "  Ava   Pidadi " });
+		expect(saved.name).toBe("Ava Pidadi");
 		expect(await authenticate(request())).toMatchObject({
 			ok: true,
 			access: { user: "operator", profile: { name: "Ava Pidadi", source: "workspace" } },
@@ -157,7 +164,13 @@ describe("stored name", () => {
 			ok: true,
 			access: { profile: { source: "none" } },
 		});
-		expect(await setStoredName("default", "   ")).toBeNull();
+		await updateStoredProfile("default", { photo: "Moon" });
+		expect(await storedProfile("default")).toMatchObject({ name: "Ava Pidadi", photo: "Moon" });
+		await updateStoredProfile("default", { photo: "initials" });
+		expect(await authenticate(request())).toMatchObject({
+			access: { profile: { avatarUrl: null, photo: "initials" } },
+		});
+		await updateStoredProfile("default", { name: "   " });
 		expect(await authenticate(request())).toMatchObject({
 			ok: true,
 			access: { profile: { name: "operator", source: "none" } },
