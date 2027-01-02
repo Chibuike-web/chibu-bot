@@ -46,9 +46,20 @@ describe("the fields on a page tool's approval card", () => {
 		});
 
 		expect(fields.filter((field) => !field.isId)).toEqual([
-			{ label: "Due date", value: "2027-02-22", group: "Orta", isId: false },
+			{ label: "Due date", value: "2027-02-22", group: "Orta", item: "pages 0", isId: false },
 		]);
 		expect(fields).toHaveLength(4);
+	});
+
+	it("keeps two items with the same name apart", () => {
+		const fields = requestFields({
+			pages: [
+				{ name: "Orta", status: "Done" },
+				{ name: "Orta", status: "Blocked" },
+			],
+		});
+
+		expect(fields.map(({ item }) => item)).toEqual(["pages 0", "pages 1"]);
 	});
 
 	it("keeps a field that holds nothing", () => {

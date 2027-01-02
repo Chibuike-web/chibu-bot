@@ -850,27 +850,12 @@ export async function probeMcp(
 ): Promise<ConnectorCheck> {
 	const at = new Date().toISOString();
 	try {
-		const init = await rpc(url, headers, {
-			jsonrpc: "2.0",
-			id: 1,
-			method: "initialize",
-			params: {
-				protocolVersion: "2025-03-26",
-				capabilities: {},
-				clientInfo: { name: "bot-connectors", version: "1" },
-			},
-		});
-		await rpc(
-			url,
-			headers,
-			{ jsonrpc: "2.0", method: "notifications/initialized" },
-			init.session,
-		).catch(() => undefined);
+		const session = await openSession(url, headers);
 		const listed = await rpc(
 			url,
 			headers,
 			{ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} },
-			init.session,
+			session,
 		);
 		const tools = Array.isArray((listed.result as { tools?: unknown })?.tools)
 			? (listed.result as { tools: { name?: unknown }[] }).tools
@@ -886,6 +871,63 @@ export async function probeMcp(
 			error: error instanceof Error ? error.message : String(error),
 		};
 	}
+}
+
+async function openSession(url: string, headers: Record<string, string>): Promise<string | null> {
+	const init = await rpc(url, headers, {
+		jsonrpc: "2.0",
+		id: 1,
+		method: "initialize",
+		params: {
+			protocolVersion: "2025-03-26",
+			capabilities: {},
+			clientInfo: { name: "bot-connectors", version: "1" },
+		},
+	});
+	await rpc(
+		url,
+		headers,
+		{ jsonrpc: "2.0", method: "notifications/initialized" },
+		init.session,
+	).catch(() => undefined);
+	return init.session;
+}
+
+export async function notionPageTitle(
+	workspaceId: string,
+	connectorName: string,
+	pageId: string,
+): Promise<string | null> {
+	const connector = (await listConnectors(workspaceId)).find(({ name }) => name === connectorName);
+	if (!connector?.enabled || !allowedTools(connector).includes("notion-fetch")) return null;
+
+	try {
+		const headers = await requestHeaders(connector);
+		const session = await openSession(connector.url, headers);
+		const fetched = await rpc(
+			connector.url,
+			headers,
+			{
+				jsonrpc: "2.0",
+				id: 2,
+				method: "tools/call",
+				params: { name: "notion-fetch", arguments: { id: pageId } },
+			},
+			session,
+		);
+		const reply = fetched.result as { content?: { text?: string }[] };
+		const page = JSON.parse(reply.content?.[0]?.text ?? "") as { title?: unknown };
+		return typeof page.title === "string" && page.title !== "" ? page.title : null;
+	} catch {
+		return null;
+	}
+}
+
+async function requestHeaders(connector: Connector): Promise<Record<string, string>> {
+	if (connector.auth.kind !== "oauth" && connector.auth.kind !== "connect")
+		return connectorHeaders(connector);
+	const token = await connectorToken(connector);
+	return token === null ? {} : { authorization: `Bearer ${token.token}` };
 }
 
 async function rpc(

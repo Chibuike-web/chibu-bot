@@ -17,6 +17,12 @@ export const profileSchema = z.object({
 		.optional(),
 });
 
+export const pageTitleSchema = z.object({
+	connector: z.string().max(100),
+	// An id only: Notion's fetch also takes any address.
+	page: z.string().regex(/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i),
+});
+
 export const signInStartSchema = z.object({
 	// Only a path inside the console: anything looser would let a sign-in send the browser to another site.
 	returnTo: z

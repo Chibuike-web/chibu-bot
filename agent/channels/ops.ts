@@ -15,7 +15,7 @@ import { parseAnswers } from "eve/client";
 import type { SessionAuthContext } from "eve/context";
 
 import { authenticate, storedProfile, updateProfile, type Access, type Gate } from "../lib/access";
-import { profileSchema, signInStartSchema } from "../lib/schemas";
+import { profileSchema, pageTitleSchema, signInStartSchema } from "../lib/schemas";
 import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
@@ -77,6 +77,7 @@ import {
 	getConnector,
 	listConnectors,
 	needsConnect,
+	notionPageTitle,
 	OAUTH_CALLBACK_PATH,
 	publicConnector,
 	recheckConnector,
@@ -2194,6 +2195,15 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 				catalog: CATALOG,
 				connectAvailable,
 			});
+		}),
+
+		POST("/bot/v1/connectors/page-title", async (request) => {
+			const gate = await authenticate(request);
+			if (!gate.ok) return denied(gate);
+			const input = pageTitleSchema.safeParse(await readJson(request));
+			if (!input.success) return json({ error: "That is not a page." }, 400);
+			const { connector, page } = input.data;
+			return json({ title: await notionPageTitle(gate.access.workspaceId, connector, page) });
 		}),
 
 		/** Connects a connector, from the catalog by id or a custom MCP server: it must answer with its tools before it is saved. */

@@ -2,6 +2,7 @@ export interface RequestField {
 	readonly label: string;
 	readonly value: string;
 	readonly group?: string;
+	readonly item?: string;
 	readonly isId: boolean;
 }
 
@@ -48,11 +49,12 @@ function collect(group: object, parent: string): Row[] {
 	});
 }
 
-function toFields(rows: Row[], group?: string): RequestField[] {
+function toFields(rows: Row[], group?: string, item?: string): RequestField[] {
 	const fields = rows.map(({ label, value }) => ({
 		label: capitalized(label),
 		value,
 		group,
+		item,
 		isId: ID.test(value) || ID_TYPE.test(value),
 	}));
 	return [
@@ -61,12 +63,12 @@ function toFields(rows: Row[], group?: string): RequestField[] {
 	];
 }
 
-function itemFields(item: object, fallback: string): RequestField[] {
-	const rows = collect(item, "");
+function itemFields(entry: object, fallback: string, item: string): RequestField[] {
+	const rows = collect(entry, "");
 	const title = rows.find(({ label }) => label === "name" || label === "title");
-	if (title === undefined) return toFields(rows, fallback);
+	if (title === undefined) return toFields(rows, fallback, item);
 	const rest = rows.filter((row) => row !== title);
-	return toFields(rest.length === 0 ? rows : rest, title.value);
+	return toFields(rest.length === 0 ? rows : rest, title.value, item);
 }
 
 /** Never cut a value or leave a field out: these rows are what the person approves. */
@@ -77,7 +79,11 @@ export function requestFields(params: object): RequestField[] {
 	for (const [key, value] of Object.entries(params)) {
 		if (Array.isArray(value) && value.length > 0 && value.every(isGroup)) {
 			const kind = capitalized(words(key).replace(/s$/, ""));
-			grouped.push(...value.flatMap((item, index) => itemFields(item, `${kind} ${index + 1}`)));
+			grouped.push(
+				...value.flatMap((entry, index) =>
+					itemFields(entry, `${kind} ${index + 1}`, `${key} ${index}`),
+				),
+			);
 		} else {
 			single.push(...collect({ [key]: value }, ""));
 		}
