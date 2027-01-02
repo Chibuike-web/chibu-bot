@@ -1,4 +1,4 @@
-export type AuthReply = { ok: true } | { ok: false; status: number; error: string };
+export type AuthReply = { ok: true } | { ok: false; status: number; error: string; field?: string };
 
 export async function postAuth(path: string, body: object): Promise<AuthReply> {
 	try {
@@ -9,7 +9,8 @@ export async function postAuth(path: string, body: object): Promise<AuthReply> {
 		});
 		const result = await response.json();
 
-		if (!response.ok) return { ok: false, status: response.status, error: result.error };
+		if (!response.ok)
+			return { ok: false, status: response.status, error: result.error, field: result.field };
 
 		return { ok: true };
 	} catch {
