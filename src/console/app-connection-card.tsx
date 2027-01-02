@@ -16,6 +16,7 @@ import { api } from "./api";
 import type { InputResolution } from "./asks";
 import { BrandMark } from "./brands";
 import { answerRequest, type RoomStore, sendMessage } from "./room-store";
+import { signInAddress } from "./sign-in-address";
 
 const CHECK_EVERY_MS = 2_000;
 const SIGN_IN_EXPIRES_MS = 15 * 60_000;
@@ -113,12 +114,38 @@ export function AppConnectionCard({
 		};
 	}, [step, connected, app]);
 
+	const sendToSignIn = async (tab: Window) => {
+		const unreachable = `I couldn’t reach ${app.label}. Check your connection and try again.`;
+		const fail = (message: string) => {
+			tab.close();
+			setError(message);
+			setStep("ask");
+		};
+
+		try {
+			const existing = await findConnector(app);
+			if (existing?.enabled === false) {
+				fail(`${app.label} is turned off in Connectors. Turn it on there, then try again.`);
+				return;
+			}
+			const url = await signInAddress(app.id, existing?.id);
+			if (url === null) {
+				fail(unreachable);
+				return;
+			}
+			tab.location.replace(url);
+		} catch {
+			fail(unreachable);
+		}
+	};
+
 	const openSignIn = () => {
 		if (signingIn && signIn.current?.tab.closed === false) {
 			signIn.current.tab.focus();
 			return;
 		}
-		const tab = window.open(`/bot#connectors/add/${app.id}`, "_blank");
+		// The tab has to open during the click, before the address is known, or the browser blocks it.
+		const tab = window.open("", "_blank");
 		if (tab === null) {
 			setError(
 				"Your browser blocked the sign-in tab. Allow pop-ups for this site, then try again.",
@@ -126,9 +153,12 @@ export function AppConnectionCard({
 			return;
 		}
 		tab.opener = null;
+		tab.document.title = `Opening ${app.label}…`;
+		tab.document.body.textContent = `Opening ${app.label}…`;
 		signIn.current = { tab, expiresAt: Date.now() + SIGN_IN_EXPIRES_MS };
 		setError(null);
 		setStep("waiting");
+		void sendToSignIn(tab);
 	};
 
 	const save = async (secret: string) => {

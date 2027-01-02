@@ -45,6 +45,7 @@ import { mentionChoices, typedMention, useTeam } from "./mentions";
 import { sendMessage, prewarmRoom, cancelTurn, type RoomStore } from "./room-store";
 import { suggestionsFor } from "./suggestions";
 import type { Member } from "./types";
+import { signInAddress } from "./sign-in-address";
 
 interface Dictated extends ArrayLike<{ readonly transcript: string }> {
 	readonly isFinal: boolean;
@@ -242,9 +243,21 @@ export function Composer({
 		setEnabled(!enabled);
 	};
 
-	const openConnectors = (entry?: CatalogEntry) => {
+	const openConnectors = async (entry?: CatalogEntry) => {
 		setMenuOpen(false);
-		window.location.assign(entry === undefined ? "#connectors" : `#connectors/add/${entry.id}`);
+		if (entry?.key.kind !== "oauth") {
+			window.location.assign(entry === undefined ? "#connectors" : `#connectors/add/${entry.id}`);
+			return;
+		}
+
+		const fallback = `Could not connect ${entry.label}.`;
+		try {
+			const url = await signInAddress(entry.id);
+			if (url === null) setNotice(fallback);
+			else window.location.assign(url);
+		} catch (caught) {
+			if (!(caught instanceof SignedOutError)) setNotice(fallback);
+		}
 	};
 
 	const chooseFiles = () => {
