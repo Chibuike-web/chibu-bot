@@ -1,15 +1,29 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { readSession, SESSION_COOKIE } from "../../../../../agent/lib/accounts/accounts";
-import { SandboxForm } from "./sandbox-form";
+import { ConnectForm, type ConnectField } from "../connect-form";
+import { signedIn } from "../session";
+import { SignOutButton } from "../sign-out-button";
 
 export const metadata: Metadata = {
 	title: "Connect Vercel Sandbox",
 };
+
+const FIELDS: ConnectField[] = [
+	{
+		name: "token",
+		label: "Access token",
+		type: "password",
+		hint: "In your account settings, under Tokens. Limit it to one project you only use for Chibu, and set an expiry date.",
+	},
+	{ name: "teamId", label: "Team ID", type: "text", hint: "Team settings, under General." },
+	{
+		name: "projectId",
+		label: "Project ID",
+		type: "text",
+		hint: "Project settings, under General.",
+	},
+];
 
 export default function ConnectSandboxPage() {
 	return (
@@ -20,10 +34,21 @@ export default function ConnectSandboxPage() {
 }
 
 async function ConnectSandbox() {
-	await connection();
-	const token = (await cookies()).get(SESSION_COOKIE)?.value;
-	const session = token === undefined ? null : readSession(token);
-	if (session === null) redirect("/welcome");
+	await signedIn();
 
-	return <SandboxForm />;
+	return (
+		<>
+			<SignOutButton />
+			<ConnectForm
+				service="sandbox"
+				step="Step 1 of 2"
+				title="Connect Vercel Sandbox"
+				text="Your Bots' computer runs on your Vercel account, and Vercel bills you for it."
+				fields={FIELDS}
+				action="Connect sandbox"
+				note="Stored encrypted. Your Bots never see them."
+				nextHref="/connect/gateway"
+			/>
+		</>
+	);
 }

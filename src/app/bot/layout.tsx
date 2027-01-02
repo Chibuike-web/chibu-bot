@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { io } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { type ReactNode, Suspense } from "react";
 
 import { authenticate } from "../../../agent/lib/access";
 import { accountsEnabled } from "../../../agent/lib/accounts/config";
+import { setupStep } from "../../../agent/lib/accounts/connections";
 
 import { Console } from "@/console/console";
 import { Sidebar } from "@/console/sidebar";
@@ -49,13 +50,18 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 }
 
 async function Workspace({ children }: { children: ReactNode }) {
-	await connection();
+	await io();
 	if (!accountsEnabled()) return <Console>{children}</Console>;
 
 	const incoming = await headers();
 	const host = incoming.get("host") ?? "invalid";
 	const gate = await authenticate(new Request("http://" + host + "/bot", { headers: incoming }));
 	if (!gate.ok) redirect("/welcome");
+
+	if (gate.access.profile.source === "account") {
+		const unfinished = setupStep(gate.access.workspaceId);
+		if (unfinished !== null) redirect(unfinished);
+	}
 
 	return (
 		<div className="contents" data-console-workspace={gate.access.workspaceId}>

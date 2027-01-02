@@ -7,12 +7,16 @@ export function Way({
 	icon,
 	title,
 	detail,
+	leavesApp = false,
 }: {
 	href?: string;
 	icon: ReactNode;
 	title: string;
 	detail?: string;
+	leavesApp?: boolean;
 }) {
+	// Next's Link would prefetch the address, and a sign-in that leaves the app must only start on a click.
+	const Anchor = leavesApp ? "a" : Link;
 	const body = (
 		<>
 			<span className="flex size-9 flex-none items-center justify-center rounded-xl bg-secondary text-muted-foreground [&_svg]:size-4">
@@ -31,13 +35,13 @@ export function Way({
 					{body}
 				</div>
 			) : (
-				<Link
+				<Anchor
 					href={href}
 					className="flex items-center gap-3 px-4 py-3 no-underline hover:bg-accent"
 				>
 					{body}
 					<ChevronRightIcon className="size-4 flex-none text-muted-foreground" />
-				</Link>
+				</Anchor>
 			)}
 		</li>
 	);
