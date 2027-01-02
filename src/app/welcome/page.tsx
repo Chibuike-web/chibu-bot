@@ -10,9 +10,9 @@ import { FormError } from "@/components/auth/form-error";
 import { VercelIcon, Way } from "@/components/auth/way";
 
 import { localConsole } from "../../../agent/lib/access";
-import { readSession, SESSION_COOKIE } from "../../../agent/lib/accounts/accounts";
+import { SESSION_COOKIE } from "../../../agent/lib/accounts/accounts";
 import { accountsEnabled } from "../../../agent/lib/accounts/config";
-import { vercelApp } from "../../../agent/lib/accounts/vercel";
+import { findSession, vercelSignInReady } from "../../../agent/lib/accounts/directory";
 
 export const metadata: Metadata = {
 	title: "Welcome",
@@ -40,26 +40,27 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
 	if (!accountsEnabled()) redirect("/sign-in");
 
 	const token = (await cookies()).get(SESSION_COOKIE)?.value;
-	const session = token === undefined ? null : readSession(token);
+	const session = token === undefined ? null : await findSession(token);
 	if (session !== null) redirect("/bot");
 
 	const host = (await headers()).get("host") ?? "";
 	const local = localConsole(host);
+	const vercelReady = await vercelSignInReady();
 	const { error } = await searchParams;
 
 	return (
 		<AuthScreen title="Sign in to Chibu">
 			<ul className="mt-6 mb-0 list-none overflow-hidden rounded-2xl bg-card p-0 outline outline-1 -outline-offset-1 outline-border">
 				<Way href="/sign-up" icon={<MailIcon />} title="Continue with email and password" />
-				{vercelApp() === null ? (
-					<Way icon={<VercelIcon />} title="Sign in with Vercel" detail="Not available yet" />
-				) : (
+				{vercelReady ? (
 					<Way
 						href="/bot/v1/auth/vercel"
 						icon={<VercelIcon />}
 						title="Sign in with Vercel"
 						leavesApp
 					/>
+				) : (
+					<Way icon={<VercelIcon />} title="Sign in with Vercel" detail="Not available yet" />
 				)}
 				{local && <Way href="/bot" icon={<MonitorIcon />} title="Continue without signing in" />}
 			</ul>

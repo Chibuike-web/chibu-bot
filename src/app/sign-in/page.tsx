@@ -9,8 +9,9 @@ import { Suspense } from "react";
 import { VercelIcon, Way } from "@/components/auth/way";
 
 import { openAllowed } from "../../../agent/lib/access";
-import { readSession, SESSION_COOKIE } from "../../../agent/lib/accounts/accounts";
+import { SESSION_COOKIE } from "../../../agent/lib/accounts/accounts";
 import { accountsEnabled } from "../../../agent/lib/accounts/config";
+import { findSession } from "../../../agent/lib/accounts/directory";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = {
@@ -34,7 +35,7 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 	if (accountsEnabled()) {
 		await io();
 		const token = (await cookies()).get(SESSION_COOKIE)?.value;
-		const session = token === undefined ? null : readSession(token);
+		const session = token === undefined ? null : await findSession(token);
 		if (session !== null) redirect("/bot");
 		return <SignInForm />;
 	}

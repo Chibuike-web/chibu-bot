@@ -23,6 +23,7 @@ import {
 	verifyCode,
 } from "../lib/accounts/accounts";
 import { accountsEnabled } from "../lib/accounts/config";
+import { type AccountsServer, accountsServer } from "../lib/accounts/directory";
 import { saveGateway } from "../lib/accounts/gateway";
 import { allowed, type Limit } from "../lib/accounts/rate-limit";
 import { saveSandbox } from "../lib/accounts/sandbox";
@@ -155,7 +156,7 @@ async function sendResetEmail(send: Send): Promise<void> {
 	}
 }
 
-// Railway sets x-real-ip. Behind another host, check who sets it before trusting it.
+// Vercel and the accounts server set x-real-ip. Behind another host, check who sets it before trusting it.
 const clientAddress = (request: Request, args: RouteHandlerArgs): string =>
 	request.headers.get("x-real-ip") ?? args.requestIp ?? "unknown";
 
@@ -164,6 +165,36 @@ const emailLimits = (email: string, client: string): Limit[] => [
 	{ key: `email-from:${client}`, max: 20, minutes: 60 },
 	{ key: "email:all", max: 90, minutes: 24 * 60 },
 ];
+
+const FORWARDED = ["content-type", "location", "cache-control", "referrer-policy"];
+
+async function forward(
+	{ url, secret }: AccountsServer,
+	request: Request,
+	client: string,
+): Promise<Response> {
+	const { pathname, search } = new URL(request.url);
+	const response = await fetch(new URL(pathname + search, url), {
+		method: request.method,
+		headers: {
+			authorization: `Bearer ${secret}`,
+			cookie: request.headers.get("cookie") ?? "",
+			"content-type": "application/json",
+			"x-chibu-client": client,
+		},
+		body: request.method === "GET" ? undefined : await readText(request),
+		redirect: "manual",
+		signal: AbortSignal.timeout(45_000),
+	});
+
+	const headers = new Headers();
+	for (const name of FORWARDED) {
+		const value = response.headers.get(name);
+		if (value !== null) headers.set(name, value);
+	}
+	for (const cookie of response.headers.getSetCookie()) headers.append("set-cookie", cookie);
+	return new Response(response.body, { status: response.status, headers });
+}
 
 type Handler = (request: Request, args: RouteHandlerArgs) => Promise<Response>;
 
@@ -174,6 +205,9 @@ function guarded(handler: Handler): Handler {
 			return answer({ error: "Another website can't use this server." }, 403);
 
 		try {
+			const server = accountsServer();
+			if (server !== null) return await forward(server, request, clientAddress(request, args));
+
 			return await handler(request, args);
 		} catch (error) {
 			if (error instanceof Refused)

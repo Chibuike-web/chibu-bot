@@ -6,7 +6,7 @@ import { type ReactNode, Suspense } from "react";
 
 import { authenticate } from "../../../agent/lib/access";
 import { accountsEnabled } from "../../../agent/lib/accounts/config";
-import { setupStep } from "../../../agent/lib/accounts/connections";
+import { nextStep } from "../../../agent/lib/accounts/directory";
 
 import { Console } from "@/console/console";
 import { Sidebar } from "@/console/sidebar";
@@ -59,7 +59,7 @@ async function Workspace({ children }: { children: ReactNode }) {
 	if (!gate.ok) redirect("/welcome");
 
 	if (gate.access.profile.source === "account") {
-		const unfinished = setupStep(gate.access.workspaceId);
+		const unfinished = await nextStep(gate.access.workspaceId);
 		if (unfinished !== null) redirect(unfinished);
 	}
 

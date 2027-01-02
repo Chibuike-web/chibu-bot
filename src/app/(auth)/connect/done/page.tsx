@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { buttonVariants } from "@/components/ui/button";
 
-import { setupStep } from "../../../../../agent/lib/accounts/connections";
+import { nextStep } from "../../../../../agent/lib/accounts/directory";
 import { signedIn } from "../session";
 
 export const metadata: Metadata = {
@@ -29,7 +29,7 @@ export default function AllSetPage() {
 
 async function AllSet() {
 	const { workspaceId } = await signedIn();
-	const unfinished = setupStep(workspaceId);
+	const unfinished = await nextStep(workspaceId);
 	if (unfinished !== null) redirect(unfinished);
 
 	return (
