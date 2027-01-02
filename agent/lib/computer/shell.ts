@@ -8,6 +8,7 @@ import { editFile, type EditFileToolOutput } from "eve/tools/edit_file";
 import { readFile } from "eve/tools/read_file";
 import { writeFile } from "eve/tools/write_file";
 
+import { requireTeamComputer } from "./access";
 import {
 	isolateShell,
 	sandboxIo,
@@ -315,7 +316,7 @@ export function isolatedSandbox(
 
 /** The tool context with its sandbox swapped for the Bot shell's view of it. */
 export function withIsolatedShell<C extends ToolContext>(ctx: C): C {
-	return new Proxy(ctx, {
+	return new Proxy(requireTeamComputer(ctx), {
 		get(target, property) {
 			if (property === "getSandbox")
 				return async () => isolatedSandbox(await target.getSandbox(), target.session.id);
@@ -332,7 +333,12 @@ const ON_NOTE =
 
 /** eve's `bash`, run as the Bot's own user. */
 export const isolatedBash = shellIsolationOff()
-	? defineTool({ ...bash, description: bash.description + OFF_NOTE, approval: always() })
+	? defineTool({
+			...bash,
+			description: bash.description + OFF_NOTE,
+			approval: always(),
+			execute: (input, ctx) => bash.execute(input, requireTeamComputer(ctx)),
+		})
 	: defineTool({
 			...bash,
 			description: bash.description + ON_NOTE,
@@ -355,7 +361,11 @@ export const isolatedBash = shellIsolationOff()
 
 /** eve's `read_file`, reading as the Bot's own user. */
 export const isolatedReadFile = shellIsolationOff()
-	? defineTool({ ...readFile, approval: always() })
+	? defineTool({
+			...readFile,
+			approval: always(),
+			execute: (input, ctx) => readFile.execute(input, requireTeamComputer(ctx)),
+		})
 	: defineTool({
 			...readFile,
 			execute: (input, ctx) => readFile.execute(input, withIsolatedShell(ctx)),
@@ -378,7 +388,11 @@ function withWritableFolders(error: unknown): unknown {
 
 /** eve's `write_file`, writing as the Bot's own user. */
 export const isolatedWriteFile = shellIsolationOff()
-	? defineTool({ ...writeFile, approval: always() })
+	? defineTool({
+			...writeFile,
+			approval: always(),
+			execute: (input, ctx) => writeFile.execute(input, requireTeamComputer(ctx)),
+		})
 	: defineTool({
 			...writeFile,
 			async execute(input, ctx) {
@@ -392,7 +406,11 @@ export const isolatedWriteFile = shellIsolationOff()
 		});
 
 export const isolatedEditFile = shellIsolationOff()
-	? defineTool({ ...editFile, approval: always() })
+	? defineTool({
+			...editFile,
+			approval: always(),
+			execute: (input, ctx) => editFile.execute(input, requireTeamComputer(ctx)),
+		})
 	: defineTool({
 			...editFile,
 			async execute(input, ctx) {

@@ -6,6 +6,7 @@ import { posix } from "node:path";
 import type { SandboxSession } from "eve/sandbox";
 import type { ToolContext } from "eve/tools";
 
+import { teamSandbox } from "./access";
 import { computerKey } from "./keys";
 import {
 	COMPUTER_BIN,
@@ -66,7 +67,7 @@ export function sandboxIo(sandbox: Sandbox, abortSignal?: AbortSignal): Computer
 }
 
 export async function toolIo(ctx: ToolContext): Promise<ComputerIo> {
-	return sandboxIo(await ctx.getSandbox(), ctx.abortSignal);
+	return sandboxIo(await teamSandbox(ctx), ctx.abortSignal);
 }
 
 export class ComputerError extends Error {
