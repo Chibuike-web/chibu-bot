@@ -30,6 +30,7 @@ import {
 	UserIcon,
 	XIcon,
 	LogOutIcon,
+	BriefcaseIcon,
 } from "lucide-react";
 import {
 	type ComponentType,
@@ -836,31 +837,40 @@ function ActivityPeek({ member }: { member: Member }) {
 	const presence = member.pending > 0 ? "waiting" : member.presence;
 	const paused = member.status === "paused";
 	const status = paused ? "Paused" : PRESENCE_LABEL[presence];
-	const activity = withoutEmoji(
-		member.jobs.find((job) => job.status === "running")?.title ?? member.action ?? "",
-	);
+	const current = member.jobs.find((job) => job.status === "running")?.title ?? member.action;
+	const latest = plainText(withoutEmoji(current ?? member.preview?.text ?? ""));
 	return (
-		<div className="wrap-anywhere p-3.5">
-			<div className="flex items-baseline justify-between gap-3">
-				<span className="font-medium">{member.name}</span>
-				<span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-					<span
-						className={cn("size-1.5 rounded-full", {
-							"bg-muted-foreground": paused || presence === "idle",
-							"bg-warning": !paused && presence === "waiting",
-							"bg-destructive": !paused && presence === "blocked",
-							"bg-success":
-								!paused &&
-								(presence === "working" || presence === "thinking" || presence === "done"),
-						})}
-					/>
-					{status}
-				</span>
+		<div className="wrap-anywhere">
+			<div className="px-3.5 py-3">
+				<div className="flex items-baseline justify-between gap-3">
+					<span className="font-medium">{member.name}</span>
+					<time className="shrink-0 text-xs text-muted-foreground">
+						{shortWhen(member.preview?.at)}
+					</time>
+				</div>
+				{latest ? <p className="mt-1 line-clamp-2 text-muted-foreground">{latest}</p> : null}
 			</div>
-			<p className="text-xs text-muted-foreground">{member.title}</p>
-			{activity && activity !== member.title ? (
-				<p className="mt-2 truncate text-[13px] leading-5">{activity}</p>
-			) : null}
+			<ul className="flex flex-col gap-2 border-t px-3.5 py-2.5 text-muted-foreground">
+				<li className="flex gap-2.5">
+					<BriefcaseIcon className="mt-0.5 size-4 flex-none" />
+					{member.title}
+				</li>
+				<li className="flex items-center gap-2.5">
+					<span className="flex w-4 flex-none justify-center">
+						<span
+							className={cn("size-2 rounded-full", {
+								"bg-muted-foreground": paused || presence === "idle",
+								"bg-warning": !paused && presence === "waiting",
+								"bg-destructive": !paused && presence === "blocked",
+								"bg-success":
+									!paused &&
+									(presence === "working" || presence === "thinking" || presence === "done"),
+							})}
+						/>
+					</span>
+					{status}
+				</li>
+			</ul>
 		</div>
 	);
 }
