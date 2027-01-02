@@ -11,7 +11,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function redirectToLogin(): void {
-	window.location.assign("/login?error=unconfigured");
+	window.location.assign("/sign-in?error=unconfigured");
 }
 
 /** A same-origin call to the agent's console routes; a closed server sends the browser to the setup page. */

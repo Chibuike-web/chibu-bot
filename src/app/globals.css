@@ -249,3 +249,9 @@
 		stroke-dashoffset: 0;
 	}
 }
+
+@keyframes draw-submit-check {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
