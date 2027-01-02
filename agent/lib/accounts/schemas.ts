@@ -21,3 +21,14 @@ export const verifySchema = z.object({ challengeId: z.uuid(), code: z.string().r
 export const pendingSignUpSchema = z.object({ challengeId: z.uuid(), email });
 export const resetRequestSchema = z.object({ email });
 export const resetSchema = z.object({ token: z.string().min(1).max(100), password: newPassword });
+export const sandboxSchema = z.object({
+	token: z.string().trim().min(1, "Paste your access token.").max(200, "That token is too long."),
+	teamId: z
+		.string()
+		.trim()
+		.regex(/^team_\w{1,60}$/, "A team ID starts with team_."),
+	projectId: z
+		.string()
+		.trim()
+		.regex(/^prj_\w{1,60}$/, "A project ID starts with prj_."),
+});

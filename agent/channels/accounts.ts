@@ -20,10 +20,12 @@ import {
 } from "../lib/accounts/accounts";
 import { accountsEnabled } from "../lib/accounts/config";
 import { allowed, type Limit } from "../lib/accounts/rate-limit";
+import { saveSandbox } from "../lib/accounts/sandbox";
 import {
 	resendSchema,
 	resetRequestSchema,
 	resetSchema,
+	sandboxSchema,
 	signInSchema,
 	signUpSchema,
 	verifySchema,
@@ -36,6 +38,7 @@ class Refused extends Error {
 	constructor(
 		readonly status: number,
 		message: string,
+		readonly field?: string,
 	) {
 		super(message);
 	}
@@ -76,7 +79,18 @@ async function readText(request: Request): Promise<string> {
 	return Buffer.concat(chunks).toString("utf8");
 }
 
-async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+const checkSignIn = () => new Refused(400, "Check the email and password, then try again.");
+
+function checkField(error: z.ZodError): Refused {
+	const issue = error.issues[0];
+	return new Refused(400, issue?.message ?? "Check all three.", issue?.path[0]?.toString());
+}
+
+async function readBody<T>(
+	request: Request,
+	schema: z.ZodType<T>,
+	refusal: (error: z.ZodError) => Refused = checkSignIn,
+): Promise<T> {
 	const text = await readText(request);
 
 	let value: unknown;
@@ -87,7 +101,7 @@ async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
 	}
 
 	const parsed = schema.safeParse(value);
-	if (!parsed.success) throw new Refused(400, "Check the email and password, then try again.");
+	if (!parsed.success) throw refusal(parsed.error);
 	return parsed.data;
 }
 
@@ -138,7 +152,8 @@ function guarded(handler: Handler): Handler {
 		try {
 			return await handler(request, args);
 		} catch (error) {
-			if (error instanceof Refused) return answer({ error: error.message }, error.status);
+			if (error instanceof Refused)
+				return answer({ error: error.message, field: error.field }, error.status);
 			console.error("[accounts] A request failed:", error);
 			return answer({ error: "Something went wrong. Try again." }, 500);
 		}
@@ -226,6 +241,22 @@ export default defineChannel({
 				const token = sessionToken(request);
 				if (token !== null) signOut(token);
 				return answer({ ok: true }, 200, setCookie(SESSION_COOKIE, "", 0));
+			}),
+		),
+
+		POST(
+			`${PATH}/sandbox`,
+			guarded(async (request) => {
+				const token = sessionToken(request);
+				const session = token === null ? null : readSession(token);
+				if (session === null) throw new Refused(401, "Sign in to continue.");
+
+				const connection = await readBody(request, sandboxSchema, checkField);
+				limit([{ key: `sandbox:${session.workspaceId}`, max: 10, minutes: 15 }]);
+
+				const refused = await saveSandbox(session.workspaceId, connection);
+				if (refused) throw new Refused(400, refused.error, refused.field);
+				return answer({ ok: true });
 			}),
 		),
 

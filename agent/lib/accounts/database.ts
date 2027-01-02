@@ -53,6 +53,18 @@ const MIGRATIONS = [
 	`,
 	`ALTER TABLE users ADD COLUMN reminder_id TEXT;
 	CREATE UNIQUE INDEX users_reminder ON users(reminder_id) WHERE reminder_id IS NOT NULL;`,
+	`
+	CREATE TABLE connections (
+		workspace_id TEXT NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+		service TEXT NOT NULL,
+		provider TEXT NOT NULL,
+		team_id TEXT NOT NULL,
+		project_id TEXT NOT NULL,
+		secret TEXT NOT NULL,
+		checked_at INTEGER NOT NULL,
+		PRIMARY KEY (workspace_id, service)
+	) STRICT;
+	`,
 ];
 
 let opened: { path: string; database: DatabaseSync } | null = null;

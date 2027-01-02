@@ -354,3 +354,89 @@ describe("refusals", () => {
 		expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
 	});
 });
+
+describe("connecting a sandbox", () => {
+	const connection = { token: "made-up-token", teamId: "team_made", projectId: "prj_made" };
+	let asked: { url: string; authorization: string | null }[] = [];
+
+	const saved = () => database().prepare("SELECT * FROM connections").all();
+
+	function vercelAnswers(status: number, body: object) {
+		vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit) => {
+			if (!String(url).startsWith("https://vercel.com/")) {
+				sent.push(JSON.parse(String(init.body)));
+				return new Response("{}");
+			}
+			asked.push({
+				url: String(url),
+				authorization: new Headers(init.headers).get("authorization"),
+			});
+			return new Response(JSON.stringify(body), {
+				status,
+				headers: { "content-type": "application/json" },
+			});
+		});
+	}
+
+	const works = () => vercelAnswers(200, { sandboxes: [], pagination: { count: 0, next: null } });
+
+	async function signedUp() {
+		const { body } = await call("sign-up", { email: "ada@chibu.test", password: PASSWORD });
+		const verified = await call("verify", { challengeId: body.challengeId, code: code() });
+		return { cookie: verified.cookie.split(";")[0] ?? "" };
+	}
+
+	beforeEach(() => {
+		asked = [];
+	});
+
+	it("saves a checked connection with the token sealed", async () => {
+		const headers = await signedUp();
+		works();
+
+		expect((await call("sandbox", connection, headers)).status).toBe(200);
+		expect(asked).toHaveLength(1);
+		expect(asked[0]?.authorization).toBe("Bearer made-up-token");
+		expect(asked[0]?.url).toContain("teamId=team_made");
+		expect(asked[0]?.url).toContain("project=prj_made");
+		expect(saved()).toMatchObject([{ team_id: "team_made", project_id: "prj_made" }]);
+		expect(JSON.stringify(saved())).not.toContain("made-up-token");
+	});
+
+	it("keeps the working connection when a replacement is refused", async () => {
+		const headers = await signedUp();
+		works();
+		await call("sandbox", connection, headers);
+		const before = saved();
+
+		vercelAnswers(403, { error: { code: "forbidden", invalidToken: true } });
+		const reply = await call("sandbox", { ...connection, token: "wrong" }, headers);
+
+		expect(reply.status).toBe(400);
+		expect(reply.body).toMatchObject({ field: "token" });
+		expect(saved()).toEqual(before);
+	});
+
+	it("says which value Vercel could not find", async () => {
+		const headers = await signedUp();
+		vercelAnswers(404, { error: { code: "not_found" } });
+
+		const reply = await call("sandbox", connection, headers);
+
+		expect(reply.body).toMatchObject({ field: "projectId" });
+		expect(saved()).toEqual([]);
+	});
+
+	it("refuses a signed-out visitor and malformed ids without asking Vercel", async () => {
+		works();
+		expect((await call("sandbox", connection)).status).toBe(401);
+
+		const headers = await signedUp();
+		works();
+		const reply = await call("sandbox", { ...connection, teamId: "my team" }, headers);
+
+		expect(reply.body).toMatchObject({ field: "teamId" });
+		expect(asked).toEqual([]);
+		expect(saved()).toEqual([]);
+	});
+});
