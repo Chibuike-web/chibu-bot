@@ -35,7 +35,7 @@ export interface Profile {
 
 export type Gate =
 	| { ok: true; access: Access }
-	| { ok: false; status: 400 | 403 | 503; error: string };
+	| { ok: false; status: 400 | 401 | 403 | 503; error: string };
 
 const WORKSPACE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const DEFAULT_WORKSPACE = process.env.BOT_DEFAULT_WORKSPACE ?? "default";
@@ -44,10 +44,6 @@ const DEFAULT_WORKSPACE = process.env.BOT_DEFAULT_WORKSPACE ?? "default";
 export const openAllowed = (): boolean =>
 	process.env.BOT_CONSOLE_OPEN === "1" ||
 	(process.env.VERCEL !== "1" && process.env.NODE_ENV !== "production");
-
-function user(request: Request): string {
-	return profile(request).name;
-}
 
 /**
  * The signed-in Vercel user, from the cookie Vercel Authentication sets.
@@ -164,12 +160,6 @@ function accountProfile({ email, name }: Session, stored: StoredProfile | null):
 	};
 }
 
-function accountSession(request: Request): Session | null {
-	if (!accountsEnabled()) return null;
-	const token = sessionToken(request);
-	return token === null ? null : readSession(token);
-}
-
 export async function updateProfile(
 	{ profile, profileId }: Access,
 	changes: { readonly name?: string; readonly photo?: string | null },
@@ -186,22 +176,63 @@ export async function updateProfile(
 	if (changes.photo !== undefined) await updateStoredProfile(profileId, { photo: changes.photo });
 }
 
-/** Who this is, for the console and the session: a header or Vercel first, then the name set in the console. */
+export function localConsole(host: string): boolean {
+	return (
+		!vercelAuthentication() &&
+		openAllowed() &&
+		["localhost", "127.0.0.1", "[::1]"].includes(host.toLowerCase().replace(/:\d+$/, ""))
+	);
+}
+
 async function accessFor(request: Request, workspaceId: string, owner: boolean): Promise<Access> {
 	const known = profile(request);
-	let shown = known;
-	let profileId = workspaceId;
-	if (known.source === "none") {
-		const session = accountSession(request);
-		profileId = session?.workspaceId ?? workspaceId;
-		const stored = await storedProfile(profileId).catch(() => null);
-		shown = session === null ? workspaceProfile(stored) : accountProfile(session, stored);
+	const shown =
+		known.source === "none"
+			? workspaceProfile(await storedProfile(workspaceId).catch(() => null))
+			: known;
+	return { workspaceId, profileId: workspaceId, user: known.name, profile: shown, owner };
+}
+
+async function accountAccess(request: Request): Promise<Gate> {
+	if (request.method !== "GET" && request.headers.get("sec-fetch-site") === "cross-site")
+		return { ok: false, status: 403, error: "Another website can't use this server." };
+
+	const token = sessionToken(request);
+	const session = token === null ? null : readSession(token);
+	// The console's rewrite to the agent replaces Host; the address the browser used is forwarded.
+	const host =
+		request.headers.get("x-forwarded-host") ??
+		request.headers.get("host") ??
+		new URL(request.url).host;
+	const expected = request.headers.get("x-console-workspace");
+	const workspaceId = session?.workspaceId ?? DEFAULT_WORKSPACE;
+
+	if (expected !== null && expected !== workspaceId)
+		return { ok: false, status: 401, error: "Your workspace changed. Reopen the console." };
+
+	if (session === null) {
+		if (!localConsole(host) || !localConsole(new URL(request.url).host))
+			return { ok: false, status: 401, error: "Sign in to continue." };
+
+		return { ok: true, access: await accessFor(request, DEFAULT_WORKSPACE, true) };
 	}
 
-	return { workspaceId, profileId, user: user(request), profile: shown, owner };
+	const stored = await storedProfile(workspaceId);
+	return {
+		ok: true,
+		access: {
+			workspaceId,
+			profileId: workspaceId,
+			user: workspaceId,
+			profile: accountProfile(session, stored),
+			owner: false,
+		},
+	};
 }
 
 export async function authenticate(request: Request): Promise<Gate> {
+	if (accountsEnabled()) return accountAccess(request);
+
 	if (vercelAuthentication()) {
 		const host = requestHost(request);
 		if (host !== null && (await hostIsProtected(host))) {

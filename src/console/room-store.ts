@@ -3,7 +3,15 @@ import { NO_IMAGES } from "../../agent/lib/gateway-errors";
 import { jobFailure, lostConnection } from "../../agent/lib/job-failure";
 import { type Offer, saysYes } from "../../agent/lib/offer";
 
-import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "./api";
+import {
+	api,
+	errorMessage,
+	isRecord,
+	redirectToLogin,
+	redirectToWelcome,
+	SignedOutError,
+	workspaceHeaders,
+} from "./api";
 import {
 	askOf,
 	type InputRequest,
@@ -1108,7 +1116,7 @@ async function follow(store: RoomStore): Promise<void> {
 			try {
 				response = await fetch(
 					`/bot/v1/rooms/${encodeURIComponent(store.room)}/stream?startIndex=${store.cursor ?? 0}`,
-					{ credentials: "same-origin", signal: controller.signal },
+					{ credentials: "same-origin", signal: controller.signal, headers: workspaceHeaders() },
 				);
 			} catch {
 				if (controller.signal.aborted) break;
@@ -1117,6 +1125,10 @@ async function follow(store: RoomStore): Promise<void> {
 			}
 
 			if (controller.signal.aborted) break;
+			if (response.status === 401) {
+				redirectToWelcome();
+				break;
+			}
 			if (response.status === 503) {
 				redirectToLogin();
 				break;
