@@ -1,22 +1,19 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 /**
- * Sealing for secrets kept in the store (AES-256-GCM), with a key derived from
- * the computer's access key and a label per use, so a secret sealed for one
- * purpose never opens for another. Connector keys use the same scheme under
- * their own label (see `connectors.ts`).
+ * Sealing for stored secrets (AES-256-GCM). The key comes from the computer's access key, or a
+ * given secret, and a label per use, so a secret sealed for one purpose never opens for another.
+ * Connector keys use the same scheme under their own label (see `connectors.ts`).
  */
-async function keyFor(label: string): Promise<Buffer> {
+async function keyFor(label: string, secret?: string): Promise<Buffer> {
 	// Loaded lazily: the access key lives in the store, which workflow bundles can't take.
-	const { computerKey } = await import("./computer/keys");
-	return createHash("sha256")
-		.update(`${label}:${await computerKey()}`)
-		.digest();
+	const key = secret ?? (await (await import("./computer/keys")).computerKey());
+	return createHash("sha256").update(`${label}:${key}`).digest();
 }
 
-export async function sealWith(label: string, text: string): Promise<string> {
+export async function sealWith(label: string, text: string, secret?: string): Promise<string> {
 	const iv = randomBytes(12);
-	const cipher = createCipheriv("aes-256-gcm", await keyFor(label), iv);
+	const cipher = createCipheriv("aes-256-gcm", await keyFor(label, secret), iv);
 	const body = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
 	return [iv, cipher.getAuthTag(), body].map((part) => part.toString("base64url")).join(".");
 }
