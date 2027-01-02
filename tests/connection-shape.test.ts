@@ -6,7 +6,7 @@ import type { Connector } from "../agent/lib/connectors";
 // OAuth connector connected ("The auth field Unknown key ..."). Imported by path: eve does
 // not export it, and this test exists to run exactly what eve runs.
 // @ts-expect-error eve 1.x ships no type declarations for its internal modules.
-import { resolveDynamicConnectionValue } from "../node_modules/eve/dist/src/compiler/stack/connection-definition.js";
+import { resolveDynamicConnectionValue } from "../node_modules/eve/dist/src/agent-config/connections.js";
 
 /**
  * Every connection the connectors module hands eve must pass eve's own
