@@ -32,7 +32,6 @@ export const questionSchema = z.discriminatedUnion("ask", [
 		service: z.enum(["sandbox", "gateway"]),
 	}),
 	z.object({ ask: z.literal("rename"), email: z.string(), name: z.string().nullable() }),
-	z.object({ ask: z.literal("vercel") }),
 ]);
 export type Question = z.infer<typeof questionSchema>;
 
@@ -41,7 +40,6 @@ export const sessionSchema = z
 	.nullable();
 export const answerSchema = z.string().nullable();
 export const savedSchema = z.literal(true);
-export const vercelReadySchema = z.boolean();
 
 export const vercelTokenSchema = z.object({ access_token: z.string().min(1) });
 export const vercelProfileSchema = z.object({

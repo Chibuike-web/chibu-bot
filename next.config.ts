@@ -43,8 +43,18 @@ const nextConfig: NextConfig = {
 	},
 	allowedDevOrigins: devOrigins(),
 	async redirects() {
-		const home = process.env.BOT_ACCOUNTS === "on" ? "/welcome" : "/bot";
-		return [{ source: "/", destination: home, permanent: false }];
+		if (process.env.BOT_ACCOUNTS !== "on")
+			return [{ source: "/", destination: "/bot", permanent: false }];
+
+		return [
+			{
+				source: "/",
+				has: [{ type: "cookie", key: "__Host-chibu_session" }],
+				destination: "/bot",
+				permanent: false,
+			},
+			{ source: "/", destination: "/welcome", permanent: false },
+		];
 	},
 	async headers() {
 		return [

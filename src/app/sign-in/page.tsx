@@ -1,7 +1,5 @@
 import { MonitorIcon } from "lucide-react";
 import type { Metadata } from "next";
-import { io } from "next/cache";
-import { cookies } from "next/headers";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -9,9 +7,7 @@ import { Suspense } from "react";
 import { VercelIcon, Way } from "@/components/auth/way";
 
 import { openAllowed } from "../../../agent/lib/access";
-import { SESSION_COOKIE } from "../../../agent/lib/accounts/accounts";
 import { accountsEnabled } from "../../../agent/lib/accounts/config";
-import { findSession } from "../../../agent/lib/accounts/directory";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = {
@@ -32,13 +28,7 @@ export default function SignInPage({ searchParams }: { searchParams: SearchParam
 
 async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 	const { error } = await searchParams;
-	if (accountsEnabled()) {
-		await io();
-		const token = (await cookies()).get(SESSION_COOKIE)?.value;
-		const session = token === undefined ? null : await findSession(token);
-		if (session !== null) redirect("/bot");
-		return <SignInForm />;
-	}
+	if (accountsEnabled()) return <SignInForm />;
 
 	const open = openAllowed();
 	if (error === "unconfigured" && open) redirect("/bot");

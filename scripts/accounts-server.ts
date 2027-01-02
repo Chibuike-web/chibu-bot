@@ -14,7 +14,6 @@ import { accountConfig } from "../agent/lib/accounts/config";
 import { connectionSecret, setupStep } from "../agent/lib/accounts/connections";
 import { database } from "../agent/lib/accounts/database";
 import { accountsListenSchema, type Question, questionSchema } from "../agent/lib/accounts/schemas";
-import { vercelApp } from "../agent/lib/accounts/vercel";
 
 const { PORT, BOT_ACCOUNTS_SECRET } = accountsListenSchema.parse(process.env);
 
@@ -40,8 +39,6 @@ async function reply(question: Question) {
 		case "rename":
 			setAccountName(question.email, question.name);
 			return true;
-		case "vercel":
-			return vercelApp() !== null;
 	}
 }
 

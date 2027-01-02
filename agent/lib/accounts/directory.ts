@@ -8,9 +8,7 @@ import {
 	type Question,
 	savedSchema,
 	sessionSchema,
-	vercelReadySchema,
 } from "./schemas";
-import { vercelApp } from "./vercel";
 
 /**
  * What the console and the agent ask about accounts. They read this server's own database, or the
@@ -55,13 +53,6 @@ export async function renameAccount(email: string, name: string | null): Promise
 	}
 
 	await ask(server, { ask: "rename", email, name }, savedSchema);
-}
-
-export async function vercelSignInReady(): Promise<boolean> {
-	const server = accountsServer();
-	if (server === null) return vercelApp() !== null;
-
-	return ask(server, { ask: "vercel" }, vercelReadySchema);
 }
 
 async function ask<T>(
