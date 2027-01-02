@@ -10,6 +10,7 @@ import { VercelIcon, Way } from "@/components/auth/way";
 
 import { localConsole } from "../../../agent/lib/access";
 import { accountsEnabled } from "../../../agent/lib/accounts/config";
+import { ClearError } from "./clear-error";
 
 export const metadata: Metadata = {
 	title: "Welcome",
@@ -55,6 +56,7 @@ async function Welcome({ searchParams }: { searchParams: SearchParams }) {
 			<FormError gap={0} className="pt-2">
 				{ERRORS.get(String(error)) ?? ""}
 			</FormError>
+			{error && <ClearError />}
 		</AuthScreen>
 	);
 }
