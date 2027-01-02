@@ -43,10 +43,19 @@ const nextConfig: NextConfig = {
 	},
 	allowedDevOrigins: devOrigins(),
 	async redirects() {
-		return [{ source: "/", destination: "/bot", permanent: false }];
+		const home = process.env.BOT_ACCOUNTS === "on" ? "/welcome" : "/bot";
+		return [{ source: "/", destination: home, permanent: false }];
 	},
 	async headers() {
 		return [
+			{
+				source: "/:page(welcome|sign-in|sign-up|reset-password)/:rest*",
+				headers: [
+					{ key: "X-Frame-Options", value: "DENY" },
+					{ key: "Referrer-Policy", value: "no-referrer" },
+					{ key: "X-Content-Type-Options", value: "nosniff" },
+				],
+			},
 			{
 				source: "/bot/:path*",
 				headers: [
