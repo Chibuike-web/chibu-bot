@@ -7,12 +7,7 @@ import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 /** What error.tsx and global-error.tsx show: the 404 page's look, with a way to try again. */
-export function ErrorScreen({ error, retry }: { error: unknown; retry: () => void }) {
-	// A server error carries a digest that matches its line in the server's logs.
-	const digest =
-		error instanceof Error && "digest" in error && typeof error.digest === "string"
-			? error.digest
-			: null;
+export function ErrorScreen({ retry }: { retry: () => void }) {
 	return (
 		<main className="grid min-h-dvh place-items-center px-4 py-6">
 			<div className="flex w-full max-w-[400px] flex-col items-center gap-6 text-center">
@@ -31,7 +26,6 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
 						Open the console
 					</Link>
 				</div>
-				{digest === null ? null : <p className="m-0 font-mono text-sm text-faint">Ref: {digest}</p>}
 			</div>
 		</main>
 	);
