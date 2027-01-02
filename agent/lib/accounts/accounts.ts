@@ -5,6 +5,7 @@ import { accountConfig } from "./config";
 import { database, transaction } from "./database";
 import { sendEmail } from "./mail";
 import { checkPassword, hashPassword } from "./password";
+import type { VercelProfile } from "./schemas";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -17,6 +18,7 @@ export const SESSION_LIFE = 30 * DAY;
 export const SESSION_COOKIE = "__Host-chibu_session";
 export const SIGN_UP_COOKIE = "__Host-chibu_signup";
 export const RESET_COOKIE = "__Host-chibu_reset";
+export const VERCEL_COOKIE = "__Host-chibu_vercel";
 
 export interface Session {
 	readonly email: string;
@@ -167,11 +169,54 @@ export function verifyCode(
 			now,
 			String(challenge.user_id),
 		);
-		db.prepare("INSERT INTO workspaces (id, owner_id) VALUES (?, ?)").run(
-			`ws_${randomUUID()}`,
-			String(challenge.user_id),
-		);
+		createWorkspace(db, String(challenge.user_id));
 		return startSession(db, String(challenge.user_id), previousToken);
+	});
+}
+
+function createWorkspace(db: DatabaseSync, userId: string): void {
+	db.prepare("INSERT INTO workspaces (id, owner_id) VALUES (?, ?)").run(
+		`ws_${randomUUID()}`,
+		userId,
+	);
+}
+
+// Callers must check `email_verified` first: the email alone can open an existing account.
+export function signInWithVercel(
+	{ sub, email, name }: VercelProfile,
+	previousToken: string | null,
+): string {
+	const db = database();
+
+	return transaction(db, () => {
+		const known = db
+			.prepare("SELECT user_id FROM identities WHERE provider = 'vercel' AND subject = ?")
+			.get(sub);
+		if (known) return startSession(db, String(known.user_id), previousToken);
+
+		db.prepare("INSERT INTO users (id, email) VALUES (?, ?) ON CONFLICT (email) DO NOTHING").run(
+			randomUUID(),
+			email,
+		);
+		const user = db.prepare("SELECT id, verified_at FROM users WHERE email = ?").get(email);
+		if (!user) throw new Error("The new account was not saved.");
+		const userId = String(user.id);
+
+		if (user.verified_at === null) {
+			db.prepare("DELETE FROM verification_codes WHERE user_id = ?").run(userId);
+			db.prepare("UPDATE users SET name = ?, verified_at = ? WHERE id = ?").run(
+				name || null,
+				Date.now(),
+				userId,
+			);
+			createWorkspace(db, userId);
+		}
+
+		db.prepare("INSERT INTO identities (provider, subject, user_id) VALUES ('vercel', ?, ?)").run(
+			sub,
+			userId,
+		);
+		return startSession(db, userId, previousToken);
 	});
 }
 
@@ -206,10 +251,13 @@ export async function signIn(
 	});
 }
 
-export function sessionToken(request: Request): string | null {
+export const sessionToken = (request: Request): string | null =>
+	readCookie(request, SESSION_COOKIE);
+
+export function readCookie(request: Request, cookie: string): string | null {
 	for (const part of (request.headers.get("cookie") ?? "").split(";")) {
 		const [name, value] = part.trim().split("=");
-		if (name === SESSION_COOKIE && value) return value;
+		if (name === cookie && value) return value;
 	}
 	return null;
 }

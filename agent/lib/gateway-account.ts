@@ -13,10 +13,13 @@ export interface GatewayAccount {
 	readonly at: string;
 }
 
-const CREDITS_URL = "https://ai-gateway.vercel.sh/v1/credits";
+export const CREDITS_URL = "https://ai-gateway.vercel.sh/v1/credits";
 const CACHE_MS = 60_000;
 
-let cached: { readonly account: GatewayAccount | null; readonly until: number } | undefined;
+const cached = new Map<
+	string,
+	{ readonly account: GatewayAccount | null; readonly until: number }
+>();
 
 const money = (value: unknown): number | null => {
 	const parsed =
@@ -26,11 +29,12 @@ const money = (value: unknown): number | null => {
 
 /** Null without a Gateway key, and null (for a minute) when Gateway does not answer. */
 export async function gatewayAccount(
+	key: string | null,
 	fetcher: typeof fetch = fetch,
 ): Promise<GatewayAccount | null> {
-	const key = (process.env.AI_GATEWAY_API_KEY ?? "").trim();
-	if (key === "") return null;
-	if (cached !== undefined && cached.until > Date.now()) return cached.account;
+	if (key === null) return null;
+	const recent = cached.get(key);
+	if (recent !== undefined && recent.until > Date.now()) return recent.account;
 	let account: GatewayAccount | null = null;
 	try {
 		const response = await fetcher(CREDITS_URL, {
@@ -47,11 +51,11 @@ export async function gatewayAccount(
 	} catch {
 		// The page shows its own ledger either way.
 	}
-	cached = { account, until: Date.now() + CACHE_MS };
+	cached.set(key, { account, until: Date.now() + CACHE_MS });
 	return account;
 }
 
 /** For tests. */
 export function forgetGatewayAccount(): void {
-	cached = undefined;
+	cached.clear();
 }

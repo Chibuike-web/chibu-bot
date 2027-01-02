@@ -1,9 +1,7 @@
 import { APIError, Sandbox } from "@vercel/sandbox";
 import type { z } from "zod";
 
-import { sealWith } from "../seal";
-import { accountConfig } from "./config";
-import { database } from "./database";
+import { saveConnection } from "./connections";
 import type { sandboxSchema } from "./schemas";
 
 type Connection = z.infer<typeof sandboxSchema>;
@@ -54,20 +52,7 @@ export async function saveSandbox(
 	const refusal = await checkSandbox(connection);
 	if (refusal) return refusal;
 
-	const secret = await sealWith(
-		`sandbox:${workspaceId}`,
-		connection.token,
-		accountConfig().BOT_ACCOUNT_KEY,
-	);
-
-	database()
-		.prepare(
-			`INSERT INTO connections (workspace_id, service, provider, team_id, project_id, secret, checked_at)
-			VALUES (?, 'sandbox', 'vercel', ?, ?, ?, ?)
-			ON CONFLICT (workspace_id, service) DO UPDATE SET
-				provider = excluded.provider, team_id = excluded.team_id, project_id = excluded.project_id,
-				secret = excluded.secret, checked_at = excluded.checked_at`,
-		)
-		.run(workspaceId, connection.teamId, connection.projectId, secret, Date.now());
+	const { token, teamId, projectId } = connection;
+	await saveConnection(workspaceId, "sandbox", { secret: token, teamId, projectId });
 	return null;
 }

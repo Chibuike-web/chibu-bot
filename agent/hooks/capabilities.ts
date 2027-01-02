@@ -24,7 +24,7 @@ export default defineHook({
 						: deliveries(ctx.view, { turnId: follows })
 								.map((delivery) => textOfParts(delivery.parts))
 								.join("\n");
-				return classify(textOfParts(ctx.turn?.input), previous);
+				return classify(workspaceId, textOfParts(ctx.turn?.input), previous);
 			});
 			turnCapabilities.update(() => decision.groups);
 			if (decision.usage) {

@@ -90,10 +90,15 @@ export default defineAgent({
 			modelFor(briefText((await ctx.messages()) as readonly ModelMessage[])),
 		);
 		const selection = await gatewaySelection(model);
-		if (model.picked !== true) return selection;
+		const [{ accountGateway }, { listedModel }, { operator }] = await Promise.all([
+			import("../../lib/accounts/gateway"),
+			import("../../lib/gateway-models"),
+			import("../../lib/session"),
+		]);
+		const ownGateway = await accountGateway(operator(ctx).workspaceId);
+		if (model.picked !== true && ownGateway === null) return selection;
 		// A model picked in the console is handed over live with its output limit (see `withOutputLimit`).
-		const { listedModel } = await import("../../lib/gateway-models");
-		return withOutputLimit(selection, await listedModel(model.id));
+		return withOutputLimit(selection, await listedModel(model.id), ownGateway);
 	}),
 	...reasoningFor(process.env.BOT_TEAMMATE_REASONING, "medium"),
 	compaction: {

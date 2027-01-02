@@ -19,11 +19,15 @@ export async function sealWith(label: string, text: string, secret?: string): Pr
 }
 
 /** The secret, or null when it can't be opened (damaged, or sealed with another key, as after an import). */
-export async function unsealWith(label: string, sealed: string): Promise<string | null> {
+export async function unsealWith(
+	label: string,
+	sealed: string,
+	secret?: string,
+): Promise<string | null> {
 	try {
 		const [iv, tag, body] = sealed.split(".").map((part) => Buffer.from(part, "base64url"));
 		if (iv === undefined || tag === undefined || body === undefined) return null;
-		const decipher = createDecipheriv("aes-256-gcm", await keyFor(label), iv);
+		const decipher = createDecipheriv("aes-256-gcm", await keyFor(label, secret), iv);
 		decipher.setAuthTag(tag);
 		return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
 	} catch {

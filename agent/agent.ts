@@ -68,9 +68,14 @@ async function hqChoice(ctx: DynamicModelContext): Promise<HqChoice> {
  */
 const hqOnGateway = defineDynamic(async (ctx: DynamicModelContext) => {
 	const choice = await ctx.memo(["model", ctx.turn?.id ?? null], () => hqChoice(ctx));
-	if (choice.picked === null) return choice.selection;
-	const { listedModel } = await import("./lib/gateway-models");
-	return withOutputLimit(choice.selection, await listedModel(choice.picked));
+	const [{ accountGateway }, { listedModel }, { operator }] = await Promise.all([
+		import("./lib/accounts/gateway"),
+		import("./lib/gateway-models"),
+		import("./lib/session"),
+	]);
+	const ownGateway = await accountGateway(operator(ctx).workspaceId);
+	if (choice.picked === null && ownGateway === null) return choice.selection;
+	return withOutputLimit(choice.selection, await listedModel(choice.selection.model), ownGateway);
 });
 
 /**

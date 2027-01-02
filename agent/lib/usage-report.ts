@@ -2,6 +2,7 @@ import { getBot, HQ_BOT_ID } from "./bots";
 import { budgetStatus, type BudgetStatus } from "./budget";
 import { listJobs } from "./jobs";
 import type { Job } from "./types";
+import { gatewayKey } from "./accounts/gateway";
 import { gatewayAccount, type GatewayAccount } from "./gateway-account";
 import { addUsage, dayOf, ledgerTotal, NO_USAGE, readLedger, type Usage } from "./usage";
 import { readHeartbeat } from "./worker";
@@ -64,7 +65,7 @@ export async function usageReport(
 	const [ledger, jobs, account, budget, heartbeat] = await Promise.all([
 		readLedger(workspaceId),
 		listJobs(workspaceId, { limit: 500 }),
-		gatewayAccount(),
+		gatewayKey(workspaceId).then((key) => gatewayAccount(key)),
 		budgetStatus(workspaceId, now),
 		readHeartbeat(),
 	]);

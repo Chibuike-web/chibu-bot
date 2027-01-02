@@ -3,6 +3,7 @@ import {
 	type Experimental_DecisionQuestion as EvaluationQuestion,
 } from "ai";
 
+import { accountGateway } from "./accounts/gateway";
 import { chargeUsage, reportedCost } from "./spend";
 import type { Usage } from "./usage";
 import { withGatewayOptions } from "./models";
@@ -37,9 +38,10 @@ type Env = Readonly<Record<string, string | undefined>>;
 const off = (value: string | undefined): boolean =>
 	["off", "0", "false", "no"].includes((value ?? "").trim().toLowerCase());
 
-/** Whether a Gateway call can be signed at all: a key, or Vercel's own identity. */
+/** Whether a Gateway call can be signed at all: a key, Vercel's own identity, or an account's own key. */
 export function gatewayReachable(env: Env = process.env): boolean {
 	return (
+		env.BOT_ACCOUNTS === "on" ||
 		(env.AI_GATEWAY_API_KEY ?? "").trim() !== "" ||
 		(env.VERCEL_OIDC_TOKEN ?? "").trim() !== "" ||
 		env.VERCEL === "1"
@@ -51,12 +53,13 @@ export function jevEnabled(env: Env = liveEnv()): boolean {
 	return gatewayReachable(env);
 }
 
-function decisionModel(): {
+async function decisionModel(workspaceId: string | undefined): Promise<{
 	readonly model: Parameters<typeof decide>[0]["model"];
 	readonly id: string;
-} {
+}> {
 	const id = liveEnv().BOT_JEV_MODEL?.trim() || DEFAULT_MODEL;
-	return { model: id, id };
+	const ownGateway = workspaceId === undefined ? null : await accountGateway(workspaceId);
+	return { model: ownGateway === null ? id : ownGateway.decisionModel(id), id };
 }
 
 export function confidenceFloor(env: Env = liveEnv()): number {
@@ -154,7 +157,7 @@ export async function judge<const QUESTIONS extends Record<string, EvaluationQue
 ): Promise<Judgement<QUESTIONS> | null> {
 	if (!jevEnabled()) return null;
 	try {
-		const { model, id } = decisionModel();
+		const { model, id } = await decisionModel(options.workspaceId);
 		const result = await decide({
 			model,
 			state: state as never,

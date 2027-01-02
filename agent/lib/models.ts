@@ -8,6 +8,7 @@ import {
 	wrapLanguageModel,
 } from "ai";
 
+import type { AccountGateway } from "./accounts/gateway";
 import { effectiveEnv } from "./settings/store";
 
 /**
@@ -194,30 +195,42 @@ const MAX_OUTPUT_CEILING = 65_536;
 
 // Eve accepts a wrapped model only at step time. Without an explicit output limit,
 // Gateway can truncate a long reply or file at 4,096 tokens.
+// With an account's gateway, never return the plain id: eve would bill it to the server's key.
 export function withOutputLimit<
 	T extends { readonly model: string; readonly modelContextWindowTokens?: number },
 >(
 	selection: T,
 	listed: { readonly context: number | null; readonly maxOutput?: number | null } | null,
+	accountGateway: AccountGateway | null = null,
 ):
 	| T
 	| (Omit<T, "model"> & {
 			readonly model: LanguageModel;
 			readonly modelContextWindowTokens: number;
 	  }) {
+	// A model newer than the build is missing from eve's own list, so it is told the context window.
+	const modelContextWindowTokens =
+		selection.modelContextWindowTokens ?? listed?.context ?? UNLISTED_CONTEXT_TOKENS;
 	const maxOutput = listed?.maxOutput;
-	if (maxOutput == null || maxOutput <= 0) return selection;
+
+	if (maxOutput == null || maxOutput <= 0) {
+		if (accountGateway === null) return selection;
+		return {
+			...selection,
+			model: accountGateway(selection.model),
+			modelContextWindowTokens,
+		};
+	}
+
 	return {
 		...selection,
 		model: wrapLanguageModel({
-			model: gateway(selection.model),
+			model: (accountGateway ?? gateway)(selection.model),
 			middleware: defaultSettingsMiddleware({
 				settings: { maxOutputTokens: Math.min(maxOutput, MAX_OUTPUT_CEILING) },
 			}),
 		}),
-		// A model newer than the build is missing from eve's own list, so it is told the context window.
-		modelContextWindowTokens:
-			selection.modelContextWindowTokens ?? listed?.context ?? UNLISTED_CONTEXT_TOKENS,
+		modelContextWindowTokens,
 	};
 }
 

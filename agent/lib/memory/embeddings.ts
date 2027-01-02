@@ -1,5 +1,6 @@
 import { embed, embedMany } from "ai";
 
+import { accountGateway } from "../accounts/gateway";
 import { gatewayReachable } from "../jev";
 import { readDoc, updateDoc } from "../store";
 import { chargeUsage, reportedCost } from "../spend";
@@ -89,8 +90,9 @@ export type Embedder = (texts: readonly string[]) => Promise<readonly (readonly 
 export function gatewayEmbedder(workspaceId: string, model: string = embeddingModel()): Embedder {
 	return async (texts) => {
 		if (texts.length === 0) return [];
+		const ownGateway = await accountGateway(workspaceId);
 		const options = {
-			model,
+			model: ownGateway === null ? model : ownGateway.embeddingModel(model),
 			providerOptions: await withGatewayOptions({ openai: { dimensions: DIMENSIONS } }),
 			maxRetries: 1,
 			abortSignal: AbortSignal.timeout(15_000),

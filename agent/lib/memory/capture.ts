@@ -1,10 +1,12 @@
 import {
 	type Experimental_EvaluationQuestion as EvaluationQuestion,
 	generateText,
+	type LanguageModel,
 	Output,
 } from "ai";
 import { z } from "zod";
 
+import { accountGateway } from "../accounts/gateway";
 import { confidenceFloor, jevEnabled, judge, type Judgement, spent } from "../jev";
 import { probabilityOf, readVerdict } from "../jev-watch";
 import { DEFAULT_MEMORY_MODEL, HELPER_MAX_OUTPUT, withGatewayOptions } from "../models";
@@ -647,9 +649,10 @@ export { DEFAULT_MEMORY_MODEL };
  */
 export async function helperModel(
 	workspaceId: string,
-): Promise<{ readonly model: string; readonly id: string }> {
+): Promise<{ readonly model: LanguageModel; readonly id: string }> {
 	const { id } = await resolveModel(workspaceId, "helper");
-	return { model: id, id };
+	const ownGateway = await accountGateway(workspaceId);
+	return { model: ownGateway === null ? id : ownGateway(id), id };
 }
 
 const renderExisting = (existing: Existing, fields: Fields): string =>
