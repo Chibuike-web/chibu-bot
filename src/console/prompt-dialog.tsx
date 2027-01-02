@@ -23,7 +23,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 /** A small question for the person: a name to type, or a yes to a consequence. */
 export interface Prompt {
 	readonly title: string;
-	readonly description?: string;
+	readonly description: string;
 	/** With a label the dialog asks for text; without one it only confirms. */
 	readonly label?: string;
 	readonly defaultValue?: string;
@@ -83,7 +83,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 				<DialogTitle className="truncate">{shown.title}</DialogTitle>
 			</DialogHeader>
 			<DialogBody className="gap-3 px-4 pt-1 pb-0">
-				{shown.description ? <DialogDescription>{shown.description}</DialogDescription> : null}
+				<DialogDescription>{shown.description}</DialogDescription>
 				{shown.label ? (
 					<Field validate={requireText(`Enter a ${shown.label.toLowerCase()}.`)}>
 						<FieldLabel htmlFor="prompt-value">{shown.label}</FieldLabel>
@@ -104,9 +104,7 @@ export function PromptDialog({ prompt, onClose }: { prompt: Prompt | null; onClo
 					{error ? <FieldError>{error}</FieldError> : null}
 				</AnimatedCollapse>
 			</DialogBody>
-			<DialogFooter
-				className={cn("border-t-0 pt-12", isDrawer ? "*:h-10" : "flex-row justify-end")}
-			>
+			<DialogFooter className={cn("border-t-0 pt-8", isDrawer ? "*:h-10" : "flex-row justify-end")}>
 				<Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
 					{shown.cancel ?? "Cancel"}
 				</Button>

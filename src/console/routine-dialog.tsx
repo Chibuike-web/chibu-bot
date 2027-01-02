@@ -322,7 +322,7 @@ function RoutineForm({
 					</p>
 				) : null}
 			</AnimatedCollapse>
-			<div className="mt-12 flex justify-end gap-2">
+			<div className="mt-8 flex justify-end gap-2">
 				<Button autoFocus variant="secondary" disabled={busy} onClick={() => showStop(false)}>
 					Keep it
 				</Button>

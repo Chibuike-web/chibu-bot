@@ -209,6 +209,7 @@ export function MemoryPage({
 		}
 		setPrompt({
 			title: "Discard your changes?",
+			description: "What you typed hasn't been saved and will be lost.",
 			confirm: "Discard",
 			cancel: "Keep editing",
 			danger: true,
@@ -408,6 +409,7 @@ export function MemoryPage({
 						onSelect: () =>
 							setPrompt({
 								title: "Delete this memory for good?",
+								description: "You can't get it back after this.",
 								confirm: "Delete",
 								danger: true,
 								onConfirm: async () => {

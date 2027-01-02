@@ -589,13 +589,19 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		detail = profile.email === meName ? null : (profile.email ?? null);
 	const signOut = async () => {
 		const reply = await postAuth("sign-out", {});
-		if (!reply.ok) {
-			setNotice(reply.error);
-			return;
-		}
+		if (!reply.ok) return reply.error;
 
 		window.location.assign("/welcome");
+		return null;
 	};
+	const askToSignOut = () =>
+		setPrompt({
+			title: "Sign out of Chibu?",
+			description: "Your Bots and chats stay saved. Sign in again to get back to them.",
+			confirm: "Sign out",
+			danger: true,
+			onConfirm: signOut,
+		});
 
 	const roster = (
 		<>
@@ -811,7 +817,11 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
 							{profile?.source === "account" ? (
-								<DropdownMenuItem onClick={signOut}>
+								<DropdownMenuItem
+									variant="destructive"
+									className="mt-1 bg-destructive/10 data-[variant=destructive]:focus:bg-destructive/20"
+									onClick={askToSignOut}
+								>
 									<LogOutIcon />
 									Sign out
 								</DropdownMenuItem>
