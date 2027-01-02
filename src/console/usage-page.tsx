@@ -199,6 +199,10 @@ export function PageSection({
 	);
 }
 
+export function PageHeading({ title }: { title: string }) {
+	return <h2 className="m-0 px-1.5 text-base font-medium">{title}</h2>;
+}
+
 /** A boxed notice on a page. */
 export function PageNote({ className, children }: { className?: string; children: ReactNode }) {
 	return (

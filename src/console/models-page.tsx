@@ -21,7 +21,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { api, errorMessage, SignedOutError } from "./api";
 import { BrandMark } from "./brands";
 import { PhoneDrawer } from "./phone-drawer";
-import { Faint, PageBody, PageError, PageFrame } from "./usage-page";
+import { Faint, PageBody, PageError, PageFrame, PageHeading } from "./usage-page";
 
 /**
  * The Models page: which Vercel AI Gateway model each role runs on, picked
@@ -204,6 +204,7 @@ export function ModelsSection() {
 			<PageError>{report === null ? error : null}</PageError>
 			{report === null ? null : (
 				<PageBody className="max-w-[760px]">
+					<PageHeading title="Models" />
 					{report.editable ? null : (
 						<Faint className="px-1.5">Set by this deployment, so read-only here.</Faint>
 					)}

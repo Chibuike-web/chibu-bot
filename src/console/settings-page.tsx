@@ -52,7 +52,7 @@ import { ModelsSection } from "./models-page";
 import { NotificationsSection } from "./notifications-section";
 import { PickList } from "./pick-list";
 import { TelegramSection } from "./telegram-section";
-import { PageBody, PageError, PageFrame } from "./usage-page";
+import { PageBody, PageError, PageFrame, PageHeading } from "./usage-page";
 
 /**
  * Settings: everything the console can change, by area, drawn from the
@@ -360,6 +360,7 @@ export function SettingsPage({
 							(name === "Models" &&
 								!report.settings.some((setting) => setting.area === name)) ? null : (
 								<PageBody className="max-w-[760px] gap-4">
+									{name === "Models" ? null : <PageHeading title={name} />}
 									<AnimatedCollapse gap={1}>
 										{error ? (
 											<p role="alert" className="m-0 px-1.5 text-sm text-destructive">
