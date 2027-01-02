@@ -1,15 +1,24 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export type ThemePreference = "light" | "dark" | "system";
 
 /** Also read by the inline script in `src/app/theme-script.ts`, which applies the theme and follows the system's. */
 const KEY = "bot.theme";
 
-const subscribe = () => () => {};
+const listeners = new Set<() => void>();
+let picked: ThemePreference | null = null;
+
+function subscribe(listener: () => void) {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+}
 
 function getSnapshot(): ThemePreference {
+	if (picked !== null) return picked;
 	try {
 		return (window.localStorage.getItem(KEY) as ThemePreference | null) ?? "system";
 	} catch {
@@ -23,8 +32,7 @@ function getServerSnapshot(): ThemePreference {
 
 /** Light, dark, or the system's, remembered in this browser. */
 export function useThemePreference() {
-	const savedThemePreference = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-	const [themePreference, setThemePreference] = useState<ThemePreference | null>(null);
+	const themePreference = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
 	const changeThemePreference = (next: ThemePreference) => {
 		try {
@@ -40,8 +48,9 @@ export function useThemePreference() {
 		document.head.append(noTransitions);
 		document.documentElement.setAttribute("data-theme", shouldBeDark ? "dark" : "light");
 		requestAnimationFrame(() => requestAnimationFrame(() => noTransitions.remove()));
-		setThemePreference(next);
+		picked = next;
+		listeners.forEach((listener) => listener());
 	};
 
-	return [themePreference ?? savedThemePreference, changeThemePreference] as const;
+	return [themePreference, changeThemePreference] as const;
 }

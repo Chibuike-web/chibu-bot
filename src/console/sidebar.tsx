@@ -17,11 +17,13 @@ import {
 	MailIcon,
 	MailOpenIcon,
 	MonitorIcon,
+	MoonIcon,
 	PencilIcon,
 	PinIcon,
 	PlusIcon,
 	SearchIcon,
 	SettingsIcon,
+	SunIcon,
 	SunMoonIcon,
 	Trash2Icon,
 	TriangleAlertIcon,
@@ -61,6 +63,8 @@ import {
 	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
 	DropdownMenuSeparator,
 	DropdownMenuSub,
 	DropdownMenuSubContent,
@@ -86,6 +90,7 @@ import { ProfileAvatar } from "./profile-avatar";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
 import { restartRoom, roomStore } from "./room-store";
 import { RosterSkeleton } from "./skeletons";
+import { useThemePreference } from "./theme";
 import type { Board, Member } from "./types";
 
 /** The roster: HQ, then pinned Bots, then each section, then the rest; hidden ones folded away. */
@@ -198,6 +203,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 	const openName = threadName(bot ?? "hq");
 	const selectedId = members.find((member) => member.name.toLowerCase() === openName)?.id;
 	const [query, setQuery] = useState("");
+	const [themePreference, changeThemePreference] = useThemePreference();
 	const [prompt, setPrompt] = useState<Prompt | null>(null);
 	const [showHidden, setShowHidden] = useState(false);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -763,10 +769,31 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 								<ChartColumnIcon />
 								Usage
 							</DropdownMenuItem>
-							<DropdownMenuItem onClick={() => openPage("settings", "appearance")}>
-								<SunMoonIcon />
-								Appearance
-							</DropdownMenuItem>
+							<DropdownMenuSub>
+								<DropdownMenuSubTrigger>
+									<SunMoonIcon />
+									Theme
+								</DropdownMenuSubTrigger>
+								<DropdownMenuSubContent className="w-40">
+									<DropdownMenuRadioGroup
+										value={themePreference}
+										onValueChange={changeThemePreference}
+									>
+										<DropdownMenuRadioItem value="system">
+											<MonitorIcon />
+											System
+										</DropdownMenuRadioItem>
+										<DropdownMenuRadioItem value="light">
+											<SunIcon />
+											Light
+										</DropdownMenuRadioItem>
+										<DropdownMenuRadioItem value="dark">
+											<MoonIcon />
+											Dark
+										</DropdownMenuRadioItem>
+									</DropdownMenuRadioGroup>
+								</DropdownMenuSubContent>
+							</DropdownMenuSub>
 						</DropdownMenuGroup>
 					</DropdownMenuContent>
 				</DropdownMenu>
