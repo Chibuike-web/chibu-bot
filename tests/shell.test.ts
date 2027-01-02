@@ -227,7 +227,7 @@ describe("the bash tool", () => {
 	const context = (session: unknown) =>
 		({
 			getSandbox: async () => session,
-			session: { id: "s" },
+			session: { id: "s", auth: { current: null, initiator: null } },
 			abortSignal: new AbortController().signal,
 		}) as never;
 

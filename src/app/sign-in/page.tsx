@@ -1,9 +1,9 @@
 import { MonitorIcon } from "lucide-react";
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { VercelIcon, Way } from "@/components/auth/way";
@@ -32,7 +32,7 @@ export default function SignInPage({ searchParams }: { searchParams: SearchParam
 async function SignIn({ searchParams }: { searchParams: SearchParams }) {
 	const { error } = await searchParams;
 	if (accountsEnabled()) {
-		await connection();
+		await io();
 		const token = (await cookies()).get(SESSION_COOKIE)?.value;
 		const session = token === undefined ? null : readSession(token);
 		if (session !== null) redirect("/bot");

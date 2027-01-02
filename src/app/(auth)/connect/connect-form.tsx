@@ -10,27 +10,36 @@ import { checkShown, SubmitButton, type SubmitState } from "@/components/auth/su
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type Field = "token" | "teamId" | "projectId";
+export interface ConnectField {
+	readonly name: string;
+	readonly label: string;
+	readonly type: "password" | "text";
+	readonly hint: string;
+}
 
-const FIELDS: { name: Field; label: string; type: string; hint: string }[] = [
-	{
-		name: "token",
-		label: "Access token",
-		type: "password",
-		hint: "In your account settings, under Tokens. Limit it to one project you only use for Chibu, and set an expiry date.",
-	},
-	{ name: "teamId", label: "Team ID", type: "text", hint: "Team settings, under General." },
-	{
-		name: "projectId",
-		label: "Project ID",
-		type: "text",
-		hint: "Project settings, under General.",
-	},
-];
-
-export function SandboxForm() {
+export function ConnectForm({
+	service,
+	step,
+	title,
+	text,
+	backHref,
+	fields,
+	action,
+	note,
+	nextHref,
+}: {
+	service: "sandbox" | "gateway";
+	step: string;
+	title: string;
+	text: string;
+	backHref?: string;
+	fields: readonly ConnectField[];
+	action: string;
+	note: string;
+	nextHref: string;
+}) {
 	const router = useRouter();
-	const [values, setValues] = useState({ token: "", teamId: "", projectId: "" });
+	const [values, setValues] = useState<Record<string, string>>({});
 	const [refused, setRefused] = useState<{ field?: string; error: string } | null>(null);
 	const [state, setState] = useState<SubmitState>("idle");
 
@@ -45,7 +54,7 @@ export function SandboxForm() {
 		setRefused(null);
 		setState("busy");
 
-		const reply = await postAuth("sandbox", values);
+		const reply = await postAuth(service, values);
 		if (!reply.ok) {
 			setRefused(reply);
 			setState("idle");
@@ -55,18 +64,15 @@ export function SandboxForm() {
 		setState("done");
 		await checkShown();
 		startTransition(() => {
-			router.push("/bot");
+			router.push(nextHref);
 			setState("idle");
 		});
 	}
 
 	return (
-		<AuthScreen
-			title="Connect Vercel Sandbox"
-			text="Your Bots' computer runs on your Vercel account, and Vercel bills you for it."
-		>
+		<AuthScreen step={step} title={title} text={text} backHref={backHref}>
 			<form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
-				{FIELDS.map(({ name, label, type, hint }) => {
+				{fields.map(({ name, label, type, hint }) => {
 					const wrong = refused?.field === name;
 
 					return (
@@ -84,7 +90,7 @@ export function SandboxForm() {
 								spellCheck={false}
 								required
 								aria-invalid={wrong}
-								value={values[name]}
+								value={values[name] ?? ""}
 								onChange={change}
 							/>
 							{wrong ? (
@@ -99,12 +105,10 @@ export function SandboxForm() {
 				})}
 				<FormError>{refused && !refused.field ? refused.error : ""}</FormError>
 				<SubmitButton state={state} className="mt-4">
-					{refused ? "Try again" : "Connect sandbox"}
+					{refused ? "Try again" : action}
 				</SubmitButton>
 			</form>
-			<p className="mt-3 mb-0 text-center text-sm text-muted-foreground">
-				Stored encrypted. Your Bots never see them.
-			</p>
+			<p className="mt-3 mb-0 text-center text-sm text-muted-foreground">{note}</p>
 		</AuthScreen>
 	);
 }
