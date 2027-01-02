@@ -2,6 +2,6 @@
 
 import { ErrorScreen } from "./error-screen";
 
-export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
-	return <ErrorScreen error={error} retry={retry} />;
+export default function ErrorPage({ retry }: { retry: () => void }) {
+	return <ErrorScreen retry={retry} />;
 }
