@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { shortWhen } from "./format";
 import { PickList } from "./pick-list";
-import { Faint, PageBody, PageNote } from "./usage-page";
+import { Faint, PageBody, PageHeading, PageNote } from "./usage-page";
 
 /**
  * Settings → Notifications (docs/plan/notifications.md, N2): turn push
@@ -321,6 +321,7 @@ export function NotificationsSection() {
 
 	return (
 		<PageBody className="max-w-[760px]">
+			<PageHeading title="Notifications" />
 			{supported === "install-first" ? (
 				<PageNote>
 					On iPhone and iPad, install the app first: Share, then Add to Home Screen. Then open it

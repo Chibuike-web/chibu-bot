@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 
 import { api, errorMessage, isRecord, SignedOutError } from "./api";
 import { shortWhen } from "./format";
-import { Faint, PageBody } from "./usage-page";
+import { Faint, PageBody, PageHeading } from "./usage-page";
 
 /**
  * Settings → Telegram (docs/plan/telegram.md): paste a token from @BotFather,
@@ -154,6 +154,7 @@ export function TelegramSection() {
 
 	return (
 		<PageBody className="max-w-[760px]">
+			<PageHeading title="Telegram" />
 			<AnimatedCollapse gap={1.5}>
 				{pageError ? (
 					<p role="alert" className="m-0 px-1.5 text-sm text-destructive">
