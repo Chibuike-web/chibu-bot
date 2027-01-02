@@ -1,8 +1,9 @@
 "use client";
 
 import { CheckIcon, ChevronRightIcon, MinusIcon, XIcon } from "lucide-react";
-import { Fragment, startTransition, useState, useTransition } from "react";
+import { Fragment, startTransition, useEffect, useState, useTransition } from "react";
 
+import { api } from "./api";
 import type { InputOption, InputRequest, InputResolution } from "./asks";
 
 import { AnimatedCollapse } from "@/components/ui/animated-collapse";
@@ -138,17 +139,51 @@ function Field({ label, value }: { label: string; value: string }) {
 	);
 }
 
-function RequestRows({ params }: { params: object }) {
+function NotionPageName({ connector, page }: { connector: string; page: string }) {
+	const [name, setName] = useState<string | null>(null);
+
+	useEffect(() => {
+		const lookUp = async () => {
+			try {
+				const response = await api("/bot/v1/connectors/page-title", {
+					method: "POST",
+					body: JSON.stringify({ connector, page }),
+				});
+				if (!response.ok) return setName(page);
+				const body = (await response.json()) as { title: string | null };
+				setName(body.title ?? page);
+			} catch {
+				setName(page);
+			}
+		};
+		void lookUp();
+	}, [connector, page]);
+
+	return name ?? "Looking up…";
+}
+
+function RequestRows({ params, tool }: { params: object; tool?: string }) {
+	const [connector = "", action] = tool?.split("__") ?? [];
+	const page = action === "notion-update-page" && "page_id" in params ? asText(params.page_id) : "";
 	const all = requestFields(params);
-	const readable = all.filter((field) => !field.isId);
+	// A website's own request names no tool, so its ids stay: they can be the only sign of what it changes.
+	const readable = tool === undefined ? all : all.filter((field) => !field.isId);
 	// A request made of ids alone must still show them, or there is nothing to approve.
 	const fields = readable.length === 0 ? all : readable;
-	if (fields.length === 0) return null;
+	if (fields.length === 0 && page === "") return null;
 	return (
 		<dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border px-3 py-2.5 wrap-anywhere sm:grid-cols-[8rem_minmax(0,1fr)]">
-			{fields.map(({ label, value, group }, index) => (
+			{page === "" ? null : (
+				<>
+					<dt className="text-muted-foreground">Page</dt>
+					<dd>
+						<NotionPageName connector={connector} page={page} />
+					</dd>
+				</>
+			)}
+			{fields.map(({ label, value, group, item }, index) => (
 				<Fragment key={index}>
-					{group === undefined || group === fields[index - 1]?.group ? null : (
+					{group === undefined || item === fields[index - 1]?.item ? null : (
 						<dt className="col-span-2 pt-2 font-medium">{group}</dt>
 					)}
 					<dt className="text-muted-foreground">{label}</dt>
@@ -445,7 +480,9 @@ export function AskCard({
 		<Card className={CARD}>
 			<Head title={title} state="Needs you" />
 			<div className={BODY}>{request.prompt}</div>
-			{request.kind === "tool-approval" ? <RequestRows params={input} /> : null}
+			{request.kind === "tool-approval" ? (
+				<RequestRows params={input} tool={request.action?.toolName} />
+			) : null}
 			{noteBox}
 			{foot}
 		</Card>
