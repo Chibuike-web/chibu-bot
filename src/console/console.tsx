@@ -373,6 +373,8 @@ export function Console({ children }: { children: ReactNode }) {
 					<SettingsPage
 						key={shownPage.item}
 						initialArea={shownPage.item}
+						profile={board.profile}
+						onChanged={refresh}
 						exportable={board.exportable === true}
 						onClose={closePage}
 					/>

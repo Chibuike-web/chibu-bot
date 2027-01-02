@@ -15,6 +15,8 @@ import {
 	SendIcon,
 	ServerIcon,
 	ShieldIcon,
+	SunMoonIcon,
+	UserIcon,
 	UsersIcon,
 	WalletIcon,
 } from "lucide-react";
@@ -48,10 +50,13 @@ import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/compo
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 import { api, errorMessage, SignedOutError } from "./api";
+import { AppearanceSection } from "./appearance-section";
 import { ModelsSection } from "./models-page";
 import { NotificationsSection } from "./notifications-section";
 import { PickList } from "./pick-list";
+import { ProfileSection } from "./profile-section";
 import { TelegramSection } from "./telegram-section";
+import type { Profile } from "./types";
 import { PageBody, PageError, PageFrame, PageHeading } from "./usage-page";
 
 /**
@@ -96,6 +101,8 @@ interface Report {
 }
 
 const AREAS = [
+	"Profile",
+	"Appearance",
 	"Spend",
 	"Models",
 	"Team computer",
@@ -123,6 +130,8 @@ type SearchResult =
 const slug = (area: string) => area.toLowerCase().replace(/[^a-z]+/g, "-");
 
 const AREA_ICONS: Readonly<Record<(typeof AREAS)[number], LucideIcon>> = {
+	Profile: UserIcon,
+	Appearance: SunMoonIcon,
 	Spend: WalletIcon,
 	Models: CpuIcon,
 	"Team computer": MonitorIcon,
@@ -143,10 +152,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export function SettingsPage({
 	initialArea,
+	profile,
+	onChanged,
 	exportable,
 	onClose,
 }: {
 	initialArea: string | null;
+	profile: Profile | null;
+	onChanged: () => Promise<void>;
 	/** Whether this deployment offers a download of the whole workspace. */
 	exportable: boolean;
 	onClose: () => void;
@@ -219,6 +232,8 @@ export function SettingsPage({
 
 	const areas = AREAS.filter(
 		(name) =>
+			name === "Profile" ||
+			name === "Appearance" ||
 			name === "Models" ||
 			name === "Notifications" ||
 			(name === "Telegram" && report?.owner === true) ||
@@ -352,10 +367,16 @@ export function SettingsPage({
 							keepMounted
 							className="min-h-0 min-w-0 overflow-y-auto"
 						>
+							{name === "Profile" ? (
+								<ProfileSection profile={profile} onChanged={onChanged} />
+							) : null}
+							{name === "Appearance" ? <AppearanceSection /> : null}
 							{name === "Models" ? <ModelsSection /> : null}
 							{name === "Notifications" ? <NotificationsSection /> : null}
 							{name === "Telegram" ? <TelegramSection /> : null}
-							{name === "Notifications" ||
+							{name === "Profile" ||
+							name === "Appearance" ||
+							name === "Notifications" ||
 							name === "Telegram" ||
 							(name === "Models" &&
 								!report.settings.some((setting) => setting.area === name)) ? null : (
