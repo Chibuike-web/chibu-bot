@@ -86,7 +86,7 @@ import { api, errorMessage, SignedOutError } from "./api";
 import { ConsoleContext } from "./console-context";
 import { InstallNote } from "./install-note";
 import { LiveAvatar } from "./live-avatar";
-import { PRESENCE_LABEL, shortWhen, withoutEmoji } from "./format";
+import { plainText, PRESENCE_LABEL, shortWhen, withoutEmoji } from "./format";
 import { useScreen } from "./panel";
 import { ProfileAvatar } from "./profile-avatar";
 import { PromptDialog, type Prompt } from "./prompt-dialog";
@@ -415,7 +415,7 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 		if (blocked) line = member.action ?? member.title;
 		if (needsYou) line = member.action ?? line;
 		if (site !== null) line = `On ${site}`;
-		line = withoutEmoji(line);
+		line = plainText(withoutEmoji(line));
 
 		return (
 			<ContextMenu key={member.id}>

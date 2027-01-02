@@ -1,3 +1,6 @@
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { toString } from "mdast-util-to-string";
+
 import { cityOf, type Day, type Schedule } from "../../agent/lib/schedule";
 import type { Presence, Routine } from "./types";
 
@@ -19,6 +22,10 @@ export const sameDay = (left: Date, right: Date): boolean =>
 
 export const clock = (date: Date): string =>
 	date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+export function plainText(markdown: string): string {
+	return toString(fromMarkdown(markdown));
+}
 
 /** "7:34 PM" today, then "Yesterday", a weekday this week, and a date after that. */
 export function shortWhen(iso: string | null | undefined): string {
