@@ -95,6 +95,36 @@ export const CATALOG: readonly CatalogEntry[] = [
 		url: "https://mcp.notion.com/mcp",
 		key: { kind: "oauth" },
 		gate: "writes",
+		reads: [
+			"notion-search",
+			"notion-memory-search",
+			"notion-fetch",
+			"notion-get-context",
+			"notion-get-self",
+			"notion-get-users",
+			"notion-get-teams",
+			"notion-get-groups",
+			"notion-get-comments",
+			"notion-get-suggested-edit",
+			"notion-get-async-task",
+			"notion-get-tool-access",
+			"notion-get-enabled-skills",
+			"notion-get-setup-guide",
+			"notion-get-sidebar-tabs",
+			"notion-get-data-source-property",
+			"notion-get-file-content",
+			"notion-get-version-changes",
+			"notion-view-version",
+			"notion-list-pages",
+			"notion-list-page-backlinks",
+			"notion-query-data-sources",
+			"notion-query-meeting-notes",
+			"notion-calendar-list-calendars",
+			"notion-calendar-list-events",
+			"notion-calendar-list-coworkers-events",
+			"notion-calendar-list-calendar-resources",
+			"notion-calendar-list-contacts",
+		],
 	},
 	{
 		id: "atlassian",
@@ -193,12 +223,16 @@ export type ToolPolicy = Readonly<Record<string, ToolEffect>>;
  *
  * Read only when the name starts with a known read verb, has no write verb,
  * and names nothing general-purpose; everything else, including every name
- * nobody anticipated, is a write. A server's own annotations (`readOnlyHint`)
+ * nobody anticipated, is a write. The app's own name in front of a tool's
+ * ("notion-search") is skipped. A server's own annotations (`readOnlyHint`)
  * are the server describing itself and are never enough on their own; at most
  * they are a hint for the operator, who decides.
  */
-export function classifyTool(toolName: string): ToolEffect {
-	const bare = bareName(toolName);
+export function classifyTool(toolName: string, app?: string): ToolEffect {
+	let bare = bareName(toolName);
+	if (app && (bare.startsWith(`${app}-`) || bare.startsWith(`${app}_`))) {
+		bare = bare.slice(app.length + 1);
+	}
 	if (WRITE_VERB.test(bare) || !READ_VERB.test(bare)) return "write";
 	// "Pull request" and "merge request" are things, not a raw request.
 	const named = words(bare)
@@ -218,9 +252,9 @@ export function classifyTool(toolName: string): ToolEffect {
  * and change, and that is the same on every call. A guess stays a guess,
  * though: see `toolEffect` for how it is weighed against a reviewed decision.
  */
-export function classifyTools(tools: readonly string[]): Record<string, ToolEffect> {
+export function classifyTools(tools: readonly string[], app?: string): Record<string, ToolEffect> {
 	const policy: Record<string, ToolEffect> = {};
-	for (const tool of tools) policy[tool] = classifyTool(tool);
+	for (const tool of tools) policy[tool] = classifyTool(tool, app);
 	return policy;
 }
 
@@ -238,6 +272,7 @@ export function effectOf(policy: ToolPolicy | undefined, toolName: string): Tool
 
 /** What `toolEffect` needs of a connector. */
 export interface PolicySource {
+	readonly name?: string;
 	readonly policy?: ToolPolicy;
 	/** Tools whose entry in `policy` a person set; everything else there is a guess. */
 	readonly reviewed?: readonly string[];
@@ -262,7 +297,7 @@ export function toolEffect(source: PolicySource, toolName: string): ToolEffect {
 	if (recorded !== undefined && (source.reviewed ?? []).includes(bare)) return recorded;
 	const entry = source.catalog ? catalogEntry(source.catalog) : undefined;
 	if (entry?.reads?.includes(bare)) return "read";
-	return recorded === "read" && classifyTool(bare) === "read" ? "read" : "write";
+	return recorded === "read" && classifyTool(bare, source.name) === "read" ? "read" : "write";
 }
 
 /**
@@ -276,8 +311,9 @@ export function mergePolicy(
 	existing: ToolPolicy | undefined,
 	tools: readonly string[],
 	reviewed: readonly string[] = [],
+	app?: string,
 ): Record<string, ToolEffect> {
-	const merged = classifyTools(tools);
+	const merged = classifyTools(tools, app);
 	if (existing === undefined) return merged;
 	for (const tool of tools) {
 		const kept = existing[tool];

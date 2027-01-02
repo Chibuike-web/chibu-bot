@@ -331,13 +331,14 @@ export async function addConnector(
 		return { ok: false, error: `${entry.label} is already connected.` };
 	}
 	const now = new Date().toISOString();
+	const name = uniqueName(
+		entry?.id ?? label,
+		existing.map((current) => current.name),
+	);
 	const connector: Connector = {
 		id: newId("conn"),
 		workspaceId,
-		name: uniqueName(
-			entry?.id ?? label,
-			existing.map((current) => current.name),
-		),
+		name,
 		label,
 		catalog: entry?.id ?? null,
 		url,
@@ -356,7 +357,7 @@ export async function addConnector(
 					: await seal(kind, header, secret),
 		enabled: true,
 		gate,
-		policy: mergePolicy(undefined, probe.tools),
+		policy: mergePolicy(undefined, probe.tools, [], name),
 		reviewed: [],
 		permissionVersion: 1,
 		check: probe,
@@ -399,7 +400,7 @@ export async function updateConnector(
 				? current.reviewed
 				: [...new Set([...(current.reviewed ?? []), ...Object.keys(patch.policy)])].sort();
 		if (patch.check?.ok === true) {
-			policy = mergePolicy(policy, patch.check.tools, reviewed);
+			policy = mergePolicy(policy, patch.check.tools, reviewed, current.name);
 			reviewed = (reviewed ?? []).filter((tool) => patch.check?.tools.includes(tool));
 		}
 		// A failed check lists no tools: emptying the record would take them from a connector that only had a bad minute.
@@ -463,7 +464,7 @@ export async function replaceKey(
 					...record,
 					auth,
 					check: probe,
-					policy: mergePolicy(record.policy, probe.tools, record.reviewed),
+					policy: mergePolicy(record.policy, probe.tools, record.reviewed, record.name),
 					reviewed: (record.reviewed ?? []).filter((tool) => probe.tools.includes(tool)),
 					...bump(record),
 				},
