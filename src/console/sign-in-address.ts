@@ -16,6 +16,7 @@ export async function signInAddress(catalog: string, connectorId?: string): Prom
 
 	const response = await api(`/bot/v1/connectors/${encodeURIComponent(id)}/oauth/start`, {
 		method: "POST",
+		body: JSON.stringify({ returnTo: window.location.pathname }),
 	});
 	if (!response.ok) return null;
 	const body = (await response.json()) as { url: string };

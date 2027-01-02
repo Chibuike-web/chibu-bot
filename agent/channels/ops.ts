@@ -15,7 +15,7 @@ import { parseAnswers } from "eve/client";
 import type { SessionAuthContext } from "eve/context";
 
 import { authenticate, storedProfile, updateProfile, type Access, type Gate } from "../lib/access";
-import { profileSchema } from "../lib/schemas";
+import { profileSchema, signInStartSchema } from "../lib/schemas";
 import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
 import { buildBoard } from "../lib/board";
@@ -2239,10 +2239,13 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 		POST("/bot/v1/connectors/:connectorId/oauth/start", async (request, { params }) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
+			const input = signInStartSchema.safeParse((await readJson(request)) ?? {});
+			if (!input.success) return json({ error: "That is not a page to return to." }, 400);
 			const started = await startOAuth(
 				gate.access.workspaceId,
 				params.connectorId ?? "",
 				publicOrigin(request),
+				input.data.returnTo,
 			);
 			return started.ok
 				? json({ url: started.url })
@@ -2277,10 +2280,13 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 					{ error: "This sign-in is not pending; start it again from the console." },
 					404,
 				);
+			// A failed sign-in goes to the connector's page, which says why.
+			const connectorPage = `/bot#connectors/${encodeURIComponent(completed.connectorId)}`;
 			return new Response(null, {
 				status: 303,
 				headers: {
-					location: `/bot#connectors/${encodeURIComponent(completed.connectorId)}`,
+					location:
+						completed.error === null ? (completed.returnTo ?? connectorPage) : connectorPage,
 					"cache-control": "no-store",
 				},
 			});

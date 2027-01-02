@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 import { type CatalogEntry, KEY_REFUSED } from "../../agent/lib/catalog";
@@ -17,9 +18,6 @@ import type { InputResolution } from "./asks";
 import { BrandMark } from "./brands";
 import { answerRequest, type RoomStore, sendMessage } from "./room-store";
 import { signInAddress } from "./sign-in-address";
-
-const CHECK_EVERY_MS = 2_000;
-const SIGN_IN_EXPIRES_MS = 15 * 60_000;
 
 async function findConnector(app: CatalogEntry): Promise<PublicConnector | undefined> {
 	const response = await api("/bot/v1/connectors");
@@ -51,14 +49,15 @@ export function AppConnectionCard({
 	old: boolean;
 	store: RoomStore;
 }) {
-	const [step, setStep] = useState<"ask" | "token" | "checking" | "waiting" | "connected">("ask");
+	const [step, setStep] = useState<"ask" | "token" | "checking" | "connected">("ask");
 	const [error, setError] = useState<string | null>(null);
-	const signIn = useRef<{ tab: Window; expiresAt: number; checkedAt?: string } | null>(null);
+	const [opening, setOpening] = useState(false);
+	const finishedOnLoad = useRef(false);
+	const leftToSignIn = `connecting:${requestId}`;
 
 	const connected = step === "connected" || resolution?.response?.optionId === "connected";
 	const closed = resolution !== undefined;
 	const needsToken = app.key.kind === "bearer";
-	const signingIn = step === "waiting" && error === null;
 
 	const finish = async () => {
 		if (closed) {
@@ -73,54 +72,37 @@ export function AppConnectionCard({
 	const showIfConnected = useEffectEvent(async () => {
 		if (connected || old) return;
 		const connector = await findConnector(app).catch(() => undefined);
-		if (!isReady(connector)) return;
-		if (closed) setStep("connected");
+		const cameBack = sessionStorage.getItem(leftToSignIn) !== null;
+		sessionStorage.removeItem(leftToSignIn);
+		if (!isReady(connector)) {
+			if (cameBack) setError(`Sign-in to ${app.label} didn’t finish. Try signing in again.`);
+			return;
+		}
+		// Development runs this effect twice; without the ref the request is answered twice.
+		if (finishedOnLoad.current) return;
+		finishedOnLoad.current = true;
+		if (closed && !cameBack) setStep("connected");
 		else await finish();
 	});
 	useEffect(() => {
 		void showIfConnected();
 	}, []);
 
-	const finishSignIn = useEffectEvent(finish);
+	// The browser's Back button can restore this page as it was left, spinner and all.
 	useEffect(() => {
-		if (step !== "waiting" || connected) return;
-		let stopped = false;
-		let timer: ReturnType<typeof setTimeout>;
-		const check = async () => {
-			const connector = await findConnector(app).catch(() => undefined);
-			if (stopped || signIn.current === null) return;
-			if (isReady(connector)) {
-				await finishSignIn();
-				return;
-			}
-			signIn.current.checkedAt ??= connector?.check.at;
-			const refused = connector !== undefined && connector.check.at !== signIn.current.checkedAt;
-			const expired = Date.now() > signIn.current.expiresAt;
-			if (expired || refused || signIn.current.tab.closed)
-				setError(
-					"Sign-in didn’t finish. The tab may have closed or the request expired. Try signing in again.",
-				);
-			if (expired) {
-				setStep("ask");
-				return;
-			}
-			// Keep checking after the tab looks closed: a provider's opener policy makes an open tab report that too.
-			timer = setTimeout(() => void check(), CHECK_EVERY_MS);
-		};
-		void check();
-		return () => {
-			stopped = true;
-			clearTimeout(timer);
-		};
-	}, [step, connected, app]);
+		const stopOpening = () => setOpening(false);
+		window.addEventListener("pageshow", stopOpening);
+		return () => window.removeEventListener("pageshow", stopOpening);
+	}, []);
 
-	const sendToSignIn = async (tab: Window) => {
+	const openSignIn = async () => {
 		const unreachable = `I couldn’t reach ${app.label}. Check your connection and try again.`;
 		const fail = (message: string) => {
-			tab.close();
 			setError(message);
-			setStep("ask");
+			setOpening(false);
 		};
+		setError(null);
+		setOpening(true);
 
 		try {
 			const existing = await findConnector(app);
@@ -133,32 +115,11 @@ export function AppConnectionCard({
 				fail(unreachable);
 				return;
 			}
-			tab.location.replace(url);
+			sessionStorage.setItem(leftToSignIn, "yes");
+			window.location.assign(url);
 		} catch {
 			fail(unreachable);
 		}
-	};
-
-	const openSignIn = () => {
-		if (signingIn && signIn.current?.tab.closed === false) {
-			signIn.current.tab.focus();
-			return;
-		}
-		// The tab has to open during the click, before the address is known, or the browser blocks it.
-		const tab = window.open("", "_blank");
-		if (tab === null) {
-			setError(
-				"Your browser blocked the sign-in tab. Allow pop-ups for this site, then try again.",
-			);
-			return;
-		}
-		tab.opener = null;
-		tab.document.title = `Opening ${app.label}…`;
-		tab.document.body.textContent = `Opening ${app.label}…`;
-		signIn.current = { tab, expiresAt: Date.now() + SIGN_IN_EXPIRES_MS };
-		setError(null);
-		setStep("waiting");
-		void sendToSignIn(tab);
 	};
 
 	const save = async (secret: string) => {
@@ -200,7 +161,7 @@ export function AppConnectionCard({
 	};
 
 	const connect = () => {
-		if (app.key.kind === "oauth") openSignIn();
+		if (app.key.kind === "oauth") void openSignIn();
 		else if (needsToken) {
 			setError(null);
 			setStep("token");
@@ -224,12 +185,8 @@ export function AppConnectionCard({
 
 	let description = prompt;
 	let action = needsToken ? `Set up ${app.label}` : `Connect ${app.label}`;
-	if (error !== null) {
-		action = "Try again";
-	} else if (signingIn) {
-		description = `Finish signing in to ${app.label} in the other tab. I’ll continue here once you’re signed in.`;
-		action = `Open ${app.label} again`;
-	} else if (closed) description = `You can connect ${app.label} whenever you’re ready.`;
+	if (error !== null) action = "Try again";
+	else if (closed) description = `You can connect ${app.label} whenever you’re ready.`;
 
 	return (
 		<Card
@@ -293,7 +250,7 @@ export function AppConnectionCard({
 				</form>
 			)}
 
-			{!connected && (step === "ask" || step === "waiting") && (
+			{!connected && step === "ask" && (
 				<>
 					<div aria-live="polite" className="wrap-anywhere">
 						<AnimatedCollapse>{error ? <p>{error}</p> : null}</AnimatedCollapse>
@@ -301,23 +258,19 @@ export function AppConnectionCard({
 					</div>
 					{!old && (
 						<div className="flex items-center gap-2">
-							{signingIn && (
-								<Button variant="ghost" onClick={backToRequest}>
-									Cancel
-								</Button>
-							)}
-							{!signingIn && (!closed || error !== null) && (
+							{(!closed || error !== null) && (
 								<Button variant="ghost" disabled={answering} onClick={skip}>
 									Not now
 								</Button>
 							)}
 							<Button
-								className="ml-auto"
-								variant={error === null && (signingIn || closed) ? "secondary" : "default"}
-								disabled={answering}
+								className="relative ml-auto"
+								variant={error === null && closed ? "secondary" : "default"}
+								disabled={answering || opening}
 								onClick={connect}
 							>
-								{action}
+								<span className={cn(opening && "invisible")}>{action}</span>
+								{opening && <Spinner className="absolute" />}
 							</Button>
 						</div>
 					)}
