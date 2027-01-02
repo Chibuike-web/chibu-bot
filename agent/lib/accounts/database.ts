@@ -65,6 +65,30 @@ const MIGRATIONS = [
 		PRIMARY KEY (workspace_id, service)
 	) STRICT;
 	`,
+	`
+	CREATE TABLE connections_next (
+		workspace_id TEXT NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+		service TEXT NOT NULL,
+		provider TEXT NOT NULL,
+		team_id TEXT,
+		project_id TEXT,
+		secret TEXT NOT NULL,
+		checked_at INTEGER NOT NULL,
+		PRIMARY KEY (workspace_id, service)
+	) STRICT;
+	INSERT INTO connections_next
+		SELECT workspace_id, service, provider, team_id, project_id, secret, checked_at FROM connections;
+	DROP TABLE connections;
+	ALTER TABLE connections_next RENAME TO connections;
+	`,
+	`
+	CREATE TABLE identities (
+		provider TEXT NOT NULL,
+		subject TEXT NOT NULL,
+		user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+		PRIMARY KEY (provider, subject)
+	) STRICT;
+	`,
 ];
 
 let opened: { path: string; database: DatabaseSync } | null = null;

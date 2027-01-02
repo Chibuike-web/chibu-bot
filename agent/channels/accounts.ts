@@ -4,24 +4,30 @@ import type { z } from "zod";
 import {
 	readSession,
 	requestReset,
+	type Session,
 	RESET_COOKIE,
 	CODE_LIFE,
 	prepareResend,
+	readCookie,
 	resetPassword,
 	type Send,
 	SESSION_COOKIE,
 	sessionToken,
 	SESSION_LIFE,
 	signIn,
+	signInWithVercel,
 	signOut,
 	signUp,
 	SIGN_UP_COOKIE,
+	VERCEL_COOKIE,
 	verifyCode,
 } from "../lib/accounts/accounts";
 import { accountsEnabled } from "../lib/accounts/config";
+import { saveGateway } from "../lib/accounts/gateway";
 import { allowed, type Limit } from "../lib/accounts/rate-limit";
 import { saveSandbox } from "../lib/accounts/sandbox";
 import {
+	gatewaySchema,
 	resendSchema,
 	resetRequestSchema,
 	resetSchema,
@@ -30,6 +36,7 @@ import {
 	signUpSchema,
 	verifySchema,
 } from "../lib/accounts/schemas";
+import { startVercelSignIn, vercelApp, vercelProfile } from "../lib/accounts/vercel";
 
 const PATH = "/bot/v1/auth";
 const MAX_BODY_BYTES = 4_096;
@@ -53,6 +60,16 @@ function answer(body: object, status = 200, ...cookies: string[]): Response {
 	});
 	for (const cookie of cookies) headers.append("set-cookie", cookie);
 	return new Response(JSON.stringify(body), { status, headers });
+}
+
+function redirectTo(location: string, ...cookies: string[]): Response {
+	const headers = new Headers({
+		location,
+		"cache-control": "no-store",
+		"referrer-policy": "no-referrer",
+	});
+	for (const cookie of cookies) headers.append("set-cookie", cookie);
+	return new Response(null, { status: 302, headers });
 }
 
 const setCookie = (name: string, value: string, maxAge: number): string =>
@@ -83,7 +100,7 @@ const checkSignIn = () => new Refused(400, "Check the email and password, then t
 
 function checkField(error: z.ZodError): Refused {
 	const issue = error.issues[0];
-	return new Refused(400, issue?.message ?? "Check all three.", issue?.path[0]?.toString());
+	return new Refused(400, issue?.message ?? "Check what you entered.", issue?.path[0]?.toString());
 }
 
 async function readBody<T>(
@@ -103,6 +120,13 @@ async function readBody<T>(
 	const parsed = schema.safeParse(value);
 	if (!parsed.success) throw refusal(parsed.error);
 	return parsed.data;
+}
+
+function requireSession(request: Request): Session {
+	const token = sessionToken(request);
+	const session = token === null ? null : readSession(token);
+	if (session === null) throw new Refused(401, "Sign in to continue.");
+	return session;
 }
 
 function limit(limits: readonly Limit[]): void {
@@ -226,13 +250,50 @@ export default defineChannel({
 		),
 
 		GET(
-			`${PATH}/session`,
-			guarded(async (request) => {
-				const token = sessionToken(request);
-				const session = token === null ? null : readSession(token);
-				if (session === null) throw new Refused(401, "Sign in to continue.");
-				return answer({ email: session.email });
+			`${PATH}/vercel`,
+			guarded(async () => {
+				const app = vercelApp();
+				if (app === null) return redirectTo("/welcome");
+
+				const { url, state, verifier } = startVercelSignIn(app);
+				return redirectTo(url, setCookie(VERCEL_COOKIE, `${state}.${verifier}`, 10 * 60));
 			}),
+		),
+
+		GET(
+			`${PATH}/vercel/callback`,
+			guarded(async (request, args) => {
+				const app = vercelApp();
+				const finished = setCookie(VERCEL_COOKIE, "", 0);
+				const params = new URL(request.url).searchParams;
+				const code = params.get("code");
+				const [state, verifier] = (readCookie(request, VERCEL_COOKIE) ?? "").split(".");
+
+				if (params.get("error") === "access_denied") return redirectTo("/welcome", finished);
+				if (app === null || !code || !state || !verifier || params.get("state") !== state)
+					return redirectTo("/welcome?error=vercel", finished);
+
+				try {
+					limit([{ key: `vercel:${clientAddress(request, args)}`, max: 30, minutes: 15 }]);
+					const profile = await vercelProfile(app, code, verifier);
+					if (!profile.email_verified) return redirectTo("/welcome?error=vercel-email", finished);
+
+					const token = signInWithVercel(profile, sessionToken(request));
+					return redirectTo(
+						"/bot",
+						finished,
+						setCookie(SESSION_COOKIE, token, SESSION_LIFE / 1000),
+					);
+				} catch (error) {
+					console.error("[accounts] Sign in with Vercel failed:", error);
+					return redirectTo("/welcome?error=vercel", finished);
+				}
+			}),
+		),
+
+		GET(
+			`${PATH}/session`,
+			guarded(async (request) => answer({ email: requireSession(request).email })),
 		),
 
 		POST(
@@ -247,14 +308,24 @@ export default defineChannel({
 		POST(
 			`${PATH}/sandbox`,
 			guarded(async (request) => {
-				const token = sessionToken(request);
-				const session = token === null ? null : readSession(token);
-				if (session === null) throw new Refused(401, "Sign in to continue.");
-
+				const { workspaceId } = requireSession(request);
 				const connection = await readBody(request, sandboxSchema, checkField);
-				limit([{ key: `sandbox:${session.workspaceId}`, max: 10, minutes: 15 }]);
+				limit([{ key: `sandbox:${workspaceId}`, max: 10, minutes: 15 }]);
 
-				const refused = await saveSandbox(session.workspaceId, connection);
+				const refused = await saveSandbox(workspaceId, connection);
+				if (refused) throw new Refused(400, refused.error, refused.field);
+				return answer({ ok: true });
+			}),
+		),
+
+		POST(
+			`${PATH}/gateway`,
+			guarded(async (request) => {
+				const { workspaceId } = requireSession(request);
+				const { key } = await readBody(request, gatewaySchema, checkField);
+				limit([{ key: `gateway:${workspaceId}`, max: 10, minutes: 15 }]);
+
+				const refused = await saveGateway(workspaceId, key);
 				if (refused) throw new Refused(400, refused.error, refused.field);
 				return answer({ ok: true });
 			}),

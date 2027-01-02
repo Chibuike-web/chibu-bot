@@ -44,7 +44,7 @@ describe("choosing HQ's tools for a turn", () => {
 	});
 
 	it("turns on the groups Jev finds at least as likely as not", async () => {
-		const { groups, usage } = await classify("Who is on my team?", "hello");
+		const { groups, usage } = await classify("default", "Who is on my team?", "hello");
 		expect(groups).toEqual({
 			roster: true,
 			jobs: false,
@@ -63,12 +63,12 @@ describe("choosing HQ's tools for a turn", () => {
 		vi.mocked(decide).mockResolvedValueOnce({
 			answers: { ...nothing, email: { probability: 0.9 } },
 		} as never);
-		const { groups } = await classify("Email Ana the summary", "");
+		const { groups } = await classify("default", "Email Ana the summary", "");
 		expect(groups).toMatchObject({ email: true, roster: true, browser: false, jobs: false });
 	});
 
 	it("judges a message sent twice on its own", async () => {
-		await classify("Who is on my team?", "Who is on my team?");
+		await classify("default", "Who is on my team?", "Who is on my team?");
 		expect(vi.mocked(decide).mock.calls[0]?.[0].state).toEqual({
 			previous: "",
 			latest: "Who is on my team?",
@@ -77,8 +77,8 @@ describe("choosing HQ's tools for a turn", () => {
 
 	it("shows the usual tools when Jev fails or has nothing to judge", async () => {
 		vi.mocked(decide).mockRejectedValueOnce(new Error("fetch failed"));
-		expect(await classify("Who is on my team?", "")).toEqual({ groups: usual });
-		expect(await classify(" ", "")).toEqual({ groups: usual });
+		expect(await classify("default", "Who is on my team?", "")).toEqual({ groups: usual });
+		expect(await classify("default", " ", "")).toEqual({ groups: usual });
 		expect(decide).toHaveBeenCalledTimes(1);
 	});
 
@@ -87,7 +87,7 @@ describe("choosing HQ's tools for a turn", () => {
 		vi.stubEnv("BOT_JEV", "off");
 		const { experimental_decide } = await import("ai");
 		const { classify: classifyWhenOff } = await import("../agent/lib/turn-tools");
-		expect(await classifyWhenOff("Who is on my team?", "")).toEqual({ groups: usual });
+		expect(await classifyWhenOff("default", "Who is on my team?", "")).toEqual({ groups: usual });
 		expect(experimental_decide).not.toHaveBeenCalled();
 	});
 });

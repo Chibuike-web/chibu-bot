@@ -1,7 +1,8 @@
 import { defineState } from "eve/context";
 import { typeSafeAi } from "@ai-sdk/typesafe-ai";
 import { experimental_decide as decide } from "ai";
-import { jevEnabled, spent } from "./jev";
+import { accountGateway } from "./accounts/gateway";
+import { DEFAULT_MODEL, jevEnabled, spent } from "./jev";
 
 const ask = (capability: string) => ({
 	type: "boolean" as const,
@@ -41,11 +42,15 @@ const model = "jev-1.16.0";
 
 export const turnCapabilities = defineState("hq.capabilities", () => fallback);
 
-export async function classify(message: string, previous: string) {
+export async function classify(workspaceId: string, message: string, previous: string) {
 	if (!message.trim() || !jevEnabled()) return { groups: fallback };
 	try {
+		const ownGateway = await accountGateway(workspaceId);
 		const { answers, usage } = await decide({
-			model: typeSafeAi.decisionModel(model),
+			model:
+				ownGateway === null
+					? typeSafeAi.decisionModel(model)
+					: ownGateway.decisionModel(DEFAULT_MODEL),
 			state: {
 				previous: previous === message ? "" : previous.slice(-700),
 				latest: message.slice(0, 3000),

@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import accounts from "../agent/channels/accounts";
 import { authenticate, updateProfile } from "../agent/lib/access";
+import { setupStep } from "../agent/lib/accounts/connections";
 import { database } from "../agent/lib/accounts/database";
+import { accountGateway, gatewayKey } from "../agent/lib/accounts/gateway";
+import { helperModel } from "../agent/lib/memory/capture";
+import { withOutputLimit } from "../agent/lib/models";
 
 const ORIGIN = "https://chibu.test";
 const PASSWORD = "correct horse battery";
@@ -438,5 +442,139 @@ describe("connecting a sandbox", () => {
 		expect(reply.body).toMatchObject({ field: "teamId" });
 		expect(asked).toEqual([]);
 		expect(saved()).toEqual([]);
+	});
+
+	it("asks for the sandbox, then the gateway, then nothing", async () => {
+		const headers = await signedUp();
+		const workspaceId = String(database().prepare("SELECT id FROM workspaces").get()?.id);
+		expect(setupStep(workspaceId)).toBe("/connect/sandbox");
+
+		works();
+		await call("sandbox", connection, headers);
+		expect(setupStep(workspaceId)).toBe("/connect/gateway");
+
+		vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
+		const refused = await call("gateway", { key: "wrong" }, headers);
+		expect(refused.body).toMatchObject({ field: "key" });
+		expect(setupStep(workspaceId)).toBe("/connect/gateway");
+
+		vi.stubGlobal("fetch", async () => new Response("{}"));
+		expect((await call("gateway", { key: "vck_account" }, headers)).status).toBe(200);
+		expect(setupStep(workspaceId)).toBeNull();
+		expect(JSON.stringify(saved())).not.toContain("vck_account");
+	});
+
+	it("never pays for an account's models with the server's key", async () => {
+		vi.stubEnv("AI_GATEWAY_API_KEY", "vck_server");
+		const headers = await signedUp();
+		const workspaceId = String(database().prepare("SELECT id FROM workspaces").get()?.id);
+
+		expect(await gatewayKey("default")).toBe("vck_server");
+		expect(await accountGateway("default")).toBeNull();
+		await expect(accountGateway(workspaceId)).rejects.toThrow("Connect your AI gateway");
+		await expect(helperModel(workspaceId)).rejects.toThrow("Connect your AI gateway");
+
+		vi.stubGlobal("fetch", async () => new Response("{}"));
+		await call("gateway", { key: "vck_account" }, headers);
+		expect(await gatewayKey(workspaceId)).toBe("vck_account");
+		expect(typeof (await helperModel(workspaceId)).model).toBe("object");
+
+		const own = await accountGateway(workspaceId);
+		expect(typeof withOutputLimit({ model: "a/b" }, null, own).model).toBe("object");
+	});
+});
+
+describe("signing in with Vercel", () => {
+	const person = { sub: "vercel-1", email: "ada@example.com", email_verified: true, name: "Ada" };
+
+	function vercelSays(profile: object) {
+		vi.stubEnv("VERCEL_APP_CLIENT_ID", "cl_test");
+		vi.stubEnv("VERCEL_APP_CLIENT_SECRET", "secret_test");
+		const requests: RequestInit[] = [];
+		vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+			requests.push(init);
+			if (url.endsWith("/token")) return Response.json({ access_token: "access_test" });
+			return Response.json(profile);
+		});
+		return requests;
+	}
+
+	async function visit(path: string, cookie = "") {
+		const url = new URL(`/bot/v1/auth/${path}`, ORIGIN);
+		const route = accounts.routes.find(
+			(entry) => entry.method === "GET" && entry.path === url.pathname,
+		);
+		if (!route || !("handler" in route)) throw new Error(`No route for ${path}`);
+		const request = new Request(url, { headers: { cookie } });
+		return (await route.handler(request, { requestIp: "203.0.113.1" } as never)) as Response;
+	}
+
+	async function start() {
+		const response = await visit("vercel");
+		const url = new URL(response.headers.get("location") ?? "");
+		const cookie = (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+		return { url, cookie, state: url.searchParams.get("state") };
+	}
+
+	async function finish() {
+		const { cookie, state } = await start();
+		return visit(`vercel/callback?code=code_test&state=${state}`, cookie);
+	}
+
+	it("opens a new account, and the same one the next time", async () => {
+		const requests = vercelSays(person);
+		const { url } = await start();
+		expect(url.origin + url.pathname).toBe("https://vercel.com/oauth/authorize");
+		expect(url.searchParams.get("redirect_uri")).toBe(`${ORIGIN}/bot/v1/auth/vercel/callback`);
+
+		const first = await finish();
+		expect(first.headers.get("location")).toBe("/bot");
+		expect(first.headers.get("set-cookie")).toContain("__Host-chibu_session=");
+		expect(String(requests[0]?.body)).toContain("code_verifier=");
+
+		vercelSays({ ...person, email: "ada@elsewhere.example" });
+		await finish();
+		expect(count("users")).toBe(1);
+		expect(count("workspaces")).toBe(1);
+	});
+
+	it("opens the account that already has the verified email", async () => {
+		await register();
+		vercelSays(person);
+		await finish();
+		expect(count("users")).toBe(1);
+		expect(count("workspaces")).toBe(1);
+		expect((await call("sign-in", { email: person.email, password: PASSWORD })).status).toBe(200);
+	});
+
+	it("drops a sign-up that someone else left unfinished with that email", async () => {
+		const { body } = await call("sign-up", { email: person.email, password: PASSWORD });
+		const unused = code();
+		vercelSays(person);
+		await finish();
+		const late = await call("verify", { challengeId: body.challengeId, code: unused });
+		expect(late.status).toBe(400);
+		expect((await call("sign-in", { email: person.email, password: PASSWORD })).status).toBe(401);
+	});
+
+	it("refuses an unverified email, a wrong state and a failed exchange", async () => {
+		vercelSays({ ...person, email_verified: false });
+		expect((await finish()).headers.get("location")).toBe("/welcome?error=vercel-email");
+
+		vercelSays(person);
+		const { cookie } = await start();
+		const forged = await visit("vercel/callback?code=code_test&state=other", cookie);
+		expect(forged.headers.get("location")).toBe("/welcome?error=vercel");
+
+		vi.stubGlobal("fetch", async () => new Response("{}", { status: 400 }));
+		expect((await finish()).headers.get("location")).toBe("/welcome?error=vercel");
+		expect(count("users")).toBe(0);
+	});
+
+	it("returns quietly when the person cancels at Vercel", async () => {
+		vercelSays(person);
+		const { cookie, state } = await start();
+		const cancelled = await visit(`vercel/callback?error=access_denied&state=${state}`, cookie);
+		expect(cancelled.headers.get("location")).toBe("/welcome");
 	});
 });

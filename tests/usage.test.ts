@@ -174,13 +174,9 @@ describe("usage report", () => {
 describe("Gateway account", () => {
 	it("reads balance and total used, and is null without a key or an answer", async () => {
 		const { forgetGatewayAccount, gatewayAccount } = await import("../agent/lib/gateway-account");
-		const previous = process.env.AI_GATEWAY_API_KEY;
 		try {
-			process.env.AI_GATEWAY_API_KEY = "";
-			forgetGatewayAccount();
-			expect(await gatewayAccount()).toBeNull();
+			expect(await gatewayAccount(null)).toBeNull();
 
-			process.env.AI_GATEWAY_API_KEY = "vck_test";
 			forgetGatewayAccount();
 			const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
 				expect(String(url)).toContain("/v1/credits");
@@ -190,16 +186,16 @@ describe("Gateway account", () => {
 					{ status: 200 },
 				);
 			}) as unknown as typeof fetch;
-			expect(await gatewayAccount(fetcher)).toMatchObject({
+			expect(await gatewayAccount("vck_test", fetcher)).toMatchObject({
 				balanceUsd: 27.046551015,
 				totalUsedUsd: 37.027334465,
 			});
 
 			forgetGatewayAccount();
 			const down = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
-			expect(await gatewayAccount(down)).toBeNull();
+			expect(await gatewayAccount("vck_test", down)).toBeNull();
 		} finally {
-			process.env.AI_GATEWAY_API_KEY = previous;
+			forgetGatewayAccount();
 		}
 	});
 });
