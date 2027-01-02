@@ -29,6 +29,7 @@ import {
 	TriangleAlertIcon,
 	UserIcon,
 	XIcon,
+	LogOutIcon,
 } from "lucide-react";
 import {
 	type ComponentType,
@@ -43,6 +44,7 @@ import {
 
 import { threadName } from "../../agent/lib/thread-url";
 
+import { postAuth } from "@/components/auth/post-auth";
 import { AnimatedCollapse } from "@/components/ui/animated-collapse";
 import { Button } from "@/components/ui/button";
 import {
@@ -581,7 +583,18 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 
 	const meName =
 		profile === undefined || profile === null || profile.source === "none" ? "You" : profile.name;
-	const workspaceName = workspaceId === "default" ? "Personal workspace" : workspaceId;
+	let detail: string | null = workspaceId === "default" ? "Personal workspace" : workspaceId;
+	if (profile?.source === "account")
+		detail = profile.email === meName ? null : (profile.email ?? null);
+	const signOut = async () => {
+		const reply = await postAuth("sign-out", {});
+		if (!reply.ok) {
+			setNotice(reply.error);
+			return;
+		}
+
+		window.location.assign("/welcome");
+	};
 
 	const roster = (
 		<>
@@ -749,7 +762,9 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 							<ProfileAvatar profile={profile} user={user} className="size-10" />
 							<span className="flex max-w-full min-w-0 flex-col">
 								<span className="truncate text-sm font-medium">{meName}</span>
-								<span className="truncate text-sm text-muted-foreground">{workspaceName}</span>
+								{detail ? (
+									<span className="truncate text-sm text-muted-foreground">{detail}</span>
+								) : null}
 							</span>
 						</div>
 						<DropdownMenuGroup>
@@ -794,6 +809,12 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 									</DropdownMenuRadioGroup>
 								</DropdownMenuSubContent>
 							</DropdownMenuSub>
+							{profile?.source === "account" ? (
+								<DropdownMenuItem onClick={signOut}>
+									<LogOutIcon />
+									Sign out
+								</DropdownMenuItem>
+							) : null}
 						</DropdownMenuGroup>
 					</DropdownMenuContent>
 				</DropdownMenu>
