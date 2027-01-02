@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { VercelIcon, Way } from "@/components/auth/way";
 
-import { openAllowed } from "../../../agent/lib/access";
+import { localConsole } from "../../../agent/lib/access";
 import { readSession, SESSION_COOKIE } from "../../../agent/lib/accounts/accounts";
 import { accountsEnabled } from "../../../agent/lib/accounts/config";
 
@@ -35,8 +35,7 @@ async function Welcome() {
 	if (session !== null) redirect("/bot");
 
 	const host = (await headers()).get("host") ?? "";
-	const hostname = host.replace(/:\d+$/, "");
-	const local = openAllowed() && ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+	const local = localConsole(host);
 
 	return (
 		<AuthScreen title="Sign in to Chibu">

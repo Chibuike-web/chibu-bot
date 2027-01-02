@@ -23,7 +23,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import { api, errorMessage, isRecord, redirectToLogin, SignedOutError } from "../api";
+import {
+	api,
+	errorMessage,
+	isRecord,
+	redirectToLogin,
+	redirectToWelcome,
+	SignedOutError,
+	workspaceHeaders,
+} from "../api";
 import { bytes, shortWhen } from "../format";
 import { PromptDialog, type Prompt } from "../prompt-dialog";
 import { ComputerState } from "./computer-state";
@@ -204,8 +212,12 @@ export function FilesApp({ onSettings }: { onSettings: () => void }) {
 				method: "POST",
 				body: file,
 				credentials: "same-origin",
-				headers: { "content-type": "application/octet-stream" },
+				headers: { ...workspaceHeaders(), "content-type": "application/octet-stream" },
 			});
+			if (response.status === 401) {
+				redirectToWelcome();
+				return;
+			}
 			if (response.status === 503) {
 				redirectToLogin();
 				return;

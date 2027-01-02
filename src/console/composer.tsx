@@ -38,7 +38,14 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 import type { CatalogEntry } from "../../agent/lib/catalog";
-import { api, errorMessage, redirectToLogin, SignedOutError } from "./api";
+import {
+	api,
+	errorMessage,
+	redirectToLogin,
+	redirectToWelcome,
+	SignedOutError,
+	workspaceHeaders,
+} from "./api";
 import { Avatar } from "./avatar";
 import { BrandMark } from "./brands";
 import { mentionChoices, typedMention, useTeam } from "./mentions";
@@ -276,8 +283,12 @@ export function Composer({
 					method: "POST",
 					body: file,
 					credentials: "same-origin",
-					headers: { "content-type": "application/octet-stream" },
+					headers: { ...workspaceHeaders(), "content-type": "application/octet-stream" },
 				});
+				if (response.status === 401) {
+					redirectToWelcome();
+					return;
+				}
 				if (response.status === 503) {
 					redirectToLogin();
 					return;

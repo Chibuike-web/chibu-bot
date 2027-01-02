@@ -126,14 +126,16 @@ export function Console({ children }: { children: ReactNode }) {
 	const memoryPage = useRef<MemoryHandle>(null);
 	const [hover, setHover] = useState<Hover | null>(null);
 	const [resizing, setResizing] = useState(false);
-	const unreadJson = useSaved("bot.unread", "[]");
+	const unreadKey =
+		board?.profile?.source === "account" ? "bot.unread." + board.workspaceId : "bot.unread";
+	const unreadJson = useSaved(unreadKey, "[]");
 	const unread = useMemo(() => savedIds(unreadJson), [unreadJson]);
 	const markUnread = (id: string, flag: boolean) => {
-		const next = savedIds(readSaved("bot.unread") ?? "[]");
+		const next = savedIds(readSaved(unreadKey) ?? "[]");
 		if (next.has(id) === flag) return;
 		if (flag) next.add(id);
 		else next.delete(id);
-		save("bot.unread", JSON.stringify([...next]));
+		save(unreadKey, JSON.stringify([...next]));
 	};
 	const profileEditor = useProfileEditor();
 	// Notifications link to /bot?thread=<id> so they survive a rename: do not remove.

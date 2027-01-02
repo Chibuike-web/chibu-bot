@@ -1,5 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { type ReactNode, Suspense } from "react";
+
+import { authenticate } from "../../../agent/lib/access";
+import { accountsEnabled } from "../../../agent/lib/accounts/config";
 
 import { Console } from "@/console/console";
 import { Sidebar } from "@/console/sidebar";
@@ -33,11 +39,27 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 					</div>
 				}
 			>
-				<Console>
+				<Workspace>
 					<Sidebar />
 					{children}
-				</Console>
+				</Workspace>
 			</Suspense>
 		</>
+	);
+}
+
+async function Workspace({ children }: { children: ReactNode }) {
+	await connection();
+	if (!accountsEnabled()) return <Console>{children}</Console>;
+
+	const incoming = await headers();
+	const host = incoming.get("host") ?? "invalid";
+	const gate = await authenticate(new Request("http://" + host + "/bot", { headers: incoming }));
+	if (!gate.ok) redirect("/welcome");
+
+	return (
+		<div className="contents" data-console-workspace={gate.access.workspaceId}>
+			<Console>{children}</Console>
+		</div>
 	);
 }
