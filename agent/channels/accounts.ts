@@ -5,7 +5,8 @@ import {
 	readSession,
 	requestReset,
 	RESET_COOKIE,
-	resendCode,
+	CODE_LIFE,
+	prepareResend,
 	resetPassword,
 	type Send,
 	SESSION_COOKIE,
@@ -94,11 +95,25 @@ function limit(limits: readonly Limit[]): void {
 	if (!allowed(limits)) throw new Refused(429, "Too many tries. Wait a while, then try again.");
 }
 
+function signUpCookie(challengeId: string, email: string): string {
+	const pending = String(new URLSearchParams({ challengeId, email }));
+	return setCookie(SIGN_UP_COOKIE, pending, CODE_LIFE / 1000);
+}
+
 async function deliver(send: Send): Promise<void> {
 	try {
 		await send();
 	} catch (error) {
 		console.error("[accounts] An account email was not sent:", error);
+		throw new Refused(503, "We couldn't send the email. Try again in a minute.");
+	}
+}
+
+async function sendResetEmail(send: Send): Promise<void> {
+	try {
+		await send();
+	} catch (error) {
+		console.error("[accounts] A reset email was not sent:", error);
 	}
 }
 
@@ -139,9 +154,8 @@ export default defineChannel({
 				limit(emailLimits(email, clientAddress(request, args)));
 
 				const { challengeId, send } = await signUp(email, password, name);
-				args.waitUntil(deliver(send));
-				const pending = String(new URLSearchParams({ challengeId, email }));
-				return answer({ challengeId }, 200, setCookie(SIGN_UP_COOKIE, pending, 15 * 60));
+				await deliver(send);
+				return answer({ challengeId }, 200, signUpCookie(challengeId, email));
 			}),
 		),
 
@@ -149,16 +163,16 @@ export default defineChannel({
 			`${PATH}/resend`,
 			guarded(async (request, args) => {
 				const { challengeId } = await readBody(request, resendSchema);
+				const pending = prepareResend(challengeId);
+				if (!pending) throw new Refused(400, "Start sign-up again to request a new code.");
+
 				limit([
 					{ key: `resend:${challengeId}`, max: 1, minutes: 1 },
-					{ key: `resends:${challengeId}`, max: 5, minutes: 60 },
-					{ key: `email-from:${clientAddress(request, args)}`, max: 20, minutes: 60 },
-					{ key: "email:all", max: 90, minutes: 24 * 60 },
+					...emailLimits(pending.email, clientAddress(request, args)),
 				]);
 
-				const send = resendCode(challengeId);
-				if (send) args.waitUntil(deliver(send));
-				return answer({ ok: true });
+				await deliver(pending.send);
+				return answer({ ok: true }, 200, signUpCookie(challengeId, pending.email));
 			}),
 		),
 
@@ -222,7 +236,8 @@ export default defineChannel({
 				limit(emailLimits(email, clientAddress(request, args)));
 
 				const send = requestReset(email);
-				if (send) args.waitUntil(deliver(send));
+				// A provider error or slower response must not reveal which addresses have accounts.
+				if (send) args.waitUntil(sendResetEmail(send));
 				return answer({ ok: true }, 200, setCookie(RESET_COOKIE, email, 30 * 60));
 			}),
 		),

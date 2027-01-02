@@ -51,6 +51,8 @@ const MIGRATIONS = [
 		resets_at INTEGER NOT NULL
 	) STRICT;
 	`,
+	`ALTER TABLE users ADD COLUMN reminder_id TEXT;
+	CREATE UNIQUE INDEX users_reminder ON users(reminder_id) WHERE reminder_id IS NOT NULL;`,
 ];
 
 let opened: { path: string; database: DatabaseSync } | null = null;

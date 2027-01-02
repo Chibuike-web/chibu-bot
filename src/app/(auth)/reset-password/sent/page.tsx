@@ -26,7 +26,7 @@ async function Sent() {
 	return (
 		<AuthScreen
 			title="Check your email"
-			text={`If ${email} has an account, we sent it a link to choose a new password.`}
+			text={`If ${email} has an account, check your inbox and spam folder for a reset link. If it doesn't arrive in a few minutes, go back and try again.`}
 			backHref="/reset-password"
 		/>
 	);

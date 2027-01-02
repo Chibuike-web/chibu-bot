@@ -9,7 +9,7 @@ import { checkPassword, hashPassword } from "./password";
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-const CODE_LIFE = 15 * MINUTE;
+export const CODE_LIFE = 15 * MINUTE;
 const CODE_ATTEMPTS = 5;
 const RESET_LIFE = 30 * MINUTE;
 const SESSION_IDLE = 7 * DAY;
@@ -24,7 +24,6 @@ export interface Session {
 	readonly workspaceId: string;
 }
 
-/** An email still to send. The caller sends it after answering, so timing says nothing about the account. */
 export type Send = () => Promise<void>;
 
 const digest = (value: string): string => createHash("sha256").update(value).digest("base64url");
@@ -60,7 +59,10 @@ export async function signUp(
 		);
 		const user = db.prepare("SELECT id, verified_at FROM users WHERE email = ?").get(email);
 		if (!user) throw new Error("The new account was not saved.");
-		if (user.verified_at !== null) return true;
+		if (user.verified_at !== null) {
+			db.prepare("UPDATE users SET reminder_id = ? WHERE id = ?").run(challengeId, String(user.id));
+			return true;
+		}
 
 		db.prepare("DELETE FROM verification_codes WHERE user_id = ?").run(String(user.id));
 		db.prepare(
@@ -80,36 +82,58 @@ export async function signUp(
 
 	if (!taken) return { challengeId, send: codeEmail(email, code) };
 
-	const send: Send = () =>
+	return { challengeId, send: accountReminder(email) };
+}
+
+function accountReminder(email: string): Send {
+	return () =>
 		sendEmail({
 			to: email,
 			subject: "You already have a Chibu account",
 			text: `Someone tried to sign up with this address. Sign in at ${accountConfig().BOT_APP_URL}, or choose "Forgot password?" there. If it was not you, ignore this email.`,
 		});
-	return { challengeId, send };
 }
 
-export function resendCode(challengeId: string): Send | null {
-	const code = newCode();
+export function prepareResend(challengeId: string): { email: string; send: Send } | null {
 	const db = database();
+	const challenge = db
+		.prepare(
+			`SELECT users.email, verification_codes.code_digest FROM verification_codes
+		JOIN users ON users.id = verification_codes.user_id
+		WHERE verification_codes.id = ? AND consumed_at IS NULL`,
+		)
+		.get(challengeId);
 
-	const email = transaction(db, () => {
-		const challenge = db
+	if (!challenge) {
+		const reminder = db.prepare("SELECT email FROM users WHERE reminder_id = ?").get(challengeId);
+		if (!reminder) return null;
+
+		const email = String(reminder.email);
+		return { email, send: accountReminder(email) };
+	}
+
+	const email = String(challenge.email);
+	const send = async () => {
+		const code = newCode();
+		await codeEmail(email, code)();
+
+		// Keep the previous code usable if delivery fails, and never overwrite a newer code.
+		const result = db
 			.prepare(
-				`SELECT users.email FROM verification_codes
-				JOIN users ON users.id = verification_codes.user_id
-				WHERE verification_codes.id = ? AND consumed_at IS NULL`,
+				`UPDATE verification_codes SET code_digest = ?, expires_at = ?, attempts_left = ?
+			WHERE id = ? AND consumed_at IS NULL AND code_digest = ?`,
 			)
-			.get(challengeId);
-		if (!challenge) return null;
+			.run(
+				codeDigest(code),
+				Date.now() + CODE_LIFE,
+				CODE_ATTEMPTS,
+				challengeId,
+				String(challenge.code_digest),
+			);
+		if (!result.changes) throw new Error("The pending sign-up changed during delivery.");
+	};
 
-		db.prepare(
-			"UPDATE verification_codes SET code_digest = ?, expires_at = ?, attempts_left = ? WHERE id = ?",
-		).run(codeDigest(code), Date.now() + CODE_LIFE, CODE_ATTEMPTS, challengeId);
-		return String(challenge.email);
-	});
-
-	return email === null ? null : codeEmail(email, code);
+	return { email, send };
 }
 
 export function verifyCode(

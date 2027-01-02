@@ -128,6 +128,60 @@ describe("sign-up", () => {
 		expect(result.status).toBe(200);
 	});
 
+	it("renews the pending cookie and code together", async () => {
+		const signup = await call("sign-up", { email: "ada@example.com", password: PASSWORD });
+		expire("verification_codes");
+
+		const resend = await call("resend", signup.body);
+		expect(resend.cookie).toBe(signup.cookie);
+		expect(resend.cookie).toContain("Max-Age=900");
+		expect((await call("verify", { ...signup.body, code: code() })).status).toBe(200);
+	});
+
+	it("counts resends against the same address limit as signup and reset", async () => {
+		const email = "ada@example.com";
+		const signup = await call("sign-up", { email, password: PASSWORD });
+		for (let i = 0; i < 3; i++) await call("reset-request", { email });
+
+		expect((await call("resend", signup.body)).status).toBe(200);
+		expect((await call("reset-request", { email })).status).toBe(429);
+	});
+
+	it("refuses a resend at the address limit without changing the code", async () => {
+		const email = "ada@example.com";
+		const signup = await call("sign-up", { email, password: PASSWORD });
+		for (let i = 0; i < 4; i++) await call("reset-request", { email });
+
+		expect((await call("resend", signup.body)).status).toBe(429);
+		expect(sent).toHaveLength(1);
+		expect((await call("verify", { ...signup.body, code: code() })).status).toBe(200);
+	});
+
+	it("resends the reminder for an existing account with the same response", async () => {
+		await register();
+		const signup = await call("sign-up", { email: "ada@example.com", password: PASSWORD });
+		const resend = await call("resend", signup.body);
+
+		expect(resend).toEqual({ status: 200, body: { ok: true }, cookie: signup.cookie });
+		expect(sent).toHaveLength(3);
+		expect(sent.at(-1)?.subject).toBe("You already have a Chibu account");
+	});
+
+	it("reports provider failures and keeps the previous code valid", async () => {
+		const signup = await call("sign-up", { email: "ada@example.com", password: PASSWORD });
+		using log = vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+
+		const resend = await call("resend", signup.body);
+		const failed = await call("sign-up", { email: "ben@example.com", password: PASSWORD });
+		expect(resend.status).toBe(503);
+		expect(resend.cookie).toBe("");
+		expect(resend.body.error).toContain("couldn't send");
+		expect(failed).toEqual(resend);
+		expect(log).toHaveBeenCalledTimes(2);
+		expect((await call("verify", { ...signup.body, code: code() })).status).toBe(200);
+	});
+
 	it("refuses an expired code", async () => {
 		const { body } = await call("sign-up", { email: "ada@example.com", password: PASSWORD });
 		expire("verification_codes");

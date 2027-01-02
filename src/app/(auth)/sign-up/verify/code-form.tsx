@@ -40,7 +40,7 @@ export function CodeForm({ email, challengeId }: { email: string; challengeId: s
 		setNotice("");
 
 		const reply = await postAuth("resend", { challengeId });
-		if (reply.ok) setNotice("A new code is on its way.");
+		if (reply.ok) setNotice("Check your inbox for a new email.");
 		else setError(reply.error);
 	}
 
