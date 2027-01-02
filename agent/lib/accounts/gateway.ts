@@ -2,13 +2,14 @@ import { createGateway } from "ai";
 
 import { CREDITS_URL } from "../gateway-account";
 import { accountWorkspace } from "./config";
-import { connectionSecret, saveConnection } from "./connections";
+import { saveConnection } from "./connections";
+import { savedSecret } from "./directory";
 
 export type AccountGateway = ReturnType<typeof createGateway>;
 
 /** The key a workspace's model calls are paid with: an account's own, or the server's for the local workspace. */
 export async function gatewayKey(workspaceId: string): Promise<string | null> {
-	if (accountWorkspace(workspaceId)) return connectionSecret(workspaceId, "gateway");
+	if (accountWorkspace(workspaceId)) return savedSecret(workspaceId, "gateway");
 	return process.env.AI_GATEWAY_API_KEY?.trim() || null;
 }
 

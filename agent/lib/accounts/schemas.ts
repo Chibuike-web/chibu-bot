@@ -12,6 +12,37 @@ export const accountSettingsSchema = z.object({
 	VERCEL_APP_CLIENT_SECRET: z.string().trim().optional(),
 });
 
+const accountsSecret = z.string().min(32);
+
+export const accountsServerSchema = z.object({
+	BOT_ACCOUNTS_URL: z.url(),
+	BOT_ACCOUNTS_SECRET: accountsSecret,
+});
+export const accountsListenSchema = z.object({
+	PORT: z.coerce.number().default(3000),
+	BOT_ACCOUNTS_SECRET: accountsSecret,
+});
+
+export const questionSchema = z.discriminatedUnion("ask", [
+	z.object({ ask: z.literal("session"), token: z.string() }),
+	z.object({ ask: z.literal("step"), workspaceId: z.string() }),
+	z.object({
+		ask: z.literal("secret"),
+		workspaceId: z.string(),
+		service: z.enum(["sandbox", "gateway"]),
+	}),
+	z.object({ ask: z.literal("rename"), email: z.string(), name: z.string().nullable() }),
+	z.object({ ask: z.literal("vercel") }),
+]);
+export type Question = z.infer<typeof questionSchema>;
+
+export const sessionSchema = z
+	.object({ email: z.string(), name: z.string().nullable(), workspaceId: z.string() })
+	.nullable();
+export const answerSchema = z.string().nullable();
+export const savedSchema = z.literal(true);
+export const vercelReadySchema = z.boolean();
+
 export const vercelTokenSchema = z.object({ access_token: z.string().min(1) });
 export const vercelProfileSchema = z.object({
 	sub: z.string().min(1),

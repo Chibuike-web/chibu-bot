@@ -1,5 +1,6 @@
-import { readSession, type Session, sessionToken, setAccountName } from "./accounts/accounts";
+import { type Session, sessionToken } from "./accounts/accounts";
 import { accountsEnabled } from "./accounts/config";
+import { findSession, renameAccount } from "./accounts/directory";
 import { avatars, defaultAvatar } from "./avatars";
 import { hostIsProtected, requestHost } from "./protection";
 import { readDoc, writeDoc } from "./store";
@@ -171,7 +172,7 @@ export async function updateProfile(
 
 	if (changes.name !== undefined) {
 		const name = changes.name.trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
-		setAccountName(profile.email, name || null);
+		await renameAccount(profile.email, name || null);
 	}
 	if (changes.photo !== undefined) await updateStoredProfile(profileId, { photo: changes.photo });
 }
@@ -198,7 +199,7 @@ async function accountAccess(request: Request): Promise<Gate> {
 		return { ok: false, status: 403, error: "Another website can't use this server." };
 
 	const token = sessionToken(request);
-	const session = token === null ? null : readSession(token);
+	const session = token === null ? null : await findSession(token);
 	// The console's rewrite to the agent replaces Host; the address the browser used is forwarded.
 	const host =
 		request.headers.get("x-forwarded-host") ??
@@ -231,7 +232,18 @@ async function accountAccess(request: Request): Promise<Gate> {
 }
 
 export async function authenticate(request: Request): Promise<Gate> {
-	if (accountsEnabled()) return accountAccess(request);
+	if (accountsEnabled()) {
+		try {
+			return await accountAccess(request);
+		} catch (error) {
+			console.error("[accounts] A sign-in could not be checked:", error);
+			return {
+				ok: false,
+				status: 503,
+				error: "We couldn't check your sign-in. Try again in a minute.",
+			};
+		}
+	}
 
 	if (vercelAuthentication()) {
 		const host = requestHost(request);

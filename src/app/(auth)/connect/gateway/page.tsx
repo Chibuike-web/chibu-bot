@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { setupStep } from "../../../../../agent/lib/accounts/connections";
+import { nextStep } from "../../../../../agent/lib/accounts/directory";
 import { ConnectForm, type ConnectField } from "../connect-form";
 import { signedIn } from "../session";
 
@@ -29,7 +29,7 @@ export default function ConnectGatewayPage() {
 
 async function ConnectGateway() {
 	const { workspaceId } = await signedIn();
-	if (setupStep(workspaceId) === "/connect/sandbox") redirect("/connect/sandbox");
+	if ((await nextStep(workspaceId)) === "/connect/sandbox") redirect("/connect/sandbox");
 
 	return (
 		<ConnectForm

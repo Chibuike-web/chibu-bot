@@ -2,7 +2,7 @@ import { sealWith, unsealWith } from "../seal";
 import { accountConfig } from "./config";
 import { database } from "./database";
 
-type Service = "sandbox" | "gateway";
+export type Service = "sandbox" | "gateway";
 
 interface Connection {
 	readonly secret: string;
