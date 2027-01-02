@@ -16,3 +16,11 @@ export const profileSchema = z.object({
 		])
 		.optional(),
 });
+
+export const signInStartSchema = z.object({
+	// Only a path inside the console: anything looser would let a sign-in send the browser to another site.
+	returnTo: z
+		.string()
+		.regex(/^\/bot(\/[^/\\\s]+)?$/)
+		.optional(),
+});

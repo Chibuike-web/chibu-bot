@@ -75,6 +75,31 @@ async function signedIn() {
 }
 
 describe("a connector with its own sign-in", () => {
+	it("goes back to the page the sign-in started from", async () => {
+		const { connectors, id } = await signedIn();
+		const started = await connectors.startOAuth("ws", id, "https://bot.example", "/bot/nova");
+		if (!started.ok) throw new Error(started.error);
+		const state = new URL(started.url).searchParams.get("state")!;
+
+		expect(await connectors.completeOAuth(state, "code", null)).toMatchObject({
+			returnTo: "/bot/nova",
+		});
+	});
+
+	it("accepts only console pages to return to", async () => {
+		const { signInStartSchema } = await import("../agent/lib/schemas");
+		for (const returnTo of ["/bot", "/bot/nova", "/bot/Ada%20B"])
+			expect(signInStartSchema.safeParse({ returnTo }).success, returnTo).toBe(true);
+		for (const returnTo of [
+			"https://evil.example",
+			"//evil.example",
+			"/bot//evil",
+			"/bot/a\r\nb",
+			"/sign-in",
+		])
+			expect(signInStartSchema.safeParse({ returnTo }).success, returnTo).toBe(false);
+	});
+
 	it("keeps its tools when signing in again is cancelled", async () => {
 		const { connectors, id, signIn } = await signedIn();
 		await signIn(null, "access_denied");

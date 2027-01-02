@@ -523,6 +523,7 @@ interface Pending {
 	readonly verifier: string;
 	readonly at: string;
 	readonly via?: "connect";
+	readonly returnTo?: string;
 }
 
 /** Where a signing-in browser is sent back to. The same path everywhere, so the registered client stays valid. */
@@ -537,6 +538,7 @@ export async function startOAuth(
 	workspaceId: string,
 	id: string,
 	origin: string,
+	returnTo?: string,
 ): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
 	const connector = await getConnector(workspaceId, id);
 	if (connector === null) return { ok: false, error: "no such connector" };
@@ -548,6 +550,7 @@ export async function startOAuth(
 			verifier: "",
 			at: new Date().toISOString(),
 			via: "connect",
+			returnTo,
 		});
 		try {
 			const callback = `${origin.replace(/\/$/, "")}${OAUTH_CALLBACK_PATH}?state=${encodeURIComponent(state)}`;
@@ -585,6 +588,7 @@ export async function startOAuth(
 		connectorId: id,
 		verifier: pkce.verifier,
 		at: new Date().toISOString(),
+		returnTo,
 	});
 	return { ok: true, url: authorizeUrl(connector.auth.metadata, client, pkce) };
 }
@@ -598,11 +602,16 @@ export async function completeOAuth(
 	state: string,
 	code: string | null,
 	failure: string | null,
-): Promise<{ workspaceId: string; connectorId: string; error: string | null } | null> {
+): Promise<{
+	workspaceId: string;
+	connectorId: string;
+	error: string | null;
+	returnTo?: string;
+} | null> {
 	const pending = (await readDoc<Pending>(pendingKey(state)))?.value;
 	if (pending === undefined) return null;
 	await deleteDoc(pendingKey(state)).catch(() => undefined);
-	const { workspaceId, connectorId } = pending;
+	const { workspaceId, connectorId, returnTo } = pending;
 	const fail = async (error: string) => {
 		await updateConnector(workspaceId, connectorId, {
 			check: { ok: false, at: new Date().toISOString(), tools: [], error },
@@ -625,7 +634,7 @@ export async function completeOAuth(
 			live === null ? null : { ...live, auth, ...bump(live) },
 		);
 		if (connected !== null) await recheckConnector(connected);
-		return { workspaceId, connectorId, error: null };
+		return { workspaceId, connectorId, error: null, returnTo };
 	}
 	if (code === null) return fail("The server sent no code back.");
 	const connector = await getConnector(workspaceId, connectorId);
@@ -651,7 +660,7 @@ export async function completeOAuth(
 		current === null ? null : { ...current, auth, ...bump(current) },
 	);
 	if (connected !== null) await recheckConnector(connected);
-	return { workspaceId, connectorId, error: null };
+	return { workspaceId, connectorId, error: null, returnTo };
 }
 
 /** Forgets the sign-in but keeps the connector, so it can be connected again. */
