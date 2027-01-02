@@ -139,12 +139,18 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 function RequestRows({ params }: { params: object }) {
-	const fields = requestFields(params);
+	const all = requestFields(params);
+	const readable = all.filter((field) => !field.isId);
+	// A request made of ids alone must still show them, or there is nothing to approve.
+	const fields = readable.length === 0 ? all : readable;
 	if (fields.length === 0) return null;
 	return (
 		<dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border px-3 py-2.5 wrap-anywhere sm:grid-cols-[8rem_minmax(0,1fr)]">
-			{fields.map(({ label, value }, index) => (
+			{fields.map(({ label, value, group }, index) => (
 				<Fragment key={index}>
+					{group === undefined || group === fields[index - 1]?.group ? null : (
+						<dt className="col-span-2 pt-2 font-medium">{group}</dt>
+					)}
 					<dt className="text-muted-foreground">{label}</dt>
 					<dd className="whitespace-pre-wrap">{value}</dd>
 				</Fragment>

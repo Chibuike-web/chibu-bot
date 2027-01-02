@@ -28,10 +28,27 @@ describe("the fields on a page tool's approval card", () => {
 		expect(rows({ notify: ["a@x.com", "b@x.com"], items: [{ sku: "M1" }, { sku: "M2" }] })).toEqual(
 			[
 				["Notify", "a@x.com, b@x.com"],
-				["Items 1 sku", "M1"],
-				["Items 2 sku", "M2"],
+				["Sku", "M1"],
+				["Sku", "M2"],
 			],
 		);
+	});
+
+	it("groups pages under their names and marks ids", () => {
+		const id = "44324c66-47b9-80cb-9da0-000b4d7e33fd";
+		const fields = requestFields({
+			parent: { type: "data_source_id", data_source_id: id },
+			pages: [
+				{
+					properties: { Name: "Orta", Owner: `user://${id}`, "date:Due date:start": "2027-02-22" },
+				},
+			],
+		});
+
+		expect(fields.filter((field) => !field.isId)).toEqual([
+			{ label: "Due date", value: "2027-02-22", group: "Orta", isId: false },
+		]);
+		expect(fields).toHaveLength(4);
 	});
 
 	it("keeps a field that holds nothing", () => {

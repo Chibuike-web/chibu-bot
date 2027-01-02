@@ -41,7 +41,9 @@ function wasCut(request: Interaction, text: string): boolean {
 
 async function sendWhole(telegram: TelegramHandle, input: unknown): Promise<boolean> {
 	if (input === undefined || input === null || typeof input !== "object") return false;
-	const fields = requestFields(input).map(({ label, value }) => `${label}: ${value}`);
+	const fields = requestFields(input).map(({ label, value, group }) =>
+		group === undefined ? `${label}: ${value}` : `${group}, ${label}: ${value}`,
+	);
 	try {
 		await telegram.post(["This is the whole request:", ...fields].join("\n\n"));
 		return true;
