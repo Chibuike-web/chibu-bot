@@ -729,18 +729,13 @@ function Roster({ app }: { app: NonNullable<ContextType<typeof ConsoleContext>> 
 						render={
 							<Button
 								variant="ghost"
-								className="h-12 min-w-0 flex-1 justify-start gap-2 rounded-xl px-2 hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent"
+								className="h-10 min-w-0 flex-1 justify-start gap-2 rounded-xl px-2 hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent"
 								aria-label="Your account"
 							/>
 						}
 					>
-						<ProfileAvatar profile={profile} user={user} className="size-8" />
-						<span className="flex min-w-0 flex-1 flex-col text-left">
-							<span className="truncate text-sm font-medium">{meName}</span>
-							<span className="truncate text-sm font-normal text-muted-foreground">
-								{workspaceName}
-							</span>
-						</span>
+						<ProfileAvatar profile={profile} user={user} className="size-6" />
+						<span className="min-w-0 flex-1 truncate text-left text-sm font-medium">{meName}</span>
 						<ChevronsUpDownIcon className="text-muted-foreground" />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent side="top" align="start" sideOffset={8}>
