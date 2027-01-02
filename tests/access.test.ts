@@ -61,6 +61,7 @@ describe("authenticate", () => {
 			ok: true,
 			access: {
 				workspaceId: "default",
+				profileId: "default",
 				user: "operator",
 				profile: {
 					name: "operator",

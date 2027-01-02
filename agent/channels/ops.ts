@@ -14,14 +14,7 @@ import {
 import { parseAnswers } from "eve/client";
 import type { SessionAuthContext } from "eve/context";
 
-import {
-	authenticate,
-	storedProfile,
-	updateStoredProfile,
-	workspaceProfile,
-	type Access,
-	type Gate,
-} from "../lib/access";
+import { authenticate, storedProfile, updateProfile, type Access, type Gate } from "../lib/access";
 import { profileSchema } from "../lib/schemas";
 import { record } from "../lib/activity";
 import { artifactBytes, readArtifact } from "../lib/artifacts";
@@ -1677,14 +1670,14 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const input = profileSchema.safeParse(await readJson(request));
 			if (!input.success) return json({ error: "That name or photo can't be saved." }, 400);
 
-			const stored = await updateStoredProfile(gate.access.workspaceId, input.data);
-			return json({ profile: workspaceProfile(stored) });
+			await updateProfile(gate.access, input.data);
+			return json({ ok: true });
 		}),
 
 		GET("/bot/v1/profile/photo", async (request) => {
 			const gate = await authenticate(request);
 			if (!gate.ok) return denied(gate);
-			const photo = (await storedProfile(gate.access.workspaceId))?.photo;
+			const photo = (await storedProfile(gate.access.profileId))?.photo;
 			const upload = /^data:(image\/(?:webp|png));base64,(.+)$/.exec(photo ?? "");
 			if (!upload) return json({ error: "No photo." }, 404);
 

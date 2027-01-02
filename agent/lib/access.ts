@@ -1,4 +1,6 @@
-import { avatars } from "./avatars";
+import { readSession, type Session, sessionToken, setAccountName } from "./accounts/accounts";
+import { accountsEnabled } from "./accounts/config";
+import { avatars, defaultAvatar } from "./avatars";
 import { hostIsProtected, requestHost } from "./protection";
 import { readDoc, writeDoc } from "./store";
 
@@ -10,6 +12,8 @@ import { readDoc, writeDoc } from "./store";
  */
 export interface Access {
 	readonly workspaceId: string;
+	/** Where this person's name and photo are kept: their own workspace when they have an account. */
+	readonly profileId: string;
 	readonly user: string;
 	/** Who that is, for the console: a display name and, when Vercel knows them, a picture. */
 	readonly profile: Profile;
@@ -24,8 +28,9 @@ export interface Profile {
 	readonly name: string;
 	readonly avatarUrl: string | null;
 	/** Where the name came from: the caller's header, Vercel's sign-in, a name set in the console, or nothing (the shared operator). */
-	readonly source: "header" | "vercel" | "workspace" | "none";
+	readonly source: "header" | "vercel" | "account" | "workspace" | "none";
 	readonly photo?: string | null;
+	readonly email?: string;
 }
 
 export type Gate =
@@ -125,42 +130,75 @@ export async function updateStoredProfile(
 	return next;
 }
 
-export function workspaceProfile(stored: StoredProfile | null): Profile {
-	const name = stored?.name.trim() || null;
+function picture(stored: StoredProfile | null, fallback: string | null) {
 	const photo = stored?.photo ?? null;
 	const drawing = avatars.find((avatar) => avatar.label === photo);
 	const uploaded = photo?.startsWith("data:") === true;
 
-	let avatarUrl: string | null = null;
+	let avatarUrl = fallback;
 	if (drawing) {
 		avatarUrl = drawing.photo;
 	} else if (uploaded) {
 		avatarUrl = `/bot/v1/profile/photo?v=${Date.parse(stored?.at ?? "")}`;
-	} else if (name === null) {
-		avatarUrl = avatars[0]!.photo;
 	}
+
+	return { avatarUrl, photo: uploaded ? "upload" : photo };
+}
+
+export function workspaceProfile(stored: StoredProfile | null): Profile {
+	const name = stored?.name.trim() || null;
 
 	return {
 		name: name ?? "operator",
-		avatarUrl,
 		source: name === null ? "none" : "workspace",
-		photo: uploaded ? "upload" : photo,
+		...picture(stored, name === null ? avatars[0]!.photo : null),
 	};
+}
+
+function accountProfile({ email, name }: Session, stored: StoredProfile | null): Profile {
+	return {
+		name: name ?? email,
+		email,
+		source: "account",
+		...picture(stored, name === null ? defaultAvatar(email) : null),
+	};
+}
+
+function accountSession(request: Request): Session | null {
+	if (!accountsEnabled()) return null;
+	const token = sessionToken(request);
+	return token === null ? null : readSession(token);
+}
+
+export async function updateProfile(
+	{ profile, profileId }: Access,
+	changes: { readonly name?: string; readonly photo?: string | null },
+): Promise<void> {
+	if (profile.email === undefined) {
+		await updateStoredProfile(profileId, changes);
+		return;
+	}
+
+	if (changes.name !== undefined) {
+		const name = changes.name.trim().replace(/\s+/g, " ").slice(0, NAME_MAX);
+		setAccountName(profile.email, name || null);
+	}
+	if (changes.photo !== undefined) await updateStoredProfile(profileId, { photo: changes.photo });
 }
 
 /** Who this is, for the console and the session: a header or Vercel first, then the name set in the console. */
 async function accessFor(request: Request, workspaceId: string, owner: boolean): Promise<Access> {
 	const known = profile(request);
 	let shown = known;
+	let profileId = workspaceId;
 	if (known.source === "none") {
-		shown = workspaceProfile(await storedProfile(workspaceId).catch(() => null));
+		const session = accountSession(request);
+		profileId = session?.workspaceId ?? workspaceId;
+		const stored = await storedProfile(profileId).catch(() => null);
+		shown = session === null ? workspaceProfile(stored) : accountProfile(session, stored);
 	}
-	return {
-		workspaceId,
-		user: user(request),
-		profile: shown,
-		owner,
-	};
+
+	return { workspaceId, profileId, user: user(request), profile: shown, owner };
 }
 
 export async function authenticate(request: Request): Promise<Gate> {

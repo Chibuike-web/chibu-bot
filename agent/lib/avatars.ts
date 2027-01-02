@@ -56,3 +56,9 @@ export const avatars: Avatar[] = [
 		),
 	},
 ];
+
+export function defaultAvatar(email: string): string {
+	let sum = 0;
+	for (const letter of email) sum += letter.charCodeAt(0);
+	return avatars[sum % avatars.length]!.photo;
+}

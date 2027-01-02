@@ -13,8 +13,9 @@ export interface BoardResponse extends Board {
 export interface Profile {
 	readonly name: string;
 	readonly avatarUrl: string | null;
-	readonly source: "header" | "vercel" | "workspace" | "none";
+	readonly source: "header" | "vercel" | "account" | "workspace" | "none";
 	readonly photo?: string | null;
+	readonly email?: string;
 }
 
 /** An avatar the pointer is over, and where to anchor its card. */

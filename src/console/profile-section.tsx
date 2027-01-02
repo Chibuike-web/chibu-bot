@@ -45,7 +45,8 @@ export function ProfileSection({
 	const fileInput = useRef<HTMLInputElement>(null);
 
 	const fromSignIn = profile?.source === "vercel" || profile?.source === "header";
-	const savedName = profile === null || profile.source === "none" ? "" : profile.name;
+	const unnamed = profile?.source === "none" || profile?.name === profile?.email;
+	const savedName = profile === null || unnamed ? "" : profile.name;
 
 	async function save(changes: { name?: string; photo?: string | null }): Promise<string> {
 		try {
@@ -212,6 +213,12 @@ export function ProfileSection({
 						) : null}
 					</AnimatedCollapse>
 				</li>
+				{profile?.email ? (
+					<li className="flex items-center justify-between gap-4 border-b border-border px-1.5 py-4 text-sm">
+						<span className="flex-none">Email</span>
+						<span className="truncate">{profile.email}</span>
+					</li>
+				) : null}
 			</ul>
 			<input
 				ref={fileInput}
