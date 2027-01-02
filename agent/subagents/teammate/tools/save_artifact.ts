@@ -6,6 +6,7 @@ import { HQ_BOT_ID } from "../../../lib/bot-record";
 import { MAX_ARTIFACT_BYTES, saveArtifact } from "../../../lib/artifacts";
 import { attachArtifact, describeRunRefusal } from "../../../lib/jobs";
 import { addToLibrary } from "../../../lib/library";
+import { teamSandbox } from "../../../lib/computer/access";
 import { guardSideEffect } from "../../../lib/run-guard";
 import { journal } from "../lib/journal";
 import { operator } from "../../../lib/session";
@@ -41,7 +42,7 @@ export default defineTool({
 		}
 		const { job, jobId } = run;
 
-		const sandbox = await ctx.getSandbox();
+		const sandbox = await teamSandbox(ctx);
 		const bytes = await sandbox.readBinaryFile({ path });
 		if (bytes === null) return { saved: false as const, reason: `${path} does not exist.` };
 		if (bytes.byteLength > MAX_ARTIFACT_BYTES) {

@@ -6,6 +6,7 @@ import {
 import { AGENT_BROWSER_SANDBOX_VERSION } from "@agent-browser/sandbox";
 import type { ToolContext } from "eve/tools";
 
+import { teamSandbox } from "../../../lib/computer/access";
 import { COMPUTER_PATHS } from "../../../lib/computer";
 import { ensureComputerRestored } from "../../../lib/computer-backup";
 import { AGENT_BROWSER_INSTALL } from "../../../lib/computer-config";
@@ -69,7 +70,7 @@ const runSessionName = (ctx: ToolContext) => sessionNameOf(ctx.session.id);
 const pluginContext = (ctx: ToolContext) =>
 	({
 		getSandbox: async () => {
-			const sandbox = await ctx.getSandbox();
+			const sandbox = await teamSandbox(ctx);
 			return {
 				run: (options: { readonly command: string; readonly abortSignal?: AbortSignal }) =>
 					sandbox.run({
@@ -179,7 +180,7 @@ async function ensureRunTab(
 export async function sessionDirectory(ctx: ToolContext): Promise<string> {
 	const directory = `${COMPUTER_PATHS.sessions}/${ctx.session.id}`;
 	if (!preparedDirectories.has(directory)) {
-		const sandbox = await ctx.getSandbox();
+		const sandbox = await teamSandbox(ctx);
 		const result = await sandbox.run({ command: `mkdir -p '${directory.replaceAll("'", "")}'` });
 		if (result.exitCode === 0) preparedDirectories.set(directory, true);
 	}
@@ -234,7 +235,7 @@ const CLI_RETRY_MS = 10 * 60_000;
 async function currentCli(ctx: ToolContext): Promise<void> {
 	if (cliChecked === null && Date.now() < cliRetryAt) return;
 	cliChecked ??= (async () => {
-		const sandbox = await ctx.getSandbox();
+		const sandbox = await teamSandbox(ctx);
 		const found = await sandbox.run({ command: "agent-browser --version" });
 		if (found.exitCode !== 0 || !cliOutdated(found.stdout)) return;
 		console.log(
@@ -566,7 +567,7 @@ async function browserCommand(ctx: ToolContext, args: readonly string[]): Promis
 	} catch (error) {
 		try {
 			if (missingBinary(error)) {
-				await installAgentBrowser((await ctx.getSandbox()) as never, {
+				await installAgentBrowser((await teamSandbox(ctx)) as never, {
 					...AGENT_BROWSER_INSTALL,
 					abortSignal: ctx.abortSignal,
 				});

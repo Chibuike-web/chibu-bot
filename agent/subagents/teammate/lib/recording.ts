@@ -1,6 +1,7 @@
 import type { ToolContext } from "eve/tools";
 
 import { MAX_LARGE_ARTIFACT_BYTES, saveLargeArtifact } from "../../../lib/artifacts";
+import { teamSandbox } from "../../../lib/computer/access";
 import { COMPUTER_SCRIPT } from "../../../lib/computer/script";
 import { toolHands } from "../../../lib/hands";
 import { attachArtifact } from "../../../lib/jobs";
@@ -112,7 +113,7 @@ export async function keepJobRecording(
 	stop: () => Promise<unknown>,
 ): Promise<JobArtifact | null> {
 	const path = `${directory}/${RECORDING_FILE}`;
-	const sandbox = await ctx.getSandbox();
+	const sandbox = await teamSandbox(ctx);
 	// Another process may have started it, so the file is what says there is one. It
 	// can still be empty: ffmpeg writes only once it has frames, so a short run's
 	// video appears when the recording stops.

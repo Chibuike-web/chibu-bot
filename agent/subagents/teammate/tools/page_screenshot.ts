@@ -1,6 +1,7 @@
 import { defineTool, toolOutput, toolOutputPart } from "eve/tools";
 import { z } from "zod";
 
+import { teamSandbox } from "../../../lib/computer/access";
 import { looseBoolean } from "../../../lib/tool-input";
 
 import { browser, sessionDirectory } from "../lib/browser";
@@ -39,7 +40,7 @@ export const tool = defineTool({
 			};
 		}
 
-		const sandbox = await ctx.getSandbox();
+		const sandbox = await teamSandbox(ctx);
 		const bytes = await sandbox.readBinaryFile({ path });
 		const inline =
 			bytes !== null && bytes.byteLength <= MAX_INLINE_BYTES

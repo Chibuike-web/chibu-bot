@@ -201,6 +201,17 @@ const json = (body: unknown, status = 200) =>
 		},
 	});
 
+async function computerAccess(request: Request): Promise<Gate> {
+	const gate = await authenticate(request);
+	if (gate.ok && gate.access.profile.source === "account")
+		return {
+			ok: false,
+			status: 403,
+			error: "The shared computer is unavailable in account workspaces.",
+		};
+	return gate;
+}
+
 const denied = (gate: Extract<Gate, { ok: false }>) => json({ error: gate.error }, gate.status);
 
 /**
@@ -1957,6 +1968,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 			const done = await rewind(
 				{ workspaceId, jobId: params.jobId ?? "", index, by: gate.access.user },
 				async () => {
+					if (gate.access.profile.source === "account") return null;
 					const io = await computerControl().io();
 					return io === null ? null : handsFor(io);
 				},
@@ -2156,7 +2168,7 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
 		POST("/bot/v1/qa/computer/replace", async (request) => {
 			if (!qaEnabled()) return json({ error: "not found" }, 404);
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			if (!gate.ok) return denied(gate);
 			let io: Awaited<ReturnType<ReturnType<typeof computerControl>["io"]>>;
 			try {
@@ -2361,33 +2373,33 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 		}),
 
 		GET("/bot/v1/bots/:botId/screen", async (request, { params }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.poster(gate.access, params.botId) : denied(gate);
 		}),
 
 		/** Watch a Bot's browser live. */
 		POST("/bot/v1/bots/:botId/computer/browser", async (request, { params }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.openBrowser(request, gate.access, params.botId) : denied(gate);
 		}),
 
 		/** Take control of a Bot's browser, for example to sign in. */
 		POST("/bot/v1/bots/:botId/computer/control", async (request, { params }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.takeControl(request, gate.access, params.botId) : denied(gate);
 		}),
 
 		POST("/bot/v1/bots/:botId/computer/control/heartbeat", async (request, { params }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.renewControl(gate.access, params.botId) : denied(gate);
 		}),
 		POST("/bot/v1/bots/:botId/computer/viewing", async (request, { params }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.keepWatching(gate.access, params.botId) : denied(gate);
 		}),
 
 		POST("/bot/v1/bots/:botId/computer/release", async (request, { params, waitUntil }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok
 				? computer.releaseControl(gate.access, params.botId, { handBack: false }, waitUntil)
 				: denied(gate);
@@ -2395,39 +2407,39 @@ export default defineChannel<undefined, void, { workspaceId: string; room: strin
 
 		/** Release control and share the sign-ins made meanwhile with the other browsers. */
 		POST("/bot/v1/bots/:botId/computer/handback", async (request, { params, waitUntil }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok
 				? computer.releaseControl(gate.access, params.botId, { handBack: true }, waitUntil)
 				: denied(gate);
 		}),
 
 		GET("/bot/v1/bots/:botId/computer/frame", async (request, { params }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.frame(gate.access, params.botId) : denied(gate);
 		}),
 
 		POST("/bot/v1/bots/:botId/computer/input", async (request, { params }) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.input(request, gate.access, params.botId) : denied(gate);
 		}),
 
 		GET("/bot/v1/computer/files", async (request) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.listFiles(request) : denied(gate);
 		}),
 
 		GET("/bot/v1/computer/files/content", async (request) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.fileContent(request) : denied(gate);
 		}),
 
 		POST("/bot/v1/computer/files", async (request) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.uploadFile(request, gate.access) : denied(gate);
 		}),
 
 		DELETE("/bot/v1/computer/files", async (request) => {
-			const gate = await authenticate(request);
+			const gate = await computerAccess(request);
 			return gate.ok ? computer.deleteFile(request, gate.access) : denied(gate);
 		}),
 
