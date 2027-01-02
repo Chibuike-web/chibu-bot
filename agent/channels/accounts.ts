@@ -166,6 +166,8 @@ const emailLimits = (email: string, client: string): Limit[] => [
 	{ key: "email:all", max: 90, minutes: 24 * 60 },
 ];
 
+// What a host answers for a server that is not running, and the server for a wrong secret.
+const UNREACHED = new Set([404, 502, 504]);
 const FORWARDED = ["content-type", "location", "cache-control", "referrer-policy"];
 
 async function forward(
@@ -186,6 +188,8 @@ async function forward(
 		redirect: "manual",
 		signal: AbortSignal.timeout(45_000),
 	});
+	if (UNREACHED.has(response.status))
+		throw new Error(`The accounts server answered ${response.status}.`);
 
 	const headers = new Headers();
 	for (const name of FORWARDED) {
@@ -213,6 +217,9 @@ function guarded(handler: Handler): Handler {
 			if (error instanceof Refused)
 				return answer({ error: error.message, field: error.field }, error.status);
 			console.error("[accounts] A request failed:", error);
+
+			const { pathname } = new URL(request.url);
+			if (pathname.startsWith(`${PATH}/vercel`)) return redirectTo("/welcome?error=vercel");
 			return answer({ error: "Something went wrong. Try again." }, 500);
 		}
 	};
@@ -287,7 +294,7 @@ export default defineChannel({
 			`${PATH}/vercel`,
 			guarded(async () => {
 				const app = vercelApp();
-				if (app === null) return redirectTo("/welcome");
+				if (app === null) return redirectTo("/welcome?error=vercel-setup");
 
 				const { url, state, verifier } = startVercelSignIn(app);
 				return redirectTo(url, setCookie(VERCEL_COOKIE, `${state}.${verifier}`, 10 * 60));

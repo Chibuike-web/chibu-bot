@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import accounts from "../agent/channels/accounts";
 import { authenticate } from "../agent/lib/access";
-import { findSession, nextStep, vercelSignInReady } from "../agent/lib/accounts/directory";
+import { findSession, nextStep } from "../agent/lib/accounts/directory";
 
 const SECRET = "s".repeat(32);
 const ORIGIN = "https://chibu.test";
@@ -116,14 +116,31 @@ describe("sign-in on its own server", () => {
 
 		const vercel = await call("vercel");
 		expect(vercel.status).toBe(302);
-		expect(vercel.headers.get("location")).toBe("/welcome");
-		expect(await vercelSignInReady()).toBe(false);
+		expect(vercel.headers.get("location")).toBe("/welcome?error=vercel-setup");
+	});
+
+	it("says so when the server is off, by a refused connection or its host's own answer", async () => {
+		const body = { email: "ben@example.com", password: "not the password" };
+
+		vi.stubEnv("BOT_ACCOUNTS_URL", `http://127.0.0.1:${await freePort()}`);
+		const refused = await call("sign-in", body);
+		expect(refused.status).toBe(500);
+		expect(await refused.json()).toEqual({ error: "Something went wrong. Try again." });
+		expect((await call("vercel")).headers.get("location")).toBe("/welcome?error=vercel");
+
+		vi.stubEnv("BOT_ACCOUNTS_URL", url);
+		vi.stubGlobal("fetch", async () => Response.json({ message: "Not found" }, { status: 404 }));
+		const missing = await call("sign-in", body);
+		expect(missing.status).toBe(500);
+		expect(await missing.json()).toEqual({ error: "Something went wrong. Try again." });
+		expect((await call("vercel")).headers.get("location")).toBe("/welcome?error=vercel");
+		vi.unstubAllGlobals();
 	});
 
 	it("answers nobody without the secret", async () => {
 		for (const authorization of ["", "Bearer", `Bearer ${"x".repeat(32)}`]) {
 			const headers = { authorization };
-			const body = JSON.stringify({ ask: "vercel" });
+			const body = JSON.stringify({ ask: "session", token: "x" });
 			expect((await fetch(`${url}/ask`, { method: "POST", headers, body })).status).toBe(404);
 			expect((await fetch(`${url}/bot/v1/auth/session`, { headers })).status).toBe(404);
 		}
